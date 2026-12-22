@@ -1,0 +1,48 @@
+{
+  "name": "arguslens",
+  "version": "0.1.0",
+  "description": "ArgusLens · 独眼巨人之眼",
+  "author": "PengyuW007",
+  "main": "main.cjs",
+  "type": "module",
+  "scripts": {
+    "test": "node test.mjs && node test-hooks.mjs && node --experimental-strip-types data.test.mjs",
+    "compile": "esbuild main.ts preload.ts --bundle --platform=node --external:electron --outdir=. --out-extension:.js=.cjs && esbuild ui.tsx --bundle --minify --outfile=ui.js",
+    "start": "npm run compile && electron .",
+    "packapp": "npm test && npm run compile && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^41.0.0",
+    "electron-builder": "^26.0.12",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "typescript": "5.9.3",
+    "esbuild": "^0.25.10",
+    "jsonc-parser": "3.3.1"
+  },
+  "build": {
+    "productName": "ArgusLens",
+    "appId": "io.github.pengyuw007.arguslens",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "ui.js",
+      "index.html",
+      "ui.css",
+      "index.js",
+      "policy.js",
+      "template.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.developer-tools"
+    },
+    "nsis": {
+      "oneClick": false,
+      "createDesktopShortcut": true
+    }
+  }
+}

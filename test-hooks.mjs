@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict'
+import {writeFileSync,readFileSync,mkdtempSync,copyFileSync,mkdirSync} from 'node:fs'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
+import {pathToFileURL,fileURLToPath} from 'node:url'
+const folder=mkdtempSync(join(tmpdir(),'ocm-test-'))
+const src=fileURLToPath(new URL('.',import.meta.url))
+const pkg=join(folder,'quota-router')
+mkdirSync(pkg)
+for(const f of ['index.js','policy.js','package.json'])copyFileSync(join(src,f),join(pkg,f))
+const router=(await import(pathToFileURL(join(pkg,'index.js')).href)).default
+const write=(name,value)=>writeFileSync(join(folder,name),JSON.stringify(value))
+const setQuota=(go,codex,allowFree=false)=>{
+ for(const [key,left] of Object.entries({go,codex,deepseek:true}))write(key+'.meter',{at:Date.now(),left})
+ write('routing.json',{allowFree})
+}
+function model(providerID,id,baseURL,price=0){
+ return {providerID,id,variants:['low','medium','high','xhigh'].map(id=>({id})),settings:{baseURL},cost:[{input:price,output:price}]}
+}
+async function fake(type,wrongPrice=false){
+ const models=[
+  model('opencode-go','deepseek-v4.1-flash','https://opencode.ai/inference/go',1),
+  model('opencode-go','gpt-6-luna','https://opencode.ai/inference/go',1),
+  model('openai','gpt-6-luna','https://chatgpt.com/backend-api/codex',wrongPrice?1:0),
+  model('opencode','big-pickle','https://opencode.ai/inference'),
+  model('deepseek','deepseek-v4-pro','https://api.deepseek.com',1)]
+ const hooks={},s={id:'test',agent:'go-auto'}
+ const ctx={app:{version:'mock'},integration:{connection:{active:async()=>({}),resolve:async()=>({type})}},
+  session:{hook:async(k,v)=>{hooks[k]=v},get:async()=>s,switchModel:async({model})=>{s.model=model}},
+  tool:{hook:async(k,v)=>{hooks[k]=v}},model:{list:async()=>({data:models})}}
+ await router.setup(ctx)
+ const prompt=text=>hooks.prompt({sessionID:'test',prompt:{text}})
+ const resolve=()=>hooks['experimental.model.resolve']({sessionID:'test',agent:s.agent,model:s.model,kind:'primary'})
+ return {s,hooks,prompt,resolve}
+}
+setQuota(80,73,true)
+const {s,hooks,prompt,resolve}=await fake('oauth')
+await prompt('查看目录');await resolve()
+assert.equal(s.model.providerID,'opencode-go')
+const retry={agent:'go-auto',sessionID:'test',error:{status:429},attempt:1,model:s.model}
+await hooks.retry(retry);await resolve()
+assert.equal(s.model.providerID,'openai')
+assert.equal(retry.decision.retry,true)
+retry.model=s.model;retry.attempt=2
+await hooks.retry(retry);await resolve()
+assert.equal(s.model.id,'big-pickle')
+retry.model=s.model;retry.attempt=3
+await hooks.retry(retry)
+assert.equal(retry.decision.retry,false)
+setQuota(0,55)
+const good=await fake('oauth')
+await good.prompt('跨模块重构');await good.resolve()
+assert.equal(good.s.model.providerID,'openai')
+assert.equal(good.s.model.variant,'high')
+setQuota(70,55)
+await good.prompt('查看目录');await good.resolve()
+assert.equal(good.s.model.providerID,'opencode-go')
+setQuota(0,55)
+await good.hooks['execute.after']({sessionID:'test',agent:'go-auto'})
+assert.equal(good.s.model.providerID,'openai')
+for(const [auth,billable] of [['api',false],['oauth',true]]){
+ const h=await fake(auth,billable)
+ await assert.rejects(h.prompt('not for the logs'))
+ assert.equal(h.s.model,undefined)
+}
+const manual=await fake('oauth')
+manual.s.agent='build';await manual.prompt('manual')
+assert.equal(manual.s.model,undefined)
+setQuota(0,0)
+await assert.rejects(good.prompt('not for the logs'))
+assert(!readFileSync(join(folder,'decisions.jsonl'),'utf8').includes('not for the logs'))
+console.log('Simulated OpenCode hooks passed: Go, OAuth, nested quota fallback, stop, recovery, consent and log privacy.')

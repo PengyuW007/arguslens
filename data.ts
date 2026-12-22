@@ -1,0 +1,36 @@
+import {DatabaseSync} from 'node:sqlite'
+export function snapshot(file:string){
+ const db=new DatabaseSync(file,{readOnly:true})
+ try{
+ db.exec("BEGIN")
+ const sessions=db.prepare("SELECT id,parent_id,title,directory,time_busy,time_idle,idle_outcome FROM session_v2 ORDER BY time_updated DESC LIMIT 200").all()
+ const ids=sessions.map(()=>'?').join(',')
+ const rows:any[]=[]
+ const turns=new Map(),links=new Map()
+ for(const r of db.prepare("SELECT id,session_id,type,time_created,data FROM session_message WHERE session_id IN ("+ids+") AND type IN ('user','assistant','model-switched','agent-switched','idle') ORDER BY session_id,seq").iterate(...sessions.map(s=>s.id))){
+ const d=JSON.parse(String(r.data||'{}'))||{},m=d.model||{},t=d.tokens||{}
+ if(r.type==='user')turns.set(r.session_id,r.id)
+ const turn=turns.get(r.session_id)
+ links.set(r.id,turn)
+ rows.push({session:r.session_id,turn,at:r.time_created,kind:r.type,text:r.type==='user'?String(d.text||'').slice(0,220):'',agent:d.agent,model:m.id,provider:m.providerID,variant:m.variant,status:d.finish||d.outcome||(r.type==='assistant'?(d.time?.completed?'completed':'running'):''),tokens:[t.input,t.output,t.reasoning,t.cache?.read,t.cache?.write].map(x=>Number(x)||0),cost:d.cost})
+ }
+ for(const r of db.prepare("SELECT session_id,message_id,time_created,data FROM session_part WHERE type='tool' AND session_id IN ("+ids+")").iterate(...sessions.map(s=>s.id))){
+ const d=JSON.parse(String(r.data||'{}')),s=d?.state||{},i=s.input||{}
+ if(['task','subagent'].includes(d?.name))rows.push({session:r.session_id,turn:links.get(r.message_id),kind:'delegate',at:r.time_created,agent:i.agent||i.subagent_type,status:s.status,child:s.metadata?.sessionID||s.metadata?.sessionId||i.sessionID,text:String(i.description||'').slice(0,180)})
+ }
+ return {sessions,rows}
+ }finally{db.close()}
+}
+export function meter(name:string,data:any){
+ const left=(x:number)=>{if(!Number.isFinite(x)||x<0||x>100)throw Error();return 100-x}
+ let rows:any[]
+ if(name==='go')rows=['rolling','weekly','monthly'].map((k,i)=>{
+ const v=data.usage[k];return {title:['5 小时','每周','每月'][i],value:v.status==='ok'?left(v.percent):0,reset:v.resetsAt,state:v.status}})
+ else if(name==='codex'){
+ const c=data.rateLimitsByLimitId?.codex||data.rateLimits
+ if(c.limitId&&c.limitId!=='codex')throw Error()
+ rows=[c.primary,c.secondary].filter(Boolean).map(v=>({title:v.windowDurationMins?v.windowDurationMins/60+' 小时':'订阅',value:c.rateLimitReachedType?0:left(v.usedPercent),reset:v.resetsAt,state:c.rateLimitReachedType}))
+ }else rows=data.balance_infos.map((v:any)=>({title:v.currency,value:v.total_balance,state:'充值 '+v.topped_up_balance+' · 赠送 '+v.granted_balance}))
+ if(!rows.length)throw Error()
+ return {rows,left:name==='deepseek'?rows.some(v=>Number(v.value)>0):Math.min(...rows.map(v=>v.value))}
+}

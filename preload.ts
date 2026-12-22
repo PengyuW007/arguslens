@@ -1,0 +1,2 @@
+import {contextBridge,ipcRenderer} from "electron"
+contextBridge.exposeInMainWorld("lens", Object.fromEntries(["dashboard","sync","save","enable","restore"].map(k=>[k,(a?:unknown)=>ipcRenderer.invoke(k,a)])))
