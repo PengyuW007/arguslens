@@ -8,7 +8,7 @@ ArgusLens combines a read-only view of OpenCode V2 activity with an optional plu
 | --- | --- |
 | `main.ts` | Owns the Electron window, local files, account queries, and configuration edits. |
 | `preload.ts` | Exposes `language`, `dashboard`, `sync`, `save`, `enable`, and `restore` on `window.lens`. |
-| `ui.tsx`, `index.html`, `ui.css` | Render the session timeline, account cards, routing log, and settings. |
+| `ui.tsx`, `index.html`, `ui.css` | Render the session timeline, expandable account rows, the routing log, and separate account and routing dialogs. Only expansion preferences are stored in renderer local storage. |
 | `data.ts` | Reads SQLite snapshots and converts provider responses into meter rows. |
 | `template.json` | Supplies agent defaults when installing the plugin. |
 | `index.js` | Registers OpenCode hooks, refreshes stale meters, and records decisions. |
@@ -30,7 +30,7 @@ The UI sums input, output, reasoning, cache read, and cache write tokens from as
 
 ## Quota refresh
 
-The main process shares one pending refresh across concurrent callers. It queries Go usage and DeepSeek balances with their respective saved keys and asks `codex app-server` for `account/rateLimits/read`. Subscription meters use the lowest remaining percentage across reported windows. The UI displays the localized OK status when a subscription row has no explicit state. DeepSeek records whether any balance is positive for monitoring only.
+The main process shares one pending refresh across concurrent callers. It queries Go usage and DeepSeek balances with their respective saved keys and asks `codex app-server` for `account/rateLimits/read`. Subscription meters use the lowest remaining percentage across reported windows. The summary identifies the lowest remaining window and flags positive quota at or below 10%. Details preserve provider status and use the same quota thresholds for normal or omitted states. DeepSeek records whether any balance is positive for monitoring only.
 
 Each meter contains a timestamp and a `left` value. A failed query writes `null` and a language-independent error code. The router treats future timestamps and readings at least 60 seconds old as unknown. If a required reading is missing, the plugin can invoke the executable in `runtime.json` with `--refresh-quotas`. It shares an in-flight helper and waits up to about 16.5 seconds for updates. A failed reading suppresses another refresh for 15 seconds.
 

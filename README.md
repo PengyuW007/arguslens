@@ -31,11 +31,13 @@ If the database cannot be read, check that OpenCode uses the V2 schema and that 
 
 ## Check account usage
 
-In **Subscription & quota**, enter a Go or DeepSeek API key and select **Save and sync**. ArgusLens encrypts each key with Electron `safeStorage` and stores it in the app's local user data directory. The field clears after saving. **Saved locally** means the key file exists on this device. Check the account card to see whether the query succeeded.
+In **Subscription & quota**, open **Account connection settings**, enter a Go or DeepSeek API key and select **Save and sync**. ArgusLens encrypts each key with Electron `safeStorage` and stores it in the app's local user data directory. The field clears after saving. **Saved locally** means the key file exists on this device. Check the account row to see whether the query succeeded.
+
+Select an account row to see reset times or balances by currency. Up to three accounts expand by default. Larger lists start collapsed. ArgusLens remembers your choices on this device.
 
 Leave a field blank to keep its existing key. To delete a key, leave its field blank, select its removal checkbox, and save. Use **Sync now** to refresh all three accounts.
 
-| Account | Setup | What the card shows |
+| Account | Setup | What the row shows |
 | --- | --- | --- |
 | OpenCode Go | Enter a Go API key. | The lowest remaining percentage across the five-hour, weekly, and monthly windows. |
 | Codex | Install the Codex CLI and sign in with your subscription. | Remaining Codex quota reported by the CLI. ChatGPT web limits are separate. |
@@ -46,7 +48,7 @@ Leave a field blank to keep its existing key. To delete a key, leave its field b
 Routing changes the global OpenCode configuration for your user. It requires a V2 build with `session.hook` support. Manual agents and project settings can bypass the router, so charges are still possible.
 
 1. Check that the accounts shown in ArgusLens match the ones used by OpenCode. Turn off **Use balance** in Go and automatic top-ups in Codex. Remove any older copy of the routing plugin.
-2. Close OpenCode. In **Subscription & quota**, decide whether to allow Big Pickle as a free fallback. Its provider may use submitted data for training. This option is off by default.
+2. Close OpenCode. In **Subscription & quota**, open **Routing settings** and decide whether to allow Big Pickle as a free fallback. Its provider may use submitted data for training. This option is off by default.
 3. Select **Back up and enable** and confirm. ArgusLens backs up and edits `~/.config/opencode/opencode.jsonc` or `$XDG_CONFIG_HOME/opencode/opencode.jsonc`. If only `opencode.json` exists, setup stops.
 4. Restart OpenCode and select `go-auto`. Look for **Plugin loaded** in **Routing records**. After a task, compare the routing events with its actual assistant messages.
 
@@ -54,7 +56,7 @@ The router classifies work into four difficulty levels. It tries Go first, then 
 
 ### Restore the previous configuration
 
-Closing ArgusLens leaves the plugin installed. It can start a background quota refresh. **Before moving or uninstalling ArgusLens**, close OpenCode, select **Restore configuration**, and restart OpenCode. Restore first if you want to change the free fallback setting.
+Closing ArgusLens leaves the plugin installed. It can start a background quota refresh. **Before moving or uninstalling ArgusLens**, close OpenCode, open **Routing settings** and select **Restore configuration**, and restart OpenCode. Restore first if you want to change the free fallback setting.
 
 ArgusLens refuses to overwrite a configuration that changed after setup. If this happens, preserve your edits and compare the current file with `installed.txt` and `original.json` before reconciling changes manually. Keep the Electron user data directory private. It contains account data, configuration copies, quota snapshots, and routing logs.
 
