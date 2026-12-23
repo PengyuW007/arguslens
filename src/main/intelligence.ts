@@ -1,0 +1,169 @@
+import {XMLParser} from 'fast-xml-parser'
+import {monitors,type Monitor} from '../shared/connections.ts'
+import type {Bulletin,Feed} from '../shared/ipc.ts'
+
+type Source={url:string,author?:string,mirror?:boolean,releases?:boolean,incidents?:boolean}
+const releases=(repo:string):Source=>({url:'https://github.com/'+repo+'/releases.atom',releases:true})
+const status=(host:string,format='rss'):Source=>({url:'https://'+host+'/history.'+format})
+const social=(author:string,replies=false):Source[]=>[false,...(replies?[true]:[])].map(reply=>({
+ author,url:'https://teapawt.net/'+author+(reply?'/with_replies':'')+'/rss'
+}))
+const openai=[status('status.openai.com'),...social('OpenAIDevs'),...social('sama',true)]
+const opencode=[...social('opencode'),...social('thdxr',true),releases('anomalyco/opencode')]
+const kimi=[...social('Kimi_Moonshot'),...social('KimiDevs')]
+const cn=[status('status.minimaxi.com'),...social('MiniMax__AI')]
+const globalMini=[status('status.minimax.io'),...social('MiniMax__AI')]
+export const sources:Record<Monitor['id'],Source[]>={
+ codex:[...social('thsottiaux',true),...openai,releases('openai/codex')],
+ 'openai-api':openai,go:opencode,zen:opencode,
+ anthropic:[status('status.claude.com','atom'),...social('AnthropicAI'),...social('bcherny',true),releases('anthropics/claude-code')],
+ gemini:[...social('GoogleAI'),...social('OfficialLoganK',true)],
+ deepseek:[status('status.deepseek.com'),...social('DeepSeek_AI')],
+ openrouter:[status('status.openrouter.ai'),...social('OpenRouter')],
+ vercel:[status('www.vercel-status.com','atom'),...social('vercel'),...social('rauchg',true)],
+ 'moonshotai-cn':[...kimi,{url:'https://status.moonshot.cn/api/v2/incidents.json',incidents:true}],moonshotai:kimi,
+ 'zhipuai-coding-plan':social('zai_org'),'zai-coding-plan':social('zai_org'),
+ 'minimax-cn':cn,'minimax-cn-coding-plan':cn,minimax:globalMini,'minimax-coding-plan':globalMini
+}
+const backup:Source={author:'thsottiaux',mirror:true,
+ url:'https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=thsottiaux-bot.eurosky.social&limit=40'}
+
+export function classify(text:string):Bulletin['kind']{
+ // Recognize Chinese announcements as well as English posts.
+ if(/retract|cancel[el]*d|correction|postponed|\u64a4\u56de|\u53d6\u6d88|\u66f4\u6b63/i.test(text))return 'correction'
+ if(/\bresets?\b|back to 100%|usage limits?|\u91cd\u7f6e|\u989d\u5ea6/i.test(text))return 'resetNews'
+ if(/outage|degraded|incident|disruption|resolved|\u6545\u969c/i.test(text))return 'incident'
+ if(/pric(e|ing)|discount|\u964d\u4ef7|\u4ef7\u683c/i.test(text))return 'priceNews'
+ if(/introducing|launch|releas|now available|\u4e0a\u7ebf|\u53d1\u5e03/i.test(text))return 'releaseNews'
+ return 'posts'
+}
+
+const parser=new XMLParser({ignoreAttributes:false,parseTagValue:false,processEntities:false})
+function plain(s:unknown){
+ return typeof s==='string'?s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/<[^>]*>/g,' ')
+  .replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/\s+/g,' ').trim().slice(0,1500):''
+}
+export function parseFeed(source:Source,body:string,now:number):Bulletin[]{
+ if(/<!DOCTYPE|<!ENTITY/i.test(body))throw Error('Unexpected document')
+ const {author,mirror}=source
+ const doc=mirror||source.incidents?JSON.parse(body):parser.parse(body)
+ if(source.incidents){
+  if(!Array.isArray(doc.incidents))throw Error('Invalid incidents')
+  return doc.incidents.filter((i:any)=>/^[a-z0-9]+$/.test(i?.id)&&plain(i.name)&&Date.parse(i.updated_at)<=now+60000)
+   .slice(0,50).map((i:any)=>({date:Date.parse(i.updated_at),kind:'incident',text:plain(i.name)+' · '+plain(i.status),
+    reply:false,url:'https://status.moonshot.cn/incidents/'+i.id}))
+ }
+ const entries=mirror?doc.feed:doc.rss?.channel?.item??doc.feed?.entry
+ if(!entries)throw Error('Missing feed')
+ const result:Bulletin[]=[]
+ for(const entry of [entries].flat().slice(0,100)){
+  const post=entry?.post
+  const date=Date.parse(mirror?post?.record?.createdAt:entry?.updated||entry?.pubDate||entry?.published)
+  if(!Number.isFinite(date)||date>now+60000)continue
+  let url:string,reference:string|undefined
+  const title=plain(entry.title?.['#text']??entry.title)
+  let text=title
+  if(mirror){
+   const key=/^at:\/\/did:plc:rcelwndiefenpjvnm6uood4t\/app\.bsky\.feed\.post\/([a-z0-9]+)$/.exec(post?.uri)
+   if(!key)continue
+   url='https://bsky.app/profile/did:plc:rcelwndiefenpjvnm6uood4t/post/'+key[1]
+   text=plain(post.record.text)
+   const parent=post.record.reply?.parent?.uri
+   if(typeof parent==='string'&&/^at:\/\/did:plc:rcelwndiefenpjvnm6uood4t\/app\.bsky\.feed\.post\/[a-z0-9]+$/.test(parent)){
+    reference='https://bsky.app/profile/did:plc:rcelwndiefenpjvnm6uood4t/post/'+parent.split('/').pop()
+   }
+  }else if(author){
+   const match=/^https:\/\/teapawt\.net\/(\w+)\/status\/(\d{15,20})(?:#m)?$/i.exec(entry.link)
+   if(!match||match[1].toLowerCase()!==author.toLowerCase()||entry['dc:creator']?.toLowerCase()!=='@'+author.toLowerCase())continue
+   url='https://x.com/'+author+'/status/'+match[2]
+   // A quoted post may contain someone else's reset claim.
+   const body=typeof entry.description==='string'?entry.description.split(/<blockquote\b/i,1)[0]:''
+   text=plain(body)||title
+   const raw=typeof entry.description==='string'?entry.description:''
+   const quoted=/https:\/\/(?:teapawt\.net|(?:www\.)?x\.com|twitter\.com)\/(\w+)\/status\/(\d{15,20})\b/i.exec(raw||text)
+   if(quoted)reference='https://x.com/'+(quoted[1].toLowerCase()===author.toLowerCase()?author:quoted[1])+'/status/'+quoted[2]
+  }else{
+   const link=[entry.link].flat().map(l=>l?.['@_href']??l).find(l=>typeof l==='string'&&l.startsWith('https://'))
+   if(!link)continue
+   const target=new URL(link)
+   if(target.origin!==new URL(source.url).origin||target.username||target.password)continue
+   if(source.releases&&!link.startsWith(source.url.replace('.atom','/tag/')))continue
+   url=target.href
+  }
+  if(!text)continue
+  result.push({url,date,text,reference,kind:author?classify(text):source.releases?'releaseNews':'incident',reply:/^R to @/i.test(title)})
+ }
+ if(!result.length)throw Error('No valid entries')
+ return result.sort((a,b)=>b.date-a.date)
+}
+
+async function download(source:Source,request:typeof fetch){
+ const response=await request(source.url,{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(12000)})
+ if(!response.ok||!response.body)throw Error('Source unavailable')
+ let size=0
+ const chunks=[]
+ for await(const chunk of response.body){
+  if((size+=chunk.length)>1024*1024)throw Error('Feed too large')
+  chunks.push(chunk)
+ }
+ return Buffer.concat(chunks).toString('utf8')
+}
+
+export function createIntelligence(request=fetch,now=Date.now){
+ const cache=new Map<string,{at:number,next:number,failed:boolean,items:Bulletin[]}>()
+ const pending=new Map<string,Promise<void>>()
+ async function update(src:Source){
+  const last=cache.get(src.url)
+  if(last&&last.next>now())return
+  try{
+   const items=parseFeed(src,await download(src,request),now())
+   // Keep recent reset threads when a busy reply feed rolls over.
+   if(src.author&&last){
+    const current=new Set(items.map(i=>i.url))
+    const history=last.items.filter(i=>!current.has(i.url)&&now()-i.date<7*86400000)
+    items.push(...history.slice(0,Math.max(0,200-items.length)))
+   }
+   cache.set(src.url,{items,at:now(),failed:false,next:now()+300000})
+  }catch{
+   cache.set(src.url,{items:last?.items??[],at:last?.at??0,failed:true,next:now()+(last?.failed?900000:300000)})
+  }
+ }
+ async function read(state:{savedKeys:Record<string,boolean>,meters:any[]},disabled:unknown):Promise<Feed[]>{
+  const selected=new Map<Source,string[]>()
+  const byUrl=new Map<string,Source>()
+  for(const m of monitors){
+   const meter=state.meters.find(x=>x.id===m.id)
+   if(m.auth==='cli'?(!meter?.rows?.length||meter.error):!state.savedKeys[m.id])continue
+   for(const src of sources[m.id]){
+    const key=byUrl.get(src.url)??src
+    byUrl.set(src.url,key)
+    selected.set(key,[...(selected.get(key)??[]),m.id])
+   }
+  }
+  const enabled=(src:Source)=>!Array.isArray(disabled)||(!disabled.includes('*')&&!disabled.includes(src.url))
+  const list=[...selected.keys()].filter(enabled)
+  function refresh(src:Source){
+   const running=pending.get(src.url)
+   if(running)return running
+   const job=update(src).finally(()=>pending.delete(src.url))
+   pending.set(src.url,job)
+   return job
+  }
+  const queue=[...list]
+  async function worker(){while(queue.length)await refresh(queue.shift()!)}
+  await Promise.all([worker(),worker(),worker(),worker()])
+  if(list.some(x=>x.author==='thsottiaux'&&cache.get(x.url)?.failed)){
+   selected.set(backup,['codex'])
+   if(enabled(backup))await refresh(backup)
+  }
+  return Array.from(selected,([src,ids])=>{
+   const data=cache.get(src.url)
+   return {id:src.url,ids,author:src.author,mirror:src.mirror,at:data?.at??0,failed:data?.failed??true,
+    items:enabled(src)?data?.items??[]:[]}
+  })
+ }
+ function link(url:unknown){
+  for(const data of cache.values())for(const item of data.items)if(item.url===url)return item.url
+ }
+ return {read,link}
+}
