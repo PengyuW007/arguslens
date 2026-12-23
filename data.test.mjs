@@ -1,4 +1,5 @@
 import {snapshot,meter} from './data.ts'
+import {sessionTree,taskUsage} from './task.ts'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {mkdtempSync} from 'node:fs'
@@ -10,10 +11,51 @@ CREATE TABLE session_message(id,session_id,type,time_created,data,seq);
 CREATE TABLE session_part(session_id,message_id,time_created,data,type);
 INSERT INTO session_v2 VALUES('a',null,'test','',0,0,null,0);
 INSERT INTO session_message VALUES('u','a','user',0,'{}',0),('m','a','assistant',1,'{"tokens":{"input":2,"cache":{"read":5}}}',1);`)
+db.exec(`INSERT INTO session_message VALUES('u2','a','user',2,'{}',2);
+INSERT INTO session_v2 VALUES('b','a','child','',0,0,null,1);
+INSERT INTO session_part VALUES('a','m6',6,'{"name":"task","state":{"metadata":{"sessionID":"b"}}}','tool');`)
+const insert=db.prepare('INSERT INTO session_message VALUES(?,?,?,?,?,?)')
+const message=(seq,providerID,variant,kind='assistant',session='a')=>{
+ const data={model:{providerID,id:'shared-model',variant},tokens:{input:10,output:5,reasoning:3,cache:{read:7,write:1}}}
+ insert.run('m'+seq,session,kind,seq,JSON.stringify(data),seq)
+}
+message(3,'go','low')
+message(4,'go','medium')
+message(5,'other','low')
+message(6,'go','low')
+message(7,'go',undefined)
+message(8,'go','high','model-switched')
+message(9,'go','high','assistant','b')
 db.close()
-const row=snapshot(path).rows[1]
+const {sessions,rows}=snapshot(path)
+const row=rows[1]
 assert.equal(row.turn,'u')
 assert.deepEqual(row.tokens,[2,0,0,5,0])
+assert.deepEqual(sessionTree(sessions).map(({session,depth})=>[session.id,depth]),[['a',0],['b',1]])
+assert.equal(sessionTree([sessions[0]])[0].depth,0)
+assert.equal(rows.find(r=>r.kind==='delegate').child,'b')
+// Planned routes must never inflate the totals, even if mixed into timeline rows.
+rows.push({session:'a',turn:'u2',kind:'route',model:'planned',tokens:[100]})
+const all=taskUsage(rows,'a','')
+assert.equal(all.calls,6)
+assert.deepEqual(all.totals,[52,25,15,40,5])
+assert.equal(all.distribution.reduce((sum,group)=>sum+group.count,0),all.calls)
+assert.ok(all.distribution.some(group=>!group.model && !group.variant && group.count===1))
+const second=taskUsage(rows,'a','u2')
+assert.equal(second.calls,5)
+assert.equal(second.sessionCalls,6)
+assert.deepEqual(second.totals,[50,25,15,35,5])
+assert.deepEqual(second.distribution,[
+ {provider:'go',model:'shared-model',variant:'low',count:2},
+ {provider:'go',model:'shared-model',variant:'medium',count:1},
+ {provider:'other',model:'shared-model',variant:'low',count:1},
+ {provider:'go',model:'shared-model',variant:'',count:1}
+])
+assert.equal(taskUsage(rows,'b','').calls,1)
+assert.deepEqual(taskUsage(rows,undefined,'').totals,[0,0,0,0,0])
+assert.deepEqual(taskUsage(rows,'a','missing').distribution,[])
+const models=taskUsage([row,{...row,model:'another-model'}],'a','')
+assert.equal(models.distribution.length,2)
 const v={percent:12,status:'ok'}
 const go=meter('go',{usage:{rolling:v,weekly:v,monthly:{...v,percent:99}}})
 assert.equal(go.left,1)

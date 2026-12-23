@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Restore task usage and model call breakdown
+
+- Added six bilingual overview cards with explanations to Task scheduling. The call count, five token totals and breakdown by provider, model and reasoning tier follow the selected session and turn. Only recorded assistant messages count.
+- Grouped child sessions under their parents, kept the timeline and session navigation visible, and disabled links outside the latest 200 sessions. Updated the guides and added SQLite regression tests for usage, grouping and session scope. No migration is required.
+
 ### 2026-12-23 - Verify the limiting Codex quota window
 
 - Added a regression test for a low weekly balance alongside a healthy five-hour window. The summary should flag the weekly limit. No upgrade steps are required.

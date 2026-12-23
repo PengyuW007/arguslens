@@ -23,9 +23,11 @@ Select **English** or **中文** in the upper-right corner. ArgusLens starts in 
 
 ## Inspect a task
 
-1. Open **Task scheduling** and search by session title or directory. The list covers the 200 most recently updated sessions and refreshes every two seconds.
-2. Select a session, then choose a turn to narrow the timeline and token totals. Follow a delegation to its child session or return to the parent.
-3. Use **Actual** entries to identify the model and variant recorded by OpenCode. **Planned** entries match routing decisions by session ID suffix and time, so the association is approximate. Missing token counts appear as zero. Recorded costs are estimates from session data and may differ from your bill.
+1. Open **Task scheduling**. **Tasks and subsessions** groups child sessions under their parents. Search by title or directory across the 200 most recently updated sessions. The list refreshes every two seconds.
+2. Select a session and choose a turn or **All turns**. The six cards, **Model call breakdown** and timeline follow that selection. Each child has its own totals. Follow a delegation to inspect the child or return to its parent. Links outside the latest 200 sessions are unavailable.
+3. Check **Model calls** for the number of assistant messages recorded by OpenCode. The breakdown groups those calls by provider, model and reasoning tier, with the most frequent combinations first. A dash means a field was missing. **Planned** timeline entries match routing decisions by session ID suffix and time, so the association is approximate. Only **Actual** calls contribute to the totals.
+
+Input tokens measure prompts and context. Output tokens cover replies and tool calls. Reasoning tokens track internal reasoning. Cache reads measure context reused from the cache, and cache writes measure context saved for later use. Missing counts appear as zero. Recorded costs are estimates from session data and may differ from your bill.
 
 If the database cannot be read, check that OpenCode uses the V2 schema and that both apps share the same home directory and `XDG_DATA_HOME`. The default database is `~/.local/share/opencode/opencode.db`.
 
