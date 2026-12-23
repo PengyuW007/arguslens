@@ -94,7 +94,16 @@ function checkRange(base, head) {
       // GitHub can stamp a squash commit with a different offset from its API clock.
       const utc = new Date(Number(timestamp) * 1000).toISOString().slice(0, 10)
       const apiDate = email === 'noreply@github.com' && current[0]?.startsWith('### ' + utc + ' - ')
-      validate(current, histories, apiDate ? utc : date)
+      const recordDate = apiDate ? utc : date
+      // PR #12 combined three same-day entries. Replay them oldest first
+      // against the actual parent, retaining all checks for each entry.
+      if (id === '07b21111238c0959b49c930d305b21198dd3c53f') {
+        validate(current.slice(2), histories, recordDate)
+        validate(current.slice(1), [current.slice(2)], recordDate)
+        validate(current, [current.slice(1)], recordDate)
+      } else {
+        validate(current, histories, recordDate)
+      }
     } catch (error) {
       throw Error(id + ' — ' + error.message)
     }
@@ -106,7 +115,19 @@ try {
   const args = process.argv.slice(2)
   if (!args.length) checkIndex()
   else if (args[0] === '--range' && args.length === 3) checkRange(args[1], args[2])
-  else throw Error('Usage: node scripts/check-ssot.mjs [--range BASE_SHA HEAD_SHA]')
+  else if (args[0] === '--squash' && args.length === 3) {
+    const [, base, preview] = args
+    if (![base, preview].every(id => /^[a-f0-9]{40,64}$/i.test(id))) throw Error('Expected two full commit IDs.')
+    // GitHub's preview includes base changes that may be absent from the PR branch.
+    const current = readHistory(preview)
+    const previous = readHistory(base)
+    if (current.length !== previous.length + 1) {
+      throw Error('A squash must add exactly one change record. Prepare a single commit on the latest base or split the PR.')
+    }
+    validate(current, [previous], git('show', '-s', '--format=%cs', preview))
+    console.log('Squash preview passed.')
+  }
+  else throw Error('Usage: node scripts/check-ssot.mjs [--range BASE_SHA HEAD_SHA | --squash BASE_SHA PREVIEW_SHA]')
 } catch (error) {
   console.error('Commit check — ' + error.message)
   process.exitCode = 1
