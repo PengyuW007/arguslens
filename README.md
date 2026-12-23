@@ -96,6 +96,10 @@ Only successful readings less than a minute old qualify. Use **Sync now** to ref
 
 Choose **Cards** to compare accounts side by side or **List** to expand individual accounts and inspect reset times or balances by currency. The list is the default. Up to three accounts expand by default. Larger lists start collapsed. ArgusLens remembers your view and expanded rows separately on this device.
 
+Search by account name or monitor ID in the **Account** field. Switching between cards and list keeps your search. Bulk actions apply only to matching accounts with details. Clear the field to see all accounts again.
+
+**Resets** shows when the subscription window with the lowest remaining percentage resets. Expand the row or use cards to see each window. Hover over a future reset time for the countdown. **Last checked** shows the latest account check, including failed attempts.
+
 Click anywhere on a row with a chevron or focus it and press Enter or Space. The chevron points right when collapsed and down when expanded. A dot marks an account with no details. The list header shows how many accounts with details are open. **Expand all accounts** and **Collapse all accounts** both work when some rows are open. These controls appear only in list view when at least one account has details.
 
 Leave the field blank to check an existing key. Choose **Remove** and confirm to clear that local key and its reading. The dashboard's **Sync now** refreshes the CLI and all configured monitors. Go and Codex always appear. Other accounts appear on the dashboard only after you save a key.

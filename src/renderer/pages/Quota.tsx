@@ -3,7 +3,7 @@ import {monitors} from '../../shared/connections'
 import {AccountPanel} from './AccountPanel'
 import React,{useEffect,useRef,useState} from 'react'
 import {Trends,useTrendSelection} from './Trends'
-import type {Options} from '../alerts'
+import {resetTimestamp,type Options} from '../alerts'
 import {quotaStatus,type Message} from '../../shared/i18n'
 import {expandedQuota,quotaLevel} from '../quota-view'
 import type {useQuotaPreferences} from '../hooks/useQuotaPreferences'
@@ -26,6 +26,7 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
  const dialog=useRef<HTMLDialogElement>(null)
  const drawer=useRef<HTMLDialogElement>(null)
  const [trends,showTrends]=useState(false)
+ const [query,setQuery]=useState('')
  const selection=useTrendSelection()
  useEffect(()=>{if(trends)drawer.current?.showModal()},[trends])
  useEffect(()=>{if(settings)dialog.current?.showModal()},[settings])
@@ -34,9 +35,21 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
    return row.period?t(row.period):row.title||''
  }
  const meters:any[]=(d.meters||[]).filter((m:any)=>accounts.has(m.id))
- const names=meters.filter(m=>m.rows?.length&&!m.error).map(m=>accounts.get(m.id)!.name)
+ const search=query.trim().toLowerCase()
+ const visible=meters.filter(m=>accounts.get(m.id)!.name.toLowerCase().includes(search)||m.id.toLowerCase().includes(search))
+ const names=visible.filter(m=>m.rows?.length&&!m.error).map(m=>accounts.get(m.id)!.name)
  const isOpen=(name:string)=>expandedQuota(preferences,name,meters.length)
  const opened=names.filter(isOpen).length
+ const duration=React.useMemo(()=>new Intl.DurationFormat(lang,{style:'long'}),[lang])
+ function resetTime(value:unknown,card=false){
+   const at=resetTimestamp(value)
+   if(!Number.isFinite(at)||at<=0)return card?null:'—'
+   const seconds=Math.ceil((at-Date.now())/1000)
+   const days=Math.floor(seconds/86400),hours=Math.floor(seconds/3600)%24,minutes=Math.floor(seconds/60)%60
+   const span=seconds>0?duration.format({days,hours,minutes,seconds:seconds<60?seconds:0}):''
+   const title=span?(lang==='zh'?t('remaining')+' '+span:span+' '+t('remaining')):undefined
+   return <time title={title}>{card&&t('reset')+' '}{time(at)}</time>
+ }
  function percent(n:number|null){
    if(n===null)return <span className="unlimited">{t('unlimitedWindow')}</span>
    return <span className={'quota-value '+(quotaLevel(n)||'')}>
@@ -114,7 +127,7 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
        {rows.map((r:any,j:number)=><div key={j} className="card-period">
          <span>{period(r)}<small>{rowStatus(r)}</small></span>
          {r.value===null?<b>{t('unlimitedWindow')}</b>:<b className={'card-percent '+(quotaLevel(r.value)||'')}>{number(r.value)}%</b>}
-         <small>{r.reset&&t('reset')+' '+time(r.reset)}</small>
+         <small>{resetTime(r.reset,true)}</small>
        </div>)}
      </>}
      <small className="card-check">{t('lastCheck')}<span>{time(m.at)}</span></small>
@@ -130,6 +143,7 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
        </b>
        {summary!==null?<span>{summary}</span>:balance?<b>{rows.map((r:any)=>r.currency+' '+(typeof r.value==='number'?number(r.value):r.value)).join(' · ')}</b>:percent(m.left)}
        <span>{metric==='subscription'&&limiting?period(limiting):t(metric)}</span>
+       <span>{resetTime(limiting?.reset)}</span>
        {badge}
        <span>{time(m.at)}</span>
      </CollapsibleTrigger>
@@ -137,13 +151,29 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
        {details.length?details.map(([label,value])=>
          <div className="quota-line quota-detail account-detail" key={label}><span>{label}</span><b>{value}</b></div>):
        rows.map((r:any,j:number)=>balance?
-         <div className="quota-line quota-detail" key={j}><span>{r.currency}</span><b>{typeof r.value==='number'?number(r.value):r.value}</b><span>{paid} {r.cash==null?r.paid:number(r.cash)}</span><span>{bonus} {r.voucher==null?r.bonus:number(r.voucher)}</span></div>:
-         <div className="quota-line quota-detail" key={j}><span>{period(r)}</span>{percent(r.value)}<span>{time(r.reset)}</span><span className={quotaLevel(r.value)||undefined}>{rowStatus(r)}</span></div>)}
+         <div className="quota-line quota-detail" key={j}><span>{r.currency}</span><b>{typeof r.value==='number'?number(r.value):r.value}</b><span>{paid} {r.cash==null?r.paid:number(r.cash)}</span><span>—</span><span>{bonus} {r.voucher==null?r.bonus:number(r.voucher)}</span></div>:
+         <div className="quota-line quota-detail" key={j}><span></span>{percent(r.value)}<span>{period(r)}</span><span>{resetTime(r.reset)}</span><span className={quotaLevel(r.value)||undefined}>{rowStatus(r)}</span></div>)}
      </CollapsibleContent>
    </Collapsible>
  }
  return <div className="quota-page">
      <div className="page-title"><h2>{t('quota')}</h2>
+       <div className="monitor-tools">
+         <button aria-haspopup="dialog" onClick={()=>showTrends(true)}>{t('trends')}</button>
+       </div>
+       <div className="quota-actions">
+         <button className="primary" onClick={()=>{showSettings('accounts')}}>{t('accountSettings')}</button>
+         <button onClick={()=>{showSettings('routing')}}>{t('routeSettings')}</button>
+       </div>
+     </div>
+
+     <div className="view-tools">
+       <label className="view-search">
+         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M12 12L18 18"/></svg>
+         <input type="search" placeholder={t('accountLabel')} aria-label={t('accountLabel')} value={query} onChange={e=>setQuery(e.target.value)}/>
+       </label>
+       <span role="status">{number(visible.length)} / {number(meters.length)}</span>
+       <small>{t('officialNote')}</small>
        <div className="quota-switch" role="group" aria-label={t('view')}>
          {(['cards','list'] as const).map(view=><button key={view} aria-pressed={layout===view} onClick={()=>switchLayout(view)}>
            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -151,14 +181,6 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
            </svg>{t(view)}
          </button>)}
        </div>
-       <div className="quota-actions">
-         <button className="primary" onClick={()=>{showSettings('accounts')}}>{t('accountSettings')}</button>
-         <button onClick={()=>{showSettings('routing')}}>{t('routeSettings')}</button>
-       </div>
-     </div>
-     <div className="monitor-tools">
-       <button aria-haspopup="dialog" onClick={()=>showTrends(true)}>{t('trends')}</button>
-       <small>{t('officialNote')}</small>
      </div>
      {trends&&<dialog ref={drawer} className="quota-drawer" aria-label={t('trends')} onClose={()=>showTrends(false)}
        onClick={e=>{if(e.target===e.currentTarget&&e.clientX<e.currentTarget.getBoundingClientRect().left)e.currentTarget.close()}}>
@@ -171,7 +193,7 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
        </div>
      </dialog>}
      {layout==='cards'?<div className="quota-cards">
-       {meters.length?meters.map(meterGroup):<div className="empty">{t('checking')}</div>}
+       {visible.length?visible.map(meterGroup):<div className="empty">{t(meters.length?'noProviderMatches':'checking')}</div>}
      </div>:<article className="quota-list">
        <div className="account-header">
          {names.length>0&&<div className="account-bulk">
@@ -180,9 +202,9 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
            <button className="expand-all" disabled={opened===names.length} onClick={()=>expand(names,true)}>{t('expandAccounts')}</button>
            <button className="collapse-all" disabled={!opened} onClick={()=>expand(names,false)}>{t('collapseAccounts')}</button>
          </div>}
-         <div className="quota-line table-head"><span>{t('accountLabel')}</span><span>{t('available')}</span><span>{t('periodReset')}</span><span>{t('status')}</span><span>{t('lastCheck')}</span></div>
+         <div className="quota-line table-head"><span>{t('accountLabel')}</span><span>{t('available')}</span><span>{t('periodReset')}</span><span>{t('reset')}{lang==='zh'&&t('time')}</span><span>{t('status')}</span><span>{t('lastCheck')}</span></div>
        </div>
-       {meters.length?meters.map(meterGroup):<div className="empty">{t('checking')}</div>}
+       {visible.length?visible.map(meterGroup):<div className="empty">{t(meters.length?'noProviderMatches':'checking')}</div>}
      </article>}
      <small>{t('quotaNote')}</small>
      {settings&&<dialog ref={dialog} className={settings==='accounts'?'settings connections':'settings'} aria-labelledby="settings-title" onClose={()=>showSettings(null)}>
