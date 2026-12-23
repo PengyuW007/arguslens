@@ -1,4 +1,5 @@
-import React,{useState,useEffect,useMemo} from 'react'
+import {expandedQuota,quotaLevel} from './quota-view'
+import React,{useState,useEffect,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {displayValue,formatters,languageOf,quotaStatus,translate,type Language,type Message} from './i18n'
 
@@ -8,6 +9,18 @@ const tokenLabels=['input','output','reasoning','cacheRead','cacheWrite'] as con
 const brands=['OpenCode Go','Codex','DeepSeek API']
 
 function App({initial}:{initial:Language}){
+ const dialog=useRef<HTMLDialogElement>(null)
+ const [settings,showSettings]=useState<'accounts'|'routing'|null>(null)
+ useEffect(()=>{if(settings)dialog.current?.showModal()},[settings])
+ const [preferences,setPreferences]=useState<Record<string,boolean>>(()=>{
+   try{return JSON.parse(localStorage.getItem('quotaExpansion')||'{}')||{}}catch{return {}}
+ })
+ function expand(names:string[],open:boolean){
+   const next={...preferences}
+   for(const name of names)next[name]=open
+   setPreferences(next)
+   try{localStorage.setItem('quotaExpansion',JSON.stringify(next))}catch{/* Keep session preferences when storage is unavailable. */}
+ }
  const [lang,setLang]=useState(initial)
  const [d,set]=useState<any>(),[page,nav]=useState(0),[id,pick]=useState(''),[turn,filter]=useState(''),[search,find]=useState('')
  const [msg,notice]=useState<Message>(),[busy,wait]=useState(false)
@@ -58,27 +71,45 @@ function App({initial}:{initial:Language}){
    if(row.period==='hours')return number(row.hours)+' '+t(row.hours===1?'hour':'hours')
    return row.period?t(row.period):row.title||''
  }
- function meterCard(m:any,i:number){
-   const balance=m.rows?.[0]
-   const title=brands[i]+' · '+t(i===2?'monitorOnly':'subscription')
-   const headline=m.error?t(m.error):!balance?t('checking'):i===2?balance.currency+' '+balance.value:number(m.left)+'% '+t('remaining')
-   const progress=Math.max(0,Math.min(100,Number(m.left)||0))
-   return <article className="meter-card" key={i}>
-     <div className="panel-heading"><div><small>{title}</small><h3>{headline}</h3></div><span className="meter-index">0{i+1}</span></div>
-     {i<2&&<div className="progress-track" role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{width:progress+'%'}}/></div>}
-     <div className="meter-rows">{(m.rows||[]).map((v:any,j:number)=><div className="meter-row" key={j}>
-       <span><b>{i===2?v.currency:period(v)}</b><small>{i===2?[t('paid')+' '+v.paid,t('bonus')+' '+v.bonus].join(' · '):quotaStatus(lang,v.state)}</small></span>
-       <strong>{i===2?v.value:number(Number(v.value))+'%'}</strong>
-       <small>{i<2&&v.reset?t('reset')+' '+time(v.reset):''}</small>
-     </div>)}</div>
-     <div className="meter-foot">{t('lastCheck')} <span>{time(m.at)}</span></div>
-   </article>
+ const meters:any[]=d.meters||[]
+ const names=brands.filter((_,i)=>meters[i]?.rows?.length&&!meters[i].error)
+ const isOpen=(name:string)=>expandedQuota(preferences,name,meters.length)
+ const anyOpen=names.some(isOpen)
+ function percent(n:number){
+   return <span className={'quota-value '+(quotaLevel(n)||'')}>
+     <span className="progress-track"><span style={{width:Math.max(0,Math.min(100,n))+'%'}}/></span>
+     <b>{number(n)}%</b>
+   </span>
+ }
+ function rowStatus(row:any){
+   const level=quotaLevel(row.value)
+   return level&&(!row.state||row.state==='ok')?t(level):quotaStatus(lang,row.state)
+ }
+ function meterGroup(m:any,i:number){
+   const name=brands[i],balance=name==='DeepSeek API'
+   const rows=m.error?[]:m.rows||[]
+   const open=rows.length>0&&isOpen(name)
+   const limiting=rows.find((r:any)=>r.value===m.left)||rows[0]
+   const level=balance?m.left?null:'noBalance':quotaLevel(m.left)
+   const state=m.error?t(m.error):!limiting?t('checking'):level?t(level):quotaStatus(lang,limiting.state)
+   return <section className="quota-group" key={name}>
+     <button className="quota-line quota-summary" disabled={!rows.length} aria-expanded={open} onClick={()=>expand([name],!open)}>
+       <b><span aria-hidden="true">{rows.length?open?'⌄':'›':'·'}</span>{name}</b>
+       {!limiting?<span>—</span>:balance?<b>{rows.map((r:any)=>r.currency+' '+r.value).join(' · ')}</b>:percent(m.left)}
+       <span>{balance?t('monitorOnly'):limiting?period(limiting):'—'}</span>
+       <span className={'quota-state '+(m.error?'quotaEmpty':limiting?level||'good':'')}>{state}</span>
+       <span>{time(m.at)}</span>
+     </button>
+     {open&&rows.map((r:any,j:number)=>balance?
+       <div className="quota-line quota-detail" key={j}><span>{r.currency}</span><b>{r.value}</b><span>{t('paid')} {r.paid}</span><span>{t('bonus')} {r.bonus}</span></div>:
+       <div className="quota-line quota-detail" key={j}><span>{period(r)}</span>{percent(r.value)}<span>{time(r.reset)}</span><span className={quotaLevel(r.value)||undefined}>{rowStatus(r)}</span></div>)}
+   </section>
  }
  return <main>{header}
    <div className="statusbar">
      <span className={d.installed?'dot active':'dot'}/><b>{t(d.installed?'routingOn':'monitorOnly')}</b>
      <span>{d.error?t(d.error):t('refreshRate')}</span><i/>
-     {msg&&<span className="notice" role="status">{t(msg)}</span>}
+     {msg&&!settings&&<span className="notice" role="status">{t(msg)}</span>}
      <button disabled={busy} onClick={()=>act('sync')}>{t(busy?'busy':'sync')}</button>
    </div>
    {page===0?<section className="task-layout">
@@ -115,10 +146,29 @@ function App({initial}:{initial:Language}){
        </>:<div className="empty">{t('waiting')}</div>}
      </article>
    </section>:page===1?<div className="quota-page">
-     <div className="page-title"><div><h2>{t('quota')}</h2><small>{t('quotaSubtitle')}</small></div></div>
-     <section className="meter-grid">{(d.meters||[]).map(meterCard)}</section>
-     <section className="settings">
-       <article><div className="panel-heading"><div><h3>{t('accounts')}</h3><small>{t('keyHelp')}</small></div></div>
+     <div className="page-title"><h2>{t('quota')}</h2>
+       <div className="quota-actions">
+         <button disabled={!names.length} onClick={()=>expand(names,!anyOpen)}>{t(anyOpen?'collapseAll':'expandAll')}</button>
+         <button className="primary" onClick={()=>{notice(undefined);showSettings('accounts')}}>{t('accountSettings')}</button>
+         <button onClick={()=>{notice(undefined);showSettings('routing')}}>{t('routeSettings')}</button>
+       </div>
+     </div>
+     <article className="quota-list">
+       <div className="quota-line table-head"><span>{t('accountLabel')}</span><span>{t('available')}</span><span>{t('periodReset')}</span><span>{t('status')}</span><span>{t('lastCheck')}</span></div>
+       {meters.length?meters.map(meterGroup):<div className="empty">{t('checking')}</div>}
+     </article>
+     <small>{t('quotaNote')}</small>
+     {settings&&<dialog ref={dialog} className="settings" aria-labelledby="settings-title" onClose={()=>showSettings(null)}>
+       <div className="panel-heading"><h2 id="settings-title">{t(settings==='accounts'?'accountSettings':'routeSettings')}</h2>
+         <button aria-label={t('close')} onClick={()=>dialog.current?.close()}>×</button>
+       </div>
+       {settings==='accounts'?<div><p className="help-text">{t('keyHelp')}</p>
+         <div className="connection-results">
+           {meters.map((m,i)=><div key={brands[i]}><b>{brands[i]}</b>
+             <span className={m.error?'quotaEmpty':''}>{m.error?t(m.error):m.rows?.length?displayValue(lang,'ok'):t('checking')}</span>
+             <small>{time(m.at)}</small>
+           </div>)}
+         </div>
          <form onSubmit={e=>{e.preventDefault();act('save',Object.fromEntries(new FormData(e.currentTarget)));e.currentTarget.reset()}}>
            {['go','deepseek'].map((n,i)=>{
              const name=i?'DeepSeek':'Go',label=name+' '+t('apiKey')
@@ -129,15 +179,15 @@ function App({initial}:{initial:Language}){
            </div>})}
            <div className="form-actions"><span>{t('codexCliHelp')}</span><button className="primary" disabled={busy}>{t('save')}</button></div>
          </form>
-       </article>
-       <article><div className="panel-heading"><div><h3>{t('routing')}</h3><small>{t('routeOrder')}</small></div><span className={'tag '+(d.installed?'good':'')}>{t(d.installed?'active':'inactive')}</span></div>
+       </div>:<div><div className="panel-heading"><div><h3>{t('routing')}</h3><small>{t('routeOrder')}</small></div><span className={'tag '+(d.installed?'good':'')}>{t(d.installed?'active':'inactive')}</span></div>
          <p className="help-text">{t('routingHelp')}</p>
          <form onSubmit={e=>{e.preventDefault();act('enable',new FormData(e.currentTarget).has('free'))}}>
            <label className="free-option"><input name="free" type="checkbox" defaultChecked={d.free} disabled={d.installed}/> {t('free')}</label>
            <div className="form-actions"><button disabled={busy||d.installed} className="primary">{t('enable')}</button><button type="button" disabled={busy||!d.installed} onClick={()=>act('restore')}>{t('restore')}</button></div>
          </form>
-       </article>
-     </section>
+       </div>}
+       {msg&&<p className="dialog-message" role="status">{t(msg)}</p>}
+     </dialog>}
    </div>:<div className="records-page">
      <div className="page-title"><div><h2>{t('routingRecords')}</h2><small>{t('recordsHelp')}</small></div><span className="tag">{t(d.installed?'routingOn':'monitorOnly')}</span></div>
      <article className="records-card"><div className="table-head records-head"><span>{t('time')}</span><span>{t('session')}</span><span>{t('quotaSnapshot')}</span><span>{t('decisionModel')}</span></div>

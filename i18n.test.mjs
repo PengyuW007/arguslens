@@ -1,3 +1,4 @@
+import {expandedQuota,quotaLevel} from './quota-view.ts'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {displayValue,formatters,languageOf,messages,quotaStatus,translate} from './i18n.ts'
@@ -50,3 +51,11 @@ assert.equal(quotaStatus('en','exhausted'),'Exhausted')
 assert.equal(quotaStatus('en','rate_limit_reached'),'Rate limit reached')
 assert.equal(quotaStatus('en','provider-status'),'provider-status')
 console.log('Bilingual messages, locale formatting and cached quota tests passed')
+
+assert.equal(expandedQuota({},'Go',3),true)
+assert.equal(expandedQuota({},'Go',4),false)
+assert.equal(expandedQuota({Go:false},'Go',3),false)
+assert.equal(expandedQuota({Go:true},'Go',10),true)
+assert.equal(quotaLevel(0),'quotaEmpty')
+assert.equal(quotaLevel(10),'quotaLow')
+assert.equal(quotaLevel(11),null)
