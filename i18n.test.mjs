@@ -1,7 +1,13 @@
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {displayValue,formatters,languageOf,messages,translate} from './i18n.ts'
+import {displayValue,formatters,languageOf,messages,quotaStatus,translate} from './i18n.ts'
 import {cachedMeter,meter} from './data.ts'
 
+// Missing UI messages throw during rendering, including in quota fallback paths.
+const ui=readFileSync(new URL('./ui.tsx',import.meta.url),'utf8')
+for(const [,key] of ui.matchAll(/\bt\(['"]([^'"]+)['"]\)/g)){
+  assert.ok(Object.hasOwn(messages,key),'Missing UI message: '+key)
+}
 for(const key of Object.keys(messages)){
   assert.ok(translate('zh',key).trim(),key)
   assert.ok(translate('en',key).trim(),key)
@@ -31,5 +37,13 @@ assert.equal(cachedMeter('go',{error:'No API key set'}).error,'noKey')
 const balance=meter('deepseek',{balance_infos:[{currency:'CNY',total_balance:'5',topped_up_balance:'3',granted_balance:'2'}]})
 assert.deepEqual(cachedMeter('deepseek',{rows:[{title:'CNY',value:'5',state:'充值 3 · 赠送 2'}]}).rows,balance.rows)
 assert.deepEqual(cachedMeter('deepseek',balance),balance)
-assert.equal(meter('codex',{rateLimits:{primary:{windowDurationMins:300,usedPercent:3}}}).rows[0].hours,5)
+// A successful Codex response can omit the limit state in both languages.
+const [windowRow]=meter('codex',{rateLimits:{primary:{windowDurationMins:300,usedPercent:3}}}).rows
+assert.equal(windowRow.hours,5)
+assert.equal(windowRow.state,undefined)
+assert.equal(quotaStatus('en',windowRow.state),'OK')
+assert.equal(quotaStatus('zh',windowRow.state),displayValue('zh','ok'))
+assert.equal(quotaStatus('en',null),'OK')
+assert.equal(quotaStatus('en','rate_limit_reached'),'Rate limit reached')
+assert.equal(quotaStatus('en','provider-status'),'provider-status')
 console.log('Bilingual messages, locale formatting and cached quota tests passed')

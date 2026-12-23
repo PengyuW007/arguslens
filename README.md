@@ -31,7 +31,9 @@ If the database cannot be read, check that OpenCode uses the V2 schema and that 
 
 ## Check account usage
 
-In **Subscription & quota**, enter the keys you want to use and select **Save and sync**. Blank fields keep existing keys. To delete a key, leave its field blank, select its removal checkbox, and save. ArgusLens uses Electron `safeStorage` to encrypt saved keys. Use **Sync now** to refresh all three accounts.
+In **Subscription & quota**, enter a Go or DeepSeek API key and select **Save and sync**. ArgusLens encrypts each key with Electron `safeStorage` and stores it in the app's local user data directory. The field clears after saving. **Saved locally** means the key file exists on this device. Check the account card to see whether the query succeeded.
+
+Leave a field blank to keep its existing key. To delete a key, leave its field blank, select its removal checkbox, and save. Use **Sync now** to refresh all three accounts.
 
 | Account | Setup | What the card shows |
 | --- | --- | --- |

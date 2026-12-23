@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useMemo} from 'react'
 import {createRoot} from 'react-dom/client'
-import {displayValue,formatters,languageOf,translate,type Language,type Message} from './i18n'
+import {displayValue,formatters,languageOf,quotaStatus,translate,type Language,type Message} from './i18n'
 
 const api=(window as any).lens
 const pages=['taskScheduling','quota','routingRecords'] as const
@@ -67,7 +67,7 @@ function App({initial}:{initial:Language}){
      <div className="panel-heading"><div><small>{title}</small><h3>{headline}</h3></div><span className="meter-index">0{i+1}</span></div>
      {i<2&&<div className="progress-track" role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{width:progress+'%'}}/></div>}
      <div className="meter-rows">{(m.rows||[]).map((v:any,j:number)=><div className="meter-row" key={j}>
-       <span><b>{i===2?v.currency:period(v)}</b><small>{i===2?[t('paid')+' '+v.paid,t('bonus')+' '+v.bonus].join(' · '):(value(v.state)||t('ok'))}</small></span>
+       <span><b>{i===2?v.currency:period(v)}</b><small>{i===2?[t('paid')+' '+v.paid,t('bonus')+' '+v.bonus].join(' · '):quotaStatus(lang,v.state)}</small></span>
        <strong>{i===2?v.value:number(Number(v.value))+'%'}</strong>
        <small>{i<2&&v.reset?t('reset')+' '+time(v.reset):''}</small>
      </div>)}</div>
@@ -120,8 +120,11 @@ function App({initial}:{initial:Language}){
      <section className="settings">
        <article><div className="panel-heading"><div><h3>{t('accounts')}</h3><small>{t('keyHelp')}</small></div></div>
          <form onSubmit={e=>{e.preventDefault();act('save',Object.fromEntries(new FormData(e.currentTarget)));e.currentTarget.reset()}}>
-           {['go','deepseek'].map((n,i)=>{const name=i?'DeepSeek':'Go',label=name+' '+t('apiKey');return <div className="key-row" key={n}>
-             <input name={n} type="password" autoComplete="off" placeholder={label} aria-label={label}/>
+           {['go','deepseek'].map((n,i)=>{
+             const name=i?'DeepSeek':'Go',label=name+' '+t('apiKey')
+             const saved=d.savedKeys?.[n]?t('storedLocally'):undefined
+             return <div className="key-row" key={n}>
+             <input name={n} type="password" autoComplete="off" placeholder={saved?label+' · '+saved:label} aria-label={label} aria-description={saved}/>
              <label><input type="checkbox" name={'remove'+n}/> {t('remove')} {name} {t('key')}</label>
            </div>})}
            <div className="form-actions"><span>{t('codexCliHelp')}</span><button className="primary" disabled={busy}>{t('save')}</button></div>

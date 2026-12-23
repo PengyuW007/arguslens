@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-22 - Fix quota rendering and show locally saved keys
+
+- Fixed a blank Subscription & quota page when Codex returned rows without a state. Added tests for localized quota statuses and literal UI message references.
+- Showed whether Go and DeepSeek key files exist without returning secrets to the renderer. Documented local encryption and how to distinguish saved keys from successful account checks. Existing keys need no migration.
+
 ### 2026-12-22 - Refine dashboard pages and reconcile bilingual interface
 
 - Reworked **Task scheduling**, **Subscription & quota**, and **Routing records** into compact table and card layouts modeled on the Python monitor, keeping language switching, routing controls, quota refresh, key management, and session drill-down intact.
