@@ -26,7 +26,11 @@ The main process saves the selected language in `language.json` under userData. 
 
 Every two seconds the renderer requests a dashboard snapshot. The main process opens the OpenCode database read-only and starts a transaction. It selects up to 200 sessions by update time from `session_v2`. In `session_message` sequence order, each user message starts a turn. Tool records from `session_part` link delegations to turns by message ID. Prompt previews are limited to 220 characters and delegation descriptions to 180.
 
-The UI sums input, output, reasoning, cache read, and cache write tokens from assistant messages in the current selection. It joins the last 200 log entries to sessions using the final eight characters of the session ID. For a selected turn, it also limits matches to the interval before the next user message. Suffix collisions and timing differences can produce misleading matches, so assistant messages remain the source for actual usage.
+`task.ts` groups visible sessions by `parent_id`. A child stays accessible when its parent falls outside the search results or snapshot. Parent and child navigation clears the search and turn filters. Links to sessions outside the snapshot are disabled.
+
+The renderer filters rows by session ID and optional turn ID before computing usage. Each assistant message counts as one model call, even when token counts or model metadata are missing. The same pass sums input, output, reasoning, cache read and cache write tokens and groups calls by the recorded provider ID, model ID and variant. Missing token counts contribute zero. Missing identifiers stay in the breakdown so its counts always add up to the overview total.
+
+The timeline joins the last 200 log entries to sessions using the final eight characters of the session ID. For a selected turn, it also limits matches to the interval before the next user message. Suffix collisions and timing differences can produce misleading matches, so these planned routes never contribute to usage or supply missing model details.
 
 ## Quota refresh
 

@@ -2,10 +2,12 @@ import {expandedQuota,quotaLevel} from './quota-view'
 import React,{useState,useEffect,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {displayValue,formatters,languageOf,quotaStatus,translate,type Language,type Message} from './i18n'
+import {sessionTree,taskUsage,tokenLabels} from './task'
 
 const api=(window as any).lens
 const pages=['taskScheduling','quota','routingRecords'] as const
-const tokenLabels=['input','output','reasoning','cacheRead','cacheWrite'] as const
+const metricHelp=['callsHelp','inputHelp','outputHelp','reasoningHelp','cacheReadHelp','cacheWriteHelp'] as const
+const revealSession=(button:HTMLButtonElement|null)=>button?.scrollIntoView({block:'nearest'})
 const brands=['OpenCode Go','Codex','DeepSeek API']
 
 function App({initial}:{initial:Language}){
@@ -60,13 +62,17 @@ function App({initial}:{initial:Language}){
  </header>
  if(!d)return <main>{header}<div className="loading"><h2>{t(msg||'loading')}</h2></div></main>
  const sessions=(d.sessions||[]).filter((s:any)=>(s.title+' '+s.directory).toLowerCase().includes(search.toLowerCase()))
- const s=sessions.find((x:any)=>x.id===id)||sessions[0],rows=(d.rows||[]).filter((x:any)=>x.session===s?.id)
- const shown=rows.filter((x:any)=>!turn||x.turn===turn)
- const calls=shown.filter((x:any)=>x.kind==='assistant')
+ const s=sessions.find((x:any)=>x.id===id)||sessions[0]
+ const selectedTurn=s?.id===id?turn:''
+ const {sessionRows:rows,shown,calls,sessionCalls,totals,distribution}=taskUsage(d.rows,s?.id,selectedTurn)
  const first=shown[0]?.at
  const nextUser=rows.find((x:any)=>x.kind==='user'&&x.at>first)?.at||Infinity
- const events=(d.events||[]).filter((x:any)=>s&&x.session===s.id.slice(-8)&&(!turn||x.at>=first&&x.at<nextUser)).map((x:any)=>({...x,kind:'route'}))
+ const events=(d.events||[]).filter((x:any)=>s&&x.session===s.id.slice(-8)&&(!selectedTurn||x.at>=first&&x.at<nextUser)).map((x:any)=>({...x,kind:'route'}))
  function select(x:string){pick(x);filter('');find('');nav(0)}
+ function sessionLink(target:string,label:Message){
+   const available=d.sessions.some((item:any)=>item.id===target)
+   return <button className="small-button" disabled={!available} title={available?undefined:t('sessionUnavailable')} onClick={()=>select(target)}>{t(label)}</button>
+ }
  function period(row:any){
    if(row.period==='hours')return number(row.hours)+' '+t(row.hours===1?'hour':'hours')
    return row.period?t(row.period):row.title||''
@@ -112,39 +118,57 @@ function App({initial}:{initial:Language}){
      {msg&&!settings&&<span className="notice" role="status">{t(msg)}</span>}
      <button disabled={busy} onClick={()=>act('sync')}>{t(busy?'busy':'sync')}</button>
    </div>
-   {page===0?<section className="task-layout">
+   {page===0?<section className="task-page">
+    <div className="token-summary">{(['modelCalls',...tokenLabels] as const).map((key,i)=><article key={key}>
+      <span>{t(key)}</span><b>{number(i===0?calls:totals[i-1])}</b><small>{t(metricHelp[i])}</small>
+    </article>)}</div>
+    <div className="task-layout">
+    <aside className="task-sidebar">
      <article className="session-panel">
-       <div className="panel-heading"><div><h3>{t('tasks')}</h3><small>{number(sessions.length)} {t(sessions.length===1?'session':'sessions')}</small></div><span className="count">{number(sessions.length)}</span></div>
+       <div className="panel-heading"><h3>{t('tasks')}</h3><span className="count">{number(sessions.length)}</span></div>
        <input className="search" placeholder={t('search')} aria-label={t('search')} value={search} onChange={e=>{find(e.target.value);filter('')}}/>
-       <div className="session-list">{sessions.map((x:any)=><button key={x.id} className={'session-item '+(x===s?'selected':'')} aria-pressed={x===s} onClick={()=>{pick(x.id);filter('')}}>
-         <span className={'state-dot '+(x.time_busy>x.time_idle?'running':'')}/><span className="session-copy"><b>{x.parent_id?'↳ ':''}{x.title||t('untitled')}</b><small>{value(x.time_busy>x.time_idle?'running':x.idle_outcome||'idle')} · {x.id.slice(-8)}</small></span>
+       <div className="session-list">{sessionTree(sessions).map(({session:x,depth})=><button key={x.id} ref={x===s?revealSession:null} style={{paddingLeft:7+Math.min(depth,6)*14}} className={'session-item '+(x===s?'selected':'')} aria-pressed={x===s} onClick={()=>{pick(x.id);filter('')}}>
+         <span className={'state-dot '+(x.time_busy>x.time_idle?'running':'')}/><span className="session-copy"><b title={x.title}>{x.parent_id?'↳ ':''}{x.title||t('untitled')}</b><small>{value(x.time_busy>x.time_idle?'running':x.idle_outcome||'idle')} · {x.id.slice(-8)}</small></span>
        </button>)}</div>
      </article>
+     <article className="distribution">
+       <h3>{t('distribution')}</h3>
+       {calls?<div className="distribution-list" key={s.id+selectedTurn}>
+         <table><thead><tr><th>{t('providerModel')}</th><th>{t('variant')}</th><th>{t('callCount')}</th></tr></thead>
+         <tbody>{distribution.map(({provider,model,variant,count},i)=><tr key={i}>
+           <td><small>{provider||'—'}</small>{model||'—'}</td><td>{variant||'—'}</td><td>{number(count)}</td>
+         </tr>)}</tbody></table>
+       </div>:<div className="empty">{t('noCalls')}</div>}
+     </article>
+    </aside>
      <article className="task-detail">
-       {s?<><div className="panel-heading detail-heading"><div><small>{t('taskDetail')}</small><h3>{s.title||t('untitled')}</h3><small className="directory">{s.directory}</small></div>{s.parent_id&&<button onClick={()=>select(s.parent_id)}>{t('parent')}</button>}</div>
+       {s?<><div className="panel-heading detail-heading"><div><h3 title={s.title}>{s.title||t('untitled')}</h3><small title={s.directory} className="directory">{s.directory}</small></div>{s.parent_id&&sessionLink(s.parent_id,'parent')}</div>
          <div className="task-controls">
-           <label>{t('turn')}<select aria-label={t('allTurns')} value={turn} onChange={e=>filter(e.target.value)}>
-             <option value="">{t('allTurns')} · {number(calls.length)} {t(calls.length===1?'call':'calls')}</option>
+           <label>{t('turn')}<select aria-label={t('turn')} value={selectedTurn} onChange={e=>{pick(s.id);filter(e.target.value)}}>
+             <option value="">{t('allTurns')} · {number(sessionCalls)} {t(sessionCalls===1?'call':'calls')}</option>
              {rows.filter((x:any)=>x.kind==='user').map((x:any)=><option key={x.turn} value={x.turn}>{time(x.at)} {x.text}</option>)}
            </select></label>
            <div className="task-meta"><span>{t('status')} <b>{value(s.time_busy>s.time_idle?'running':s.idle_outcome||'idle')}</b></span><span>{t('session')} <b>{s.id.slice(-8)}</b></span></div>
          </div>
-         <div className="token-summary">{tokenLabels.map((key,i)=><div key={key}><small>{t(key)}</small><b>{number(calls.reduce((a:number,x:any)=>a+(Number(x.tokens?.[i])||0),0))}</b></div>)}</div>
-         <div className="timeline"><div className="table-head"><span>{t('timeType')}</span><span>{t('modelEvents')}</span><span>{t('usage')}</span></div>
+         <div className="timeline" key={s.id+selectedTurn}><div className="table-head"><span>{t('timeType')}</span><span>{t('modelEvents')}</span><span>{t('usage')}</span></div>
            {[...shown,...events].sort((a:any,b:any)=>b.at-a.at).map((x:any,i:number)=><div className="timeline-row" key={i}>
              <div className="timeline-time"><small>{time(x.at)}</small><span className={'kind kind-'+x.kind}>{value(x.kind)||x.kind||'—'}</span></div>
              <div className="timeline-main">
                <div>{x.kind==='route'?t('planned')+' · '+value(x.reason)+' · '+value(x.tier)+' → ':x.kind==='assistant'?t('actual')+' · ':''}{x.provider&&x.provider+'/'}{x.model||''} {x.variant||(x.kind==='assistant'?'· '+t('variantMissing'):'')}</div>
                {x.text&&x.kind!=='route'&&<small>{x.text}</small>}
-               {x.kind==='assistant'&&<small className="muted">{tokenLabels.map((key,j)=>t(key)+' '+number(Number(x.tokens?.[j])||0)).join('　')}　{t('cost')} {typeof x.cost==='number'?number(x.cost):x.cost??'—'}</small>}
-               {x.child&&<button className="small-button" onClick={()=>select(x.child)}>{t('childTask')}</button>}
+               {x.kind==='assistant'&&<small className="usage-details">
+                 {tokenLabels.map((key,j)=><span key={key}>{t(key)} {number(Number(x.tokens?.[j])||0)}</span>)}
+                 <span>{t('cost')} {typeof x.cost==='number'?number(x.cost):x.cost??'—'}</span>
+               </small>}
+               {x.child&&sessionLink(x.child,'childTask')}
              </div>
              <div className="timeline-usage">{x.kind==='assistant'?<><b>{number((x.tokens||[]).reduce((a:number,n:any)=>a+(Number(n)||0),0))}</b><small>{value(x.status)||x.status||'—'}</small></>:<small>{value(x.status||x.agent)||x.status||x.agent||'—'}</small>}</div>
            </div>)}
            {!shown.length&&!events.length&&<div className="empty">{t('noTaskRecords')}</div>}
          </div>
-       </>:<div className="empty">{t('waiting')}</div>}
+       </>:<div className="empty">{t(d.error|| (search?'noMatches':'waiting'))}</div>}
      </article>
+    </div>
    </section>:page===1?<div className="quota-page">
      <div className="page-title"><h2>{t('quota')}</h2>
        <div className="quota-actions">
