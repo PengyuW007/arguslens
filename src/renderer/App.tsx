@@ -18,7 +18,9 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  const [lang,setLang]=useState(initial)
  const [d,set]=useState<any>(),[page,nav]=useState(0)
  const reminders=useAlerts(d?.meters)
- const [msg,notice]=useState<Message>(),[busy,wait]=useState(false)
+ const [msg,notice]=useState<Message>(),[action,wait]=useState<Action>()
+ const [syncHint,showHint]=useState(false)
+ const busy=!!action,syncing=action==='sync'
  const ui=useMemo(()=>display(lang),[lang])
  const {t}=ui
  function showSettings(next:Settings){
@@ -46,28 +48,58 @@ export function App({initial,api}:{initial:Language,api:Lens}){
    }catch{notice('failed')}
  }
  useEffect(()=>{refresh();const timer=setInterval(refresh,2000);return()=>clearInterval(timer)},[includeAll])
+ useEffect(()=>{
+   if(msg!=='synced'||busy)return
+   const timer=setTimeout(()=>notice(undefined),5000)
+   return()=>clearTimeout(timer)
+ },[msg,busy])
+ useEffect(()=>{
+   if(!syncHint&&msg!=='synced')return
+   function dismiss(event:KeyboardEvent){
+     if(event.key!=='Escape')return
+     showHint(false)
+     if(msg==='synced')notice(undefined)
+   }
+   document.addEventListener('keydown',dismiss)
+   return()=>document.removeEventListener('keydown',dismiss)
+ },[syncHint,msg])
  async function act(k:Action,v?:unknown){
-   wait(true)
-   try{notice(await api[k](v));await refresh()}catch{notice('failed')}finally{wait(false)}
+   wait(k)
+   try{notice(await api[k](v));await refresh()}catch{notice('failed')}finally{wait(undefined)}
  }
  const languages=<div className="languages" role="group" aria-label={t('language')}>
      {(['zh','en'] as const).map(l=><button key={l} type="button" lang={l} aria-pressed={lang===l} onClick={()=>switchLanguage(l)}>{l==='zh'?'中文':'English'}</button>)}
    </div>
  const header=<header>
-   <strong><img src="assets/logo.svg" width="34" height="28" alt=""/>ArgusLens</strong>
-   <small className="brand-sub">{t('subtitle')}</small><i/>
-   <nav>{pages.map((key,i)=><button key={key} aria-pressed={page===i} className={page===i?'on':''} onClick={()=>nav(i)}>{t(key)}</button>)}</nav>
-   {languages}
-   <Alerts state={reminders} ui={ui} meters={d?.meters||[]}/>
+   <strong title={t('subtitle')}><img src="assets/logo.svg" width="34" height="28" alt=""/>ArgusLens</strong>
+   <nav>{pages.map((key,i)=><button key={key} aria-pressed={page===i} onClick={()=>nav(i)}>{t(key)}</button>)}</nav>
+   <div className="header-tools">
+     {d&&<div className="statusbar">
+       <b title={t('refreshRate')}><span className={d.installed?'dot active':'dot'}/>{t(d.installed?'routingOn':'monitorOnly')}</b>
+       <button aria-disabled={busy} aria-busy={syncing} aria-label={t(syncing?'busy':'sync')} aria-description={t('refreshRate')}
+         onMouseEnter={()=>showHint(true)} onMouseLeave={()=>showHint(false)}
+         onFocus={()=>showHint(true)} onBlur={()=>showHint(false)}
+         onClick={()=>{if(!busy){showHint(false);act('sync')}}}>
+         <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+           <path d="M3 8a7.3 7.3 0 0 1 13-2l1 2m0-5v5h-5M17 12a7.3 7.3 0 0 1-13 2l-1-2m0 5v-5h5"/>
+         </svg>
+       </button>
+     </div>}
+     {languages}
+     <Alerts state={reminders} ui={ui} meters={d?.meters||[]}/>
+     {msg==='synced'&&!settings&&!busy?<div className="notice sync-feedback" role="status">
+       {t(msg)}<button aria-label={t('close')} onClick={()=>notice(undefined)}>×</button>
+     </div>:syncHint&&!busy&&<div className="sync-hint" role="tooltip">
+       {t('sync')}<small>{t('refreshRate')}</small>
+     </div>}
+   </div>
  </header>
  if(!d)return <main>{header}<div className="loading"><h2>{t(msg||'loading')}</h2></div></main>
  return <main>{header}
-   <div className="statusbar">
-     <span className={d.installed?'dot active':'dot'}/><b>{t(d.installed?'routingOn':'monitorOnly')}</b>
-     <span>{d.error?t(d.error):t('refreshRate')}</span><i/>
-     {msg&&!settings&&<span className="notice" role="status">{t(msg)}</span>}
-     <button disabled={busy} onClick={()=>act('sync')}>{t(busy?'busy':'sync')}</button>
-   </div>
+   {d.error&&<div className="dashboard-error" role="alert">{t(d.error)}</div>}
+   {msg&&msg!=='synced'&&!settings&&<div className="notice" role="status">{t(msg)}
+     <button aria-label={t('close')} onClick={()=>notice(undefined)}>×</button>
+   </div>}
    {page===0?<Tasks d={d} ui={ui} selection={selection} onChange={onChange}/>:
     page===1?<Quota api={api} options={reminders.options} languages={languages} clear={()=>notice(undefined)} d={d} ui={ui} views={views} settings={settings} showSettings={showSettings} busy={busy} msg={msg} act={act}/>:
     <Records d={d} ui={ui}/>}

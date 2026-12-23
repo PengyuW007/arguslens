@@ -2,6 +2,10 @@
 
 ArgusLens combines a read-only view of OpenCode V2 activity with an optional plugin that runs inside OpenCode. The two processes exchange files under Electron's `userData` directory. Monitoring works without installing the plugin.
 
+## Task usage values
+
+The task renderer measures full numeric values after data and size changes. It abbreviates overflowing summary cards independently and switches the timeline as a unit. Only a user action writes a numeric value to the clipboard. The renderer never reads the clipboard.
+
 ## Process boundaries
 
 | Component | Responsibility |
@@ -24,7 +28,11 @@ The renderer is sandboxed with context isolation and no Node integration. Its co
 
 The Node bundle uses esbuild's `mainFields: ['module', 'main']` to select the ES module entry for `jsonc-parser`. The UMD entry can leave relative imports such as `./impl/format` unresolved at startup, even when packaging succeeds.
 
-## Interface language
+## Header and interface language
+
+The shared header separates the product name, page navigation and controls. The center navigation uses the pressed state to underline the active page. The routing mode, sync button and language switch share the right side. Hovering over the sync button or focusing it reveals the refresh schedule. Sync feedback appears over the page without moving the tables. The button keeps keyboard focus and ignores repeat activation while an action is pending. The progress animation respects reduced motion preferences.
+
+Database errors appear independently of dismissible action messages. Only the sync confirmation expires automatically after five seconds.
 
 The main process saves the selected language in `language.json` under userData. The renderer uses `i18n.ts` to format dates, numbers, labels and messages without resetting the current view. New plugin installations read the preference when reporting a stopped request. Existing installations keep their previous messages until reinstalled.
 
@@ -35,6 +43,10 @@ Every two seconds the renderer requests a dashboard snapshot. The main process o
 The **All sessions** row sits between the search field and the scrollable tree so it remains available even when no sessions match. The renderer requests the full overview with `dashboard(true)` only while viewing **All sessions**. Within the same transaction, the main process counts sessions and combines the recent rows with assistant messages streamed from older sessions. The join excludes orphan messages. Only aggregate counts and token totals for older sessions reach the renderer. The overview timeline shows up to 200 recent calls from the detail window.
 
 `task.ts` groups sessions by `parent_id` after filtering by title or directory. A child stays accessible when its parent falls outside the results or snapshot. Selection and usage operate on the filtered sessions before collapsing branches. Selecting a result or following a link expands its ancestors in the full list. Timeline links and parent and child navigation clear the search and turn filters. Links to sessions outside the snapshot are disabled.
+
+The model breakdown takes 36% to 46% of the sidebar height according to its content. The tree and breakdown scroll separately from the timeline. The two tables keep their headers visible. Each timeline row uses the same columns for the five token counts, their sum, recorded cost and status. Prompts, delegations and planned routes can span the token columns. Horizontal scrolling stays inside the timeline and keeps the time and event type visible. The single-session view also pins the status column.
+
+Both task tables map the four standard reasoning tiers to ascending bars. Timeline icons and short labels distinguish request stops and tool calls from execution outcomes. Icons have localized tooltips and accessible names. Custom tier names and unrecognized request statuses stay as text. The timeline sizes the model column relative to the table viewport and reserves space for token totals, recorded USD costs and status labels.
 
 The renderer saves collapsed parent IDs for the full list in local storage under `collapsedSessions`. Missing or unreadable preferences start expanded. If storage is unavailable, changes still work in memory. Each search starts expanded and keeps its own temporary set of collapsed IDs. Refreshes preserve both sets. The bulk action collapses every parent in the current list, including hidden descendants, if any visible branch is open. Otherwise it expands all branches.
 

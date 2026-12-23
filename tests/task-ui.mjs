@@ -1,0 +1,278 @@
+import {app,BrowserWindow} from 'electron'
+import assert from 'node:assert/strict'
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {setTimeout as delay} from 'node:timers/promises'
+import {displayValue,translate} from '../src/shared/i18n.ts'
+import {summarizeCalls} from '../src/shared/task.ts'
+
+// Include a multilingual session title to check that language changes preserve user data.
+const titles=['\u8c03\u5ea6\u9875\u9762\u5e03\u5c40\u8c03\u6574','Review the session tree','Check usage totals',
+ 'Inspect quota windows','Audit provider settings','Update fixtures','Verify the account list','Long session name '.repeat(16)]
+const sessions=Array.from({length:24},(_,i)=>({
+ id:'session-'+(10000000+i),parent_id:i===1||i===2?'session-10000000':null,
+ title:titles[i]||'Test run '+i,directory:'C:/fixtures/'+'project/'.repeat(24),
+ idle_outcome:['succeeded','succeeded','failed','interrupted',null][i%5]
+}))
+const models=[
+ ['opencode-go','deepseek-v4.1-flash'],['opencode-go','gpt-6-luna'],['openai','gpt-5.6-luna'],
+ ['deepseek','deepseek-chat'],['openrouter','example/large'],['provider-'.repeat(10),'model-'.repeat(18)]
+]
+const now=new Date(2026,11,23,8,27,50).getTime()
+// Vary the frequency of common model and tier pairs and keep rare combinations scrollable.
+const frequent=[0,0,0,0,0,1,1,1,5,5,2,6,3,4,8,11,0]
+const finishes=['stop','tool-calls','aborted','completed','failed','interrupted','cancelled','running','stopped','canceled']
+const rows=Array.from({length:220},(_,i)=>{
+ const index=i<24?i:frequent[i%frequent.length]
+ const modelIndex=index<20?index%5:5
+ const [provider,model]=models[modelIndex]
+ return {session:sessions[i%24].id,kind:'assistant',agent:'go-auto',at:now-i*5000,turn:i?'first':'last',
+   provider,model,variant:index===23?'extended-'.repeat(8):index===19?'':['low','medium','high','xhigh'][index%4],
+   tokens:[325+i,242+i,121+i,91136-i*132,i*18],cost:modelIndex<3?0:0.01234,
+   status:finishes[i]??(i===22?'custom-finish':i%3?'tool-calls':'stop')}
+})
+const session=sessions[0].id
+for(const [offset,kind,fields] of [
+ [-1200000,'user',{turn:'first',text:'Review the data'}],
+ [-9000,'user',{text:'Check the layout with a long prompt.\n'+'Sample text '.repeat(14)}],
+ [-8000,'agent-switched',{agent:'go-auto'}],
+ [-7000,'model-switched',{provider:'opencode-go',model:'deepseek-v4.1-flash',variant:'low'}],
+ [-6000,'delegate',{agent:'explore',text:'Check totals',child:sessions[2].id,status:'completed'}],
+ [-5000,'delegate',{agent:'general',text:'Inspect archived records',child:'older',status:'failed'}],
+ [1000,'idle',{status:'succeeded'}]
+])rows.push({session,kind,at:now+offset,turn:'last',...fields})
+const events=[{session:session.slice(-8),at:now-4000,agent:'go-auto',reason:'go',tier:'low',model:'opencode-go/deepseek-v4.1-flash#low'}]
+rows.sort((a,b)=>a.at-b.at)
+const data={sessions,rows,events,overview:{count:sessions.length,...summarizeCalls(rows)}}
+const empty={sessions:[],rows:[],installed:true,overview:{count:0,...summarizeCalls([])},
+ meters:[{id:'deepseek',rows:[{currency:'USD',value:2}]}]}
+
+// Only load the compiled renderer. Keep its bridge and preferences isolated.
+const directory=mkdtempSync(join(app.getPath('temp'),'arguslens-task-'))
+const preload=join(directory,'mock.cjs')
+writeFileSync(preload,[
+ "const {contextBridge}=require('electron')",
+ 'const data='+JSON.stringify(data),
+ 'const empty='+JSON.stringify(empty),
+ 'empty.meters[0].at=Date.now()',
+ "const state=new URLSearchParams(location.search).get('state')",
+ "if(state==='large')Object.assign(data.rows.find(row=>row.kind==='assistant'&&row.tokens[0]===325),{tokens:[123456789,987654321,112345678,3123456789,76543210],cost:1234567.98765})",
+ "if(state==='large')data.overview.totals=[123552054,987731409,112396267,3140235693,76976830]",
+ "contextBridge.exposeInMainWorld('lens',{",
+ " language:async next=>next||new URLSearchParams(location.search).get('lang'),",
+ " sync:async()=>new Promise(resolve=>setTimeout(()=>resolve('synced'),300)),",
+ " dashboard:async()=>state==='empty'?empty:state==='error'?{rows:[],sessions:[],error:'dbError'}:data",
+ '})'
+].join('\n'))
+
+async function test(win,width,height,lang){
+ const t=key=>translate(lang,key)
+ const run=code=>win.webContents.executeJavaScript(code)
+ const query=(selector,property)=>run("document.querySelector('"+selector+"')."+property)
+ async function until(condition){
+   for(let i=0;i<100;i++){
+     if(await run(condition))return
+     await delay(25)
+   }
+   assert.fail(condition)
+ }
+ async function load(state){
+   await win.loadFile('../out/renderer/index.html',{query:{lang,state}})
+   await until("document.querySelector('.task-page')")
+   assert.deepEqual(await run('[innerWidth,innerHeight,document.documentElement.scrollWidth,document.documentElement.scrollHeight]'),
+     [width,height,width,height])
+ }
+ async function capture(view){
+   if(!process.env.ARGUSLENS_PREVIEW)return
+   await delay(100)
+   const image=await win.webContents.capturePage()
+   writeFileSync(join(process.env.ARGUSLENS_PREVIEW,[view,lang,width].join('-')+'.png'),image.toPNG())
+ }
+ win.setContentSize(width,height)
+ await load('full')
+ assert.equal(await query('header strong','textContent'),'ArgusLens')
+ assert.equal(await query('header strong','title'),t('subtitle'))
+ assert.equal(await query('header .statusbar button','getAttribute("aria-label")'),t('sync'))
+ assert.equal(await query('.statusbar b','textContent'),t('monitorOnly'))
+ async function checkHeader(){
+   const rect=selector=>query(selector,'getBoundingClientRect().toJSON()')
+   const brand=await rect('header strong'),nav=await rect('nav'),tools=await rect('.header-tools')
+   assert.ok(brand.right<nav.left&&nav.right<tools.left&&tools.right<=width)
+   assert.ok(await query('header','offsetHeight')<=66)
+   // The quota page reserves a gutter for the document scrollbar.
+   const header=await rect('header')
+   if(width>=1250)assert.ok(Math.abs(nav.left+nav.right-header.left-header.right)<2)
+ }
+ await checkHeader()
+ await capture('overview')
+ const sync=await query('.statusbar button','getBoundingClientRect().toJSON()')
+ win.webContents.sendInputEvent({type:'mouseMove',x:Math.round(sync.left+18),y:Math.round(sync.top+18)})
+ await until("document.querySelector('.sync-hint')")
+ assert.equal(await query('.sync-hint small','textContent'),t('refreshRate'))
+ await capture('hint')
+ win.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'})
+ win.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'})
+ await until("!document.querySelector('.sync-hint')")
+ win.webContents.sendInputEvent({type:'mouseMove',x:1,y:1})
+ assert.equal(await query('.token-summary b','textContent'),'220')
+ assert.equal(await run("document.querySelectorAll('.timeline tbody tr').length"),200)
+ assert.equal(await run("document.querySelectorAll('.distribution tbody tr').length"),data.overview.distribution.length)
+ assert.equal(await query('.distribution .model-name','title'),'opencode-go/deepseek-v4.1-flash')
+ assert.equal(await query('.distribution .event-value[title^="extended"]','textContent'),'extended-'.repeat(8))
+ assert.equal(await query('.timeline-main[title^="provider-"]','title'),models[5].join('/'))
+ assert.equal(await query('.timeline tbody tr:nth-child(20) .timeline-tier span','title'),t('variantMissing'))
+ for(const [index,tier] of ['low','medium','high','xhigh'].entries()){
+   const selector='.timeline tbody tr:nth-child('+(index+1)+') .tier-bars'
+   assert.equal(await query(selector,`querySelectorAll('rect[opacity="1"]').length`),index+1)
+   assert.ok((await query(selector,'getAttribute("aria-label")')).includes(displayValue(lang,tier)))
+ }
+ assert.equal(await query('.distribution .tier-bars','title'),await query('.timeline .tier-bars','title'))
+ assert.equal(await query('td.timeline-usage','textContent'),'91,824')
+ assert.equal(await query('th.timeline-usage','textContent'),t('totalTokens'))
+ assert.equal(await query('th.timeline-cost','textContent'),t('cost'))
+ assert.equal(await query('.timeline-status .stop','textContent'),displayValue(lang,'stop'))
+ assert.equal(await query('.timeline-status .tool','textContent'),displayValue(lang,'tool-calls'))
+ assert.equal(await query('.timeline-tier .tier-bars','textContent'),'')
+ assert.equal(await query('.timeline tr:nth-child(4) .timeline-usage+td','textContent'),'0.01234')
+ assert.equal(await query('.session-title','title'),titles[0])
+ assert.equal(await query('.timeline-status .stop','title'),displayValue(lang,'stop'))
+ assert.equal(await query('.timeline-status .tool','getAttribute("aria-label")'),displayValue(lang,'tool-calls'))
+ assert.equal(await query('.timeline-status .event-value','textContent'),'custom-finish')
+ const colors=new Set()
+ for(const [index,status] of finishes.entries()){
+   const selector='.timeline tbody tr:nth-child('+(index+1)+') .timeline-status .session-status'
+   assert.equal(await query(selector,'title'),displayValue(lang,status))
+   colors.add(await run(`getComputedStyle(document.querySelector("${selector} svg")).color`))
+ }
+ assert.equal(colors.size,8)
+ const positioning=await run("("+function(){
+   const get=selector=>document.querySelector(selector)
+   const tree=get('.session-list'),models=get('.distribution-list'),table=get('.timeline')
+   const rect=element=>element.getBoundingClientRect()
+   const pinned=[get('.all-sessions'),models.querySelector('th'),table.querySelector('th')]
+   const tops=pinned.map(e=>rect(e).top)
+   const fourthVisible=rect(models.querySelector('tbody tr:nth-child(4)')).bottom<=rect(models).bottom+1
+   const time=get('.timeline-time'),left=rect(time).left
+   const first=table.querySelector('tbody tr')
+   const modelWidth=rect(get('td.timeline-main')).width,costWidth=rect(get('td.timeline-cost')).width
+   const aligned=[...table.querySelectorAll('th')].every((th,i)=>rect(th).left===rect(first.cells[i]).left)
+   models.scrollTop=models.scrollHeight
+   const independent=tree.scrollTop===0&&table.scrollTop===0
+   table.scrollLeft=table.scrollWidth
+   tree.scrollTop=table.scrollTop=100
+   return {aligned,fourthVisible,independent,modelWidth,costWidth,scrolled:[tree,models,table].every(e=>e.scrollTop>0),
+     horizontal:table.scrollLeft,pinned:left===rect(time).left&&pinned.every((e,i)=>tops[i]===rect(e).top),
+     fits:models.scrollWidth===models.clientWidth&&tree.scrollWidth===tree.clientWidth}
+ }+")()")
+ for(const key of ['aligned','fourthVisible','independent','scrolled','pinned','fits']){
+   assert.ok(positioning[key],key+' at '+width+' in '+lang)
+ }
+ if(width===940)assert.ok(positioning.horizontal>0)
+ if(width>=1250)assert.equal(positioning.horizontal,0,JSON.stringify(positioning))
+ assert.ok(positioning.modelWidth>=134&&positioning.modelWidth<=192&&positioning.costWidth>=74,JSON.stringify(positioning))
+ await capture('usage')
+ await query('.session-title','click()')
+ await until("document.querySelector('.kind-idle')")
+ await capture('detail')
+ for(const kind of ['route','assistant','delegate','user','agent-switched','model-switched','idle']){
+   assert.ok(await run("!!document.querySelector('.kind-"+kind+"')"))
+ }
+ assert.ok((await query('.timeline-status .session-status','title')).includes(displayValue(lang,'succeeded')))
+ assert.equal(await query('.timeline-status .failed','title'),displayValue(lang,'failed'))
+ assert.equal(await query('.timeline-status .failed','textContent'),displayValue(lang,'failed'))
+ assert.equal(await query('.timeline-status .succeeded','textContent'),displayValue(lang,'succeeded'))
+ assert.equal(await query('.task-meta .session-status','textContent'),displayValue(lang,'succeeded'))
+ const edge=await query('td.timeline-status','getBoundingClientRect().right')
+ await query('.timeline','scrollLeft=1000')
+ assert.ok(Math.abs(await query('td.timeline-status','getBoundingClientRect().right')-edge)<1)
+ assert.equal(await query('.timeline .small-button','disabled'),true)
+ await query('.task-controls select',"value='last'")
+ await query('.task-controls select',"dispatchEvent(new Event('change',{bubbles:true}))")
+ await until("document.querySelector('.token-summary b').textContent==='1'")
+ assert.ok((await query('.timeline','textContent')).includes(t('planned')))
+ await query('.timeline .small-button:enabled','click()')
+ await until("document.querySelector('.detail-heading .small-button')")
+ assert.equal(await query('.detail-heading h3','textContent'),titles[2])
+ await query('.detail-heading .small-button','click()')
+ await until("document.querySelector('.kind-idle')")
+ await query('.all-sessions','click()')
+ await until("document.querySelector('.session-title')")
+ await query('.branch-toggle','click()')
+ await until("document.querySelectorAll('.session-item').length===22")
+ await query('.timeline tbody tr:nth-child(2) .session-title','click()')
+ await until("document.querySelector('.branch-toggle[aria-expanded=true]')")
+ assert.equal(await query('.detail-heading h3','textContent'),titles[1])
+ const top=await query('.task-layout','offsetTop')
+ await query('.statusbar button','focus()')
+ win.webContents.sendInputEvent({type:'keyDown',keyCode:'Enter'})
+ win.webContents.sendInputEvent({type:'char',keyCode:'\r'})
+ win.webContents.sendInputEvent({type:'keyUp',keyCode:'Enter'})
+ await until("document.querySelector('.statusbar button[aria-busy=true][aria-disabled=true]')")
+ await until("document.querySelector('.notice')")
+ assert.ok((await query('.notice','textContent')).includes(t('synced')))
+ assert.equal(await query('.task-layout','offsetTop'),top)
+ await capture('synced')
+ await query('.notice button','click()')
+ await until("!document.querySelector('.notice')")
+ for(const [index,page] of [[2,'quota'],[3,'records']]){
+   await query('nav button:nth-child('+index+')','click()')
+   await until("document.querySelector('."+page+"-page')")
+   await checkHeader()
+   await capture(page)
+ }
+ await load('large')
+ await until("document.querySelector('td.timeline-cost button')")
+ const cost='td.timeline-cost button'
+ const pinnedLeft=await query('.session-title','getBoundingClientRect().left')
+ if(width===1250&&lang==='zh')assert.equal(await query('.timeline','scrollWidth'),await query('.timeline','clientWidth'))
+ await capture('large')
+ await query('.timeline','scrollLeft=10000')
+ await delay(100)
+ assert.equal(await query('.session-title','getBoundingClientRect().left'),pinnedLeft)
+ assert.equal(await query(cost,'textContent'),'1,234,567.98765')
+ const short=await run("getComputedStyle(document.querySelector('td.timeline-cost button'),'::after').content")
+ if(width<=1250)assert.equal(short,'"1.23M"')
+ if(width===1920)assert.equal(short,'none')
+ await run("Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.copied=text}})")
+ const point=await query(cost,'getBoundingClientRect().toJSON()')
+ win.webContents.sendInputEvent({type:'mouseMove',x:Math.round(point.left+12),y:Math.round(point.top+12)})
+ await until("!document.querySelector('.number-hint').hidden")
+ await capture('precise')
+ await query(cost,'click()')
+ await until("window.copied==='1234567.98765'")
+ await capture('copied')
+ assert.ok(await query('.number-hint','textContent.startsWith("✓")'))
+ await query('.token-summary article:nth-child(2) button','click()')
+ await until("window.copied==='123552054'")
+ await query('.timeline tbody tr:nth-child(4) .timeline-cost button','click()')
+ await until("window.copied==='0.01234'")
+ await load('empty')
+ assert.equal(await query('.statusbar b','textContent'),t('routingOn'))
+ assert.equal(await query('.bell b','textContent'),'1')
+ await checkHeader()
+ await capture('empty')
+ assert.equal(await query('.timeline .empty','textContent'),t('noRecentCalls'))
+ await load('error')
+ await capture('error')
+ assert.equal(await query('.task-detail .empty','textContent'),t('dbError'))
+ assert.equal(await query('.dashboard-error','textContent'),t('dbError'))
+ console.log('Task layout passed',lang,width,height)
+}
+
+app.disableHardwareAcceleration()
+app.commandLine.appendSwitch('force-device-scale-factor','1')
+app.whenReady().then(async()=>{
+ const win=new BrowserWindow({show:false,frame:false,enableLargerThanScreen:true,
+   webPreferences:{preload,partition:'task-test',offscreen:true,backgroundThrottling:false}})
+ try{
+   for(const [width,height] of [[940,650],[1250,820],[1536,794],[1920,1000]]){
+     for(const lang of ['zh','en'])await test(win,width,height,lang)
+   }
+ }finally{
+   win.destroy()
+   rmSync(directory,{recursive:true})
+ }
+}).then(()=>app.quit(),error=>{
+ console.error(error)
+ app.exit(1)
+})

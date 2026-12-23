@@ -4,6 +4,10 @@ ArgusLens is a desktop monitor for OpenCode V2. It shows which models handled a 
 
 See [Project_SSOT.md](Project_SSOT.md) for the date and details of each project change.
 
+## Task usage values
+
+The task table pins the time and session while you scroll horizontally. When full values overflow, numbers of 100,000 or more can use K, M, B or T. Hover over a value or focus it to see the full number. Click it or press Enter to copy the ungrouped value. Summary cards use the same controls.
+
 ## Start on Windows
 
 Run OpenCode V2 at least once to create its local database. If you have a Windows preview installer, run it and open ArgusLens. Preview builds may be unsigned.
@@ -17,6 +21,8 @@ npm start
 
 The app reads local sessions without API keys. It checks the local Codex CLI and configured usage monitors at startup and once a minute. Connection-only monitors run at startup and on demand. These checks never run inference or send prompts or project files.
 
+Use the center navigation to switch pages. An underline marks the current page. On the right, the circular arrows beside the routing mode run **Sync now**. Hover over the arrows or use Tab to focus them and check refresh intervals. Press Enter or Space to sync. The confirmation clears after five seconds. Press Escape to dismiss the hint or confirmation sooner. Database errors remain visible until the database is readable again.
+
 ## Interface language
 
 Select **English** or **中文** in the upper-right corner. ArgusLens starts in Chinese and remembers your choice. Switching keeps the current page, filters and unsaved form values. Session content and model identifiers remain unchanged.
@@ -27,13 +33,17 @@ Select **English** or **中文** in the upper-right corner. ArgusLens starts in 
 2. Select a session and choose a turn or **All turns**. The six cards, **Model call breakdown** and timeline follow that selection. Each child has its own totals. Follow a delegation to inspect the child or return to its parent. Links outside the latest 200 sessions are unavailable.
 3. Check **Model calls** for the number of assistant messages recorded by OpenCode. The breakdown groups those calls by provider, model and reasoning tier, with the most frequent combinations first. A dash means a field was missing. **Planned** timeline entries match routing decisions by session ID suffix and time, so the association is approximate. Only **Actual** calls contribute to the totals.
 
+The session tree, model breakdown and timeline scroll independently. Hover over a shortened title, model or tier to read it in full. **Total tokens** sums the five token columns for each call. **Cost (USD)** shows the cost recorded by OpenCode. Common statuses pair an icon with a short label. Scroll horizontally in smaller windows to see the remaining columns. The time and event type stay on the left, and a single session also keeps the status on the right.
+
 Use the arrow beside a parent session to hide or show its children. **Collapse all** and **Expand all** beside **Tasks and subsessions** apply to every level. Collapsing a branch keeps the current details and turn open. Branches start expanded. ArgusLens remembers collapsed branches on this device when you reopen the app.
 
 Search includes hidden sessions. While searching, the arrows and bulk button affect only the current results. Clearing the search restores the full list. Selecting a result or following a link opens the path to that session in the full list and saves the change.
 
 Hover over the small marker beside a session ID for its meaning. A green dot in the list and a green check in the details indicate a successful run. A red cross means the run failed and an amber pause symbol means it was interrupted. A blue pulse means a run has started with no recorded end. A gray dash means idle with no recorded outcome. A purple question mark shows an unfamiliar outcome on hover. A successful run does not guarantee that the work is correct.
 
-The detail header shows the current session status even when you select an earlier turn. Each **Idle** event shows the outcome at that point. **Assistant** rows show how individual model requests ended, such as **Stop** or **Tool calls**.
+In the model breakdown and timeline, one to four lit bars indicate the **Tier** from low through medium, high and extra high. Hover over a symbol to read its meaning. Other tier names appear as text.
+
+The detail header shows the current session status even when you select an earlier turn. Each **Idle** event shows the outcome at that point. **Assistant** rows show how individual model requests ended. A wrench means **Tool calls**. A square inside a circle means **Stop** and says nothing about the outcome of the whole task. Hover over an icon or shortened status to see its full label.
 
 Input tokens measure prompts and context. Output tokens cover replies and tool calls. Reasoning tokens track internal reasoning. Cache reads measure context reused from the cache, and cache writes measure context saved for later use. Missing counts appear as zero. Recorded costs are estimates from session data and may differ from your bill.
 
@@ -156,6 +166,7 @@ Run all npm commands from the repository root. The desktop app and the optional 
 | --- | --- |
 | `npm test` | Runs offline policy, mock hook, SQLite, quota, commit message and change record tests. |
 | `npm run test:records-ui` | Compiles the app and checks routing badges, filters and table layout in both languages using synthetic logs in an offscreen Electron window. |
+| `npm run test:task-ui` | Compiles the app and checks task tables, scrolling and navigation in both languages with mock sessions in an offscreen Electron window. |
 | `npm run test:quota-ui` | Compiles the app and tests quota row interactions and card layout in a hidden Electron window with mock accounts. |
 | `npm run compile` | Builds the Electron bundles and copies renderer and plugin resources into `out/`. |
 | `npm start` | Compiles and launches Electron with the current user's data. |
