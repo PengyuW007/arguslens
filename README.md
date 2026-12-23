@@ -1,12 +1,80 @@
-# ArgusLens · 独眼巨人之眼
+# ArgusLens
 
-Electron + React + TypeScript · OpenCode V2 本地监控与可选调度，预览版 0.1.0。
+ArgusLens is a desktop monitor for OpenCode V2. It shows which models handled a task, how many tokens they used, and how much subscription quota remains. Version 0.1.0 is a preview. New installations start in **Monitor only** mode.
 
-Node 24 环境运行 npm install，npm start。npm test 离线验证选择、回退、SQLite 和额度解析。npm run packapp 在当前平台构建 dist 下的 NSIS 安装器或 DMG。预览构建未使用开发者证书签名。
+See [Project_SSOT.md](Project_SSOT.md) for the date and details of each project change.
 
-## 使用
+## Start on Windows
 
-1. 先运行 OpenCode。应用每两秒只读最近 200 个会话，按轮次展示模型、变体、委派与各类 Token。路由计划按会话尾号和时间关联，仅供参考，实际记录以 assistant 消息为准。缺失的用量计数按 0 显示。记录成本并非账单。
-2. 账户与设置内输入 Go、DeepSeek 密钥。密钥通过 Electron safeStorage 保存在用户目录。Codex 需要已登录的 CLI。每分钟联网查询额度，不上传项目内容。三者独立，ChatGPT 网页额度不在此列。
-3. 确认 OpenCode 使用相同订阅，关闭 Go Use balance 和自动充值。退出 OpenCode，备份并启用，重启选择 go-auto。需要支持 session.hook 的 V2 版本。日志出现 loaded 后检查实际任务。旧版插件须先卸载。关键词、任务长度与代理决定四档难度。优先 Go，回退到通过验证的 Codex 订阅，免费模型需明确选择；未知或耗尽时无合格模型则停。直连 DeepSeek 永不自动消费。手动代理与项目配置可能绕过调度，不能保证零费用。
-4. 关闭面板后插件可按需启动后台查询。卸载或移动应用前先关闭 OpenCode 并还原配置。全局配置有外部修改时拒绝覆盖。备份、路由日志及额度快照保存在用户应用数据目录，请勿分享。
+Run OpenCode V2 at least once to create its local database. If you have a Windows preview installer, run it and open ArgusLens. Preview builds may be unsigned.
+
+To run from a checkout, use Node.js 24 and npm in the repository root.
+
+```sh
+npm install
+npm start
+```
+
+The app reads local sessions without API keys. While open, it also checks quotas at startup and once a minute. It tries the local Codex CLI and queries Go and DeepSeek if their keys are available. These checks do not send prompts or project files.
+
+## Interface language
+
+Select **English** or **中文** in the upper-right corner. ArgusLens starts in Chinese and remembers your choice. Switching keeps the current page, filters and unsaved form values. Session content and model identifiers remain unchanged.
+
+## Inspect a task
+
+1. Open **Task scheduling** and search by session title or directory. The list covers the 200 most recently updated sessions and refreshes every two seconds.
+2. Select a session, then choose a turn to narrow the timeline and token totals. Follow a delegation to its child session or return to the parent.
+3. Use **Actual** entries to identify the model and variant recorded by OpenCode. **Planned** entries match routing decisions by session ID suffix and time, so the association is approximate. Missing token counts appear as zero. Recorded costs are estimates from session data and may differ from your bill.
+
+If the database cannot be read, check that OpenCode uses the V2 schema and that both apps share the same home directory and `XDG_DATA_HOME`. The default database is `~/.local/share/opencode/opencode.db`.
+
+## Check account usage
+
+In **Subscription & quota**, enter the keys you want to use and select **Save and sync**. Blank fields keep existing keys. To delete a key, leave its field blank, select its removal checkbox, and save. ArgusLens uses Electron `safeStorage` to encrypt saved keys. Use **Sync now** to refresh all three accounts.
+
+| Account | Setup | What the card shows |
+| --- | --- | --- |
+| OpenCode Go | Enter a Go API key. | The lowest remaining percentage across the five-hour, weekly, and monthly windows. |
+| Codex | Install the Codex CLI and sign in with your subscription. | Remaining Codex quota reported by the CLI. ChatGPT web limits are separate. |
+| DeepSeek API | Enter a direct DeepSeek API key. | Paid and granted balances by currency. The router never uses this account. |
+
+## Optional global routing
+
+Routing changes the global OpenCode configuration for your user. It requires a V2 build with `session.hook` support. Manual agents and project settings can bypass the router, so charges are still possible.
+
+1. Check that the accounts shown in ArgusLens match the ones used by OpenCode. Turn off **Use balance** in Go and automatic top-ups in Codex. Remove any older copy of the routing plugin.
+2. Close OpenCode. In **Subscription & quota**, decide whether to allow Big Pickle as a free fallback. Its provider may use submitted data for training. This option is off by default.
+3. Select **Back up and enable** and confirm. ArgusLens backs up and edits `~/.config/opencode/opencode.jsonc` or `$XDG_CONFIG_HOME/opencode/opencode.jsonc`. If only `opencode.json` exists, setup stops.
+4. Restart OpenCode and select `go-auto`. Look for **Plugin loaded** in **Routing records**. After a task, compare the routing events with its actual assistant messages.
+
+The router classifies work into four difficulty levels. It tries Go first, then a verified Codex subscription, then the free model if allowed. When no eligible model is available, it stops the managed request. A DeepSeek model served through Go uses the Go account.
+
+### Restore the previous configuration
+
+Closing ArgusLens leaves the plugin installed. It can start a background quota refresh. **Before moving or uninstalling ArgusLens**, close OpenCode, select **Restore configuration**, and restart OpenCode. Restore first if you want to change the free fallback setting.
+
+ArgusLens refuses to overwrite a configuration that changed after setup. If this happens, preserve your edits and compare the current file with `installed.txt` and `original.json` before reconciling changes manually. Keep the Electron user data directory private. It contains account data, configuration copies, quota snapshots, and routing logs.
+
+## Development
+
+| Command | Result |
+| --- | --- |
+| `npm test` | Runs offline policy, mock hook, SQLite, quota, and change record tests. |
+| `npm run compile` | Bundles the main process, preload bridge, and React UI with esbuild. |
+| `npm start` | Compiles and launches Electron with the current user's data. |
+| `npm run packapp` | Tests, compiles, and packages the current platform into `dist/` without publishing. Windows uses NSIS and macOS uses DMG. |
+
+The [packaging workflow](.github/workflows/package.yml) runs manually or on pushes that change the workflow file. It uploads the Windows installer as `ArgusLens-windows` for seven days.
+
+### Commit checks
+
+Run `npm run hooks:install` once in a new checkout to point Git at `.githooks`. If you already use custom hooks, integrate the tracked hooks into your existing setup instead. Git does not enable repository hooks when cloning.
+
+For every commit, add a dated heading and a specific bullet at the top of the [change history](Project_SSOT.md#change-history). Stage the file with your other changes. The pre-commit hook runs automatically. Use `npm run check:ssot` to check the staged version manually. The date must match the committer's local calendar date.
+
+For a merge commit, use `git merge --no-commit`, retain both histories, add an entry for the merge, stage the result, and run `git commit`. The merge hook pauses automatic merge commits for this step. Fast-forward updates create no new commit.
+
+The [change record workflow](.github/workflows/check-ssot.yml) checks each commit on branch pushes and pull requests, including commits made without hooks. Reviewers should compare the description with the diff to verify its accuracy.
+
+Use English for all future project contributions. See [AGENTS.md](AGENTS.md) for contributor instructions and [DESIGN.md](DESIGN.md) for architecture, routing behavior, and storage details.

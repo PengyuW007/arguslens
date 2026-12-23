@@ -6,10 +6,11 @@ export function difficulty(text='',agent='go-auto'){
   const t=String(text).toLowerCase()
   if(agent==='explore')return 0
   const floor=levels[agent]??0
-  const critical=/分布式|一致性协议|无停机|跨服务|跨仓库|系统级重构|全量迁移|distributed system|zero.downtime|cross.service|cross.repo|consensus/.test(t)
-  const hard=/架构|并发|死锁|安全审查|性能瓶颈|数据库迁移|权限设计|跨模块|重构|根因|线上故障|内存泄漏|回滚|生产环境|race condition|architecture|refactor|migration|deadlock|root cause|incident|memory leak|concurren/.test(t)
-  const routine=/实现|修复|增加|新增|改造|开发|调试|写.*测试|编写|优化|集成|集成测试|debug|implement|fix |build |write |add |bug|unit test/.test(t)
-  const easy=/翻译|解释|查找|列出|总结|只读|只查询|查看|git status|translate|summarize|explain|locate/.test(t)
+  // Preserve Chinese prompt matching alongside English keywords in each tier.
+  const critical=/\u5206\u5e03\u5f0f|\u4e00\u81f4\u6027\u534f\u8bae|\u65e0\u505c\u673a|\u8de8\u670d\u52a1|\u8de8\u4ed3\u5e93|\u7cfb\u7edf\u7ea7\u91cd\u6784|\u5168\u91cf\u8fc1\u79fb|distributed system|zero.downtime|cross.service|cross.repo|consensus/.test(t)
+  const hard=/\u67b6\u6784|\u5e76\u53d1|\u6b7b\u9501|\u5b89\u5168\u5ba1\u67e5|\u6027\u80fd\u74f6\u9888|\u6570\u636e\u5e93\u8fc1\u79fb|\u6743\u9650\u8bbe\u8ba1|\u8de8\u6a21\u5757|\u91cd\u6784|\u6839\u56e0|\u7ebf\u4e0a\u6545\u969c|\u5185\u5b58\u6cc4\u6f0f|\u56de\u6eda|\u751f\u4ea7\u73af\u5883|race condition|architecture|refactor|migration|deadlock|root cause|incident|memory leak|concurren/.test(t)
+  const routine=/\u5b9e\u73b0|\u4fee\u590d|\u589e\u52a0|\u65b0\u589e|\u6539\u9020|\u5f00\u53d1|\u8c03\u8bd5|\u5199.*\u6d4b\u8bd5|\u7f16\u5199|\u4f18\u5316|\u96c6\u6210|\u96c6\u6210\u6d4b\u8bd5|debug|implement|fix |build |write |add |bug|unit test/.test(t)
+  const easy=/\u7ffb\u8bd1|\u89e3\u91ca|\u67e5\u627e|\u5217\u51fa|\u603b\u7ed3|\u53ea\u8bfb|\u53ea\u67e5\u8be2|\u67e5\u770b|git status|translate|summarize|explain|locate/.test(t)
   const tier=critical||hard&&t.length>1500?3:hard?2:routine||t.length>500?1:easy||t.length<70?0:1
   return Math.max(floor,tier)
 }
