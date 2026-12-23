@@ -73,14 +73,19 @@ function checkRange(base, head) {
   if (![base, head].every(id => /^[a-f0-9]{40,64}$/i.test(id))) throw Error('Expected two full commit IDs.')
   // A new branch has an all-zero base. Its history can predate the first change record.
   const range = /^0+$/.test(base) ? head : base + '..' + head
-  const commits = git('log', '--reverse', '--topo-order', '--format=%H %cs %P', range)
+  const commits = git('log', '--reverse', '--topo-order', '--format=%H %cs %ct %ce%x09%P', range)
   for (const row of commits.split('\n').filter(Boolean)) {
-    const [id, date, ...parents] = row.trim().split(' ')
+    const [metadata, parentList] = row.split('\t')
+    const [id, date, timestamp, email] = metadata.split(' ')
+    const parents = parentList ? parentList.split(' ') : []
     try {
       const current = readHistory(id)
       const histories = parents.map(readHistory)
       if (id !== head && !current.length && histories.every(items => !items.length)) continue
-      validate(current, histories, date)
+      // GitHub can stamp a squash commit with a different offset from its API clock.
+      const utc = new Date(Number(timestamp) * 1000).toISOString().slice(0, 10)
+      const apiDate = email === 'noreply@github.com' && current[0]?.startsWith('### ' + utc + ' - ')
+      validate(current, histories, apiDate ? utc : date)
     } catch (error) {
       throw Error(id + ' — ' + error.message)
     }
