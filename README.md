@@ -23,7 +23,7 @@ Select **English** or **中文** in the upper-right corner. ArgusLens starts in 
 
 ## Inspect a task
 
-1. Open **Task scheduling**. **Tasks and subsessions** groups child sessions under their parents. Search by title or directory across the 200 most recently updated sessions. The list refreshes every two seconds.
+1. Open **Task scheduling**. The default **All sessions** view totals calls and tokens across the entire local database, including child sessions. The model breakdown covers the same history. The timeline previews up to 200 calls from the 200 most recently updated sessions. Select a title to open the session, or search the recent list by title or directory. Select **All sessions** to clear the filters and return to the totals.
 2. Select a session and choose a turn or **All turns**. The six cards, **Model call breakdown** and timeline follow that selection. Each child has its own totals. Follow a delegation to inspect the child or return to its parent. Links outside the latest 200 sessions are unavailable.
 3. Check **Model calls** for the number of assistant messages recorded by OpenCode. The breakdown groups those calls by provider, model and reasoning tier, with the most frequent combinations first. A dash means a field was missing. **Planned** timeline entries match routing decisions by session ID suffix and time, so the association is approximate. Only **Actual** calls contribute to the totals.
 

@@ -1,5 +1,12 @@
 import {DatabaseSync} from 'node:sqlite'
-export function snapshot(file:string){
+import {summarizeCalls} from './task.ts'
+
+function usageFields(d:any){
+ const m=d.model||{},t=d.tokens||{}
+ return {model:m.id,provider:m.providerID,variant:m.variant,tokens:[t.input,t.output,t.reasoning,t.cache?.read,t.cache?.write].map(x=>Number(x)||0)}
+}
+
+export function snapshot(file:string,includeAll=false){
  const db=new DatabaseSync(file,{readOnly:true})
  try{
  db.exec("BEGIN")
@@ -8,17 +15,28 @@ export function snapshot(file:string){
  const rows:any[]=[]
  const turns=new Map(),links=new Map()
  for(const r of db.prepare("SELECT id,session_id,type,time_created,data FROM session_message WHERE session_id IN ("+ids+") AND type IN ('user','assistant','model-switched','agent-switched','idle') ORDER BY session_id,seq").iterate(...sessions.map(s=>s.id))){
- const d=JSON.parse(String(r.data||'{}'))||{},m=d.model||{},t=d.tokens||{}
+ const d=JSON.parse(String(r.data||'{}'))||{}
  if(r.type==='user')turns.set(r.session_id,r.id)
  const turn=turns.get(r.session_id)
  links.set(r.id,turn)
- rows.push({session:r.session_id,turn,at:r.time_created,kind:r.type,text:r.type==='user'?String(d.text||'').slice(0,220):'',agent:d.agent,model:m.id,provider:m.providerID,variant:m.variant,status:d.finish||d.outcome||(r.type==='assistant'?(d.time?.completed?'completed':'running'):''),tokens:[t.input,t.output,t.reasoning,t.cache?.read,t.cache?.write].map(x=>Number(x)||0),cost:d.cost})
+ rows.push({session:r.session_id,turn,at:r.time_created,kind:r.type,text:r.type==='user'?String(d.text||'').slice(0,220):'',agent:d.agent,...usageFields(d),status:d.finish||d.outcome||(r.type==='assistant'?(d.time?.completed?'completed':'running'):''),cost:d.cost})
  }
  for(const r of db.prepare("SELECT session_id,message_id,time_created,data FROM session_part WHERE type='tool' AND session_id IN ("+ids+")").iterate(...sessions.map(s=>s.id))){
  const d=JSON.parse(String(r.data||'{}')),s=d?.state||{},i=s.input||{}
  if(['task','subagent'].includes(d?.name))rows.push({session:r.session_id,turn:links.get(r.message_id),kind:'delegate',at:r.time_created,agent:i.agent||i.subagent_type,status:s.status,child:s.metadata?.sessionID||s.metadata?.sessionId||i.sessionID,text:String(i.description||'').slice(0,180)})
  }
- return {sessions,rows}
+ if(!includeAll)return {sessions,rows}
+ const count=Number(db.prepare('SELECT COUNT(*) AS n FROM session_v2').get()!.n)
+ // Reuse recent rows and stream only assistant records outside the detail window.
+ function* history(){
+   yield* rows
+   if(count<=sessions.length)return
+   const older=db.prepare("SELECT m.data FROM session_v2 s JOIN session_message m ON m.session_id=s.id WHERE s.id NOT IN ("+ids+") AND m.type='assistant'")
+   for(const row of older.iterate(...sessions.map(s=>s.id))){
+     yield {kind:'assistant',...usageFields(JSON.parse(String(row.data||'{}'))||{})}
+   }
+ }
+ return {sessions,rows,overview:{count,...summarizeCalls(history())}}
  }finally{db.close()}
 }
 export function meter(name:string,data:any){

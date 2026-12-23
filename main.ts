@@ -112,9 +112,9 @@ function restore(){
  fs.unlinkSync(path('installed.txt'))
  return 'restored'
 }
-function dashboard(){
+function dashboard(includeAll?:unknown){
  let data:any={sessions:[],rows:[]},events=[]
- try{data=snapshot(join(env.XDG_DATA_HOME||join(home,'.local/share'),'opencode/opencode.db'))}catch{data.error='dbError'}
+ try{data=snapshot(join(env.XDG_DATA_HOME||join(home,'.local/share'),'opencode/opencode.db'),includeAll===true)}catch{data.error='dbError'}
  try{events=read(path('decisions.jsonl')).trim().split('\n').slice(-200).map(x=>JSON.parse(x))}catch{}
  const savedKeys={go:fs.existsSync(path('go.key')),deepseek:fs.existsSync(path('deepseek.key'))}
  return {...data,events,savedKeys,meters:names.map(n=>cachedMeter(n,get(n+'.meter'))),installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}

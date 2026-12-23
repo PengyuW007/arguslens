@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Include all sessions in the task overview
+
+- Made All sessions the default bilingual Task scheduling view. Calls, token totals and the model breakdown include older sessions and subsessions. The timeline links recent calls to individual sessions. Selecting All sessions clears search and turn filters.
+- Shared usage aggregation between the renderer and read-only database snapshot. Added a 201-session regression test covering older calls and orphan messages, and documented the recent timeline limit. No migration is required.
+
 ### 2026-12-23 - Restore task usage and model call breakdown
 
 - Added six bilingual overview cards with explanations to Task scheduling. The call count, five token totals and breakdown by provider, model and reasoning tier follow the selected session and turn. Only recorded assistant messages count.

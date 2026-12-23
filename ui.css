@@ -41,6 +41,11 @@ main:has(.task-page){height:100vh;min-height:610px;display:flex;flex-direction:c
 .panel-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .session-panel .panel-heading{padding:2px 6px}
 .count{font:11px/1.4 ui-monospace,Consolas,monospace;color:#8da2b3;background:#1a2733;padding:3px 7px;border-radius:4px}
+.all-sessions{margin-top:6px;text-align:left;padding:5px 8px;font-size:12px}
+.all-sessions b{float:right}
+.all-sessions[aria-pressed=true]{background:#173b39;color:var(--accent)}
+.recent-calls{margin-bottom:10px}
+.session-title{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:0;background:none;color:var(--accent);font-size:12px;text-align:left}
 .search{width:100%;margin:8px 0 5px;padding:6px 8px}
 .session-list,.distribution-list,.timeline{overflow:auto;scrollbar-width:thin;scrollbar-color:#374e63 transparent}
 .session-item{width:100%;display:flex;align-items:flex-start;gap:9px;text-align:left;background:transparent;padding:6px 7px;margin:2px 0;border-radius:4px}
