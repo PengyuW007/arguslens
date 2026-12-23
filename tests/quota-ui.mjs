@@ -19,7 +19,7 @@ const uncapped=meter('openrouter',{data:{limit:null,limit_remaining:null,limit_r
 writeFileSync(preload,`
  const {contextBridge}=require('electron')
  const go={id:'go',left:3,rows:[3,75,100].map(value=>({
-   title:'Extended subscription usage window for multiple projects',value,reset:1893456000
+   title:'Extended subscription usage window for multiple projects',value,reset:1893456000+value*3600
  }))}
  const codex={id:'codex',at:Date.now(),left:20,rows:[{period:'hours',hours:5,value:20,reset:Date.now()+1800000}]}
  const error={id:'deepseek',error:'noKey',rows:[{currency:'USD',value:'12'}]}
@@ -98,6 +98,16 @@ async function test(win){
    await until("document.querySelector('nav button:nth-child(2)')")
    await click('nav button:nth-child(2)')
  }
+ const press=selector=>run(`document.querySelector('${selector}').click()`)
+ async function search(query,count){
+   await run(`(()=>{
+     const input=document.querySelector('.view-search input')
+     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(query)})
+     input.dispatchEvent(new Event('input',{bubbles:true}))
+   })()`)
+   await until(`document.querySelector('.view-tools [role=status]').textContent==='${count} / 10'`)
+   assert.equal(await run("document.querySelectorAll('.quota-summary,.quota-card').length"),count)
+ }
  const go='OpenCode Go',codex='Codex'
  await openList()
  await checkRows(go,codex)
@@ -155,7 +165,7 @@ async function test(win){
      writeFileSync(join(process.env.ARGUS_UI_CAPTURE,name+'.png'),(await win.webContents.capturePage()).toPNG())
    }
  }
- for(const [width,height] of [[940,650],[1250,820]]){
+ for(const [width,height] of [[940,650],[1250,820],[1920,1000]]){
    win.setContentSize(width,height)
    await until(`innerWidth===${width} && innerHeight===${height}`)
    for(const lang of ['en','zh']){
@@ -170,6 +180,44 @@ async function test(win){
      await capture(prefix+'-records')
      await run("document.querySelector('nav button:nth-child(2)').click()")
      await until("document.querySelector('.monitor-tools')")
+     const remaining=translate(lang,'remaining')
+     const resets=await run("[...document.querySelectorAll('.quota-group:nth-child(2) time')].map(t=>t.textContent)")
+     assert.equal(resets.length,4)
+     assert.equal(resets[0],resets[1])
+     assert.equal(new Set(resets).size,3)
+     assert.ok(await run("document.querySelector('.quota-summary time').title.includes("+JSON.stringify(remaining)+")"))
+     assert.equal(await run("document.querySelector('.quota-summary:disabled span:nth-child(4)').textContent"),'—')
+     await capture(prefix+'-overview')
+     await search('  oPeNcOdE  ',2)
+     await press('.collapse-all')
+     await until("document.querySelectorAll('.quota-summary[aria-expanded=false]').length===2")
+     await search('',10)
+     assert.equal(await run("document.querySelectorAll('.quota-summary[aria-expanded=true]').length"),6)
+     await search('Codex',1)
+     await press('.quota-summary')
+     await search('OpenCode',2)
+     await press('.expand-all')
+     await until("document.querySelectorAll('.quota-summary[aria-expanded=true]').length===2")
+     assert.equal(await run("document.querySelector('.quota-summary time').textContent"),resets[0])
+     await capture(prefix+'-filtered')
+     await press('.quota-switch button:first-child')
+     await until("document.querySelectorAll('.quota-card').length===2")
+     assert.equal(await run("document.querySelector('.view-search input').value"),'OpenCode')
+     assert.deepEqual(await run("[...document.querySelectorAll('.quota-card h3')].map(h=>h.textContent)"),['OpenCode Go','OpenCode Zen'])
+     assert.deepEqual(await run("[...document.querySelectorAll('.quota-card time[title]')].map(t=>t.textContent)"),
+       resets.slice(1).map(value=>translate(lang,'reset')+' '+value))
+     await search('missing-account',0)
+     assert.equal(await run("document.querySelector('.quota-cards .empty').textContent"),translate(lang,'noProviderMatches'))
+     await press('.quota-switch button:last-child')
+     await until("document.querySelector('.quota-list:not(:has(.account-bulk))')")
+     assert.equal(await run("document.querySelector('.quota-list .empty').textContent"),translate(lang,'noProviderMatches'))
+     await capture(prefix+'-no-accounts')
+     await search('Codex',1)
+     assert.ok(await run("document.querySelector('.quota-summary[aria-expanded=false]')"))
+     await press('.quota-summary')
+     await search('gemini',1)
+     assert.ok(await run("document.querySelector('.quota-list:not(:has(.account-bulk))')"))
+     await search('',10)
      await run("scrollTo(0,0);document.querySelector('.monitor-tools button').click()")
      await until("document.querySelector('.usage-group') && !document.querySelector('.alerts')")
      await capture(prefix+'-trends')
@@ -272,7 +320,6 @@ async function test(win){
      await until("!document.querySelector('dialog')")
    }
  }
- const press=selector=>run(`document.querySelector('${selector}').click()`)
  const fits=async selector=>{
    const overflow=await run(`[...document.querySelectorAll('${selector}')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className)`)
    assert.deepEqual(overflow,[])
@@ -331,8 +378,10 @@ async function test(win){
  console.log('Bilingual monitor views, account settings, spending trends and alerts passed')
 }
 
+app.commandLine.appendSwitch('force-device-scale-factor','1')
 app.whenReady().then(async()=>{
- const win=new BrowserWindow({show:false,width:1250,height:820,webPreferences:{preload,partition:'quota-test',backgroundThrottling:false}})
+ const win=new BrowserWindow({show:false,width:1250,height:820,frame:false,enableLargerThanScreen:true,
+   webPreferences:{preload,partition:'quota-test',offscreen:true,backgroundThrottling:false}})
  try{
    await test(win)
  }finally{

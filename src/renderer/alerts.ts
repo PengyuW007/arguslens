@@ -20,7 +20,7 @@ export function preferences(raw:string|null){
   return result
 }
 
-function timestamp(value:unknown){
+export function resetTimestamp(value:unknown){
   if(typeof value==='number'&&Number.isSafeInteger(value))return value<1e11?value*1000:value
   if(typeof value==='string'&&/^\d{4}-\d\d-\d\dT/.test(value))return Date.parse(value)
   return NaN
@@ -49,7 +49,7 @@ export function assess(meters:any[],options:Options,dismissed:Record<string,numb
     for(const row of meter.rows??[]){
       if(metric==='balance'||metric==='teamBalance')check(row.currency,row.value)
       if(metric!=='subscription'||!Number.isFinite(row.value)||row.value<0||row.value>100)continue
-      const reset=timestamp(row.reset)
+      const reset=resetTimestamp(row.reset)
       if(reset<=now)continue
       const period=['hours','weekly','monthly','mcpQuota'].includes(row.period)?row.period:'subscription'
       const hours=period==='hours'&&Number.isFinite(row.hours)?row.hours:undefined

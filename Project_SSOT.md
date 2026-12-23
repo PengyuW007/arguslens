@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Filter quota accounts and show subscription reset times
+
+- Added account search across cards and list rows. Bulk actions affect only matching rows with details. Grouped view controls beside the search and moved sync feedback away from settings.
+- Added a reset column alongside the last check and hover countdowns for future resets in both views. Updated the guides and bilingual Electron tests. Recompile the checkout to use the changes. No migration is required.
+
 ### 2026-12-23 - Make task activity and usage easier to compare
 
 - Balanced the session tree and model breakdown, aligned task events with token and cost columns, and added status and tier icons. Large values adapt to available space and can be copied at full precision.
