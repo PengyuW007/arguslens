@@ -120,7 +120,7 @@ main:has(.task-page){height:100vh;min-height:610px;display:flex;flex-direction:c
 .quota-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}
 .quota-card{display:flex;flex-direction:column;padding:16px;overflow-wrap:anywhere}
 .quota-card h3{font-size:15px}
-.quota-card .quota-state{font-size:12px;text-align:right;max-width:52%}
+.quota-card .quota-state{flex:none;font-size:12px;text-align:right;max-width:52%;text-wrap:balance}
 .card-total{display:flex;align-items:baseline;gap:8px;font-size:27px;font-weight:600;margin:14px 0;position:relative}
 .card-total .quota-value{padding-bottom:12px}
 .card-total .progress-track{position:absolute;bottom:0;left:0;right:0}
@@ -144,6 +144,7 @@ main:has(.task-page){height:100vh;min-height:610px;display:flex;flex-direction:c
  .quota-summary svg{transition:transform .15s ease}
 }
 .quota-detail{background:var(--panel2);font-size:12px;color:#b6c9d9;padding-block:7px}
+.money-detail{grid-template-columns:1.1fr 1.35fr 1.5fr 1.5fr}
 .quota-detail>span:first-child{padding-left:26px}
 .quota-value{display:flex;align-items:center;gap:10px;color:var(--accent)}
 .quota-value b{min-width:36px;text-align:right}

@@ -1,6 +1,6 @@
 import {createCatalog} from './catalog.ts'
 import {discover} from './discovery.ts'
-import {app,BrowserWindow,ipcMain,dialog,Menu} from 'electron'
+import {app,BrowserWindow,ipcMain,dialog,Menu,safeStorage} from 'electron'
 import * as fs from 'node:fs'
 import {join} from 'node:path'
 import {homedir} from 'node:os'
@@ -15,7 +15,7 @@ const home=homedir(),env=process.env
 const database=join(env.XDG_DATA_HOME||join(home,'.local/share'),'opencode/opencode.db')
 const files=userFiles(app.getPath('userData'))
 const {path,put,get}=files
-const {sync,save,status,refresh}=createQuotas(files)
+const {sync,syncRouting,save,status,refresh}=createQuotas(files,safeStorage)
 const configDir=join(env.XDG_CONFIG_HOME||join(home,'.config'),'opencode')
 const routing=createRouting(files,configDir,join(__dirname,'opencode'),{
  exe:process.execPath,args:app.isPackaged?[]:[app.getAppPath()]
@@ -52,7 +52,7 @@ function dashboard(includeAll:unknown,catalog:ReturnType<typeof createCatalog>){
  return {...data,events,catalog:catalog.status(),...status(),installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}
 }
 app.whenReady().then(async()=>{
- if(process.argv.includes('--refresh-quotas')){try{await sync()}finally{app.quit()}return}
+ if(process.argv.includes('--refresh-quotas')){try{await syncRouting()}finally{app.quit()}return}
  if(!app.requestSingleInstanceLock()){app.quit();return}
  updateMenu()
  const w=new BrowserWindow({width:1250,height:820,minWidth:940,minHeight:650,backgroundColor:'#0e131b',autoHideMenuBar:true,webPreferences:{preload:join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false}})

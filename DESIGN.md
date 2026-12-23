@@ -16,7 +16,7 @@ ArgusLens combines a read-only view of OpenCode V2 activity with an optional plu
 | `src/shared/i18n.ts`, `task.ts` | Provide translations, locale formatting and session usage calculations without privileged APIs. |
 | `src/opencode/index.js`, `policy.js`, `template.json` | Register OpenCode hooks, select eligible models and supply agent defaults for installation. The policy runs without filesystem or network access. |
 
-The renderer is sandboxed with context isolation and no Node integration. Its content security policy blocks direct connections. The main process checks the sending frame on IPC calls and denies navigation and new windows. Keys travel from the settings form to the main process. The dashboard returns only file presence flags in `savedKeys` for Go and DeepSeek. A saved indicator does not confirm that decryption or the latest account query succeeded.
+The renderer is sandboxed with context isolation and no Node integration. Its content security policy blocks direct connections. The main process checks the sending frame on IPC calls and denies navigation and new windows. Keys travel from the settings form to the main process. The dashboard returns only file presence flags in `savedKeys` for registered API monitors. A saved indicator does not confirm that decryption or the latest account query succeeded.
 
 ### Build and runtime paths
 
@@ -70,7 +70,16 @@ Declare the stable monitor ID, provider ID, display name, authentication method 
 
 Each account in the list uses a controlled [shadcn/ui Collapsible](https://ui.shadcn.com/docs/components/radix/collapsible). The local wrapper in `collapsible.tsx` imports the individual Radix package. The entire summary is the trigger, and its state controls the SVG chevron. Rows without details are disabled. Refreshes can temporarily hide details without overwriting the saved expansion preference.
 
-The main process shares one pending refresh across concurrent callers. It queries Go usage and DeepSeek balances with their respective saved keys and asks `codex app-server` for `account/rateLimits/read`. Subscription meters use the lowest remaining percentage across reported windows. The summary identifies the lowest remaining window and flags positive quota at or below 10%. Details preserve provider status and use the same quota thresholds for normal or omitted states. DeepSeek records whether any balance is positive for monitoring only.
+The main process shares one pending refresh across concurrent callers. API monitors use a fixed HTTPS GET with a monitor-specific bearer key, a ten-second timeout and redirects disabled. The desktop skips balance and key limit monitors without a saved key. The renderer matches readings by monitor ID so missing accounts cannot shift another account's label. The routing helper refreshes only Go and Codex.
+
+Go reports usage and `codex app-server` supplies `account/rateLimits/read`. Subscription meters use the lowest remaining percentage across reported windows. The summary identifies the lowest remaining window and flags positive quota at or below 10%. Details preserve provider status and use the same quota thresholds for normal or omitted states.
+
+Monetary readings never supply subscription percentages or routing candidates. For balances, `left` records whether any reported balance is positive. The adapters retain only the fields needed for display.
+
+- DeepSeek reports paid and granted balances by currency.
+- [OpenRouter](https://openrouter.ai/docs/api/reference/limits) supplies the current key's `limit_remaining`, `limit`, `limit_reset` and lifetime `usage` through `/api/v1/key`. The adapter never subtracts lifetime usage from a periodic cap. Two explicit null limits produce a successful row with null value and `left`, distinct from zero remaining or a query error.
+- The [China](https://platform.kimi.com/docs/api/balance) and [global](https://platform.kimi.ai/docs/api/balance) Kimi adapters use separate keys and hosts for `/v1/users/me/balance`. Both use `available_balance` directly because negative cash can coexist with spendable vouchers.
+- [Vercel AI Gateway](https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api) returns decimal strings for team `balance` and lifetime `total_used` through `/v1/credits`. Token Pass allowances stay outside the balance.
 
 Each meter contains a timestamp and a `left` value. A failed query writes `null` and a language-independent error code. The router treats future timestamps and readings at least 60 seconds old as unknown. If a required reading is missing, the plugin can invoke the executable in `runtime.json` with `--refresh-quotas`. It shares an in-flight helper and waits up to about 16.5 seconds for updates. A failed reading suppresses another refresh for 15 seconds.
 
@@ -104,8 +113,8 @@ Setup parses the global JSONC file, checks for conflicts, and edits individual k
 | File under `userData` | Purpose |
 | --- | --- |
 | `models-dev.json` | Last successful public catalog snapshot and download timestamp. |
-| `go.key`, `deepseek.key` | API keys encrypted by Electron `safeStorage`. |
-| `go.meter`, `codex.meter`, `deepseek.meter` | Latest quota or balance snapshots. |
+| `<id>.key` | Electron `safeStorage` encrypts keys for `go`, `deepseek`, `openrouter`, `moonshotai-cn`, `moonshotai` and `vercel`. |
+| `<id>.meter` | Latest reading or error for each API monitor and `codex`. |
 | `quota-router/`, `runtime.json`, `routing.json` | Installed plugin, helper launch command, and fallback consent. |
 | `original.json`, `installed.txt` | Original file contents and existence flag, plus the exact installed configuration. |
 | `decisions.jsonl` | Routing decisions and metadata without prompt bodies. The log rotates to `.old` above 512,000 bytes. |

@@ -1,5 +1,4 @@
 import {monitors,keyChange,type Monitor} from '../shared/connections.ts'
-import {safeStorage} from 'electron'
 import * as fs from 'node:fs'
 import {join} from 'node:path'
 import {homedir} from 'node:os'
@@ -31,22 +30,24 @@ function codex(){
  })
 }
 
-const commands={codex}
+type KeyStorage=Pick<Electron.SafeStorage,'isEncryptionAvailable'|'encryptString'|'decryptString'>
+const routingMonitors=monitors.filter(m=>m.id==='go'||m.id==='codex')
 
-export function createQuotas(files:ReturnType<typeof userFiles>){
+export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyStorage,request=fetch,commands={codex}){
  const {path,put,get}=files
  async function query(monitor:Monitor){
   if(monitor.auth==='cli')return commands[adapters[monitor.id].command]()
   const key=safeStorage.decryptString(fs.readFileSync(path(monitor.id+'.key')))
   const {url}=adapters[monitor.id]
-  const r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+key}})
+  const r=await request(url,{redirect:'error',credentials:'omit',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+key}})
   if(!r.ok)throw Error()
   return r.json()
  }
  let pending:Promise<any>|undefined
- function sync(targets:readonly Monitor[]=monitors){
+ function sync(targets:readonly Monitor[]){
   return pending??=Promise.all(targets.map(async monitor=>{
    const n=monitor.id
+   if(monitor.metric!=='subscription'&&!fs.existsSync(path(n+'.key')))return
    let info:any
    try{info=meter(n,await query(monitor))}catch{info={left:null,error:monitor.auth==='cli'?'codexLogin':fs.existsSync(path(n+'.key'))?'checkKey':'noKey'}}
    put(n+'.meter',{at:Date.now(),...info})
@@ -73,7 +74,8 @@ export function createQuotas(files:ReturnType<typeof userFiles>){
  }
  function status(){
   const savedKeys=Object.fromEntries(monitors.filter(m=>m.auth==='key').map(m=>[m.id,fs.existsSync(path(m.id+'.key'))]))
-  return {savedKeys,meters:monitors.map(({id})=>({...cachedMeter(id,get(id+'.meter')),id}))}
+  const visible=monitors.filter(m=>m.metric==='subscription'||savedKeys[m.id])
+  return {savedKeys,meters:visible.map(({id})=>({...cachedMeter(id,get(id+'.meter')),id}))}
  }
- return {sync,save,status,refresh}
+ return {sync:()=>sync(monitors),syncRouting:()=>sync(routingMonitors),save,status,refresh}
 }

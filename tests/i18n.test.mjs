@@ -28,7 +28,8 @@ for(const key of ['allProviders','connected','canConnect','needsAttention','dete
  'onlineCatalog','localDetection','updateCatalog','updatingCatalog','catalogTime','catalogCached',
  'catalogUnavailable','modelSearch','noModelMatches','contextWindow','maxOutput','inputPrice',
  'outputPrice','modelUnits','canReason','canUseTools','multimodal','supported','unsupported','showMoreModels',
- 'keepSavedKey','enterKey']){
+ 'keepSavedKey','enterKey','keyLimit','noKeyLimit','teamBalance','cash','voucher','spent','daily','allTime',
+ 'openRouterHelp','kimiChinaHelp','kimiGlobalHelp','gatewayHelp']){
   assert.match(translate('zh',key),/\p{Script=Han}/u,key)
   assert.deepEqual(translate('en',key).match(/\{\w+\}/g),translate('zh',key).match(/\{\w+\}/g),key)
 }

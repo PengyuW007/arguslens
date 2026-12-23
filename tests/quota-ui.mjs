@@ -3,23 +3,37 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
+import {translate} from '../src/shared/i18n.ts'
+import {meter} from '../src/main/adapters.ts'
 
 // Use a temporary bridge and an in-memory session, never the account services.
 const directory=mkdtempSync(join(app.getPath('temp'),'arguslens-quota-'))
 const preload=join(directory,'mock.cjs')
+const accounts=[
+ {id:'openrouter',...meter('openrouter',{data:{limit:10,limit_remaining:0,limit_reset:'monthly',usage:120.5}})},
+ {id:'moonshotai-cn',...meter('moonshotai-cn',{code:0,status:true,data:{available_balance:2.25,cash_balance:-1,voucher_balance:2.25}})},
+ {id:'moonshotai',error:'checkKey'},
+ {id:'vercel',...meter('vercel',{balance:'9.50',total_used:'214.20'})}
+].map(account=>({...account,at:1800000000000}))
+const uncapped=meter('openrouter',{data:{limit:null,limit_remaining:null,limit_reset:null,usage:0}})
 writeFileSync(preload,`
  const {contextBridge}=require('electron')
- const go={left:3,rows:[3,75,100].map(value=>({
+ const go={id:'go',left:3,rows:[3,75,100].map(value=>({
    title:'Extended subscription usage window for multiple projects',value,reset:1893456000
  }))}
- const codex={left:20,rows:[{period:'hours',hours:5,value:20}]}
- const error={error:'noKey',rows:[{currency:'USD',value:'12'}]}
- let meters=[go,codex,error]
+ const codex={id:'codex',left:20,rows:[{period:'hours',hours:5,value:20}]}
+ const error={id:'deepseek',error:'checkKey',rows:[{currency:'USD',value:'12'}]}
+ const extended=location.search.includes('accounts')
+ const accounts=${JSON.stringify(accounts)}
+ let meters=extended?[go,codex,...accounts]:[go,codex,error]
  contextBridge.exposeInMainWorld('lens',{
    language:async next=>next||'en',
-   dashboard:async()=>({sessions:[],rows:[],meters}),
+   discover:async()=>({configuration:[],history:[],plugin:[],warnings:[]}),
+   catalog:async()=>({at:0,providers:{},failed:false}),
+   dashboard:async()=>({sessions:[],rows:[],meters,savedKeys:{go:true,...Object.fromEntries(accounts.map(m=>[m.id,true]))}}),
    sync:async()=>{
-     meters=meters[0].error?[go,codex,error]:[error,{},error]
+     if(extended)meters=meters.map(m=>m.id==='openrouter'?{...m,...${JSON.stringify(uncapped)}}:m)
+     else meters=meters[0].error?[go,codex,error]:[{...error,id:'go'},{id:'codex'},error]
      return 'synced'
    }
  })
@@ -100,6 +114,64 @@ async function test(win){
  await click('.expand-all')
  await checkRows(go,codex)
  console.log('Quota row interactions passed')
+
+ const press=selector=>run(`document.querySelector('${selector}').click()`)
+ const fits=async selector=>{
+   const overflow=await run(`[...document.querySelectorAll('${selector}')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className)`)
+   assert.deepEqual(overflow,[])
+ }
+ for(const [width,height] of [[940,650],[1250,820]]){
+   win.setContentSize(width,height)
+   await win.loadFile('../out/renderer/index.html',{query:{accounts:String(width)}})
+   await until(`innerWidth===${width} && innerHeight===${height} && document.querySelector('nav')`)
+   await press('nav button:nth-child(2)')
+   await until("document.querySelectorAll('.quota-summary').length===6")
+   if(await run("!!document.querySelector('.quota-summary[aria-expanded=true]')"))await press('.expand-all')
+   await press('.expand-all')
+   await until("document.querySelectorAll('.money-detail').length===3")
+   for(const lang of ['en','zh']){
+     const t=key=>translate(lang,key)
+     await press('header [lang='+lang+']')
+     await until(`document.documentElement.lang.startsWith('${lang}')`)
+     for(const view of ['.quota-group','.quota-card']){
+       if(view==='.quota-card')await press('.quota-switch button:first-child')
+       await until(`document.querySelectorAll('${view}').length===6`)
+       const texts=await run(`[...document.querySelectorAll('${view}')].map(e=>e.textContent)`)
+       for(const [index,fields] of [
+         [2,['OpenRouter',t('keyLimit'),t('quotaEmpty'),t('monthly'),'120.5']],
+         [3,['CNY',t('cash'),'-1',t('voucher'),'2.25']],
+         [4,[t('checkKey')]],
+         [5,['USD',t('teamBalance'),'9.5',t('spent'),'214.2']]
+       ]){
+         for(const field of fields)assert.ok(texts[index].includes(field),texts[index])
+         assert.doesNotMatch(texts[index],/%|undefined|NaN/)
+       }
+       await fits('body,.quota-line,.quota-card,.card-period,.panel-heading')
+     }
+     await press('.quota-switch button:last-child')
+     await press('.quota-actions .primary')
+     await until("document.querySelector('dialog[open] .provider-row')")
+     await fits('dialog,.provider-row,.connection-scroll')
+     for(const [name,help] of [['OpenRouter','openRouterHelp'],['Kimi API (China)','kimiChinaHelp'],
+       ['Kimi API (Global)','kimiGlobalHelp'],['Vercel AI Gateway','gatewayHelp']]){
+       await run(`[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('${name}')).click()`)
+       await until("document.querySelector('#monitor-key')")
+       const details=await run("document.querySelector('.connection-detail').textContent")
+       assert.ok(details.includes(t(help))&&details.includes(t('noModels')))
+       await fits('dialog,.connection-detail,.form-actions')
+       await press('dialog .connection-tools button')
+     }
+     await press('dialog .panel-heading>button')
+     await until("!document.querySelector('dialog')")
+   }
+   await press('.statusbar button')
+   await until(`document.querySelector('.quota-list').textContent.includes('${translate('zh','noKeyLimit')}')`)
+   await press('.quota-switch button:first-child')
+   await until("document.querySelectorAll('.quota-card').length===6")
+   assert.ok((await run("document.querySelector('.quota-card:nth-child(3)').textContent")).includes(translate('zh','noKeyLimit')))
+   await press('.quota-switch button:last-child')
+ }
+ console.log('Bilingual monitor views and account settings passed')
 }
 
 app.whenReady().then(async()=>{

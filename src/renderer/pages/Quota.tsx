@@ -8,8 +8,6 @@ import type {useQuotaPreferences} from '../hooks/useQuotaPreferences'
 import type {Action,Lens} from '../../shared/ipc'
 import type {Display} from '../display'
 
-const brands=monitors.map(m=>m.name)
-
 export type Settings='accounts'|'routing'|null
 
 export function Quota({api,languages,clear,d,ui,views,settings,showSettings,busy,msg,act}:{
@@ -26,8 +24,11 @@ export function Quota({api,languages,clear,d,ui,views,settings,showSettings,busy
    if(row.period==='hours')return number(row.hours)+' '+t(row.hours===1?'hour':'hours')
    return row.period?t(row.period):row.title||''
  }
- const meters:any[]=d.meters||[]
- const names=brands.filter((_,i)=>meters[i]?.rows?.length&&!meters[i].error)
+ const meters=monitors.flatMap(monitor=>{
+   const meter=d.meters?.find((m:any)=>m.id===monitor.id)
+   return meter?[{monitor,meter}]:[]
+ })
+ const names=meters.filter(({meter})=>meter.rows?.length&&!meter.error).map(({monitor})=>monitor.name)
  const isOpen=(name:string)=>expandedQuota(preferences,name,meters.length)
  const anyOpen=names.some(isOpen)
  function percent(n:number){
@@ -40,22 +41,42 @@ export function Quota({api,languages,clear,d,ui,views,settings,showSettings,busy
    const level=quotaLevel(row.value)
    return level&&(!row.state||row.state==='ok')?t(level):quotaStatus(lang,row.state)
  }
- function meterGroup(m:any,i:number){
-   const name=brands[i],balance=monitors[i].metric==='balance'
+ function breakdown(row:any){
+   if('cash' in row)return [[t('cash'),number(row.cash)],[t('voucher'),number(row.voucher)]]
+   if('spent' in row){
+     const fields=[[t('spent'),number(row.spent)]]
+     if(row.cap!==undefined)fields.unshift([t('keyLimit')+' · '+t(row.window),number(row.cap)])
+     return fields
+   }
+   return [[t('paid'),row.paid],[t('bonus'),row.bonus]]
+ }
+ function meterGroup({monitor,meter:m}:typeof meters[number]){
+   const {name,metric}=monitor
+   function amount(row:any,withCurrency=false){
+     if(row.value===null&&metric==='keyLimit')return t('noKeyLimit')
+     if(row.value==null)return '—'
+     const value=typeof row.value==='number'?number(row.value):row.value
+     return withCurrency?row.currency+' '+value:value
+   }
+   const monetary=metric!=='subscription'
    const rows=m.error?[]:m.rows||[]
    const open=rows.length>0&&isOpen(name)
-   const limiting=rows.find((r:any)=>r.value===m.left)||rows[0]
-   const level=balance?m.left?null:'noBalance':quotaLevel(m.left)
+   const limiting=monetary?rows[0]:rows.find((r:any)=>r.value===m.left)||rows[0]
+   const empty=metric==='keyLimit'?'quotaEmpty':'noBalance'
+   const level=monetary?(m.left===false?empty:null):quotaLevel(m.left)
    const state=m.error?t(m.error):!limiting?t('checking'):level?t(level):quotaStatus(lang,limiting.state)
    const badge=<span className={'quota-state '+(m.error?'quotaEmpty':limiting?level||'good':'')}>{state}</span>
    if(layout==='cards')return <article key={name} className="quota-card">
      <div className="panel-heading"><h3>{name}</h3>{badge}</div>
-     <small>{t(balance?'monitorOnly':'subscription')}</small>
-     {!limiting?<div className="card-total">—</div>:balance?rows.map((r:any,j:number)=>
+     <small>{t(metric)}</small>
+     {!limiting?<div className="card-total">—</div>:monetary?rows.map((r:any,j:number)=>
        <div key={j}>
-         <div className="card-total"><small>{r.currency}</small>{r.value}</div>
-         <div className="card-period">{t('paid')}<b>{r.paid}</b></div>
-         <div className="card-period">{t('bonus')}<b>{r.bonus}</b></div>
+         <div className="card-total">
+           {r.value!==null&&<small>{r.currency}</small>}{amount(r)}
+           {metric==='keyLimit'&&r.value!==null&&<small>{t('remaining')}</small>}
+         </div>
+         {breakdown(r).map(([label,value])=>
+           <div className="card-period" key={label}>{label}<b>{r.currency} {value}</b></div>)}
        </div>):<>
        <div className="card-total">{percent(m.left)}<small>{t('remaining')}</small></div>
        {rows.map((r:any,j:number)=><div key={j} className="card-period">
@@ -75,14 +96,17 @@ export function Quota({api,languages,clear,d,ui,views,settings,showSettings,busy
          </svg>
          {name}
        </b>
-       {!limiting?<span>—</span>:balance?<b>{rows.map((r:any)=>r.currency+' '+r.value).join(' · ')}</b>:percent(m.left)}
-       <span>{balance?t('monitorOnly'):limiting?period(limiting):'—'}</span>
+       {!limiting?<span>—</span>:monetary?<b>{rows.map((r:any)=>amount(r,true)).join(' · ')}</b>:percent(m.left)}
+       <span>{monetary?t(metric):limiting?period(limiting):'—'}</span>
        {badge}
        <span>{time(m.at)}</span>
      </CollapsibleTrigger>
      <CollapsibleContent>
-       {rows.map((r:any,j:number)=>balance?
-         <div className="quota-line quota-detail" key={j}><span>{r.currency}</span><b>{r.value}</b><span>{t('paid')} {r.paid}</span><span>{t('bonus')} {r.bonus}</span></div>:
+       {rows.map((r:any,j:number)=>monetary?
+         <div className="quota-line quota-detail money-detail" key={j}>
+           <span>{r.currency}</span><b>{amount(r)}</b>
+           {breakdown(r).map(([label,value])=><span key={label}>{label} {value}</span>)}
+         </div>:
          <div className="quota-line quota-detail" key={j}><span>{period(r)}</span>{percent(r.value)}<span>{time(r.reset)}</span><span className={quotaLevel(r.value)||undefined}>{rowStatus(r)}</span></div>)}
      </CollapsibleContent>
    </Collapsible>
