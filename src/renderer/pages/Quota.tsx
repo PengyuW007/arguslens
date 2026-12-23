@@ -1,3 +1,4 @@
+import {Collapsible,CollapsibleContent,CollapsibleTrigger} from '../collapsible'
 import {monitors} from '../../shared/connections'
 import {AccountPanel} from './AccountPanel'
 import React,{useEffect,useRef} from 'react'
@@ -59,24 +60,32 @@ export function Quota({api,languages,clear,d,ui,views,settings,showSettings,busy
        <div className="card-total">{percent(m.left)}<small>{t('remaining')}</small></div>
        {rows.map((r:any,j:number)=><div key={j} className="card-period">
          <span>{period(r)}<small>{rowStatus(r)}</small></span>
-         <b className={quotaLevel(r.value)||undefined}>{number(r.value)}%</b>
+         <b className={'card-percent '+(quotaLevel(r.value)||'')}>{number(r.value)}%</b>
          <small>{t('reset')} {time(r.reset)}</small>
        </div>)}
      </>}
      <small className="card-check">{t('lastCheck')}<span>{time(m.at)}</span></small>
    </article>
-   return <section className="quota-group" key={name}>
-     <button className="quota-line quota-summary" disabled={!rows.length} aria-expanded={open} onClick={()=>expand([name],!open)}>
-       <b><span aria-hidden="true">{rows.length?open?'⌄':'›':'·'}</span>{name}</b>
+   return <Collapsible className="quota-group" key={name} disabled={!rows.length} open={open} onOpenChange={next=>expand([name],next)}>
+     <CollapsibleTrigger className="quota-line quota-summary">
+       <b>
+         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+           {rows.length?<path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>:
+             <circle cx="8" cy="8" r="2" fill="currentColor"/>}
+         </svg>
+         {name}
+       </b>
        {!limiting?<span>—</span>:balance?<b>{rows.map((r:any)=>r.currency+' '+r.value).join(' · ')}</b>:percent(m.left)}
        <span>{balance?t('monitorOnly'):limiting?period(limiting):'—'}</span>
        {badge}
        <span>{time(m.at)}</span>
-     </button>
-     {open&&rows.map((r:any,j:number)=>balance?
-       <div className="quota-line quota-detail" key={j}><span>{r.currency}</span><b>{r.value}</b><span>{t('paid')} {r.paid}</span><span>{t('bonus')} {r.bonus}</span></div>:
-       <div className="quota-line quota-detail" key={j}><span>{period(r)}</span>{percent(r.value)}<span>{time(r.reset)}</span><span className={quotaLevel(r.value)||undefined}>{rowStatus(r)}</span></div>)}
-   </section>
+     </CollapsibleTrigger>
+     <CollapsibleContent>
+       {rows.map((r:any,j:number)=>balance?
+         <div className="quota-line quota-detail" key={j}><span>{r.currency}</span><b>{r.value}</b><span>{t('paid')} {r.paid}</span><span>{t('bonus')} {r.bonus}</span></div>:
+         <div className="quota-line quota-detail" key={j}><span>{period(r)}</span>{percent(r.value)}<span>{time(r.reset)}</span><span className={quotaLevel(r.value)||undefined}>{rowStatus(r)}</span></div>)}
+     </CollapsibleContent>
+   </Collapsible>
  }
  return <div className="quota-page">
      <div className="page-title"><h2>{t('quota')}</h2>

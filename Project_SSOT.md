@@ -12,6 +12,19 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Integrate quota controls with account monitoring
+
+- Merged main and moved the collapsible controls and percentage layout into the reorganized renderer. Updated the Electron test to load the compiled quota page from out/renderer.
+
+### 2026-12-23 - Keep quota card percentages on one line
+
+- Reserved space for each percentage in quota card details so long period labels can wrap without splitting the number or percent sign. Added an Electron layout test for one-, two- and three-digit percentages at both supported test sizes. No upgrade steps are required.
+
+### 2026-12-23 - Clarify which quota rows are expanded
+
+- Switched the account list to controlled shadcn/ui Collapsible components with SVG chevrons. Rows without details show a dot. Existing view and expansion preferences carry over.
+- Documented the controls and added an offline Electron test for keyboard and pointer activation, language and view changes, reloads, bulk actions and sync errors. Run `npm install` to add the Radix dependency when updating a checkout.
+
 ### 2026-12-23 - Integrate account discovery with the reorganized app
 
 - Merged the new project structure into the account branch. Moved discovery and individual monitor updates into the main process modules, shared the IPC contract and integrated the settings panel with both quota views. Recompile to refresh the output directory.

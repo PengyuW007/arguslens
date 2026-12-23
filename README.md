@@ -41,6 +41,8 @@ The language switch inside account settings updates the entire app. It keeps you
 
 Choose **Cards** to compare accounts side by side or **List** to expand individual accounts and inspect reset times or balances by currency. The list is the default. Up to three accounts expand by default. Larger lists start collapsed. ArgusLens remembers your view and expanded rows separately on this device.
 
+Click anywhere on a row with a chevron or focus it and press Enter or Space. The chevron points right when collapsed and down when expanded. A dot marks an account with no details. **Expand all** and **Collapse all** affect only rows with details.
+
 Leave the field blank to check an existing key. Choose **Remove** and confirm to delete only that local key. The dashboard's **Sync now** refreshes all monitors.
 
 | Account | Setup | What the row shows |
@@ -86,6 +88,7 @@ Run all npm commands from the repository root. The desktop app and the optional 
 | Command | Result |
 | --- | --- |
 | `npm test` | Runs offline policy, mock hook, SQLite, quota, commit message and change record tests. |
+| `npm run test:quota-ui` | Compiles the app and tests quota row interactions and card layout in a hidden Electron window with mock accounts. |
 | `npm run compile` | Builds the Electron bundles and copies renderer and plugin resources into `out/`. |
 | `npm start` | Compiles and launches Electron with the current user's data. |
 | `npm run packapp` | Tests, compiles, and packages the current platform into `dist/` without publishing. Windows uses NSIS and macOS uses DMG. |
