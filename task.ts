@@ -11,13 +11,11 @@ type TaskRow={
   variant?:string
 }
 
-export function taskUsage(rows:TaskRow[],session:string|undefined,turn:string){
-  const sessionRows=session?rows.filter(row=>row.session===session):[]
-  const shown=turn?sessionRows.filter(row=>row.turn===turn):sessionRows
+export function summarizeCalls(rows:Iterable<Pick<TaskRow,'kind'|'tokens'|'provider'|'model'|'variant'>>){
   const totals=tokenLabels.map(()=>0)
   const groups=new Map<string,{provider:string,model:string,variant:string,count:number}>()
   let calls=0
-  for(const row of shown){
+  for(const row of rows){
     if(row.kind!=='assistant')continue
     calls++
     tokenLabels.forEach((_,i)=>totals[i]+=Number(row.tokens?.[i])||0)
@@ -28,6 +26,13 @@ export function taskUsage(rows:TaskRow[],session:string|undefined,turn:string){
     else groups.set(key,{provider,model,variant,count:1})
   }
   const distribution=Array.from(groups.values()).sort((a,b)=>b.count-a.count)
+  return {calls,totals,distribution}
+}
+
+export function taskUsage(rows:TaskRow[],session:string|undefined,turn:string){
+  const sessionRows=session?rows.filter(row=>row.session===session):[]
+  const shown=turn?sessionRows.filter(row=>row.turn===turn):sessionRows
+  const {calls,totals,distribution}=summarizeCalls(shown)
   const sessionCalls=turn?sessionRows.filter(row=>row.kind==='assistant').length:calls
   return {sessionRows,shown,calls,sessionCalls,totals,distribution}
 }
