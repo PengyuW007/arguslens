@@ -10,6 +10,8 @@ Follow the [commit check setup](README.md#commit-checks) in a fresh checkout. St
 
 ## Write every commit message
 
+Before merging a GitHub PR, verify that the squash preview adds exactly one dated record relative to the current base. Follow the squash instructions in README.md and verify the resulting push check.
+
 Follow the [Areone Commit Message Guide](https://github.com/AreoneDev/Areone-Development-Handbook/blob/main/Guidance/Commit_Message_Guide.md) and the [ArgusLens examples and type definitions](README.md#commit-messages). Apply these rules to every message you write, including merge, squash and revert messages.
 
 - Keep each commit focused on one logical change. Split unrelated work and give each commit its own change record.

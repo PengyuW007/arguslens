@@ -105,6 +105,10 @@ For every commit, add a dated heading and a specific bullet at the top of the [c
 
 For a merge commit, use `git merge --no-commit`, retain both histories, add an entry for the merge, stage the result, and run `git commit`. The merge hook pauses automatic merge commits for this step. Fast-forward updates create no new commit.
 
+For GitHub pull requests, prepare one logical change and one new entry relative to the target branch. CI checks individual commits and the merged tree as a single squash. To preview locally on an up-to-date branch, run `node scripts/check-ssot.mjs --squash $(git rev-parse origin/main) $(git rev-parse HEAD)`. Split unrelated changes into separate PRs. Use **Squash and merge** after the checks pass and confirm the entry date still matches the merge date. A regular GitHub merge creates an extra commit without its own entry.
+
+PR #12 combined three entries in `07b2111`. The range checker validates those three entries in sequence only for that exact commit. Later commits still require one new entry each.
+
 The `commit-msg` hook checks the first line of your message. The [commit checks workflow](.github/workflows/check-ssot.yml) verifies both the message and the change record for each new commit in branch pushes and pull requests, including commits made without hooks. It excludes `cb32933` and its ancestors so that a new branch can include history from before these rules.
 
 ### Commit messages

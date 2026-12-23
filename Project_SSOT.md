@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Check the change record before squashing a pull request
+
+- Added a pull request check that compares the merged tree with the target branch and rejects multiple new records before a squash. Documented the merge procedure and tested single and combined entries.
+- Revalidated the three entries in the original PR #12 squash in order against its parent without changing published history. All other commits retain the existing range checks.
+
 ### 2026-12-23 - Integrate quota controls with account monitoring
 
 - Merged main and moved the collapsible controls and percentage layout into the reorganized renderer. Updated the Electron test to load the compiled quota page from out/renderer.
