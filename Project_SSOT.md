@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Verify the limiting Codex quota window
+
+- Added a regression test for a low weekly balance alongside a healthy five-hour window. The summary should flag the weekly limit. No upgrade steps are required.
+
 ### 2026-12-23 - Group quota details and separate settings dialogs
 
 - Replaced account cards with expandable rows that remember local preferences and highlight low quota. Moved key management and routing controls into separate dialogs. Updated the guides and tested expansion defaults and quota thresholds. No account migration is required.
