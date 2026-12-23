@@ -3,8 +3,7 @@ import {monitors} from '../../shared/connections'
 import {AccountPanel} from './AccountPanel'
 import React,{useEffect,useRef,useState} from 'react'
 import {Trends,useTrendSelection} from './Trends'
-import {Alerts} from './Alerts'
-import type {useAlerts} from '../hooks/useAlerts'
+import type {Options} from '../alerts'
 import {quotaStatus,type Message} from '../../shared/i18n'
 import {expandedQuota,quotaLevel} from '../quota-view'
 import type {useQuotaPreferences} from '../hooks/useQuotaPreferences'
@@ -15,8 +14,8 @@ const accounts=new Map<string,typeof monitors[number]>(monitors.map(m=>[m.id,m])
 
 export type Settings='accounts'|'routing'|null
 
-export function Quota({api,reminders,languages,clear,d,ui,views,settings,showSettings,busy,msg,act}:{
- reminders:ReturnType<typeof useAlerts>,
+export function Quota({api,options,languages,clear,d,ui,views,settings,showSettings,busy,msg,act}:{
+ options:Options,
  api:Lens,languages:React.ReactNode,clear:()=>void,
  d:any,ui:Display,views:ReturnType<typeof useQuotaPreferences>,
  settings:Settings,showSettings:(next:Settings)=>void,
@@ -26,9 +25,9 @@ export function Quota({api,reminders,languages,clear,d,ui,views,settings,showSet
  const {layout,switchLayout,preferences,expand}=views
  const dialog=useRef<HTMLDialogElement>(null)
  const drawer=useRef<HTMLDialogElement>(null)
- const [panel,setPanel]=useState<'trends'|'alerts'|null>(null)
+ const [trends,showTrends]=useState(false)
  const selection=useTrendSelection()
- useEffect(()=>{if(panel)drawer.current?.showModal()},[panel])
+ useEffect(()=>{if(trends)drawer.current?.showModal()},[trends])
  useEffect(()=>{if(settings)dialog.current?.showModal()},[settings])
  function period(row:any){
    if(row.period==='hours')return number(row.hours)+' '+t(row.hours===1?'hour':'hours')
@@ -91,6 +90,10 @@ export function Quota({api,reminders,languages,clear,d,ui,views,settings,showSet
      if(!m.left)level='noBalance'
    }else if(balance)level=m.left?null:'noBalance'
    else if(m.left!=null)level=quotaLevel(m.left)
+   const funds=budget&&!m.creditError?[{currency:'USD',value:m.account?.balance}]:balance||metric==='teamBalance'?rows:[]
+   if(!level&&options.balance&&funds.some((r:any)=>
+     (r.currency==='USD'||r.currency==='CNY')&&r.value!=null&&Number(r.value)<=options[r.currency as 'USD'|'CNY']
+   ))level='lowBalance'
    const state=m.error?t(m.error):!limiting?t('checking'):level?t(level):connection||budget?t('connected'):quotaStatus(lang,limiting.state)
    const badge=<span className={'quota-state '+(m.error?'quotaEmpty':limiting?level||'good':'')}>{state}</span>
    if(layout==='cards')return <article key={name} className="quota-card">
@@ -154,21 +157,17 @@ export function Quota({api,reminders,languages,clear,d,ui,views,settings,showSet
        </div>
      </div>
      <div className="monitor-tools">
-       <button aria-haspopup="dialog" onClick={()=>setPanel('trends')}>{t('trends')}</button>
-       <button aria-haspopup="dialog" onClick={()=>setPanel('alerts')}>{t('alerts')}
-         {reminders.alerts.length>0&&<span className="alert-count">{reminders.alerts.length}</span>}
-       </button>
+       <button aria-haspopup="dialog" onClick={()=>showTrends(true)}>{t('trends')}</button>
        <small>{t('officialNote')}</small>
      </div>
-     {panel&&<dialog ref={drawer} className="quota-drawer" aria-label={t(panel)} onClose={()=>setPanel(null)}
+     {trends&&<dialog ref={drawer} className="quota-drawer" aria-label={t('trends')} onClose={()=>showTrends(false)}
        onClick={e=>{if(e.target===e.currentTarget&&e.clientX<e.currentTarget.getBoundingClientRect().left)e.currentTarget.close()}}>
        <div className="panel-heading">
-         {(['trends','alerts'] as const).map(key=><button key={key} aria-pressed={panel===key} onClick={()=>setPanel(key)}>{t(key)}</button>)}
+         <h3>{t('trends')}</h3>
          <button className="drawer-close" aria-label={t('close')} onClick={()=>drawer.current?.close()}>×</button>
        </div>
-       <div className="drawer-body" key={panel}>
-         {panel==='alerts'?<Alerts state={reminders} ui={ui}/>:
-           <Trends api={api} ui={ui} busy={busy} catalogAt={d.catalog?.at} selection={selection}/>}
+       <div className="drawer-body">
+         <Trends api={api} ui={ui} busy={busy} catalogAt={d.catalog?.at} selection={selection}/>
        </div>
      </dialog>}
      {layout==='cards'?<div className="quota-cards">

@@ -1,21 +1,22 @@
 import {monitors} from '../shared/connections.ts'
 
-export const defaults={balance:true,reset:true,USD:5,CNY:30}
+export const defaults={balance:true,reset:true,quota:true,percent:10,USD:5,CNY:30}
 export type Options=typeof defaults
 export type Alert={key:string,name:string,value:number} & (
   {kind:'balance',currency:'USD'|'CNY'} |
-  {kind:'reset',reset:number,period:'hours'|'weekly'|'monthly'|'mcpQuota'|'subscription',hours?:number}
+  {kind:'reset'|'quota',reset?:number,period:'hours'|'weekly'|'monthly'|'mcpQuota'|'subscription',hours?:number}
 )
 
 export function preferences(raw:string|null){
   const input=JSON.parse(raw||'{}')
   const result={...defaults}
-  for(const key of ['balance','reset'] as const){
+  for(const key of ['balance','reset','quota'] as const){
     if(typeof input?.[key]==='boolean')result[key]=input[key]
   }
   for(const unit of ['USD','CNY'] as const){
     if(Number.isFinite(input?.[unit])&&input[unit]>=0)result[unit]=input[unit]
   }
+  if(Number.isInteger(input?.percent)&&input.percent>=0&&input.percent<100)result.percent=input.percent
   return result
 }
 
@@ -47,13 +48,19 @@ export function assess(meters:any[],options:Options,dismissed:Record<string,numb
     if(metric==='keyLimit'&&!meter.creditError)check('USD',meter.account?.balance)
     for(const row of meter.rows??[]){
       if(metric==='balance'||metric==='teamBalance')check(row.currency,row.value)
-      if(metric!=='subscription'||!options.reset||!Number.isFinite(row.value)||row.value<0||row.value>=100)continue
+      if(metric!=='subscription'||!Number.isFinite(row.value)||row.value<0||row.value>100)continue
       const reset=timestamp(row.reset)
-      if(!(reset>now&&reset<=now+3600000))continue
+      if(reset<=now)continue
       const period=['hours','weekly','monthly','mcpQuota'].includes(row.period)?row.period:'subscription'
       const hours=period==='hours'&&Number.isFinite(row.hours)?row.hours:undefined
       const key=[id,period,hours,reset].join(':')
-      if(!muted[key])active.set(key,{kind:'reset',key,name,period,hours,reset,value:row.value})
+      const quotaKey=[id,'quota',period,hours,Number.isFinite(reset)?reset:''].join(':')
+      const details={name,period,hours,reset:Number.isFinite(reset)?reset:undefined,value:row.value}
+      if(row.value>options.percent)delete muted[quotaKey]
+      else if(options.quota&&!muted[quotaKey])active.set(quotaKey,{...details,kind:'quota',key:quotaKey})
+      if(options.reset&&row.value<100&&reset<=now+86400000&&!muted[key]){
+        active.set(key,{...details,kind:'reset',key})
+      }
     }
   }
   return {alerts:[...active.values()],muted}

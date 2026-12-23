@@ -46,7 +46,7 @@ The timeline joins the last 200 log entries to sessions using the final eight ch
 
 ## Quota drawer
 
-The quota page keeps the account view mounted behind a native modal dialog. The drawer scrolls independently and mounts only the active view. The page owns the provider, interval and selected period so closing the drawer or switching to alerts stops trend polling without losing the selection. The sticky account header counts only expandable rows and sends bulk changes to the existing quota preference hook.
+The quota page keeps the account view mounted behind a native modal dialog. The drawer scrolls independently and mounts only the active view. The page owns the provider, interval and selected period so closing the drawer stops trend polling without losing the selection. The sticky account header counts only expandable rows and sends bulk changes to the existing quota preference hook.
 
 ## Spending trends
 
@@ -103,9 +103,9 @@ Each meter contains a timestamp and a `left` value. A failed query writes `null`
 
 ### In-app alerts
 
-`renderer/alerts.ts` evaluates normalized meters on dashboard updates. It rejects errors, future readings and readings at least 60 seconds old. Low balances use the reported amount per monitor and currency, including team credit and authorized OpenRouter account credit. Key limits, effective budgets and lifetime spend cannot trigger balance alerts. Subscription windows need remaining quota below 100% and a reset strictly after now and at most one hour away.
+`renderer/alerts.ts` evaluates normalized meters on dashboard updates. It rejects errors, future readings and readings at least 60 seconds old. Low balances use the reported amount per monitor and currency, including team credit and authorized OpenRouter account credit. Key limits, effective budgets and lifetime spend cannot trigger balance alerts. Subscription windows need remaining quota below 100% and a reset strictly after now and at most 24 hours away for reset alerts. Low quota is evaluated separately at or below the configured percentage (10% by default), even without a reset timestamp. Unlimited and expired windows do not qualify. The list uses 320 px above 1000 px window width and 290 px otherwise, with a 60 vh height limit. Settings retain their respective 440 px and 410 px widths. The global header bell groups balance and quota alerts before upcoming resets, which are ordered by time.
 
-The renderer stores switches and currency thresholds in `alertOptions` and dismissal keys in `dismissedAlerts` in local storage. Each balance key covers one monitor and currency until recovery or removal. A failed poll cannot rearm it. Each reset key includes the monitor, period, duration and reset time and expires at that reset. Active alerts are recomputed as a set, without a notification queue. The plugin does not read these preferences.
+The renderer stores switches and currency thresholds in `alertOptions` and dismissal keys in `dismissedAlerts` in local storage. Each balance key covers one monitor and currency until recovery or removal. A failed poll cannot rearm it. Low quota keys distinguish the monitor, period, duration and known reset. A fresh recovery clears the corresponding dismissal. Each reset key includes the monitor, period, duration and reset time and expires at that reset. Active alerts are recomputed as a set, without a notification queue. The plugin does not read these preferences.
 
 ## Routing decisions
 

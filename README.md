@@ -55,7 +55,7 @@ Context and maximum output are token counts. Input and output prices are base es
 
 ArgusLens downloads the public catalog at first launch and refreshes it daily while open. The request sends no account, project or search data. **Update catalog** checks immediately. If an update fails, the dialog keeps the last successful snapshot and shows its timestamp. Without a snapshot, local discovery and built-in entries still work.
 
-**Spending trends** and **Alerts** share a right-hand drawer. Switch between them at the top of the drawer. Press Escape, click outside or use the close button to return to the same account position. Trend filters and the selected period stay in place while you remain on the quota page.
+**Spending trends** opens a right-hand drawer. Press Escape, click outside or use the close button to return to the same account position. Trend filters and the selected period stay in place while you remain on the quota page.
 
 ### Review spending trends
 
@@ -74,10 +74,11 @@ Provider-reported spend, balances and limits stay in the account cards and list.
 
 ### Manage alerts
 
-The badge on **Subscription & quota** counts active alerts. Select **Alerts** to view or dismiss them, switch either type off or change the balance thresholds. Both types start enabled. Settings and dismissals stay on this device. There are no desktop notifications, sounds or routing changes.
+Open the bell in the header on any page. The compact list scrolls when needed. Its badge counts active alerts and disappears at zero. Select **Alert settings** to switch each type on or off, change thresholds or restore dismissed alerts. All three types start enabled for new installations. Existing preferences and dismissals stay on this device. Alerts do not send desktop notifications, play sounds or change routing.
 
 - **Low balance** checks available DeepSeek and Kimi balances, Vercel team credits and permitted OpenRouter account credits at or below USD 5 or CNY 30 by default. Enter a nonnegative amount and press Enter or leave the field to save. Key limits do not establish the account balance.
-- **Subscription resets within an hour** shows used, limited windows with an upcoming reset time. Dismiss a reset to hide it for that window. A dismissed balance stays hidden until a fresh reading exceeds the threshold or you restore dismissed alerts.
+- **Low subscription quota** checks each limited window separately. The suggested threshold is 10% remaining. Choose a whole percentage from 0 through 99. Dismissals last until recovery or the next known reset.
+- **Resets within 24 hours** shows used, limited windows with a countdown and local reset time. A low window can also have a separate reset alert. Dismiss a reset to hide it for that window. A dismissed balance stays hidden until a fresh reading exceeds the threshold or you restore dismissed alerts.
 
 Only successful readings less than a minute old qualify. Use **Sync now** to refresh them. A missing alert does not confirm available funds or quota.
 
