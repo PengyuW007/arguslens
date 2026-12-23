@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {displayValue,formatters,languageOf,translate,type Language,type Message} from './i18n'
 
 const api=(window as any).lens
-const pages=['monitor','log','settings'] as const
+const pages=['taskScheduling','quota','routingRecords'] as const
 const tokenLabels=['input','output','reasoning','cacheRead','cacheWrite'] as const
 const brands=['OpenCode Go','Codex','DeepSeek API']
 
@@ -12,7 +12,7 @@ function App({initial}:{initial:Language}){
  const [d,set]=useState<any>(),[page,nav]=useState(0),[id,pick]=useState(''),[turn,filter]=useState(''),[search,find]=useState('')
  const [msg,notice]=useState<Message>(),[busy,wait]=useState(false)
  const t=(key:Message)=>translate(lang,key)
- const value=(code:string)=>displayValue(lang,code)
+ const value=(code?:string)=>displayValue(lang,code)
  const {time,number}=useMemo(()=>formatters(lang),[lang])
  useEffect(()=>{
    document.documentElement.lang=lang==='zh'?'zh-CN':'en'
@@ -38,96 +38,113 @@ function App({initial}:{initial:Language}){
    try{notice(await api[k](v));await refresh()}catch{notice('failed')}finally{wait(false)}
  }
  const header=<header>
-   <strong><svg width="40" height="32" viewBox="0 0 40 32" aria-hidden="true"><path d="M2 16Q20 -8 38 16Q20 40 2 16Z" fill="none" stroke="#68e9c4" strokeWidth="3"/><circle cx="20" cy="16" r="7" fill="#68e9c4"/><circle cx="22" cy="14" r="3" fill="#121920"/></svg>ArgusLens</strong>
-   <small>{t('subtitle')}</small><i/>
+   <strong><svg width="34" height="28" viewBox="0 0 40 32" aria-hidden="true"><path d="M2 16Q20 -8 38 16Q20 40 2 16Z" fill="none" stroke="#68e9c4" strokeWidth="3"/><circle cx="20" cy="16" r="7" fill="#68e9c4"/><circle cx="22" cy="14" r="3" fill="#121920"/></svg>ArgusLens</strong>
+   <small className="brand-sub">{t('subtitle')}</small><i/>
    <nav>{pages.map((key,i)=><button key={key} aria-pressed={page===i} className={page===i?'on':''} onClick={()=>nav(i)}>{t(key)}</button>)}</nav>
    <div className="languages" role="group" aria-label={t('language')}>
      {(['zh','en'] as const).map(l=><button key={l} type="button" lang={l} aria-pressed={lang===l} onClick={()=>switchLanguage(l)}>{l==='zh'?'中文':'English'}</button>)}
    </div>
  </header>
- if(!d)return <main>{header}<h2>{t(msg||'loading')}</h2></main>
- const sessions=d.sessions.filter(s=>(s.title+' '+s.directory).toLowerCase().includes(search.toLowerCase()))
- const s=sessions.find(x=>x.id===id)||sessions[0],rows=d.rows.filter(x=>x.session===s?.id)
- const shown=rows.filter(x=>!turn||x.turn===turn)
- const calls=shown.filter(x=>x.kind==='assistant')
- const events=d.events.filter(x=>s&&x.session===s.id.slice(-8)&&(!turn||x.at>=shown[0]?.at&&x.at<(rows.find(y=>y.kind==='user'&&y.at>shown[0]?.at)?.at||Infinity))).map(x=>({...x,kind:'route'}))
- function select(x){pick(x);filter('');find('');nav(0)}
- function period(row){
+ if(!d)return <main>{header}<div className="loading"><h2>{t(msg||'loading')}</h2></div></main>
+ const sessions=(d.sessions||[]).filter((s:any)=>(s.title+' '+s.directory).toLowerCase().includes(search.toLowerCase()))
+ const s=sessions.find((x:any)=>x.id===id)||sessions[0],rows=(d.rows||[]).filter((x:any)=>x.session===s?.id)
+ const shown=rows.filter((x:any)=>!turn||x.turn===turn)
+ const calls=shown.filter((x:any)=>x.kind==='assistant')
+ const first=shown[0]?.at
+ const nextUser=rows.find((x:any)=>x.kind==='user'&&x.at>first)?.at||Infinity
+ const events=(d.events||[]).filter((x:any)=>s&&x.session===s.id.slice(-8)&&(!turn||x.at>=first&&x.at<nextUser)).map((x:any)=>({...x,kind:'route'}))
+ function select(x:string){pick(x);filter('');find('');nav(0)}
+ function period(row:any){
    if(row.period==='hours')return number(row.hours)+' '+t(row.hours===1?'hour':'hours')
-   return t(row.period)
+   return row.period?t(row.period):row.title||''
  }
- function meterCard(m,i){
+ function meterCard(m:any,i:number){
    const balance=m.rows?.[0]
    const title=brands[i]+' · '+t(i===2?'monitorOnly':'subscription')
-   return <article key={i}>
-     <small>{title}</small>
-     <h2>{m.error?t(m.error):!balance?t('checking'):i===2?balance.currency+' '+balance.value:number(m.left)+'% '+t('remaining')}</h2>
-     {i<2&&<progress aria-label={title} max="100" value={m.left??0}/>}
-     {m.rows?.map((v,j)=><p key={j}>{i===2
-       ?[v.currency,t('paid')+' '+v.paid,t('bonus')+' '+v.bonus].join(' · ')
-       :[period(v),number(v.value)+'%',t('reset')+' '+time(v.reset),value(v.state)].filter(Boolean).join(' · ')}</p>)}
-     <small>{t('lastCheck')}　{time(m.at)}</small>
+   const headline=m.error?t(m.error):!balance?t('checking'):i===2?balance.currency+' '+balance.value:number(m.left)+'% '+t('remaining')
+   const progress=Math.max(0,Math.min(100,Number(m.left)||0))
+   return <article className="meter-card" key={i}>
+     <div className="panel-heading"><div><small>{title}</small><h3>{headline}</h3></div><span className="meter-index">0{i+1}</span></div>
+     {i<2&&<div className="progress-track" role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{width:progress+'%'}}/></div>}
+     <div className="meter-rows">{(m.rows||[]).map((v:any,j:number)=><div className="meter-row" key={j}>
+       <span><b>{i===2?v.currency:period(v)}</b><small>{i===2?[t('paid')+' '+v.paid,t('bonus')+' '+v.bonus].join(' · '):(value(v.state)||t('ok'))}</small></span>
+       <strong>{i===2?v.value:number(Number(v.value))+'%'}</strong>
+       <small>{i<2&&v.reset?t('reset')+' '+time(v.reset):''}</small>
+     </div>)}</div>
+     <div className="meter-foot">{t('lastCheck')} <span>{time(m.at)}</span></div>
    </article>
  }
  return <main>{header}
-   <section>{d.meters.map(meterCard)}</section>
-   <aside>
-     <b>{t(d.installed?'routingOn':'monitorOnly')}</b>{t(d.error||'refreshRate')}<i/>
-     <div role="status">{msg&&t(msg)}</div>
+   <div className="statusbar">
+     <span className={d.installed?'dot active':'dot'}/><b>{t(d.installed?'routingOn':'monitorOnly')}</b>
+     <span>{d.error?t(d.error):t('refreshRate')}</span><i/>
+     {msg&&<span className="notice" role="status">{t(msg)}</span>}
      <button disabled={busy} onClick={()=>act('sync')}>{t(busy?'busy':'sync')}</button>
-   </aside>
-   {page===0?<div className="grid">
-     <article className="list">
-       <input placeholder={t('search')} aria-label={t('search')} value={search} onChange={e=>{find(e.target.value);filter('')}}/>
-       {sessions.map(x=><button key={x.id} className={x===s?'on':''} onClick={()=>{pick(x.id);filter('')}}>
-         {x.parent_id?'↳ ':''}{x.title}
-         <small>{value(x.time_busy>x.time_idle?'running':x.idle_outcome||'idle')} · {x.id.slice(-8)}</small>
-       </button>)}
+   </div>
+   {page===0?<section className="task-layout">
+     <article className="session-panel">
+       <div className="panel-heading"><div><h3>{t('tasks')}</h3><small>{number(sessions.length)} {t(sessions.length===1?'session':'sessions')}</small></div><span className="count">{number(sessions.length)}</span></div>
+       <input className="search" placeholder={t('search')} aria-label={t('search')} value={search} onChange={e=>{find(e.target.value);filter('')}}/>
+       <div className="session-list">{sessions.map((x:any)=><button key={x.id} className={'session-item '+(x===s?'selected':'')} aria-pressed={x===s} onClick={()=>{pick(x.id);filter('')}}>
+         <span className={'state-dot '+(x.time_busy>x.time_idle?'running':'')}/><span className="session-copy"><b>{x.parent_id?'↳ ':''}{x.title||t('untitled')}</b><small>{value(x.time_busy>x.time_idle?'running':x.idle_outcome||'idle')} · {x.id.slice(-8)}</small></span>
+       </button>)}</div>
      </article>
-     <article>{s?<><h3>{s.title}</h3><small>{s.directory}</small>
-       {s.parent_id&&<button onClick={()=>select(s.parent_id)}>{t('parent')}</button>}
-       <select aria-label={t('allTurns')} value={turn} onChange={e=>filter(e.target.value)}>
-         <option value="">{t('allTurns')} · {number(calls.length)} {t(calls.length===1?'call':'calls')}</option>
-         {rows.filter(x=>x.kind==='user').map(x=><option key={x.turn} value={x.turn}>{time(x.at)} {x.text}</option>)}
-       </select>
-       <aside>{tokenLabels.map((key,i)=><span key={key}>{t(key)} <b>{number(calls.reduce((a,x)=>a+x.tokens[i],0))}</b></span>)}</aside>
-       {[...shown,...events].sort((a,b)=>b.at-a.at).map((x,i)=><div className="line" key={i}>
-         <small>{[time(x.at),value(x.kind),x.agent,value(x.status)].filter(Boolean).join(' · ')}</small>
-         <div>{x.kind==='route'?t('planned')+' · '+value(x.reason)+' · '+value(x.tier)+' → ':x.kind==='assistant'?t('actual')+' · ':''}
-           {x.provider&&x.provider+'/'}{x.model} {x.variant||(x.kind==='assistant'?'· '+t('variantMissing'):'')}{x.text}
+     <article className="task-detail">
+       {s?<><div className="panel-heading detail-heading"><div><small>{t('taskDetail')}</small><h3>{s.title||t('untitled')}</h3><small className="directory">{s.directory}</small></div>{s.parent_id&&<button onClick={()=>select(s.parent_id)}>{t('parent')}</button>}</div>
+         <div className="task-controls">
+           <label>{t('turn')}<select aria-label={t('allTurns')} value={turn} onChange={e=>filter(e.target.value)}>
+             <option value="">{t('allTurns')} · {number(calls.length)} {t(calls.length===1?'call':'calls')}</option>
+             {rows.filter((x:any)=>x.kind==='user').map((x:any)=><option key={x.turn} value={x.turn}>{time(x.at)} {x.text}</option>)}
+           </select></label>
+           <div className="task-meta"><span>{t('status')} <b>{value(s.time_busy>s.time_idle?'running':s.idle_outcome||'idle')}</b></span><span>{t('session')} <b>{s.id.slice(-8)}</b></span></div>
          </div>
-         {x.kind==='assistant'&&<small>{tokenLabels.map((key,j)=>t(key)+' '+number(x.tokens[j])).join('　')}　{t('cost')} {typeof x.cost==='number'?number(x.cost):x.cost??'—'}</small>}
-         {x.child&&<button onClick={()=>select(x.child)}>{t('childTask')}</button>}
-       </div>)}
-     </>:<h3>{t('waiting')}</h3>}</article>
-   </div>:page===1?<article>
-     <h3>{t('recent')}</h3>{!d.events.length&&t('noEvents')}
-     {[...d.events].reverse().map((x,i)=><div key={i} className="line">
-       <small>{time(x.at)}　{x.session}　Go {x.go??'—'} · Codex {x.codex??'—'}</small>
-       {[value(x.kind),value(x.reason),value(x.tier),x.model||'—'].filter(Boolean).join(' · ')}
-     </div>)}
-   </article>:<section className="settings">
-     <article><h3>{t('accounts')}</h3><p>{t('keyHelp')}</p>
-       <form onSubmit={e=>{e.preventDefault();act('save',Object.fromEntries(new FormData(e.currentTarget)));e.currentTarget.reset()}}>
-         {['go','deepseek'].map((n,i)=>{
-           const name=i?'DeepSeek':'Go'
-           const label=name+' '+t('apiKey')
-           return <div key={n}>
+         <div className="token-summary">{tokenLabels.map((key,i)=><div key={key}><small>{t(key)}</small><b>{number(calls.reduce((a:number,x:any)=>a+(Number(x.tokens?.[i])||0),0))}</b></div>)}</div>
+         <div className="timeline"><div className="table-head"><span>{t('timeType')}</span><span>{t('modelEvents')}</span><span>{t('usage')}</span></div>
+           {[...shown,...events].sort((a:any,b:any)=>b.at-a.at).map((x:any,i:number)=><div className="timeline-row" key={i}>
+             <div className="timeline-time"><small>{time(x.at)}</small><span className={'kind kind-'+x.kind}>{value(x.kind)||x.kind||'—'}</span></div>
+             <div className="timeline-main">
+               <div>{x.kind==='route'?t('planned')+' · '+value(x.reason)+' · '+value(x.tier)+' → ':x.kind==='assistant'?t('actual')+' · ':''}{x.provider&&x.provider+'/'}{x.model||''} {x.variant||(x.kind==='assistant'?'· '+t('variantMissing'):'')}</div>
+               {x.text&&x.kind!=='route'&&<small>{x.text}</small>}
+               {x.kind==='assistant'&&<small className="muted">{tokenLabels.map((key,j)=>t(key)+' '+number(Number(x.tokens?.[j])||0)).join('　')}　{t('cost')} {typeof x.cost==='number'?number(x.cost):x.cost??'—'}</small>}
+               {x.child&&<button className="small-button" onClick={()=>select(x.child)}>{t('childTask')}</button>}
+             </div>
+             <div className="timeline-usage">{x.kind==='assistant'?<><b>{number((x.tokens||[]).reduce((a:number,n:any)=>a+(Number(n)||0),0))}</b><small>{value(x.status)||x.status||'—'}</small></>:<small>{value(x.status||x.agent)||x.status||x.agent||'—'}</small>}</div>
+           </div>)}
+           {!shown.length&&!events.length&&<div className="empty">{t('noTaskRecords')}</div>}
+         </div>
+       </>:<div className="empty">{t('waiting')}</div>}
+     </article>
+   </section>:page===1?<div className="quota-page">
+     <div className="page-title"><div><h2>{t('quota')}</h2><small>{t('quotaSubtitle')}</small></div></div>
+     <section className="meter-grid">{(d.meters||[]).map(meterCard)}</section>
+     <section className="settings">
+       <article><div className="panel-heading"><div><h3>{t('accounts')}</h3><small>{t('keyHelp')}</small></div></div>
+         <form onSubmit={e=>{e.preventDefault();act('save',Object.fromEntries(new FormData(e.currentTarget)));e.currentTarget.reset()}}>
+           {['go','deepseek'].map((n,i)=>{const name=i?'DeepSeek':'Go',label=name+' '+t('apiKey');return <div className="key-row" key={n}>
              <input name={n} type="password" autoComplete="off" placeholder={label} aria-label={label}/>
              <label><input type="checkbox" name={'remove'+n}/> {t('remove')} {name} {t('key')}</label>
-           </div>
-         })}
-         <button className="on" disabled={busy}>{t('save')}</button>
-       </form>
+           </div>})}
+           <div className="form-actions"><span>{t('codexCliHelp')}</span><button className="primary" disabled={busy}>{t('save')}</button></div>
+         </form>
+       </article>
+       <article><div className="panel-heading"><div><h3>{t('routing')}</h3><small>{t('routeOrder')}</small></div><span className={'tag '+(d.installed?'good':'')}>{t(d.installed?'active':'inactive')}</span></div>
+         <p className="help-text">{t('routingHelp')}</p>
+         <form onSubmit={e=>{e.preventDefault();act('enable',new FormData(e.currentTarget).has('free'))}}>
+           <label className="free-option"><input name="free" type="checkbox" defaultChecked={d.free} disabled={d.installed}/> {t('free')}</label>
+           <div className="form-actions"><button disabled={busy||d.installed} className="primary">{t('enable')}</button><button type="button" disabled={busy||!d.installed} onClick={()=>act('restore')}>{t('restore')}</button></div>
+         </form>
+       </article>
+     </section>
+   </div>:<div className="records-page">
+     <div className="page-title"><div><h2>{t('routingRecords')}</h2><small>{t('recordsHelp')}</small></div><span className="tag">{t(d.installed?'routingOn':'monitorOnly')}</span></div>
+     <article className="records-card"><div className="table-head records-head"><span>{t('time')}</span><span>{t('session')}</span><span>{t('quotaSnapshot')}</span><span>{t('decisionModel')}</span></div>
+       {!d.events?.length?<div className="empty">{t('noEvents')}</div>:[...d.events].reverse().map((x:any,i:number)=><div key={i} className="record-row">
+         <span className="record-time">{time(x.at)}</span><span className="record-session">{x.session||'—'}</span>
+         <span className="record-quota"><b>Go {x.go??'—'}%</b><small>Codex {x.codex??'—'}%</small></span>
+         <span className="record-decision"><b>{(value(x.kind)||t('decision'))} · {(value(x.reason)||x.reason||'—')}</b><small>{(value(x.tier)||x.tier||'—')} → {x.model||t('noModel')}</small></span>
+       </div>)}
      </article>
-     <article><h3>{t('routing')}</h3><p>{t('routingHelp')}</p>
-       <form onSubmit={e=>{e.preventDefault();act('enable',new FormData(e.currentTarget).has('free'))}}>
-         <label><input name="free" type="checkbox" defaultChecked={d.free} disabled={d.installed}/> {t('free')}</label>
-         <button disabled={busy||d.installed} className="on">{t('enable')}</button>
-         <button type="button" disabled={busy||!d.installed} onClick={()=>act('restore')}>{t('restore')}</button>
-       </form>
-     </article>
-   </section>}
+   </div>}
  </main>
 }
 const root=createRoot(document.getElementById('root')!)

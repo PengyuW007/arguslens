@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-22 - Refine dashboard pages and reconcile bilingual interface
+
+- Reworked **Task scheduling**, **Subscription & quota**, and **Routing records** into compact table and card layouts modeled on the Python monitor, keeping language switching, routing controls, quota refresh, key management, and session drill-down intact.
+- Updated the README page names. The merge keeps the existing `jsonc-parser` ES module build flag introduced on main.
+
 ### 2026-12-22 - Switch between Chinese and English
 
 - Added a persistent language switch for all desktop pages, menus, dialogs and status messages. Preserved session content and added offline tests for localized messages and older quota snapshots.

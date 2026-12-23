@@ -23,7 +23,7 @@ Select **English** or **中文** in the upper-right corner. ArgusLens starts in 
 
 ## Inspect a task
 
-1. Open **Task monitor** and search by session title or directory. The list covers the 200 most recently updated sessions and refreshes every two seconds.
+1. Open **Task scheduling** and search by session title or directory. The list covers the 200 most recently updated sessions and refreshes every two seconds.
 2. Select a session, then choose a turn to narrow the timeline and token totals. Follow a delegation to its child session or return to the parent.
 3. Use **Actual** entries to identify the model and variant recorded by OpenCode. **Planned** entries match routing decisions by session ID suffix and time, so the association is approximate. Missing token counts appear as zero. Recorded costs are estimates from session data and may differ from your bill.
 
@@ -31,7 +31,7 @@ If the database cannot be read, check that OpenCode uses the V2 schema and that 
 
 ## Check account usage
 
-In **Accounts & settings**, enter the keys you want to use and select **Save and sync**. Blank fields keep existing keys. To delete a key, leave its field blank, select its removal checkbox, and save. ArgusLens uses Electron `safeStorage` to encrypt saved keys. Use **Sync now** to refresh all three accounts.
+In **Subscription & quota**, enter the keys you want to use and select **Save and sync**. Blank fields keep existing keys. To delete a key, leave its field blank, select its removal checkbox, and save. ArgusLens uses Electron `safeStorage` to encrypt saved keys. Use **Sync now** to refresh all three accounts.
 
 | Account | Setup | What the card shows |
 | --- | --- | --- |
@@ -44,9 +44,9 @@ In **Accounts & settings**, enter the keys you want to use and select **Save and
 Routing changes the global OpenCode configuration for your user. It requires a V2 build with `session.hook` support. Manual agents and project settings can bypass the router, so charges are still possible.
 
 1. Check that the accounts shown in ArgusLens match the ones used by OpenCode. Turn off **Use balance** in Go and automatic top-ups in Codex. Remove any older copy of the routing plugin.
-2. Close OpenCode. In **Accounts & settings**, decide whether to allow Big Pickle as a free fallback. Its provider may use submitted data for training. This option is off by default.
+2. Close OpenCode. In **Subscription & quota**, decide whether to allow Big Pickle as a free fallback. Its provider may use submitted data for training. This option is off by default.
 3. Select **Back up and enable** and confirm. ArgusLens backs up and edits `~/.config/opencode/opencode.jsonc` or `$XDG_CONFIG_HOME/opencode/opencode.jsonc`. If only `opencode.json` exists, setup stops.
-4. Restart OpenCode and select `go-auto`. Look for **Plugin loaded** in **Routing log**. After a task, compare the routing events with its actual assistant messages.
+4. Restart OpenCode and select `go-auto`. Look for **Plugin loaded** in **Routing records**. After a task, compare the routing events with its actual assistant messages.
 
 The router classifies work into four difficulty levels. It tries Go first, then a verified Codex subscription, then the free model if allowed. When no eligible model is available, it stops the managed request. A DeepSeek model served through Go uses the Go account.
 
