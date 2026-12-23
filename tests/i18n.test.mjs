@@ -1,11 +1,15 @@
-import {expandedQuota,quotaLevel,quotaView} from './quota-view.ts'
-import {readFileSync} from 'node:fs'
+import {expandedQuota,quotaLevel,quotaView} from '../src/renderer/quota-view.ts'
+import {join} from 'node:path'
+import {readdirSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {displayValue,formatters,languageOf,messages,quotaStatus,translate} from './i18n.ts'
-import {cachedMeter,meter} from './data.ts'
+import {displayValue,formatters,languageOf,messages,quotaStatus,translate} from '../src/shared/i18n.ts'
+import {cachedMeter,meter} from '../src/main/data.ts'
 
 // Missing UI messages throw during rendering, including in quota fallback paths.
-const ui=readFileSync(new URL('./ui.tsx',import.meta.url),'utf8')
+const renderer=join(import.meta.dirname,'../src/renderer')
+const ui=readdirSync(renderer,{recursive:true})
+  .filter(file=>/\.tsx?$/.test(file))
+  .map(file=>readFileSync(join(renderer,file),'utf8')).join('\n')
 for(const [,key] of ui.matchAll(/\bt\(['"]([^'"]+)['"]\)/g)){
   assert.ok(Object.hasOwn(messages,key),'Missing UI message: '+key)
 }
@@ -17,6 +21,13 @@ for(const key of Object.keys(messages)){
 assert.equal(languageOf(undefined),'zh')
 assert.equal(languageOf('en'),'en')
 assert.equal(languageOf('invalid'),'zh')
+for(const key of ['allProviders','connected','canConnect','needsAttention','detectedOnly','providerDirectory',
+ 'checkFailed','pendingCheck','subscription','balance','history','configuration','plugin','discovery',
+ 'providerSearch','confirmKeyRemoval','unavailableSources','noDetectedProviders','noProviderMatches',
+ 'noAvailableMonitors','providerHint','detectedHint','oneModel','modelCount','keepSavedKey','enterKey']){
+  assert.match(translate('zh',key),/\p{Script=Han}/u,key)
+  assert.deepEqual(translate('en',key).match(/\{\w+\}/g),translate('zh',key).match(/\{\w+\}/g),key)
+}
 assert.equal(displayValue('en','go-save'),'Conserve Go quota')
 assert.equal(displayValue('zh','model-switched'),'切换模型')
 assert.equal(displayValue('zh','custom-status'),'custom-status')

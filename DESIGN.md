@@ -6,17 +6,22 @@ ArgusLens combines a read-only view of OpenCode V2 activity with an optional plu
 
 | Component | Responsibility |
 | --- | --- |
-| `main.ts` | Owns the Electron window, local files, account queries, and configuration edits. |
-| `preload.ts` | Exposes `language`, `dashboard`, `sync`, `save`, `enable`, and `restore` on `window.lens`. |
-| `ui.tsx`, `index.html`, `ui.css` | Render the session timeline, account cards or expandable rows, the routing log, and separate account and routing dialogs. Both quota views use the same snapshot. Renderer local storage retains the view and expanded rows independently. |
-| `data.ts` | Reads SQLite snapshots and converts provider responses into meter rows. |
-| `template.json` | Supplies agent defaults when installing the plugin. |
-| `index.js` | Registers OpenCode hooks, refreshes stale meters, and records decisions. |
-| `policy.js` | Scores prompts and selects models without filesystem or network access. |
+| `src/main/main.ts` | Creates the window and menu, checks IPC senders, confirms routing changes and assembles dashboard snapshots. |
+| `src/main/storage.ts`, `data.ts`, `quotas.ts` | Manage local files, read SQLite snapshots, query account services and convert responses to meter rows. |
+| `src/main/routing.ts` | Installs the router, edits the global JSONC configuration and restores backups. |
+| `src/preload/preload.ts` | Exposes only the seven channels in `src/shared/ipc.ts` on `window.lens` (`language`, `dashboard`, `discover`, `sync`, `save`, `enable` and `restore`). |
+| `src/renderer/index.tsx`, `App.tsx` | Start React, poll the dashboard and retain navigation, filters and notices across pages. |
+| `src/renderer/pages/`, `hooks/` | Render tasks, quotas, settings dialogs and routing records. The quota preference hook persists the view and expanded rows independently. |
+| `src/shared/i18n.ts`, `task.ts` | Provide translations, locale formatting and session usage calculations without privileged APIs. |
+| `src/opencode/index.js`, `policy.js`, `template.json` | Register OpenCode hooks, select eligible models and supply agent defaults for installation. The policy runs without filesystem or network access. |
 
 The renderer is sandboxed with context isolation and no Node integration. Its content security policy blocks direct connections. The main process checks the sending frame on IPC calls and denies navigation and new windows. Keys travel from the settings form to the main process. The dashboard returns only file presence flags in `savedKeys` for Go and DeepSeek. A saved indicator does not confirm that decryption or the latest account query succeeded.
 
-The Node bundle uses esbuild's `--main-fields=module,main` to select the ES module entry for `jsonc-parser`. The UMD entry can leave relative imports such as `./impl/format` unresolved at startup, even when packaging succeeds.
+### Build and runtime paths
+
+`scripts/build.mjs` writes `out/main.cjs` and `out/preload.cjs` side by side. The main process resolves the preload bridge, `renderer/index.html` and `opencode/` relative to its bundle directory. The renderer loads `ui.js`, `ui.css` and `assets/logo.svg`. Development and packaged builds share this layout inside the project and `app.asar`, respectively. When adding a runtime resource, include it in the build script and the `build.files` allowlist in `package.json`.
+
+The Node bundle uses esbuild's `mainFields: ['module', 'main']` to select the ES module entry for `jsonc-parser`. The UMD entry can leave relative imports such as `./impl/format` unresolved at startup, even when packaging succeeds.
 
 ## Interface language
 
@@ -33,6 +38,16 @@ The renderer requests the full overview with `dashboard(true)` only while viewin
 For individual sessions, the renderer filters rows by session ID and optional turn ID before computing usage. Both views use the same aggregation function. Each assistant message counts as one model call, even when token counts or model metadata are missing. The same pass sums input, output, reasoning, cache read and cache write tokens and groups calls by the recorded provider ID, model ID and variant. Missing token counts contribute zero. Missing identifiers stay in the breakdown so its counts always add up to the overview total.
 
 The timeline joins the last 200 log entries to sessions using the final eight characters of the session ID. For a selected turn, it also limits matches to the interval before the next user message. Suffix collisions and timing differences can produce misleading matches, so these planned routes never contribute to usage or supply missing model details.
+
+## Account discovery
+
+The dialog and dashboard share one language preference. The panel translates status codes and discovery sources at render time. Switching languages preserves the selected provider, filter, search and unsaved key. Provider and model identifiers retain their original spelling.
+
+`src/renderer/pages/AccountPanel.tsx` requests discovery on open and manual rescan. The main process uses `discovery.ts` to extract provider and model names under the global `provider` property in both JSON and JSONC files. It skips includes, environment expansion and project configuration. A separate read-only SQLite query selects distinct pairs from assistant messages across all sessions. Unreadable sources produce independent warnings. Discovery does not run on the two-second dashboard timer.
+
+New plugin installations save provider and model IDs from the existing model list call during route selection in `listed-models.json`. This optional snapshot may be stale. Older installations continue without this source. Discovery never changes routing eligibility or requires plugin installation.
+
+`connections.ts` merges exact provider IDs and deduplicates model IDs within each provider. Only registered monitors can select credential files and query endpoints. Directory suggestions and observed models do not establish account access. In particular, OpenAI model history does not identify the account signed into the Codex CLI. A key change targets one registered API monitor and refreshes only its meter.
 
 ## Quota refresh
 
@@ -64,6 +79,8 @@ At 10% quota or less, the subscription's requested Luna tier drops by one level 
 After a tool call the plugin can switch models for the next request. A recognized quota failure puts the provider in cooldown for 60 seconds. The retry hook permits a different provider only before attempt three. The request-time guard checks eligibility again. It can substitute a model from the same provider. A provider change at that boundary stops the current request, even if a new primary model has been selected for the session.
 
 ## Installation and recovery
+
+Setup reads `out/opencode/template.json` and copies `index.js` and `policy.js` into `userData/quota-router/` with an ES module package manifest. The installed entry point resolves its policy locally and reads meters from its parent directory. The refresh command uses the packaged executable alone or Electron with the checkout path during development.
 
 Setup parses the global JSONC file, checks for conflicts, and edits individual keys. It preserves existing agent definitions where present and replaces a known legacy instruction in `go-auto` to respect router stops. It sets `default_agent` to `go-auto` and appends the plugin path. It does not copy the entire template over the user's configuration.
 

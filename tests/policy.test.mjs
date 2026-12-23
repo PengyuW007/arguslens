@@ -1,6 +1,6 @@
-// node test.mjs  (Node 20+). Pure policy tests do not query services or credentials.
+// Pure policy tests do not query services or credentials.
 import assert from 'node:assert/strict'
-import { choose, difficulty, fresh, quotaError, GO, CODEX, FREE } from './policy.js'
+import { choose, difficulty, fresh, quotaError, GO, CODEX, FREE } from '../src/opencode/policy.js'
 function model(providerID,id,price=0){
   return {providerID,id,enabled:true,variants:['low','medium','high','xhigh'].map(id=>({id})),cost:[{input:price,output:price}]}
 }

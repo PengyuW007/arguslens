@@ -1,14 +1,51 @@
 import assert from 'node:assert/strict'
-import {writeFileSync,readFileSync,mkdtempSync,copyFileSync,mkdirSync} from 'node:fs'
+import {writeFileSync,readFileSync,mkdtempSync,rmSync,mkdirSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {pathToFileURL,fileURLToPath} from 'node:url'
+import {pathToFileURL} from 'node:url'
+import {after} from 'node:test'
+import {parse} from 'jsonc-parser'
+import {createRouting} from '../src/main/routing.ts'
+import {userFiles} from '../src/main/storage.ts'
+
 const folder=mkdtempSync(join(tmpdir(),'ocm-test-'))
-const src=fileURLToPath(new URL('.',import.meta.url))
+after(()=>rmSync(folder,{recursive:true,force:true}))
+const files=userFiles(folder)
+const resources=join(import.meta.dirname,'../src/opencode')
+const configDir=join(folder,'config','opencode')
+const cfg=join(configDir,'opencode.jsonc')
+const runtime={exe:join(folder,'mock.exe'),args:['mock-app']}
+const routing=createRouting(files,configDir,resources,runtime)
 const pkg=join(folder,'quota-router')
-mkdirSync(pkg)
-for(const f of ['index.js','policy.js','package.json'])copyFileSync(join(src,f),join(pkg,f))
-const router=(await import(pathToFileURL(join(pkg,'index.js')).href)).default
+const old='// Existing settings\n{"agents":{"explore":{"model":"custom"}}}\n'
+mkdirSync(configDir,{recursive:true})
+writeFileSync(cfg,old)
+assert.equal(routing.enable(false),'enabled')
+assert.equal(routing.enable(true),'restoreFirst')
+const installed=readFileSync(cfg,'utf8')
+const config=parse(installed)
+assert.equal(config.plugins[0].package,pkg.replaceAll('\\','/'))
+assert.equal(config.default_agent,'go-auto')
+assert.equal(config.agents.explore.model,'custom')
+assert.match(config.agents['go-auto'].system,/Respect the installed quota router/)
+assert.deepEqual(files.get('runtime.json'),runtime)
+assert.deepEqual(files.get('routing.json'),{allowFree:false})
+const manifest=files.get('quota-router/package.json')
+assert.equal(manifest.type,'module')
+assert.equal(manifest.exports['.'],'./index.js')
+const router=(await import(pathToFileURL(join(pkg,manifest.exports['.'])).href)).default
+assert.equal(router.id,'monitor.quota-router')
+writeFileSync(cfg,installed+'\n')
+assert.equal(routing.restore(),'noRestore')
+writeFileSync(cfg,installed)
+assert.equal(routing.restore(),'restored')
+assert.equal(readFileSync(cfg,'utf8'),old)
+rmSync(cfg)
+assert.equal(routing.enable(true),'enabled')
+assert.deepEqual(files.get('routing.json'),{allowFree:true})
+assert.equal(routing.restore(),'restored')
+assert.equal(existsSync(cfg),false)
+
 const write=(name,value)=>writeFileSync(join(folder,name),JSON.stringify(value))
 const setQuota=(go,codex,allowFree=false)=>{
  for(const [key,left] of Object.entries({go,codex,deepseek:true}))write(key+'.meter',{at:Date.now(),left})
@@ -36,6 +73,9 @@ async function fake(type,wrongPrice=false){
 setQuota(80,73,true)
 const {s,hooks,prompt,resolve}=await fake('oauth')
 await prompt('List the files in this directory');await resolve()
+const listed=JSON.parse(readFileSync(join(folder,'listed-models.json'),'utf8'))
+assert.deepEqual(listed.at(-1),{provider:'deepseek',model:'deepseek-v4-pro'})
+assert.ok(listed.every(ref=>Object.keys(ref).length===2))
 assert.equal(s.model.providerID,'opencode-go')
 const retry={agent:'go-auto',sessionID:'test',error:{status:429},attempt:1,model:s.model}
 await hooks.retry(retry);await resolve()

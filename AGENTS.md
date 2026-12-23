@@ -28,11 +28,11 @@ Follow the [Areone Commit Message Guide](https://github.com/AreoneDev/Areone-Dev
 
 ## Work safely
 
-- Use Node.js 24 and npm. Install dependencies with `npm install`. Keep source edits in the repository root and follow the existing ES module conventions.
+- Use Node.js 24 and npm. Install dependencies with `npm install`. Run commands from the repository root. Keep application code in `src/`, tests in `tests/` and tooling in `scripts/`. Follow the existing ES module conventions.
 - Keep database reads read-only. Use temporary SQLite databases, mock hooks, and synthetic account data for tests. Never use personal credentials or change a user's OpenCode configuration during validation.
 - Keep network and filesystem access in the main process or plugin. Preserve the narrow preload API, sandbox, and IPC sender checks.
 - Keep routing opt-in. Preserve backup and restore checks, quota freshness rules, provider restrictions, and explicit consent for free fallback. Never add direct paid fallback or log keys and prompt bodies.
-- Update the usage and design documents when behavior changes. Keep the template and the legacy instruction replacement in `main.ts` consistent.
+- Update the usage and design documents when behavior changes. Keep `src/opencode/template.json` and the legacy instruction replacement in `src/main/routing.ts` consistent.
 
 ## Verify changes
 

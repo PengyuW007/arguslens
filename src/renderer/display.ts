@@ -1,0 +1,12 @@
+import {displayValue,formatters,translate,type Language,type Message} from '../shared/i18n'
+
+export function display(lang:Language){
+ return {
+   lang,
+   t:(key:Message)=>translate(lang,key),
+   value:(code?:string)=>displayValue(lang,code),
+   ...formatters(lang)
+ }
+}
+
+export type Display=ReturnType<typeof display>

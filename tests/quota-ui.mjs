@@ -52,7 +52,7 @@ async function test(win){
    assert.deepEqual(await names('.quota-detail'),expanded)
  }
  async function openList(){
-   await win.loadFile('index.html')
+   await win.loadFile('../out/renderer/index.html')
    await until("document.querySelector('nav button:nth-child(2)')")
    await click('nav button:nth-child(2)')
  }

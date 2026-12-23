@@ -145,17 +145,30 @@ main:has(.task-page){height:100vh;min-height:610px;display:flex;flex-direction:c
 dialog.settings{width:min(540px,94vw);padding:20px;background:var(--panel);color:var(--text);border:1px solid #344758;border-radius:9px}
 .settings::backdrop{background:#03090fbb}
 .settings>.panel-heading{margin-bottom:14px}
-.settings>.panel-heading button{font-size:18px;padding:2px 9px}
+.settings>.panel-heading .languages{margin-left:auto}
+.settings>.panel-heading>button{font-size:18px;padding:2px 9px}
 .dialog-message{margin-top:12px}
 .settings .panel-heading{padding-bottom:11px;border-bottom:1px solid #202e39}
-.connection-results>div{display:grid;grid-template-columns:1fr 1.5fr auto;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px}
-.connection-results span{color:var(--accent)}
-.connection-results .quotaEmpty{color:#ff9292}
-.key-row{display:grid;grid-template-columns:minmax(0,1fr) 150px;align-items:center;gap:12px;margin-top:9px}
-.key-row input:not([type=checkbox]){width:100%;padding:7px 9px}
+dialog.connections[open]{display:flex;flex-direction:column;width:min(680px,94vw);height:min(560px,85vh);overflow:hidden}
+.connection-tools,.connection-filters{display:flex;align-items:center;gap:8px}
+.connection-tools input,.connection-tools b{flex:1;min-width:0}
+.connection-filters{gap:4px;flex-wrap:wrap;margin:12px 0}
+.connection-filters button{font-size:12px;padding:5px 8px}
+.connection-scroll{flex:1;overflow:auto;min-height:0;border-block:1px solid var(--border);scrollbar-gutter:stable}
+.provider-row{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 122px 135px 82px;text-align:left;align-items:center;background:transparent;border-radius:0;border-bottom:1px solid var(--border);gap:8px;padding:10px 6px}
+.provider-row:hover{background:var(--panel2)}
+.provider-row:focus-visible{outline-offset:-3px}
+.provider-row>b,.connected{color:var(--accent)}
+.provider-row>b{text-align:right}
+.provider-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.provider-title small{margin-top:3px}
+.connection-detail{margin-top:14px;padding:14px 8px;overflow-wrap:anywhere}
+.connection-detail form,.connection-detail h3{margin-top:20px}
+.connection-detail input{width:100%;margin:6px 0}
+.connection-detail li{padding:5px 0}
+.connections .form-actions>span{font-size:12px;color:var(--muted)}
 label{color:#b4c3ce;font-size:11px}
 input[type=checkbox]{accent-color:#49c9a6;vertical-align:middle}
-.key-row label{white-space:nowrap}
 .form-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:13px}
 .form-actions>span{margin-right:auto;color:#778b9c;font-size:10px}
 .form-actions button{padding:6px 10px}

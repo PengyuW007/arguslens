@@ -1,4 +1,4 @@
-import { readFileSync, appendFileSync, renameSync, statSync } from 'node:fs'
+import { readFileSync, writeFileSync, appendFileSync, renameSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
@@ -72,10 +72,25 @@ async function isSubscription(ctx){
 export default {id:'monitor.quota-router',async setup(ctx){
   const cooldown=new Map(),sessions=new Map()
   trace({reason:'loaded',version:ctx.app.version})
+  let lastList
+  function rememberModels(models){
+    try{
+      const refs=models.filter(m=>typeof m?.providerID==='string'&&typeof m.id==='string')
+        .map(m=>({provider:m.providerID,model:m.id}))
+      const json=JSON.stringify(refs)
+      if(json===lastList)return
+      const file=join(root,'listed-models.json')
+      writeFileSync(file+'.'+process.pid+'.tmp',json,{mode:0o600})
+      renameSync(file+'.'+process.pid+'.tmp',file)
+      lastList=json
+    }catch{/* Discovery must never interrupt routing. */}
+  }
   async function select(sessionID,agent,tier,kind){
     const blocked=[...cooldown].filter(([,until])=>until>Date.now()).map(([p])=>p)
     const q=await meters(blocked)
-    const models=(await ctx.model.list()).data.filter(trusted)
+    const listed=(await ctx.model.list()).data
+    rememberModels(listed)
+    const models=listed.filter(trusted)
     const oauth=q.codex>0&&await isSubscription(ctx)
     const cfg=read('routing.json')
     const result=choose({tier,models,...q,oauth,allowFree:cfg.allowFree===true,blocked})

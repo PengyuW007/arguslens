@@ -33,13 +33,17 @@ If the database cannot be read, check that OpenCode uses the V2 schema and that 
 
 ## Check account usage
 
-In **Subscription & quota**, open **Account connection settings**, enter a Go or DeepSeek API key and select **Save and sync**. ArgusLens encrypts each key with Electron `safeStorage` and stores it in the app's local user data directory. The field clears after saving. **Saved locally** means the key file exists on this device. Check the account row to see whether the query succeeded.
+In **Subscription & quota**, open **Account connection settings**. Search by provider or model ID, or select **Add connection** to see available API monitors. Open one account, enter its key and select **Save and sync**. All models under that account share one key. Codex uses the CLI sign-in. ArgusLens encrypts keys with Electron `safeStorage` in its local user data directory. **Saved locally** means a key file exists. **Connected** means the latest monitor query succeeded. Check **Needs attention** for pending or failed checks.
+
+Opening the dialog or choosing **Rescan** combines global OpenCode provider declarations, recorded calls and the latest model list saved by the optional routing plugin. **Detected only** counts locally observed providers without a quota monitor. Select a provider to see its models. **All** also includes supported monitors and **Directory** suggestions without local evidence. Only supported API monitors accept keys. A model may be unavailable even if it appears in the list. Discovery works without routing and never changes OpenCode settings.
+
+The language switch inside account settings updates the entire app. It keeps your search, filter, open provider and unsaved input.
 
 Choose **Cards** to compare accounts side by side or **List** to expand individual accounts and inspect reset times or balances by currency. The list is the default. Up to three accounts expand by default. Larger lists start collapsed. ArgusLens remembers your view and expanded rows separately on this device.
 
 Click anywhere on a row with a chevron or focus it and press Enter or Space. The chevron points right when collapsed and down when expanded. A dot marks an account with no details. **Expand all** and **Collapse all** affect only rows with details.
 
-Leave a field blank to keep its existing key. To delete a key, leave its field blank, select its removal checkbox, and save. Use **Sync now** to refresh all three accounts.
+Leave the field blank to check an existing key. Choose **Remove** and confirm to delete only that local key. The dashboard's **Sync now** refreshes all monitors.
 
 | Account | Setup | What the row shows |
 | --- | --- | --- |
@@ -66,13 +70,30 @@ ArgusLens refuses to overwrite a configuration that changed after setup. If this
 
 ## Development
 
+Run all npm commands from the repository root. The desktop app and the optional OpenCode plugin run in separate processes. See [Process boundaries](DESIGN.md#process-boundaries) for their interfaces and storage rules.
+
+| Directory | Contents |
+| --- | --- |
+| `src/main/` | Electron startup, IPC handlers, local storage, database reads, quota refresh and routing setup. |
+| `src/preload/` | The sandboxed bridge to the desktop app. |
+| `src/renderer/` | React entry point, page components, preference hooks, styles and image assets. |
+| `src/shared/` | IPC channel names, translations and task calculations shared by the desktop processes. |
+| `src/opencode/` | OpenCode hooks, routing policy and the agent template. |
+| `tests/` | Offline tests and temporary fixtures. |
+| `scripts/` | Build and commit checks used locally and in CI. |
+| `.githooks/` | Git entry points for commit and merge checks. |
+
+### Commands
+
 | Command | Result |
 | --- | --- |
 | `npm test` | Runs offline policy, mock hook, SQLite, quota, commit message and change record tests. |
 | `npm run test:quota-ui` | Compiles the app and tests quota row interactions and card layout in a hidden Electron window with mock accounts. |
-| `npm run compile` | Bundles the main process, preload bridge, and React UI with esbuild. |
+| `npm run compile` | Builds the Electron bundles and copies renderer and plugin resources into `out/`. |
 | `npm start` | Compiles and launches Electron with the current user's data. |
 | `npm run packapp` | Tests, compiles, and packages the current platform into `dist/` without publishing. Windows uses NSIS and macOS uses DMG. |
+
+After moving from the previous layout, run `npm run compile` before launching Electron directly. The build no longer reads bundles from the repository root. Installed plugins, language preferences, quota views and account files need no migration.
 
 The [packaging workflow](.github/workflows/package.yml) runs manually or on pushes that change the workflow file. It uploads the Windows installer as `ArgusLens-windows` for seven days.
 

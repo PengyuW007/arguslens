@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Integrate quota controls with account monitoring
+
+- Merged main and moved the collapsible controls and percentage layout into the reorganized renderer. Updated the Electron test to load the compiled quota page from out/renderer.
+
 ### 2026-12-23 - Keep quota card percentages on one line
 
 - Reserved space for each percentage in quota card details so long period labels can wrap without splitting the number or percent sign. Added an Electron layout test for one-, two- and three-digit percentages at both supported test sizes. No upgrade steps are required.
@@ -20,6 +24,21 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 - Switched the account list to controlled shadcn/ui Collapsible components with SVG chevrons. Rows without details show a dot. Existing view and expansion preferences carry over.
 - Documented the controls and added an offline Electron test for keyboard and pointer activation, language and view changes, reloads, bulk actions and sync errors. Run `npm install` to add the Radix dependency when updating a checkout.
+
+### 2026-12-23 - Integrate account discovery with the reorganized app
+
+- Merged the new project structure into the account branch. Moved discovery and individual monitor updates into the main process modules, shared the IPC contract and integrated the settings panel with both quota views. Recompile to refresh the output directory.
+
+### 2026-12-23 - Discover providers and manage individual account monitors
+
+- Shared the Chinese and English language switch with account settings, localized filters, model sources and confirmation messages, and added translation checks. The detected provider filter explains how to view models.
+- Added a searchable, scrollable account directory with individual key updates, removal confirmation and separate connection and quota indicators. Existing Go and DeepSeek keys and the Codex CLI sign-in require no migration.
+- Combined global provider declarations, read-only session history and optional model snapshots from new routing plugin installations. Added offline discovery, credential validation and plugin snapshot tests. Additional providers are informational only.
+
+### 2026-12-23 - Organize the desktop app and OpenCode plugin by responsibility
+
+- Separated the Electron processes, React pages and preferences, shared logic and OpenCode resources under `src/`. Development and packaged builds load the same layout from `out/`. Run `npm run compile` to rebuild a checkout. Existing user data and plugin installations need no migration.
+- Moved offline tests to `tests/` and build and commit checks to `scripts/`. Updated Git hooks, CI and contributor guides. Added coverage for installing and loading the router from a temporary profile, preserving configuration edits and restoring the original file.
 
 ### 2026-12-23 - Switch between quota cards and expandable rows
 
