@@ -21,7 +21,9 @@ npm start
 
 The app reads local sessions without API keys. It checks the local Codex CLI and configured usage monitors at startup and once a minute. Connection-only monitors run at startup and on demand. These checks never run inference or send prompts or project files.
 
-Use the center navigation to switch pages. An underline marks the current page. On the right, the circular arrows beside the routing mode run **Sync now**. Hover over the arrows or use Tab to focus them and check refresh intervals. Press Enter or Space to sync. The confirmation clears after five seconds. Press Escape to dismiss the hint or confirmation sooner. Database errors remain visible until the database is readable again.
+Use the center navigation to switch pages. An underline marks the current page. The header and content edges stay aligned across all four pages, even when the account list needs a scrollbar.
+
+On the right, the circular arrows beside the routing mode run **Sync now**. Hover over the arrows or use Tab to focus them and check refresh intervals. Press Enter or Space to sync. The confirmation clears after five seconds. Press Escape to dismiss the hint or confirmation sooner. Database errors remain visible until the database is readable again.
 
 ## Interface language
 
@@ -186,7 +188,7 @@ Run all npm commands from the repository root. The desktop app and the optional 
 | --- | --- |
 | `npm test` | Runs offline policy, mock hook, SQLite, quota, commit message and change record tests. |
 | `npm run test:records-ui` | Compiles the app and checks routing badges, filters and table layout in both languages using synthetic logs in an offscreen Electron window. |
-| `npm run test:task-ui` | Compiles the app and checks task tables, scrolling and navigation in both languages with mock sessions in an offscreen Electron window. |
+| `npm run test:task-ui` | Compiles the app and checks task tables, scrolling and alignment across all four pages in both languages with mock data in an offscreen Electron window. |
 | `npm run test:quota-ui` | Compiles the app and tests quota row interactions and card layout in a hidden Electron window with mock accounts. |
 | `npm run compile` | Builds the Electron bundles and copies renderer and plugin resources into `out/`. |
 | `npm start` | Compiles and launches Electron with the current user's data. |

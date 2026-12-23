@@ -260,6 +260,8 @@ async function test(win){
      await pressAlert('.bell')
      await until("document.querySelector('#notifications:popover-open') && document.querySelectorAll('.alert-line').length===3")
      const panelWidth=()=>run("document.querySelector('#notifications').offsetWidth")
+     assert.equal(await run("document.querySelector('#notifications').getBoundingClientRect().right"),
+       await run("document.querySelector('header').getBoundingClientRect().right"))
      assert.equal(await panelWidth(),width===940?290:320)
      assert.equal(await run("document.querySelector('#notifications .cap').offsetHeight"),44)
      assert.ok(await run("document.querySelector('#notifications').offsetHeight<=innerHeight*0.6"))

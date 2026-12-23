@@ -43,7 +43,11 @@ for(const [offset,kind,fields] of [
 ])rows.push({session,kind,at:now+offset,turn:'last',...fields})
 const events=[{session:session.slice(-8),at:now-4000,agent:'go-auto',reason:'go',tier:'low',model:'opencode-go/deepseek-v4.1-flash#low'}]
 rows.sort((a,b)=>a.at-b.at)
-const data={sessions,rows,events,overview:{count:sessions.length,...summarizeCalls(rows)}}
+// Expanding the same two accounts should add a scrollbar even on a tall display.
+const meters=['go','codex'].map((id,i)=>({id,at:now,left:i?59:100,
+ rows:Array.from({length:15},(_,j)=>({period:'hours',hours:(j+1)*5,value:i?59:100,reset:now+3600000}))
+}))
+const data={sessions,rows,events,meters,overview:{count:sessions.length,...summarizeCalls(rows)}}
 const empty={sessions:[],rows:[],installed:true,overview:{count:0,...summarizeCalls([])},
  meters:[{id:'deepseek',rows:[{currency:'USD',value:2}]}]}
 
@@ -60,6 +64,7 @@ writeFileSync(preload,[
  "if(state==='large')data.overview.totals=[123552054,987731409,112396267,3140235693,76976830]",
  "contextBridge.exposeInMainWorld('lens',{",
  " language:async next=>next||new URLSearchParams(location.search).get('lang'),",
+ " intelligence:async()=>[],",
  " sync:async()=>new Promise(resolve=>setTimeout(()=>resolve('synced'),300)),",
  " dashboard:async()=>state==='empty'?empty:state==='error'?{rows:[],sessions:[],error:'dbError'}:data",
  '})'
@@ -97,14 +102,56 @@ async function test(win,width,height,lang){
  async function checkHeader(){
    const rect=selector=>query(selector,'getBoundingClientRect().toJSON()')
    const brand=await rect('header strong'),nav=await rect('nav'),tools=await rect('.header-tools')
-   assert.ok(brand.right<nav.left&&nav.right<tools.left&&tools.right<=width)
-   assert.ok(await query('header','offsetHeight')<=66)
-   // The quota page reserves a gutter for the document scrollbar.
    const header=await rect('header')
+   assert.ok(brand.right<nav.left&&nav.right<tools.left&&tools.right<=header.right)
+   assert.ok(header.height<=66)
    if(width>=1250)assert.ok(Math.abs(nav.left+nav.right-header.left-header.right)<2)
+ }
+ async function geometry(){
+   return run(`(()=>{
+     const rect=el=>{const {x,y,width,height}=el.getBoundingClientRect();return [x,y,width,height]}
+     const controls=[...document.querySelectorAll('header,header strong,nav,nav button,.statusbar,.statusbar button,header .languages,.bell')]
+     const {left,right,top}=document.querySelector('.task-page,.quota-page,.records-page,.intel').getBoundingClientRect()
+     return {controls:controls.map(rect),content:[left,right,top]}
+   })()`)
+ }
+ async function checkNavigation(){
+   const bounds=win.getBounds(),contentBounds=win.getContentBounds()
+   const initial=await geometry()
+   async function check(view){
+     assert.deepEqual(win.getBounds(),bounds)
+     assert.deepEqual(win.getContentBounds(),contentBounds)
+     assert.deepEqual(await geometry(),initial,view+' at '+width+' in '+lang)
+     assert.ok(await run('document.documentElement.scrollWidth<=document.documentElement.clientWidth'))
+     await capture(view)
+   }
+   async function open(index,selector){
+     await query('nav button:nth-child('+index+')','click()')
+     await until("document.querySelector('"+selector+"')")
+   }
+   await open(2,'.quota-page')
+   await query('.collapse-all','click()')
+   await until("!document.querySelector('.quota-detail')")
+   assert.equal(await run('document.documentElement.scrollHeight'),height)
+   await check('quota')
+   await query('.expand-all','click()')
+   await until('document.documentElement.scrollHeight>innerHeight')
+   await check('expanded')
+   await query('.quota-switch button:first-child','click()')
+   await until("document.querySelector('.quota-card')")
+   await check('cards')
+   await query('.quota-switch button:last-child','click()')
+   await until("document.querySelector('.quota-detail')")
+   await open(3,'.records-page')
+   await check('records')
+   await open(4,'.intel')
+   await check('intelligence')
+   await open(1,'.task-page')
+   await check('returned')
  }
  await checkHeader()
  await capture('overview')
+ await checkNavigation()
  const sync=await query('.statusbar button','getBoundingClientRect().toJSON()')
  win.webContents.sendInputEvent({type:'mouseMove',x:Math.round(sync.left+18),y:Math.round(sync.top+18)})
  await until("document.querySelector('.sync-hint')")
@@ -214,12 +261,6 @@ async function test(win,width,height,lang){
  await capture('synced')
  await query('.notice button','click()')
  await until("!document.querySelector('.notice')")
- for(const [index,page] of [[2,'quota'],[3,'records']]){
-   await query('nav button:nth-child('+index+')','click()')
-   await until("document.querySelector('."+page+"-page')")
-   await checkHeader()
-   await capture(page)
- }
  await load('large')
  await until("document.querySelector('td.timeline-cost button')")
  const cost='td.timeline-cost button'
@@ -265,7 +306,7 @@ app.whenReady().then(async()=>{
  const win=new BrowserWindow({show:false,frame:false,enableLargerThanScreen:true,
    webPreferences:{preload,partition:'task-test',offscreen:true,backgroundThrottling:false}})
  try{
-   for(const [width,height] of [[940,650],[1250,820],[1536,794],[1920,1000]]){
+   for(const [width,height] of [[924,611],[940,650],[1234,781],[1250,820],[1320,820],[1536,794],[1920,1000],[2560,1080]]){
      for(const lang of ['zh','en'])await test(win,width,height,lang)
    }
  }finally{
