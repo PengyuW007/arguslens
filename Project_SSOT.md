@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Check commit messages against the Areone handbook
+
+- Added a commit-msg hook and extended the push and pull request checks to validate each new subject. Contributors who already use the tracked hooks need no setup. In a fresh checkout, run `npm run hooks:install`.
+- Documented the allowed types, length guidance and manual review steps. Added tests for message formatting, skipped hooks and GitHub merge titles. CI excludes history through `cb32933` and still checks new merge records.
+
 ### 2026-12-23 - Verify the empty all-session overview
 
 - Added a SQLite regression test for a new database with no sessions. The overview returns zero sessions, calls and token usage with an empty model breakdown.
