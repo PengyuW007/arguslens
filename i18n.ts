@@ -28,6 +28,8 @@ export const messages = {
   modelEvents:['模型与任务事件','Model and task events'],
   usage:['用量','Usage'],
   noTaskRecords:['当前轮次暂无任务记录','No task records in this turn'],
+  cards:['卡片','Cards'],
+  list:['列表','List'],
   accountSettings:['账户连接设置','Account connection settings'],
   routeSettings:['自动调度设置','Routing settings'],
   expandAll:['全部展开','Expand all'],

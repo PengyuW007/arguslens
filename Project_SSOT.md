@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Switch between quota cards and expandable rows
+
+- Added a view switch to Subscription & quota. The list remains the default and preserves expanded rows when users switch to cards. Both views share the settings dialogs. Updated the guides and tested saved view selection and fallback behavior. No migration is required.
+
 ### 2026-12-23 - Check commit messages against the Areone handbook
 
 - Added a commit-msg hook and extended the push and pull request checks to validate each new subject. Contributors who already use the tracked hooks need no setup. In a fresh checkout, run `npm run hooks:install`.

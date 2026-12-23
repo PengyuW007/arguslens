@@ -8,7 +8,7 @@ ArgusLens combines a read-only view of OpenCode V2 activity with an optional plu
 | --- | --- |
 | `main.ts` | Owns the Electron window, local files, account queries, and configuration edits. |
 | `preload.ts` | Exposes `language`, `dashboard`, `sync`, `save`, `enable`, and `restore` on `window.lens`. |
-| `ui.tsx`, `index.html`, `ui.css` | Render the session timeline, expandable account rows, the routing log, and separate account and routing dialogs. Only expansion preferences are stored in renderer local storage. |
+| `ui.tsx`, `index.html`, `ui.css` | Render the session timeline, account cards or expandable rows, the routing log, and separate account and routing dialogs. Both quota views use the same snapshot. Renderer local storage retains the view and expanded rows independently. |
 | `data.ts` | Reads SQLite snapshots and converts provider responses into meter rows. |
 | `template.json` | Supplies agent defaults when installing the plugin. |
 | `index.js` | Registers OpenCode hooks, refreshes stale meters, and records decisions. |

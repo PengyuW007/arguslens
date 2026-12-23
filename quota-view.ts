@@ -1,3 +1,7 @@
+export function quotaView(value:string|null){
+ return value==='cards'?'cards':'list'
+}
+
 export function expandedQuota(preferences:Record<string,boolean>,name:string,count:number){
  return typeof preferences[name]==='boolean'?preferences[name]:count<=3
 }
