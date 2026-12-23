@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-22 - Cover empty and exhausted quota states
+
+- Added regression tests for empty status strings in both languages and verified that an explicit exhausted state remains visible.
+
 ### 2026-12-22 - Fix quota rendering and show locally saved keys
 
 - Fixed a blank Subscription & quota page when Codex returned rows without a state. Added tests for localized quota statuses and literal UI message references.
