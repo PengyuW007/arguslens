@@ -44,6 +44,16 @@ For individual sessions, the renderer filters rows by session ID and optional tu
 
 The timeline joins the last 200 log entries to sessions using the final eight characters of the session ID. For a selected turn, it also limits matches to the interval before the next user message. Suffix collisions and timing differences can produce misleading matches, so these planned routes never contribute to usage or supply missing model details.
 
+## Spending trends
+
+The existing dashboard channel accepts the three fixed interval names in `shared/usage.ts` alongside the boolean task selector. Opening the trend panel, changing intervals, finishing a sync or receiving a new catalog timestamp triggers a separate query. While the panel is open, it repeats once a minute independently of the task timer. No new preload method, user-supplied SQL, account request or routing input is involved.
+
+`main/usage.ts` streams one read-only join of assistant messages with existing V2 sessions. The query spans eight local calendar periods through the current millisecond. Start times use calendar arithmetic across month lengths and daylight saving changes. Each call enters the latest period starting at or before its creation time. Only registered provider IDs participate. A single provider group covers all matching monitors and expands into exact model IDs. An absent model stays in its own group. Each provider and period retains at most 20 recent call summaries alongside the full totals. No prompts, session titles, credentials or routing decisions enter the trend response.
+
+Dedicated subscription providers bypass monetary estimates. For shared provider IDs such as `openai`, only a positive recorded cost contributes to the provider estimate. Neither a configured key nor model visibility identifies the historical account. Other recorded nonnegative costs, including zero, take precedence over the catalog. Malformed costs stay unpriced.
+
+With no recorded cost, an unambiguous provider and model can use the cached base rates per million tokens. Input and output counts must be present. Reasoning uses the output rate and each used cache category needs its own rate. Optional missing token categories contribute zero. Invalid counts, no usage or a missing required rate leave the entire call unpriced. The catalog snapshot may predate cache pricing support. Discounts and historical or tiered prices are outside this estimate. Official readings never enter the sum.
+
 ## Account discovery
 
 The dialog and dashboard share one language preference. The panel translates status codes and discovery sources at render time. Switching languages preserves the selected provider, filter, search and unsaved key. Provider and model identifiers retain their original spelling.
@@ -86,6 +96,12 @@ Each account in the list uses a controlled [shadcn/ui Collapsible](https://ui.sh
 The main process shares one pending refresh across concurrent background callers. Startup and manual sync include configured connection checks. The minute timer only checks usage, budgets, balances and subscriptions. A key change waits for pending work and refreshes only that monitor. The routing helper checks only Go and Codex. Codex uses `codex app-server` for `account/rateLimits/read`. Subscription meters use the lowest remaining percentage across limited windows. The summary identifies the lowest remaining window and flags positive quota at or below 10%. Details preserve provider status and use the same quota thresholds for normal or omitted states. DeepSeek records whether any balance is positive for monitoring only.
 
 Each meter contains a timestamp and a `left` value. A failed query writes `null` and a language-independent error code. The router treats future timestamps and readings at least 60 seconds old as unknown. If a required reading is missing, the plugin can invoke the executable in `runtime.json` with `--refresh-quotas`. It shares an in-flight helper and waits up to about 16.5 seconds for updates. A failed reading suppresses another refresh for 15 seconds.
+
+### In-app alerts
+
+`renderer/alerts.ts` evaluates normalized meters on dashboard updates. It rejects errors, future readings and readings at least 60 seconds old. Low balances use the reported amount per monitor and currency, including team credit and authorized OpenRouter account credit. Key limits, effective budgets and lifetime spend cannot trigger balance alerts. Subscription windows need remaining quota below 100% and a reset strictly after now and at most one hour away.
+
+The renderer stores switches and currency thresholds in `alertOptions` and dismissal keys in `dismissedAlerts` in local storage. Each balance key covers one monitor and currency until recovery or removal. A failed poll cannot rearm it. Each reset key includes the monitor, period, duration and reset time and expires at that reset. Active alerts are recomputed as a set, without a notification queue. The plugin does not read these preferences.
 
 ## Routing decisions
 

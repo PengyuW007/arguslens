@@ -6,6 +6,8 @@ import {join} from 'node:path'
 import {homedir} from 'node:os'
 import type {Channel} from '../shared/ipc'
 import {snapshot} from './data.ts'
+import {usageTrend} from './usage.ts'
+import {intervals} from '../shared/usage.ts'
 import {languageOf,translate,type Language,type Message} from '../shared/i18n.ts'
 import {read,userFiles} from './storage.ts'
 import {createQuotas} from './quotas.ts'
@@ -45,9 +47,11 @@ function enable(free:boolean){
  if(dialog.showMessageBoxSync({type:'warning',title:'ArgusLens',message:t('warning'),detail:free?t('freeWarning'):'',buttons:[t('cancel'),t('confirm')],defaultId:0,cancelId:0})!==1)return 'cancelled'
  return routing.enable(free)
 }
-function dashboard(includeAll:unknown,catalog:ReturnType<typeof createCatalog>){
+function dashboard(view:unknown,catalog:ReturnType<typeof createCatalog>){
+ const interval=intervals.find(value=>value===view)
+ if(interval)return usageTrend(database,interval,catalog.read().providers)
  let data:any={sessions:[],rows:[]},events=[]
- try{data=snapshot(database,includeAll===true)}catch{data.error='dbError'}
+ try{data=snapshot(database,view===true)}catch{data.error='dbError'}
  try{events=read(path('decisions.jsonl')).trim().split('\n').slice(-200).map(x=>JSON.parse(x))}catch{}
  return {...data,events,catalog:catalog.status(),...status(),installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}
 }

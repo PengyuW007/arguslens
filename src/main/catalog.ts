@@ -37,11 +37,13 @@ export function parseCatalog(value:unknown):ProviderModels{
       if(++count>50000)throw Error('Too many catalog models')
       const limits=record(m.limit)?m.limit:{}
       const cost=record(m.cost)?m.cost:{}
+      const read=price(cost.cache_read),write=price(cost.cache_write)
       const modes=record(m.modalities)?m.modalities:{}
       models[key]={
         id:key,name:label(m.name),reasoning:flag(m.reasoning),tool_call:flag(m.tool_call),
         limit:{context:limit(limits.context),output:limit(limits.output)},
-        cost:{input:price(cost.input),output:price(cost.output)},
+        cost:{input:price(cost.input),output:price(cost.output),
+          ...(read!=null?{cache_read:read}:{}),...(write!=null?{cache_write:write}:{})},
         modalities:{input:modalities(modes.input),output:modalities(modes.output)}
       }
     }

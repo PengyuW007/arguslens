@@ -21,14 +21,14 @@ writeFileSync(preload,`
  const go={id:'go',left:3,rows:[3,75,100].map(value=>({
    title:'Extended subscription usage window for multiple projects',value,reset:1893456000
  }))}
- const codex={id:'codex',left:20,rows:[{period:'hours',hours:5,value:20}]}
+ const codex={id:'codex',at:Date.now(),left:20,rows:[{period:'hours',hours:5,value:20,reset:Date.now()+1800000}]}
  const error={id:'deepseek',error:'noKey',rows:[{currency:'USD',value:'12'}]}
  const more=[
    {id:'openrouter',creditError:'permissionDenied',rows:[{cap:10,value:0,spent:34.502,daily:0,weekly:3,monthly:5,window:'monthly',freeRequests:1}]},
    {id:'zen',rows:[{models:['long-model-'.repeat(15),'other'],partial:true}]},
    {id:'openai-api',rows:[{models:[]}]},
    {id:'gemini',error:'invalidKey'},
-   {id:'moonshotai-cn',left:true,rows:[{currency:'CNY',value:45.12345,cash:40,voucher:5.12345}]},
+   {id:'moonshotai-cn',at:Date.now(),left:true,rows:[{currency:'CNY',value:25.12345,cash:20,voucher:5.12345}]},
    {id:'zhipuai-coding-plan',left:6,rows:[{period:'weekly',value:6}]},
    {id:'minimax-coding-plan',left:null,rows:[{period:'hours',hours:5,value:null}]}
  ]
@@ -37,9 +37,23 @@ writeFileSync(preload,`
  let meters=extended?[go,codex,...accounts]:[go,codex,error]
 
  let count=0
+ let monthRequests=0
+ function trend(interval){
+   if(interval==='monthly'&&++monthRequests%2)return 'failed'
+   const at=Date.now()
+   return {interval,at,buckets:Array.from({length:8},(_,i)=>{
+     const today=new Date(at)
+     const start=interval==='monthly'?new Date(today.getFullYear(),today.getMonth()+i-7,1).getTime():
+       at-(7-i)*86400000*(interval==='daily'?1:7)
+     const model='long-model-name-'.repeat(10)
+     const totals={calls:2+i,tokens:257100,recorded:i,catalogPrice:1,unpriced:1,subscription:0,usd:(i+1)*0.003}
+     const groups=[{provider:'deepseek',...totals,models:[{...totals,model}],recent:[{at:start,model,tokens:1012,usd:0.001,source:'recorded'}]}]
+     return {start,groups:i&&interval!=='weekly'?groups:[]}
+   })}
+ }
  contextBridge.exposeInMainWorld('lens',{
    language:async next=>next||'en',
-   dashboard:async()=>({sessions:[],rows:[],meters,savedKeys:Object.fromEntries(more.map(m=>[m.id,true]))}),
+   dashboard:async view=>typeof view==='string'?trend(view):({sessions:[],rows:[],meters,savedKeys:Object.fromEntries(more.map(m=>[m.id,true]))}),
    discover:async()=>({configuration:[{provider:'openai',model:'local-model'}],history:[],plugin:[],warnings:[]}),
    catalog:async()=>({at:0,providers:{},failed:true}),
    sync:async()=>{
@@ -133,9 +147,9 @@ async function test(win){
  await click('.expand-all')
  await until("document.querySelectorAll('.quota-summary[aria-expanded=true]').length===8")
  const capture=async name=>{
-   await delay(60)
+   await delay(process.env.ARGUS_UI_CAPTURE?180:60)
    assert.equal(await run("document.documentElement.scrollWidth"),await run("document.documentElement.clientWidth"))
-   assert.deepEqual(await run(`[...document.querySelectorAll('.quota-summary,.quota-card,.quota-detail,dialog[open],.provider-row')]
+   assert.deepEqual(await run(`[...document.querySelectorAll('.quota-summary,.quota-card,.quota-detail,dialog[open],.provider-row,.trends,.usage-line,.trend-chart button,.alert-options')]
      .filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className)`),[])
    if(process.env.ARGUS_UI_CAPTURE){
      writeFileSync(join(process.env.ARGUS_UI_CAPTURE,name+'.png'),(await win.webContents.capturePage()).toPNG())
@@ -148,6 +162,51 @@ async function test(win){
      const prefix=width+'-'+lang
      await run(`document.querySelector('header [lang=${lang}]').click()`)
      await until(`document.documentElement.lang.startsWith('${lang}')`)
+     await run("document.querySelector('nav button:first-child').click()")
+     await until("document.querySelector('.task-page')")
+     await capture(prefix+'-tasks')
+     await run("document.querySelector('nav button:last-child').click()")
+     await until("document.querySelector('.records-page')")
+     await capture(prefix+'-records')
+     await run("document.querySelector('nav button:nth-child(2)').click()")
+     await until("document.querySelector('.monitor-tools')")
+     await run("scrollTo(0,0);document.querySelectorAll('.monitor-tools button').forEach(button=>button.click())")
+     await until("document.querySelector('.usage-group') && document.querySelectorAll('.alert-line').length===2")
+     await capture(prefix+'-trends')
+     await run("document.querySelector('.trend-chart button:nth-child(2)').click()")
+     await until("document.querySelector('.trend-total').innerText.includes('0.006')")
+     await run("document.querySelectorAll('.usage-group summary').forEach(el=>el.click());document.querySelector('.trend-total').scrollIntoView()")
+     await capture(prefix+'-calls')
+     const filter=id=>run(`(()=>{
+       const select=document.querySelector('.trend-tools select')
+       select.value='${id}'
+       select.dispatchEvent(new Event('change',{bubbles:true}))
+     })()`)
+     await filter('openai')
+     await until("document.querySelector('.trend-empty')")
+     await filter('')
+     await until("document.querySelector('.usage-group')")
+     await run("scrollTo(0,0);document.querySelector('.trend-tools button:nth-child(2)').click()")
+     await until("document.querySelector('.trend-empty')")
+     await capture(prefix+'-no-calls')
+     await run("document.querySelector('.trend-tools button:last-child').click()")
+     await until(`document.querySelector('.trends .empty')?.textContent===${JSON.stringify(translate(lang,'dbError'))}`)
+     await capture(prefix+'-error')
+     await run("document.querySelector('.trend-tools button:first-child').click()")
+     await until("document.querySelector('.usage-group')")
+     await run("document.querySelector('.trend-tools button:last-child').click()")
+     await until("document.querySelector('.usage-group')")
+     await capture(prefix+'-monthly')
+     await run("document.querySelector('.alert-options input[type=checkbox]').click()")
+     await until("document.querySelectorAll('.alert-line').length===1 && document.querySelector('.alert-options input[type=number]').disabled")
+     await run("document.querySelector('.alert-options input[type=checkbox]').click()")
+     await until("document.querySelectorAll('.alert-line').length===2")
+     await run("document.querySelector('.alert-line button').click()")
+     await until("document.querySelectorAll('.alert-line').length===1")
+     await run("document.querySelector('.alert-options button').click()")
+     await until("document.querySelectorAll('.alert-line').length===2")
+     await run("document.querySelectorAll('.monitor-tools button').forEach(button=>button.click())")
+     await until("!document.querySelector('.trends')")
      await run("document.querySelectorAll('.quota-group')[3].scrollIntoView()")
      await capture(prefix+'-list')
      await run("scrollTo(0,0);document.querySelector('.quota-switch button:first-child').click()")
@@ -240,7 +299,7 @@ async function test(win){
    assert.ok((await run("document.querySelector('.quota-card:nth-child(3)').textContent")).includes(translate('zh','noKeyLimit')))
    await press('.quota-switch button:last-child')
  }
- console.log('Bilingual monitor views and account settings passed')
+ console.log('Bilingual monitor views, account settings, spending trends and alerts passed')
 }
 
 app.whenReady().then(async()=>{

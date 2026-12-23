@@ -1,0 +1,116 @@
+import React,{useEffect,useState} from 'react'
+import type {Lens} from '../../shared/ipc'
+import {combine,intervals,sources,type Interval,type Totals,type Trend} from '../../shared/usage'
+import type {Display} from '../display'
+
+function useTrend(api:Lens,interval:Interval,busy:boolean,catalogAt:number){
+  const [result,setResult]=useState<Trend|null>()
+  useEffect(()=>{
+    if(busy)return
+    let stopped=false
+    let timer:ReturnType<typeof setTimeout>
+    async function refresh(){
+      let trend=null
+      try{
+        const data=await api.dashboard(interval)
+        if(data?.interval===interval)trend=data
+      }catch{}
+      if(stopped)return
+      setResult(trend)
+      timer=setTimeout(refresh,60000)
+    }
+    refresh()
+    return ()=>{stopped=true;clearTimeout(timer)}
+  },[api,interval,busy,catalogAt])
+  return result&&result.interval!==interval?undefined:result
+}
+
+export function Trends({api,ui,busy,catalogAt}:{api:Lens,ui:Display,busy:boolean,catalogAt:number}){
+  const {lang,t,number,time}=ui
+  const [interval,selectInterval]=useState<Interval>('daily')
+  const [provider,filter]=useState('')
+  const [selected,select]=useState<number>()
+  const result=useTrend(api,interval,busy,catalogAt)
+  const locale=lang==='zh'?'zh-CN':'en-US'
+  const date=new Intl.DateTimeFormat(locale,interval==='monthly'?{month:'short',year:'numeric'}:{month:'short',day:'numeric'})
+  const dollars=new Intl.NumberFormat(locale,{maximumFractionDigits:8})
+  function amount(value:number){
+    return value>0&&value<1e-8?'<0.00000001':dollars.format(value)
+  }
+  function estimate(sum:Totals){
+    return sum.recorded+sum.catalogPrice?amount(sum.usd):'—'
+  }
+  function breakdown(sum:Totals){
+    return (['recorded','catalogPrice','subscription','unpriced'] as const)
+      .filter(key=>sum[key]).map(key=>t(key)+' '+number(sum[key])).join(' · ')
+  }
+  const buckets=(result?.buckets??[]).map(bucket=>{
+    const groups=bucket.groups.filter(g=>!provider||g.provider===provider)
+    return {start:bucket.start,groups,...combine(groups)}
+  })
+  const focus=buckets.find(b=>b.start===selected)??buckets.at(-1)
+  const max=Math.max(0,...buckets.map(b=>b.usd))
+  const mostCalls=Math.max(0,...buckets.map(b=>b.calls))
+  const next=focus&&buckets[buckets.indexOf(focus)+1]
+  const period=focus&&result&&new Date(focus.start).toLocaleDateString(locale)+
+    (interval==='daily'?'':' – '+new Date(next?next.start-1:result.at).toLocaleDateString(locale))
+  const heading=<div className="usage-line">
+    <span>{t('models')}</span><span>{t('modelCalls')}</span><span>Tokens</span><span>{t('estimateUSD')}</span>
+  </div>
+  return <article className="trends">
+    <div className="trend-tools">
+      <h3>{t('trends')}</h3>
+      <select aria-label={t('providerDirectory')} value={provider} onChange={e=>filter(e.target.value)}>
+        <option value="">{t('monitoredProviders')}</option>
+        {Array.from(sources,([id,source])=><option key={id} value={id}>{source.name}</option>)}
+      </select>
+      <div className="languages" role="group" aria-label={t('usage')}>
+        {intervals.map(key=><button key={key} aria-pressed={interval===key} onClick={()=>{selectInterval(key);select(undefined)}}>{t(key)}</button>)}
+      </div>
+    </div>
+    {!focus?<p className="empty">{t(result===null?'dbError':'loading')}</p>:<>
+      <div className="trend-caption"><span>{t('estimateUSD')}</span><span>{t('modelCalls')}</span><small>{t('periodHelp')}</small></div>
+      <div className="trend-chart">
+        {buckets.map(b=><button key={b.start} aria-pressed={focus===b} onClick={()=>select(b.start)} title={breakdown(b)}>
+          <b>{estimate(b)}</b>
+          <span className="trend-bars" aria-hidden="true">
+            <i style={{height:(max?100*b.usd/max:0)+'%'}}/>
+            <i style={{height:(mostCalls?100*b.calls/mostCalls:0)+'%'}}/>
+          </span>
+          <span>{number(b.calls)} {t(b.calls===1?'call':'calls')}</span>
+          <small>{date.format(b.start)}</small>
+        </button>)}
+      </div>
+      <div className="trend-total">
+        <b>{period} · {t('periodTotal')}</b>
+        <span>{number(focus.calls)} {t(focus.calls===1?'call':'calls')}</span>
+        <span>{number(focus.tokens)} Tokens</span>
+        <b>{t('estimateUSD')} {estimate(focus)}</b>
+      </div>
+      {focus.calls===0?<p className="trend-empty">{t('noUsage')}</p>:<small>{breakdown(focus)}</small>}
+      {focus.groups.map(group=><details key={group.provider} className="usage-group">
+        <summary>
+          <b>{sources.get(group.provider)!.name}</b>
+          <span>{number(group.calls)} {t(group.calls===1?'call':'calls')}</span>
+          <span>{number(group.tokens)} Tokens</span>
+          <b>USD {estimate(group)}</b>
+          <small>{breakdown(group)}</small>
+        </summary>
+        {heading}
+        {group.models.map(m=><div className="usage-line" key={m.model}>
+          <span>{m.model||'—'}<small>{breakdown(m)}</small></span>
+          <span>{number(m.calls)}</span><span>{number(m.tokens)}</span><span>{estimate(m)}</span>
+        </div>)}
+        <details className="usage-calls">
+          <summary>{t('lastCalls')}</summary>
+          {group.recent.map((c,i)=><div className="usage-line" key={i}>
+            <span>{c.model||'—'}<small>{time(c.at)}</small></span>
+            <span>{t(c.source)}</span><span>{number(c.tokens)} Tokens</span><span>{c.usd===null?'—':'USD '+amount(c.usd)}</span>
+          </div>)}
+        </details>
+      </details>)}
+    </>}
+    <small>{t('estimateHelp')} {t('sharedHelp')}</small>
+    {catalogAt>0&&<small>Models.dev · {t('catalogTime').replace('{time}',time(catalogAt))}</small>}
+  </article>
+}

@@ -55,6 +55,30 @@ Context and maximum output are token counts. Input and output prices are base es
 
 ArgusLens downloads the public catalog at first launch and refreshes it daily while open. The request sends no account, project or search data. **Update catalog** checks immediately. If an update fails, the dialog keeps the last successful snapshot and shows its timestamp. Without a snapshot, local discovery and built-in entries still work.
 
+### Review spending trends
+
+In **Subscription & quota**, select **Spending trends** above either account view. Choose **Daily**, **Weekly** or **Monthly** to compare the current period with the previous seven. Periods use local calendar boundaries and weeks start on Monday. Each bar pair shows the local USD estimate and the call count on separate scales. The chart refreshes once a minute while open.
+
+Choose a supported provider or view all of them together. Select a period and expand a provider for model totals and the latest 20 calls. Counts include older sessions outside the task preview. Each call belongs to its recorded provider, even when the provider serves another company's model. A provider ID cannot verify a particular key. The shared `openai` group includes possible Codex and OpenAI API activity without assigning it to either account.
+
+The USD total includes only priced calls. The breakdown counts calls from each source.
+
+- **OpenCode estimate** uses the locally recorded cost. It can differ from the bill.
+- **Catalog estimate** uses the latest saved Models.dev prices when a cost is missing and the provider, model and required token rates match. Historical estimates can change after a catalog update.
+- **Subscription** counts calls to dedicated plan providers without assigning a per-call price.
+- **Unpriced** includes incomplete pricing and shared OpenAI history without a positive recorded cost. A dash means no priced calls. A reported zero can appear as zero.
+
+Provider-reported spend, balances and limits stay in the account cards and list below. They can cover other clients or billing periods. ArgusLens keeps currencies separate and never adds those figures to local estimates.
+
+### Manage alerts
+
+The badge on **Subscription & quota** counts active alerts. Select **Alerts** to view or dismiss them, switch either type off or change the balance thresholds. Both types start enabled. Settings and dismissals stay on this device. There are no desktop notifications, sounds or routing changes.
+
+- **Low balance** checks available DeepSeek and Kimi balances, Vercel team credits and permitted OpenRouter account credits at or below USD 5 or CNY 30 by default. Enter a nonnegative amount and press Enter or leave the field to save. Key limits do not establish the account balance.
+- **Subscription resets within an hour** shows used, limited windows with an upcoming reset time. Dismiss a reset to hide it for that window. A dismissed balance stays hidden until a fresh reading exceeds the threshold or you restore dismissed alerts.
+
+Only successful readings less than a minute old qualify. Use **Sync now** to refresh them. A missing alert does not confirm available funds or quota.
+
 ### Manage monitors
 
 Choose **Cards** to compare accounts side by side or **List** to expand individual accounts and inspect reset times or balances by currency. The list is the default. Up to three accounts expand by default. Larger lists start collapsed. ArgusLens remembers your view and expanded rows separately on this device.
