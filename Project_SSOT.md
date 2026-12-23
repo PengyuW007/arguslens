@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Keep the dashboard aligned when switching pages
+
+- Unified the margins, maximum content width and compact header across all four pages. The document scrollbar now fits in the right margin so expanding accounts keeps the navigation, bell and content edges in place. No data migration is needed.
+- Updated the guides and added bilingual Electron checks for window bounds, header and content positions, short and long quota views and notification panel alignment.
+
 ### 2026-12-23 - Match public intelligence feeds to connected accounts
 
 - Added a bilingual Intelligence page with automatic public updates for all 17 monitor types, including Tibo posts, replies and a fallback mirror. Added source controls, search, read tracking and bell links alongside independent quota readings. No additional credentials or routing changes are required.

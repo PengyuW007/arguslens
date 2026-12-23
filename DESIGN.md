@@ -30,6 +30,8 @@ The Node bundle uses esbuild's `mainFields: ['module', 'main']` to select the ES
 
 ## Header and interface language
 
+All four pages share a centered content area up to 1944 px wide. The renderer calculates its margins from the viewport width so the document scrollbar fits in the right margin without moving the header or narrowing the page. Fixed panels account for the scrollbar width when aligning to the right edge. Short windows use the same compact header on every page.
+
 The shared header separates the product name, page navigation and controls. The center navigation uses the pressed state to underline the active page. The routing mode, sync button and language switch share the right side. Hovering over the sync button or focusing it reveals the refresh schedule. Sync feedback appears over the page without moving the tables. The button keeps keyboard focus and ignores repeat activation while an action is pending. The progress animation respects reduced motion preferences.
 
 Database errors appear independently of dismissible action messages. Only the sync confirmation expires automatically after five seconds.
