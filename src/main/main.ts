@@ -1,0 +1,64 @@
+import {app,BrowserWindow,ipcMain,dialog,Menu} from 'electron'
+import * as fs from 'node:fs'
+import {join} from 'node:path'
+import {homedir} from 'node:os'
+import type {Channel} from '../shared/ipc'
+import {snapshot} from './data.ts'
+import {languageOf,translate,type Language,type Message} from '../shared/i18n.ts'
+import {read,userFiles} from './storage.ts'
+import {createQuotas} from './quotas.ts'
+import {createRouting} from './routing.ts'
+
+const home=homedir(),env=process.env
+const files=userFiles(app.getPath('userData'))
+const {path,put,get}=files
+const {sync,save,status}=createQuotas(files)
+const configDir=join(env.XDG_CONFIG_HOME||join(home,'.config'),'opencode')
+const routing=createRouting(files,configDir,join(__dirname,'opencode'),{
+ exe:process.execPath,args:app.isPackaged?[]:[app.getAppPath()]
+})
+
+let language=languageOf(get('language.json')?.language)
+const t=(key:Message)=>translate(language,key)
+function updateMenu(){
+ const item=(role:Message & NonNullable<Electron.MenuItemConstructorOptions['role']>)=>({role,label:t(role)})
+ const mac=process.platform==='darwin'
+ Menu.setApplicationMenu(Menu.buildFromTemplate([
+   ...(mac?[{role:'appMenu' as const}]:[{label:t('file'),submenu:[item('quit')]}]),
+   {label:t('edit'),submenu:[item('undo'),item('redo'),{type:'separator'},item('cut'),item('copy'),item('paste'),item('selectAll')]},
+   {label:t('view'),submenu:[item('reload'),item('forceReload'),item('toggleDevTools'),{type:'separator'},item('resetZoom'),item('zoomIn'),item('zoomOut'),item('togglefullscreen')]},
+   {label:t('window'),submenu:[item('minimize'),item('close')]}
+ ]))
+}
+function setLanguage(value?:Language){
+ if((value==='en'||value==='zh')&&value!==language){
+   put('language.json',{language:value})
+   language=value
+   updateMenu()
+ }
+ return language
+}
+function enable(free:boolean){
+ if(dialog.showMessageBoxSync({type:'warning',title:'ArgusLens',message:t('warning'),detail:free?t('freeWarning'):'',buttons:[t('cancel'),t('confirm')],defaultId:0,cancelId:0})!==1)return 'cancelled'
+ return routing.enable(free)
+}
+function dashboard(includeAll?:unknown){
+ let data:any={sessions:[],rows:[]},events=[]
+ try{data=snapshot(join(env.XDG_DATA_HOME||join(home,'.local/share'),'opencode/opencode.db'),includeAll===true)}catch{data.error='dbError'}
+ try{events=read(path('decisions.jsonl')).trim().split('\n').slice(-200).map(x=>JSON.parse(x))}catch{}
+ return {...data,events,...status(),installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}
+}
+app.whenReady().then(async()=>{
+ if(process.argv.includes('--refresh-quotas')){try{await sync()}finally{app.quit()}return}
+ if(!app.requestSingleInstanceLock()){app.quit();return}
+ updateMenu()
+ const w=new BrowserWindow({width:1250,height:820,minWidth:940,minHeight:650,backgroundColor:'#0e131b',autoHideMenuBar:true,webPreferences:{preload:join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false}})
+ w.webContents.setWindowOpenHandler(()=>({action:'deny'}))
+ w.webContents.on('will-navigate',e=>e.preventDefault())
+ app.on('second-instance',()=>{w.restore();w.show();w.focus()})
+ const handlers:Record<Channel,(arg:any)=>unknown>={language:setLanguage,dashboard,sync:async()=>{await sync();return 'synced'},enable,restore:routing.restore,save}
+ for(const [k,f] of Object.entries(handlers))ipcMain.handle(k,async(e,a)=>{if(e.senderFrame!==w.webContents.mainFrame)return;try{return await f(a)}catch{return 'failed'}})
+ await w.loadFile(join(__dirname,'renderer','index.html'))
+ sync().catch(()=>{});setInterval(()=>sync().catch(()=>{}),60000)
+})
+app.on('window-all-closed',()=>app.quit())

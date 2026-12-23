@@ -1,11 +1,15 @@
-import {expandedQuota,quotaLevel,quotaView} from './quota-view.ts'
-import {readFileSync} from 'node:fs'
+import {expandedQuota,quotaLevel,quotaView} from '../src/renderer/quota-view.ts'
+import {join} from 'node:path'
+import {readdirSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {displayValue,formatters,languageOf,messages,quotaStatus,translate} from './i18n.ts'
-import {cachedMeter,meter} from './data.ts'
+import {displayValue,formatters,languageOf,messages,quotaStatus,translate} from '../src/shared/i18n.ts'
+import {cachedMeter,meter} from '../src/main/data.ts'
 
 // Missing UI messages throw during rendering, including in quota fallback paths.
-const ui=readFileSync(new URL('./ui.tsx',import.meta.url),'utf8')
+const renderer=join(import.meta.dirname,'../src/renderer')
+const ui=readdirSync(renderer,{recursive:true})
+  .filter(file=>/\.tsx?$/.test(file))
+  .map(file=>readFileSync(join(renderer,file),'utf8')).join('\n')
 for(const [,key] of ui.matchAll(/\bt\(['"]([^'"]+)['"]\)/g)){
   assert.ok(Object.hasOwn(messages,key),'Missing UI message: '+key)
 }

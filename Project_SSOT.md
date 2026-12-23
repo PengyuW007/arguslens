@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Organize the desktop app and OpenCode plugin by responsibility
+
+- Separated the Electron processes, React pages and preferences, shared logic and OpenCode resources under `src/`. Development and packaged builds load the same layout from `out/`. Run `npm run compile` to rebuild a checkout. Existing user data and plugin installations need no migration.
+- Moved offline tests to `tests/` and build and commit checks to `scripts/`. Updated Git hooks, CI and contributor guides. Added coverage for installing and loading the router from a temporary profile, preserving configuration edits and restoring the original file.
+
 ### 2026-12-23 - Switch between quota cards and expandable rows
 
 - Added a view switch to Subscription & quota. The list remains the default and preserves expanded rows when users switch to cards. Both views share the settings dialogs. Updated the guides and tested saved view selection and fallback behavior. No migration is required.
