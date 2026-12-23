@@ -35,7 +35,7 @@ If the database cannot be read, check that OpenCode uses the V2 schema and that 
 
 In **Subscription & quota**, open **Account connection settings**, enter a Go or DeepSeek API key and select **Save and sync**. ArgusLens encrypts each key with Electron `safeStorage` and stores it in the app's local user data directory. The field clears after saving. **Saved locally** means the key file exists on this device. Check the account row to see whether the query succeeded.
 
-Select an account row to see reset times or balances by currency. Up to three accounts expand by default. Larger lists start collapsed. ArgusLens remembers your choices on this device.
+Choose **Cards** to compare accounts side by side or **List** to expand individual accounts and inspect reset times or balances by currency. The list is the default. Up to three accounts expand by default. Larger lists start collapsed. ArgusLens remembers your view and expanded rows separately on this device.
 
 Leave a field blank to keep its existing key. To delete a key, leave its field blank, select its removal checkbox, and save. Use **Sync now** to refresh all three accounts.
 

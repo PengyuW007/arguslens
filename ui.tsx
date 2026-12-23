@@ -1,4 +1,4 @@
-import {expandedQuota,quotaLevel} from './quota-view'
+import {expandedQuota,quotaLevel,quotaView} from './quota-view'
 import React,{useState,useEffect,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {displayValue,formatters,languageOf,quotaStatus,translate,type Language,type Message} from './i18n'
@@ -12,6 +12,13 @@ const brands=['OpenCode Go','Codex','DeepSeek API']
 
 function App({initial}:{initial:Language}){
  const dialog=useRef<HTMLDialogElement>(null)
+ const [layout,setLayout]=useState(()=>{
+   try{return quotaView(localStorage.getItem('quotaView'))}catch{return quotaView(null)}
+ })
+ function switchLayout(next:typeof layout){
+   setLayout(next)
+   try{localStorage.setItem('quotaView',next)}catch{/* Keep the current view for this session. */}
+ }
  const [settings,showSettings]=useState<'accounts'|'routing'|null>(null)
  useEffect(()=>{if(settings)dialog.current?.showModal()},[settings])
  const [preferences,setPreferences]=useState<Record<string,boolean>>(()=>{
@@ -104,12 +111,31 @@ function App({initial}:{initial:Language}){
    const limiting=rows.find((r:any)=>r.value===m.left)||rows[0]
    const level=balance?m.left?null:'noBalance':quotaLevel(m.left)
    const state=m.error?t(m.error):!limiting?t('checking'):level?t(level):quotaStatus(lang,limiting.state)
+   const badge=<span className={'quota-state '+(m.error?'quotaEmpty':limiting?level||'good':'')}>{state}</span>
+   if(layout==='cards')return <article key={name} className="quota-card">
+     <div className="panel-heading"><h3>{name}</h3>{badge}</div>
+     <small>{t(balance?'monitorOnly':'subscription')}</small>
+     {!limiting?<div className="card-total">—</div>:balance?rows.map((r:any,j:number)=>
+       <div key={j}>
+         <div className="card-total"><small>{r.currency}</small>{r.value}</div>
+         <div className="card-period">{t('paid')}<b>{r.paid}</b></div>
+         <div className="card-period">{t('bonus')}<b>{r.bonus}</b></div>
+       </div>):<>
+       <div className="card-total">{percent(m.left)}<small>{t('remaining')}</small></div>
+       {rows.map((r:any,j:number)=><div key={j} className="card-period">
+         <span>{period(r)}<small>{rowStatus(r)}</small></span>
+         <b className={quotaLevel(r.value)||undefined}>{number(r.value)}%</b>
+         <small>{t('reset')} {time(r.reset)}</small>
+       </div>)}
+     </>}
+     <small className="card-check">{t('lastCheck')}<span>{time(m.at)}</span></small>
+   </article>
    return <section className="quota-group" key={name}>
      <button className="quota-line quota-summary" disabled={!rows.length} aria-expanded={open} onClick={()=>expand([name],!open)}>
        <b><span aria-hidden="true">{rows.length?open?'⌄':'›':'·'}</span>{name}</b>
        {!limiting?<span>—</span>:balance?<b>{rows.map((r:any)=>r.currency+' '+r.value).join(' · ')}</b>:percent(m.left)}
        <span>{balance?t('monitorOnly'):limiting?period(limiting):'—'}</span>
-       <span className={'quota-state '+(m.error?'quotaEmpty':limiting?level||'good':'')}>{state}</span>
+       {badge}
        <span>{time(m.at)}</span>
      </button>
      {open&&rows.map((r:any,j:number)=>balance?
@@ -179,16 +205,25 @@ function App({initial}:{initial:Language}){
     </div>
    </section>:page===1?<div className="quota-page">
      <div className="page-title"><h2>{t('quota')}</h2>
+       <div className="quota-switch" role="group" aria-label={t('view')}>
+         {(['cards','list'] as const).map(view=><button key={view} aria-pressed={layout===view} onClick={()=>switchLayout(view)}>
+           <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+             <path d={view==='cards'?'M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z':'M1 2h14v2H1zM1 7h14v2H1zM1 12h14v2H1z'}/>
+           </svg>{t(view)}
+         </button>)}
+       </div>
        <div className="quota-actions">
-         <button disabled={!names.length} onClick={()=>expand(names,!anyOpen)}>{t(anyOpen?'collapseAll':'expandAll')}</button>
+         {layout==='list'&&<button className="expand-all" disabled={!names.length} onClick={()=>expand(names,!anyOpen)}>{t(anyOpen?'collapseAll':'expandAll')}</button>}
          <button className="primary" onClick={()=>{notice(undefined);showSettings('accounts')}}>{t('accountSettings')}</button>
          <button onClick={()=>{notice(undefined);showSettings('routing')}}>{t('routeSettings')}</button>
        </div>
      </div>
-     <article className="quota-list">
+     {layout==='cards'?<div className="quota-cards">
+       {meters.length?meters.map(meterGroup):<div className="empty">{t('checking')}</div>}
+     </div>:<article className="quota-list">
        <div className="quota-line table-head"><span>{t('accountLabel')}</span><span>{t('available')}</span><span>{t('periodReset')}</span><span>{t('status')}</span><span>{t('lastCheck')}</span></div>
        {meters.length?meters.map(meterGroup):<div className="empty">{t('checking')}</div>}
-     </article>
+     </article>}
      <small>{t('quotaNote')}</small>
      {settings&&<dialog ref={dialog} className="settings" aria-labelledby="settings-title" onClose={()=>showSettings(null)}>
        <div className="panel-heading"><h2 id="settings-title">{t(settings==='accounts'?'accountSettings':'routeSettings')}</h2>
