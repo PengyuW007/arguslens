@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "test": "node test.mjs && node test-hooks.mjs && node --experimental-strip-types data.test.mjs",
-    "compile": "esbuild main.ts preload.ts --bundle --platform=node --external:electron --outdir=. --out-extension:.js=.cjs && esbuild ui.tsx --bundle --minify --outfile=ui.js",
+    "compile": "esbuild main.ts preload.ts --bundle --platform=node --external:electron --main-fields=module,main --outdir=. --out-extension:.js=.cjs && esbuild ui.tsx --bundle --minify --outfile=ui.js",
     "start": "npm run compile && electron .",
     "packapp": "npm test && npm run compile && electron-builder --publish never"
   },
