@@ -36,6 +36,9 @@ async function fake(type,wrongPrice=false){
 setQuota(80,73,true)
 const {s,hooks,prompt,resolve}=await fake('oauth')
 await prompt('List the files in this directory');await resolve()
+const listed=JSON.parse(readFileSync(join(folder,'listed-models.json'),'utf8'))
+assert.deepEqual(listed.at(-1),{provider:'deepseek',model:'deepseek-v4-pro'})
+assert.ok(listed.every(ref=>Object.keys(ref).length===2))
 assert.equal(s.model.providerID,'opencode-go')
 const retry={agent:'go-auto',sessionID:'test',error:{status:429},attempt:1,model:s.model}
 await hooks.retry(retry);await resolve()

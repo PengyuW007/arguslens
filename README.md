@@ -33,11 +33,15 @@ If the database cannot be read, check that OpenCode uses the V2 schema and that 
 
 ## Check account usage
 
-In **Subscription & quota**, open **Account connection settings**, enter a Go or DeepSeek API key and select **Save and sync**. ArgusLens encrypts each key with Electron `safeStorage` and stores it in the app's local user data directory. The field clears after saving. **Saved locally** means the key file exists on this device. Check the account row to see whether the query succeeded.
+In **Subscription & quota**, open **Account connection settings**. Search by provider or model ID, or select **Add connection** to see available API monitors. Open one account, enter its key and select **Save and sync**. All models under that account share one key. Codex uses the CLI sign-in. ArgusLens encrypts keys with Electron `safeStorage` in its local user data directory. **Saved locally** means a key file exists. **Connected** means the latest monitor query succeeded. Check **Needs attention** for pending or failed checks.
+
+Opening the dialog or choosing **Rescan** combines global OpenCode provider declarations, recorded calls and the latest model list saved by the optional routing plugin. **Detected only** counts locally observed providers without a quota monitor. Select a provider to see its models. **All** also includes supported monitors and **Directory** suggestions without local evidence. Only supported API monitors accept keys. A model may be unavailable even if it appears in the list. Discovery works without routing and never changes OpenCode settings.
+
+The language switch inside account settings updates the entire app. It keeps your search, filter, open provider and unsaved input.
 
 Choose **Cards** to compare accounts side by side or **List** to expand individual accounts and inspect reset times or balances by currency. The list is the default. Up to three accounts expand by default. Larger lists start collapsed. ArgusLens remembers your view and expanded rows separately on this device.
 
-Leave a field blank to keep its existing key. To delete a key, leave its field blank, select its removal checkbox, and save. Use **Sync now** to refresh all three accounts.
+Leave the field blank to check an existing key. Choose **Remove** and confirm to delete only that local key. The dashboard's **Sync now** refreshes all monitors.
 
 | Account | Setup | What the row shows |
 | --- | --- | --- |

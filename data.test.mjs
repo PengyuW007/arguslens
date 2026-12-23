@@ -2,9 +2,11 @@ import {snapshot,meter} from './data.ts'
 import {sessionTree,taskUsage} from './task.ts'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
-import {mkdtempSync} from 'node:fs'
+import {mkdtempSync,writeFileSync} from 'node:fs'
+import {directory,monitors,connectionState,keyChange} from './connections.ts'
+import {discover} from './discovery.ts'
 import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {join,dirname} from 'node:path'
 const path=join(mkdtempSync(join(tmpdir(),'lens-')),'test.db'),db=new DatabaseSync(path)
 db.exec(`CREATE TABLE session_v2(id,parent_id,title,directory,time_busy,time_idle,idle_outcome,time_updated);
 CREATE TABLE session_message(id,session_id,type,time_created,data,seq);
@@ -38,6 +40,33 @@ db.exec("INSERT INTO session_v2 VALUES('old199',null,'oldest','',0,0,null,-199)"
 message(10,'go','low','assistant','old199')
 message(11,'go','high','assistant','missing-session')
 db.close()
+const config=dirname(path)
+writeFileSync(join(config,'opencode.jsonc'),`{// Local declarations
+ "provider":{"opencode-go":{"models":{"shared-model":{},"unused":{}},"options":{"apiKey":"synthetic"}},
+ "custom":{"models":{}},"other":{"models":{"shared-model":{}}},},
+}`)
+writeFileSync(join(config,'opencode.json'),'{')
+const discovery=discover(path,config,[{provider:'other',model:'shared-model',settings:{token:'synthetic'}}])
+assert.deepEqual(discovery.warnings,['opencode.json'])
+assert.equal(JSON.stringify(discovery).includes('synthetic'),false)
+assert.equal(discovery.history.length,2)
+const providers=directory(discovery)
+const lookup=id=>providers.find(p=>p.provider===id)
+assert.deepEqual([...lookup('opencode-go').models],['shared-model','unused'])
+assert.equal(lookup('custom').monitor,undefined)
+assert.equal(lookup('anthropic').sources.size,0)
+assert.equal(lookup('other').models.size,1)
+assert.equal(lookup('other').sources.size,3)
+assert.equal(connectionState(undefined,true,{rows:[{}]}),'detectedOnly')
+assert.equal(connectionState(monitors[0],false,{rows:[{}]}),'canConnect')
+assert.equal(connectionState(monitors[0],true,{}),'pendingCheck')
+assert.equal(connectionState(monitors[0],true,{error:'checkKey'}),'checkFailed')
+assert.equal(connectionState(monitors[1],false,{rows:[{}]}),'connected')
+assert.deepEqual(keyChange({id:'go',key:' test '}),{id:'go',key:'test'})
+assert.deepEqual(keyChange({id:'deepseek',remove:true}),{id:'deepseek',remove:true})
+for(const input of [{id:'codex',key:'a'},{id:'other',remove:true},{id:'go',key:' '},{id:'go',key:'x',remove:true},null]){
+ assert.equal(keyChange(input),undefined)
+}
 const globalView=snapshot(path,true)
 assert.equal(globalView.sessions.length,200)
 assert.ok(!globalView.rows.some(row=>row.session==='old199'))
@@ -79,7 +108,7 @@ const v={percent:12,status:'ok'}
 const go=meter('go',{usage:{rolling:v,weekly:v,monthly:{...v,percent:99}}})
 assert.equal(go.left,1)
 assert.deepEqual(go.rows.map(row=>row.period),['hours','weekly','monthly'])
-for(const [windowDurationMins,title] of [[60,'1 hour'],[300,'5 hours'],[undefined,'Subscription']]){
+for(const [windowDurationMins,title] of [[60,'1 hour'],[300,'5 hours'],[undefined,'subscription']]){
  const codex=meter('codex',{rateLimits:{primary:{usedPercent:10,windowDurationMins}}})
  assert.equal(codex.rows[0].period,windowDurationMins?'hours':'subscription')
  assert.equal(codex.rows[0].hours,windowDurationMins?windowDurationMins/60:undefined)

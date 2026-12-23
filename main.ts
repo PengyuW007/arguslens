@@ -1,3 +1,5 @@
+import {monitors,keyChange} from './connections'
+import {discover} from './discovery'
 import {app,BrowserWindow,ipcMain,safeStorage,dialog,Menu} from 'electron'
 import * as fs from 'node:fs'
 import {join,dirname} from 'node:path'
@@ -20,7 +22,8 @@ function atomic(f:string,s:string){
 }
 const put=(n:string,v:any)=>atomic(path(n),JSON.stringify(v))
 function get(n:string){try{return JSON.parse(read(path(n)))}catch{return {}}}
-const names=['go','codex','deepseek']
+const database=join(env.XDG_DATA_HOME||join(home,'.local/share'),'opencode/opencode.db')
+const names=monitors.map(m=>m.id)
 function codex(){
  const vendor=join(env.APPDATA||home,'npm/node_modules/@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe')
  const exe=(process.platform==='win32'?[vendor]:['/opt/homebrew/bin/codex','/usr/local/bin/codex',join(home,'.local/bin/codex')]).find(p=>fs.existsSync(p))||'codex'
@@ -43,6 +46,7 @@ function codex(){
 }
 async function query(n:string){
  if(n==='codex')return codex()
+ if(n!=='go'&&n!=='deepseek')throw Error('Unknown monitor')
  const key=safeStorage.decryptString(fs.readFileSync(path(n+'.key')))
  const url=n==='go'?'https://opencode.ai/inference/go/v1/usage':'https://api.deepseek.com/user/balance'
  const r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+key}})
@@ -50,8 +54,8 @@ async function query(n:string){
  return r.json()
 }
 let pending:Promise<any>|undefined
-function sync(){
- return pending??=Promise.all(names.map(async n=>{
+function sync(ids:readonly string[]=names){
+ return pending??=Promise.all(ids.map(async n=>{
  let info:any
  try{info=meter(n,await query(n))}catch{info={left:null,error:n==='codex'?'codexLogin':fs.existsSync(path(n+'.key'))?'checkKey':'noKey'}}
  put(n+'.meter',{at:Date.now(),...info})
@@ -114,10 +118,10 @@ function restore(){
 }
 function dashboard(includeAll?:unknown){
  let data:any={sessions:[],rows:[]},events=[]
- try{data=snapshot(join(env.XDG_DATA_HOME||join(home,'.local/share'),'opencode/opencode.db'),includeAll===true)}catch{data.error='dbError'}
+ try{data=snapshot(database,includeAll===true)}catch{data.error='dbError'}
  try{events=read(path('decisions.jsonl')).trim().split('\n').slice(-200).map(x=>JSON.parse(x))}catch{}
- const savedKeys={go:fs.existsSync(path('go.key')),deepseek:fs.existsSync(path('deepseek.key'))}
- return {...data,events,savedKeys,meters:names.map(n=>cachedMeter(n,get(n+'.meter'))),installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}
+ const savedKeys=Object.fromEntries(monitors.filter(m=>m.auth==='key').map(m=>[m.id,fs.existsSync(path(m.id+'.key'))]))
+ return {...data,events,savedKeys,meters:names.map(n=>({...cachedMeter(n,get(n+'.meter')),id:n})),installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}
 }
 app.whenReady().then(async()=>{
  if(process.argv.includes('--refresh-quotas')){try{await sync()}finally{app.quit()}return}
@@ -127,15 +131,25 @@ app.whenReady().then(async()=>{
  w.webContents.setWindowOpenHandler(()=>({action:'deny'}))
  w.webContents.on('will-navigate',e=>e.preventDefault())
  app.on('second-instance',()=>{w.restore();w.show();w.focus()})
- const handlers:Record<string,(arg:any)=>unknown>={language:setLanguage,dashboard,sync:async()=>{await sync();return 'synced'},enable,restore,save:async (keys:any)=>{
- if(!safeStorage.isEncryptionAvailable())return 'encryptionError'
- await pending
- for(const n of ['go','deepseek']){
- if(keys[n]?.trim())atomicKey(n,safeStorage.encryptString(keys[n].trim()))
- else if(keys['remove'+n])fs.rmSync(path(n+'.key'),{force:true})
- put(n+'.meter',{left:null,at:0})
- }
- await sync();return 'saved'
+ const handlers:Record<string,(arg:any)=>unknown>={language:setLanguage,dashboard,
+ discover:()=>discover(database,configDir,get('listed-models.json')),
+ sync:async id=>{
+   if(id!==undefined&&!names.some(n=>n===id))return 'failed'
+   while(pending)await pending
+   await sync(typeof id==='string'?[id]:names)
+   return 'synced'
+ },
+ enable,restore,save:async input=>{
+   const change=keyChange(input)
+   if(!change)return 'failed'
+   while(pending)await pending
+   const n=change.id
+   if(change.key&&!safeStorage.isEncryptionAvailable())return 'encryptionError'
+   put(n+'.meter',{left:null,at:0})
+   if(change.key)atomicKey(n,safeStorage.encryptString(change.key))
+   else fs.rmSync(path(n+'.key'),{force:true})
+   await sync([n])
+   return 'saved'
  }}
  for(const [k,f] of Object.entries(handlers))ipcMain.handle(k,async(e,a)=>{if(e.senderFrame!==w.webContents.mainFrame)return;try{return await f(a)}catch{return 'failed'}})
  await w.loadFile(join(__dirname,'index.html'))

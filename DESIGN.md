@@ -7,7 +7,7 @@ ArgusLens combines a read-only view of OpenCode V2 activity with an optional plu
 | Component | Responsibility |
 | --- | --- |
 | `main.ts` | Owns the Electron window, local files, account queries, and configuration edits. |
-| `preload.ts` | Exposes `language`, `dashboard`, `sync`, `save`, `enable`, and `restore` on `window.lens`. |
+| `preload.ts` | Exposes `language`, `dashboard`, `discover`, `sync`, `save`, `enable`, and `restore` on `window.lens`. |
 | `ui.tsx`, `index.html`, `ui.css` | Render the session timeline, account cards or expandable rows, the routing log, and separate account and routing dialogs. Both quota views use the same snapshot. Renderer local storage retains the view and expanded rows independently. |
 | `data.ts` | Reads SQLite snapshots and converts provider responses into meter rows. |
 | `template.json` | Supplies agent defaults when installing the plugin. |
@@ -33,6 +33,16 @@ The renderer requests the full overview with `dashboard(true)` only while viewin
 For individual sessions, the renderer filters rows by session ID and optional turn ID before computing usage. Both views use the same aggregation function. Each assistant message counts as one model call, even when token counts or model metadata are missing. The same pass sums input, output, reasoning, cache read and cache write tokens and groups calls by the recorded provider ID, model ID and variant. Missing token counts contribute zero. Missing identifiers stay in the breakdown so its counts always add up to the overview total.
 
 The timeline joins the last 200 log entries to sessions using the final eight characters of the session ID. For a selected turn, it also limits matches to the interval before the next user message. Suffix collisions and timing differences can produce misleading matches, so these planned routes never contribute to usage or supply missing model details.
+
+## Account discovery
+
+The dialog and dashboard share one language preference. The panel translates status codes and discovery sources at render time. Switching languages preserves the selected provider, filter, search and unsaved key. Provider and model identifiers retain their original spelling.
+
+`account-panel.tsx` requests discovery on open and manual rescan. The main process uses `discovery.ts` to extract provider and model names under the global `provider` property in both JSON and JSONC files. It skips includes, environment expansion and project configuration. A separate read-only SQLite query selects distinct pairs from assistant messages across all sessions. Unreadable sources produce independent warnings. Discovery does not run on the two-second dashboard timer.
+
+New plugin installations save provider and model IDs from the existing model list call during route selection in `listed-models.json`. This optional snapshot may be stale. Older installations continue without this source. Discovery never changes routing eligibility or requires plugin installation.
+
+`connections.ts` merges exact provider IDs and deduplicates model IDs within each provider. Only registered monitors can select credential files and query endpoints. Directory suggestions and observed models do not establish account access. In particular, OpenAI model history does not identify the account signed into the Codex CLI. A key change targets one registered API monitor and refreshes only its meter.
 
 ## Quota refresh
 

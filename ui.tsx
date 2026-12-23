@@ -1,3 +1,5 @@
+import {monitors} from './connections'
+import {AccountPanel} from './account-panel'
 import {expandedQuota,quotaLevel,quotaView} from './quota-view'
 import React,{useState,useEffect,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -8,7 +10,7 @@ const api=(window as any).lens
 const pages=['taskScheduling','quota','routingRecords'] as const
 const metricHelp=['callsHelp','inputHelp','outputHelp','reasoningHelp','cacheReadHelp','cacheWriteHelp'] as const
 const revealSession=(button:HTMLButtonElement|null)=>button?.scrollIntoView({block:'nearest'})
-const brands=['OpenCode Go','Codex','DeepSeek API']
+const brands=monitors.map(m=>m.name)
 
 function App({initial}:{initial:Language}){
  const dialog=useRef<HTMLDialogElement>(null)
@@ -61,13 +63,14 @@ function App({initial}:{initial:Language}){
    wait(true)
    try{notice(await api[k](v));await refresh()}catch{notice('failed')}finally{wait(false)}
  }
+ const languages=<div className="languages" role="group" aria-label={t('language')}>
+     {(['zh','en'] as const).map(l=><button key={l} type="button" lang={l} aria-pressed={lang===l} onClick={()=>switchLanguage(l)}>{l==='zh'?'中文':'English'}</button>)}
+   </div>
  const header=<header>
    <strong><svg width="34" height="28" viewBox="0 0 40 32" aria-hidden="true"><path d="M2 16Q20 -8 38 16Q20 40 2 16Z" fill="none" stroke="#68e9c4" strokeWidth="3"/><circle cx="20" cy="16" r="7" fill="#68e9c4"/><circle cx="22" cy="14" r="3" fill="#121920"/></svg>ArgusLens</strong>
    <small className="brand-sub">{t('subtitle')}</small><i/>
    <nav>{pages.map((key,i)=><button key={key} aria-pressed={page===i} className={page===i?'on':''} onClick={()=>nav(i)}>{t(key)}</button>)}</nav>
-   <div className="languages" role="group" aria-label={t('language')}>
-     {(['zh','en'] as const).map(l=><button key={l} type="button" lang={l} aria-pressed={lang===l} onClick={()=>switchLanguage(l)}>{l==='zh'?'中文':'English'}</button>)}
-   </div>
+   {languages}
  </header>
  if(!d)return <main>{header}<div className="loading"><h2>{t(msg||'loading')}</h2></div></main>
  const sessions=(d.sessions||[]).filter((s:any)=>(s.title+' '+s.directory).toLowerCase().includes(search.toLowerCase()))
@@ -105,7 +108,7 @@ function App({initial}:{initial:Language}){
    return level&&(!row.state||row.state==='ok')?t(level):quotaStatus(lang,row.state)
  }
  function meterGroup(m:any,i:number){
-   const name=brands[i],balance=name==='DeepSeek API'
+   const name=brands[i],balance=monitors[i].metric==='balance'
    const rows=m.error?[]:m.rows||[]
    const open=rows.length>0&&isOpen(name)
    const limiting=rows.find((r:any)=>r.value===m.left)||rows[0]
@@ -225,28 +228,12 @@ function App({initial}:{initial:Language}){
        {meters.length?meters.map(meterGroup):<div className="empty">{t('checking')}</div>}
      </article>}
      <small>{t('quotaNote')}</small>
-     {settings&&<dialog ref={dialog} className="settings" aria-labelledby="settings-title" onClose={()=>showSettings(null)}>
+     {settings&&<dialog ref={dialog} className={settings==='accounts'?'settings connections':'settings'} aria-labelledby="settings-title" onClose={()=>showSettings(null)}>
        <div className="panel-heading"><h2 id="settings-title">{t(settings==='accounts'?'accountSettings':'routeSettings')}</h2>
+         {settings==='accounts'&&languages}
          <button aria-label={t('close')} onClick={()=>dialog.current?.close()}>×</button>
        </div>
-       {settings==='accounts'?<div><p className="help-text">{t('keyHelp')}</p>
-         <div className="connection-results">
-           {meters.map((m,i)=><div key={brands[i]}><b>{brands[i]}</b>
-             <span className={m.error?'quotaEmpty':''}>{m.error?t(m.error):m.rows?.length?displayValue(lang,'ok'):t('checking')}</span>
-             <small>{time(m.at)}</small>
-           </div>)}
-         </div>
-         <form onSubmit={e=>{e.preventDefault();act('save',Object.fromEntries(new FormData(e.currentTarget)));e.currentTarget.reset()}}>
-           {['go','deepseek'].map((n,i)=>{
-             const name=i?'DeepSeek':'Go',label=name+' '+t('apiKey')
-             const saved=d.savedKeys?.[n]?t('storedLocally'):undefined
-             return <div className="key-row" key={n}>
-             <input name={n} type="password" autoComplete="off" placeholder={saved?label+' · '+saved:label} aria-label={label} aria-description={saved}/>
-             <label><input type="checkbox" name={'remove'+n}/> {t('remove')} {name} {t('key')}</label>
-           </div>})}
-           <div className="form-actions"><span>{t('codexCliHelp')}</span><button className="primary" disabled={busy}>{t('save')}</button></div>
-         </form>
-       </div>:<div><div className="panel-heading"><div><h3>{t('routing')}</h3><small>{t('routeOrder')}</small></div><span className={'tag '+(d.installed?'good':'')}>{t(d.installed?'active':'inactive')}</span></div>
+       {settings==='accounts'?<AccountPanel dashboard={d} busy={busy} act={act} t={t} time={time} number={number} clear={()=>notice(undefined)}/>:<div><div className="panel-heading"><div><h3>{t('routing')}</h3><small>{t('routeOrder')}</small></div><span className={'tag '+(d.installed?'good':'')}>{t(d.installed?'active':'inactive')}</span></div>
          <p className="help-text">{t('routingHelp')}</p>
          <form onSubmit={e=>{e.preventDefault();act('enable',new FormData(e.currentTarget).has('free'))}}>
            <label className="free-option"><input name="free" type="checkbox" defaultChecked={d.free} disabled={d.installed}/> {t('free')}</label>

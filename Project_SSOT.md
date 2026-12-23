@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Discover providers and manage individual account monitors
+
+- Shared the Chinese and English language switch with account settings, localized filters, model sources and confirmation messages, and added translation checks. The detected provider filter explains how to view models.
+- Added a searchable, scrollable account directory with individual key updates, removal confirmation and separate connection and quota indicators. Existing Go and DeepSeek keys and the Codex CLI sign-in require no migration.
+- Combined global provider declarations, read-only session history and optional model snapshots from new routing plugin installations. Added offline discovery, credential validation and plugin snapshot tests. Additional providers are informational only.
+
 ### 2026-12-23 - Switch between quota cards and expandable rows
 
 - Added a view switch to Subscription & quota. The list remains the default and preserves expanded rows when users switch to cards. Both views share the settings dialogs. Updated the guides and tested saved view selection and fallback behavior. No migration is required.

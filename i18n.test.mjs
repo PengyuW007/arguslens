@@ -5,7 +5,7 @@ import {displayValue,formatters,languageOf,messages,quotaStatus,translate} from 
 import {cachedMeter,meter} from './data.ts'
 
 // Missing UI messages throw during rendering, including in quota fallback paths.
-const ui=readFileSync(new URL('./ui.tsx',import.meta.url),'utf8')
+const ui=['ui.tsx','account-panel.tsx'].map(file=>readFileSync(new URL(file,import.meta.url),'utf8')).join('\n')
 for(const [,key] of ui.matchAll(/\bt\(['"]([^'"]+)['"]\)/g)){
   assert.ok(Object.hasOwn(messages,key),'Missing UI message: '+key)
 }
@@ -17,6 +17,13 @@ for(const key of Object.keys(messages)){
 assert.equal(languageOf(undefined),'zh')
 assert.equal(languageOf('en'),'en')
 assert.equal(languageOf('invalid'),'zh')
+for(const key of ['allProviders','connected','canConnect','needsAttention','detectedOnly','providerDirectory',
+ 'checkFailed','pendingCheck','subscription','balance','history','configuration','plugin','discovery',
+ 'providerSearch','confirmKeyRemoval','unavailableSources','noDetectedProviders','noProviderMatches',
+ 'noAvailableMonitors','providerHint','detectedHint','oneModel','modelCount','keepSavedKey','enterKey']){
+  assert.match(translate('zh',key),/\p{Script=Han}/u,key)
+  assert.deepEqual(translate('en',key).match(/\{\w+\}/g),translate('zh',key).match(/\{\w+\}/g),key)
+}
 assert.equal(displayValue('en','go-save'),'Conserve Go quota')
 assert.equal(displayValue('zh','model-switched'),'切换模型')
 assert.equal(displayValue('zh','custom-status'),'custom-status')
