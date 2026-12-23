@@ -1,3 +1,4 @@
+import {createCatalog} from './catalog.ts'
 import {discover} from './discovery.ts'
 import {app,BrowserWindow,ipcMain,dialog,Menu} from 'electron'
 import * as fs from 'node:fs'
@@ -44,11 +45,11 @@ function enable(free:boolean){
  if(dialog.showMessageBoxSync({type:'warning',title:'ArgusLens',message:t('warning'),detail:free?t('freeWarning'):'',buttons:[t('cancel'),t('confirm')],defaultId:0,cancelId:0})!==1)return 'cancelled'
  return routing.enable(free)
 }
-function dashboard(includeAll?:unknown){
+function dashboard(includeAll:unknown,catalog:ReturnType<typeof createCatalog>){
  let data:any={sessions:[],rows:[]},events=[]
  try{data=snapshot(database,includeAll===true)}catch{data.error='dbError'}
  try{events=read(path('decisions.jsonl')).trim().split('\n').slice(-200).map(x=>JSON.parse(x))}catch{}
- return {...data,events,...status(),installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}
+ return {...data,events,catalog:catalog.status(),...status(),installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}
 }
 app.whenReady().then(async()=>{
  if(process.argv.includes('--refresh-quotas')){try{await sync()}finally{app.quit()}return}
@@ -58,7 +59,18 @@ app.whenReady().then(async()=>{
  w.webContents.setWindowOpenHandler(()=>({action:'deny'}))
  w.webContents.on('will-navigate',e=>e.preventDefault())
  app.on('second-instance',()=>{w.restore();w.show();w.focus()})
- const handlers:Record<Channel,(arg:any)=>unknown>={language:setLanguage,dashboard,discover:()=>discover(database,configDir,get('listed-models.json')),sync:refresh,enable,restore:routing.restore,save}
+ const catalog=createCatalog(files)
+ void catalog.refresh()
+ setInterval(()=>void catalog.refresh(),60*60*1000)
+ const handlers:Record<Channel,(arg:any)=>unknown>={
+   language:setLanguage,dashboard:all=>dashboard(all,catalog),
+   discover:()=>discover(database,configDir,get('listed-models.json')),
+   catalog:async force=>{
+     if(force===true)await catalog.refresh(true)
+     return {...catalog.read(),failed:catalog.status().failed}
+   },
+   sync:refresh,enable,restore:routing.restore,save
+ }
  for(const [k,f] of Object.entries(handlers))ipcMain.handle(k,async(e,a)=>{if(e.senderFrame!==w.webContents.mainFrame)return;try{return await f(a)}catch{return 'failed'}})
  await w.loadFile(join(__dirname,'renderer','index.html'))
  sync().catch(()=>{});setInterval(()=>sync().catch(()=>{}),60000)

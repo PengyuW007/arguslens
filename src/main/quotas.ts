@@ -1,15 +1,15 @@
-import {monitors,keyChange} from '../shared/connections.ts'
+import {monitors,keyChange,type Monitor} from '../shared/connections.ts'
 import {safeStorage} from 'electron'
 import * as fs from 'node:fs'
 import {join} from 'node:path'
 import {homedir} from 'node:os'
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
-import {meter,cachedMeter} from './data.ts'
+import {adapters,meter} from './adapters.ts'
+import {cachedMeter} from './data.ts'
 import type {userFiles} from './storage.ts'
 
 const home=homedir(),env=process.env
-const names=monitors.map(m=>m.id)
 function codex(){
  const vendor=join(env.APPDATA||home,'npm/node_modules/@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe')
  const exe=(process.platform==='win32'?[vendor]:['/opt/homebrew/bin/codex','/usr/local/bin/codex',join(home,'.local/bin/codex')]).find(p=>fs.existsSync(p))||'codex'
@@ -31,29 +31,32 @@ function codex(){
  })
 }
 
+const commands={codex}
+
 export function createQuotas(files:ReturnType<typeof userFiles>){
  const {path,put,get}=files
- async function query(n:string){
-  if(n==='codex')return codex()
-  if(n!=='go'&&n!=='deepseek')throw Error('Unknown monitor')
-  const key=safeStorage.decryptString(fs.readFileSync(path(n+'.key')))
-  const url=n==='go'?'https://opencode.ai/inference/go/v1/usage':'https://api.deepseek.com/user/balance'
+ async function query(monitor:Monitor){
+  if(monitor.auth==='cli')return commands[adapters[monitor.id].command]()
+  const key=safeStorage.decryptString(fs.readFileSync(path(monitor.id+'.key')))
+  const {url}=adapters[monitor.id]
   const r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+key}})
   if(!r.ok)throw Error()
   return r.json()
  }
  let pending:Promise<any>|undefined
- function sync(ids:readonly string[]=names){
-  return pending??=Promise.all(ids.map(async n=>{
+ function sync(targets:readonly Monitor[]=monitors){
+  return pending??=Promise.all(targets.map(async monitor=>{
+   const n=monitor.id
    let info:any
-   try{info=meter(n,await query(n))}catch{info={left:null,error:n==='codex'?'codexLogin':fs.existsSync(path(n+'.key'))?'checkKey':'noKey'}}
+   try{info=meter(n,await query(monitor))}catch{info={left:null,error:monitor.auth==='cli'?'codexLogin':fs.existsSync(path(n+'.key'))?'checkKey':'noKey'}}
    put(n+'.meter',{at:Date.now(),...info})
   })).finally(()=>pending=undefined)
  }
  async function refresh(id?:unknown){
-   if(id!==undefined&&!names.some(n=>n===id))return 'failed'
+   const targets=id===undefined?monitors:monitors.filter(m=>m.id===id)
+   if(!targets.length)return 'failed'
    while(pending)await pending
-   await sync(typeof id==='string'?[id]:names)
+   await sync(targets)
    return 'synced'
  }
  async function save(input:unknown){
@@ -65,12 +68,12 @@ export function createQuotas(files:ReturnType<typeof userFiles>){
    put(n+'.meter',{left:null,at:0})
    if(change.key)fs.writeFileSync(path(n+'.key'),safeStorage.encryptString(change.key),{mode:0o600})
    else fs.rmSync(path(n+'.key'),{force:true})
-   await sync([n])
+   await sync(monitors.filter(m=>m.id===n))
    return 'saved'
  }
  function status(){
   const savedKeys=Object.fromEntries(monitors.filter(m=>m.auth==='key').map(m=>[m.id,fs.existsSync(path(m.id+'.key'))]))
-  return {savedKeys,meters:names.map(n=>({...cachedMeter(n,get(n+'.meter')),id:n}))}
+  return {savedKeys,meters:monitors.map(({id})=>({...cachedMeter(id,get(id+'.meter')),id}))}
  }
  return {sync,save,status,refresh}
 }

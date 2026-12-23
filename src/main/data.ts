@@ -40,19 +40,8 @@ export function snapshot(file:string,includeAll=false){
  return {sessions,rows,overview:{count,...summarizeCalls(history())}}
  }finally{db.close()}
 }
-export function meter(name:string,data:any){
- const left=(x:number)=>{if(!Number.isFinite(x)||x<0||x>100)throw Error();return 100-x}
- let rows:any[]
- if(name==='go')rows=['rolling','weekly','monthly'].map((k,i)=>{
- const v=data.usage[k];return {period:['hours','weekly','monthly'][i],hours:i===0?5:undefined,value:v.status==='ok'?left(v.percent):0,reset:v.resetsAt,state:v.status}})
- else if(name==='codex'){
- const c=data.rateLimitsByLimitId?.codex||data.rateLimits
- if(c.limitId&&c.limitId!=='codex')throw Error()
- rows=[c.primary,c.secondary].filter(Boolean).map(v=>({period:v.windowDurationMins?'hours':'subscription',hours:v.windowDurationMins?v.windowDurationMins/60:undefined,value:c.rateLimitReachedType?0:left(v.usedPercent),reset:v.resetsAt,state:c.rateLimitReachedType}))
- }else rows=data.balance_infos.map((v:any)=>({currency:v.currency,value:v.total_balance,paid:v.topped_up_balance,bonus:v.granted_balance}))
- if(!rows.length)throw Error()
- return {rows,left:name==='deepseek'?rows.some(v=>Number(v.value)>0):Math.min(...rows.map(v=>v.value))}
-}
+export {meter} from './adapters.ts'
+
 // Normalize pre-bilingual snapshots until the next quota refresh replaces them.
 export function cachedMeter(name:string,info:any){
  if(!info||typeof info!=='object')return {}

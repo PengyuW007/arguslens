@@ -41,11 +41,21 @@ If the database cannot be read, check that OpenCode uses the V2 schema and that 
 
 ## Check account usage
 
-In **Subscription & quota**, open **Account connection settings**. Search by provider or model ID, or select **Add connection** to see available API monitors. Open one account, enter its key and select **Save and sync**. All models under that account share one key. Codex uses the CLI sign-in. ArgusLens encrypts keys with Electron `safeStorage` in its local user data directory. **Saved locally** means a key file exists. **Connected** means the latest monitor query succeeded. Check **Needs attention** for pending or failed checks.
+In **Subscription & quota**, open **Account connection settings**. Search for providers and models by name or ID. Select **Add connection** to see available API monitors. Open one account, enter its key and select **Save and sync**. All models under that account share one key. Codex uses the CLI sign-in. ArgusLens encrypts keys with Electron `safeStorage` in its local user data directory. **Saved locally** means a key file exists. **Connected** means the latest monitor query succeeded. Check **Needs attention** for pending or failed checks.
 
-Opening the dialog or choosing **Rescan** combines global OpenCode provider declarations, recorded calls and the latest model list saved by the optional routing plugin. **Detected only** counts locally observed providers without a quota monitor. Select a provider to see its models. **All** also includes supported monitors and **Directory** suggestions without local evidence. Only supported API monitors accept keys. A model may be unavailable even if it appears in the list. Discovery works without routing and never changes OpenCode settings.
+Opening the dialog or choosing **Rescan** combines global OpenCode provider declarations, recorded calls and the latest model list saved by the optional routing plugin. **Local** shows every provider found on this device. **Detected only** narrows that list to providers without an account monitor. **All** includes supported monitors and built-in directory suggestions. Only supported API monitors accept keys. Discovery works without routing and never changes OpenCode settings.
 
 The language switch inside account settings updates the entire app. It keeps your search, filter, open provider and unsaved input.
+
+### Browse the model catalog
+
+In **Account connection settings**, choose **Online catalog** to browse the [Models.dev public catalog](https://github.com/anomalyco/models.dev). Select a provider to see its models. Search within the list or use **Show more models**. Local sources and Models.dev can both appear on the same model. A listing does not confirm access, a connection or quota support.
+
+Context and maximum output are token counts. Input and output prices are base estimates in US dollars per million tokens. Discounts, caching and longer contexts may change the actual price. The list also shows reasoning, tool calling and multimodal support. A dash indicates missing information. Zero is a reported price.
+
+ArgusLens downloads the public catalog at first launch and refreshes it daily while open. The request sends no account, project or search data. **Update catalog** checks immediately. If an update fails, the dialog keeps the last successful snapshot and shows its timestamp. Without a snapshot, local discovery and built-in entries still work.
+
+### Manage monitors
 
 Choose **Cards** to compare accounts side by side or **List** to expand individual accounts and inspect reset times or balances by currency. The list is the default. Up to three accounts expand by default. Larger lists start collapsed. ArgusLens remembers your view and expanded rows separately on this device.
 
