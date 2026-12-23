@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Test the exact session detail limit
+
+- Checked the all-session call count, token totals and model distribution at exactly 200 sessions before adding the older session in the SQLite fixture. This covers the path that reuses recent records without reading additional history.
+
 ### 2026-12-23 - Include all sessions in the task overview
 
 - Made All sessions the default bilingual Task scheduling view. Calls, token totals and the model breakdown include older sessions and subsessions. The timeline links recent calls to individual sessions. Selecting All sessions clears search and turn filters.
