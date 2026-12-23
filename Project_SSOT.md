@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Integrate English UI, startup fixes, and change tracking in PR #1
+
+- Combined the English desktop interface, multilingual routing tests, Windows startup fix, and contributor guides for the first pull request to main.
+- Added local commit checks and GitHub Actions validation. The private repository's current plan does not enforce the check as a merge requirement, so maintainers must confirm that the ssot job passed before merging.
+
 ### 2026-12-22 - Check the project record on every commit
 
 - Added Git hooks that check the staged entry against the committer's local date and earlier records. Run `npm run hooks:install` in a new checkout to enable them.
