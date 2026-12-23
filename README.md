@@ -2,6 +2,8 @@
 
 ArgusLens is a desktop monitor for OpenCode V2. It shows which models handled a task, how many tokens they used, and how much subscription quota remains. Version 0.1.0 is a preview. New installations start in **Monitor only** mode.
 
+See [Project_SSOT.md](Project_SSOT.md) for the date and details of each project change.
+
 ## Start on Windows
 
 Run OpenCode V2 at least once to create its local database. If you have a Windows preview installer, run it and open ArgusLens. Preview builds may be unsigned.
