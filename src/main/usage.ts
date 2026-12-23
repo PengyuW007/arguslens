@@ -1,0 +1,92 @@
+import {DatabaseSync} from 'node:sqlite'
+import type {ProviderModels} from '../shared/connections.ts'
+import {sources,combine,totals,type Interval,type Trend,type Estimate,type ModelUsage,type Call} from '../shared/usage.ts'
+
+function boundaries(interval:Interval,now:number){
+  const today=new Date(now)
+  const year=today.getFullYear(),month=today.getMonth(),day=today.getDate()
+  const monday=day-(today.getDay()+6)%7
+  return Array.from({length:8},(_,i)=>{
+    const offset=i-7
+    return interval==='monthly'?new Date(year,month+offset,1).getTime():
+      new Date(year,month,interval==='weekly'?monday+7*offset:day+offset).getTime()
+  })
+}
+
+function estimate(provider:string,model:string,cost:unknown,counts:number[],catalog:ProviderModels):Estimate{
+  const source=sources.get(provider)!
+  if(source.plan)return {source:'subscription',usd:null}
+  const unknown={source:'unpriced',usd:null} as const
+  if(cost!=null){
+    if(typeof cost!=='number'||!Number.isFinite(cost)||cost<0||source.shared&&cost===0)return unknown
+    return {source:'recorded',usd:cost}
+  }
+  // Shared history may be subscription traffic. Never apply API rates to it.
+  if(source.shared||!model||!counts.every(validCount))return unknown
+  const prices=catalog[provider]?.models[model]?.cost
+  if(!prices)return unknown
+  const rates=[prices.input,prices.output,prices.output,prices.cache_read,prices.cache_write]
+  let usd=0
+  for(const [i,count] of counts.entries()){
+    if(!count)continue
+    const rate=rates[i]
+    if(rate==null)return unknown
+    usd+=count*rate/1e6
+  }
+  return counts.some(Boolean)&&Number.isFinite(usd)?{source:'catalogPrice',usd}:unknown
+}
+
+function validCount(value:number){
+  return Number.isSafeInteger(value)&&value>=0
+}
+
+// Bound the preview in memory without sorting full message bodies in SQLite.
+function preview(recent:Call[],call:Call){
+  if(recent.length===20&&call.at<=recent[19].at)return
+  let index=recent.length
+  while(index>0&&recent[index-1].at<call.at)index--
+  recent.splice(index,0,call)
+  if(recent.length>20)recent.pop()
+}
+
+export function usageTrend(file:string,interval:Interval,catalog:ProviderModels,now=Date.now()):Trend{
+  const starts=boundaries(interval,now)
+  const periods=starts.map(()=>new Map<string,{models:Map<string,ModelUsage>,recent:Call[]}>())
+  const db=new DatabaseSync(file,{readOnly:true})
+  try{
+    const calls=db.prepare(`SELECT m.time_created AS at,m.data FROM session_message m
+      JOIN session_v2 s ON s.id=m.session_id
+      WHERE m.type='assistant' AND m.time_created BETWEEN ? AND ?`)
+    for(const row of calls.iterate(starts[0],now)){
+      const at=Number(row.at)
+      if(!Number.isSafeInteger(at))continue
+      let data
+      try{data=JSON.parse(String(row.data))}catch{continue}
+      const provider=data?.model?.providerID
+      if(!sources.has(provider))continue
+      const model=typeof data.model.id==='string'?data.model.id:''
+      const t=data.tokens??{}
+      const counts=[t.input,t.output,t.reasoning??0,t.cache?.read??0,t.cache?.write??0]
+      const tokens=counts.filter(validCount).reduce((sum,n)=>sum+n,0)
+      const price=estimate(provider,model,data.cost,counts,catalog)
+      const period=periods[starts.findLastIndex(start=>at>=start)]
+      if(!period.has(provider))period.set(provider,{models:new Map(),recent:[]})
+      const group=period.get(provider)!
+      preview(group.recent,{at,model,tokens,...price})
+      if(!group.models.has(model))group.models.set(model,{model,...totals()})
+      const item=group.models.get(model)!
+      item.calls++
+      item.tokens+=tokens
+      item[price.source]++
+      item.usd+=price.usd??0
+    }
+  }finally{db.close()}
+  const buckets=periods.map((period,i)=>({
+    start:starts[i],
+    groups:Array.from(period,([provider,group])=>{
+      const models=[...group.models.values()].sort((a,b)=>b.calls-a.calls)
+      return {provider,models,recent:group.recent,...combine(models)}
+    }).sort((a,b)=>b.calls-a.calls)
+  }))
+  return {interval,at:now,buckets}
+}

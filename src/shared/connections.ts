@@ -31,7 +31,7 @@ export type Discovery = {history:ModelRef[], configuration:ModelRef[], plugin:Mo
 
 export type Model={
   id:string,name?:string,reasoning?:boolean,tool_call?:boolean,
-  limit:{context?:number,output?:number},cost:{input?:number,output?:number},
+  limit:{context?:number,output?:number},cost:{input?:number,output?:number,cache_read?:number,cache_write?:number},
   modalities:{input?:string[],output?:string[]}
 }
 export type ProviderModels=Record<string,{id:string,name?:string,models:Record<string,Model>}>

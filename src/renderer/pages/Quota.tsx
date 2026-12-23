@@ -1,7 +1,10 @@
 import {Collapsible,CollapsibleContent,CollapsibleTrigger} from '../collapsible'
 import {monitors} from '../../shared/connections'
 import {AccountPanel} from './AccountPanel'
-import React,{useEffect,useRef} from 'react'
+import React,{useEffect,useRef,useState} from 'react'
+import {Trends} from './Trends'
+import {Alerts} from './Alerts'
+import type {useAlerts} from '../hooks/useAlerts'
 import {quotaStatus,type Message} from '../../shared/i18n'
 import {expandedQuota,quotaLevel} from '../quota-view'
 import type {useQuotaPreferences} from '../hooks/useQuotaPreferences'
@@ -12,7 +15,8 @@ const accounts=new Map<string,typeof monitors[number]>(monitors.map(m=>[m.id,m])
 
 export type Settings='accounts'|'routing'|null
 
-export function Quota({api,languages,clear,d,ui,views,settings,showSettings,busy,msg,act}:{
+export function Quota({api,reminders,languages,clear,d,ui,views,settings,showSettings,busy,msg,act}:{
+ reminders:ReturnType<typeof useAlerts>,
  api:Lens,languages:React.ReactNode,clear:()=>void,
  d:any,ui:Display,views:ReturnType<typeof useQuotaPreferences>,
  settings:Settings,showSettings:(next:Settings)=>void,
@@ -21,6 +25,8 @@ export function Quota({api,languages,clear,d,ui,views,settings,showSettings,busy
  const {lang,t,time,number}=ui
  const {layout,switchLayout,preferences,expand}=views
  const dialog=useRef<HTMLDialogElement>(null)
+ const [trends,showTrends]=useState(false)
+ const [alerts,showAlerts]=useState(false)
  useEffect(()=>{if(settings)dialog.current?.showModal()},[settings])
  function period(row:any){
    if(row.period==='hours')return number(row.hours)+' '+t(row.hours===1?'hour':'hours')
@@ -146,6 +152,16 @@ export function Quota({api,languages,clear,d,ui,views,settings,showSettings,busy
          <button onClick={()=>{showSettings('routing')}}>{t('routeSettings')}</button>
        </div>
      </div>
+     <div className="monitor-tools">
+       <button aria-expanded={trends} onClick={()=>showTrends(!trends)}>{t('trends')}</button>
+       <button aria-expanded={alerts} onClick={()=>showAlerts(!alerts)}>{t('alerts')}
+         {reminders.alerts.length>0&&<span className="alert-count">{reminders.alerts.length}</span>}
+       </button>
+       {!trends&&<small>{t('officialNote')}</small>}
+     </div>
+     {alerts&&<Alerts state={reminders} ui={ui}/>}
+     {trends&&<Trends api={api} ui={ui} busy={busy} catalogAt={d.catalog?.at}/>}
+     {trends&&<small>{t('officialNote')}</small>}
      {layout==='cards'?<div className="quota-cards">
        {meters.length?meters.map(meterGroup):<div className="empty">{t('checking')}</div>}
      </div>:<article className="quota-list">

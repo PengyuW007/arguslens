@@ -2,7 +2,7 @@ import {useState} from 'react'
 import {quotaView} from '../quota-view'
 
 // Keep the in-memory choice if local storage is unavailable.
-function usePreference<T>(key:string,decode:(raw:string|null)=>T,encode:(value:T)=>string){
+export function usePreference<T>(key:string,decode:(raw:string|null)=>T,encode:(value:T)=>string){
  const [value,setValue]=useState<T>(()=>{
    try{return decode(localStorage.getItem(key))}catch{return decode(null)}
  })

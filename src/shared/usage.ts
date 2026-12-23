@@ -1,0 +1,31 @@
+import {monitors} from './connections.ts'
+
+export const intervals=['daily','weekly','monthly'] as const
+export type Interval=typeof intervals[number]
+
+// A provider can identify a plan without identifying the credential that made a call.
+export const sources=new Map<string,{name:string,plan:boolean,shared:boolean}>()
+for(const m of monitors){
+  const shared=sources.has(m.provider)
+  sources.set(m.provider,{name:shared?m.provider:m.name,plan:!shared&&m.metric==='subscription',shared})
+}
+
+export type Estimate={source:'recorded'|'catalogPrice',usd:number} |
+  {source:'subscription'|'unpriced',usd:null}
+export type Call=Estimate & {model:string,at:number,tokens:number}
+export type Totals={calls:number,tokens:number,usd:number,recorded:number,catalogPrice:number,subscription:number,unpriced:number}
+export type ModelUsage=Totals & {model:string}
+export type ProviderUsage=Totals & {provider:string,models:ModelUsage[],recent:Call[]}
+export type Trend={interval:Interval,at:number,buckets:{start:number,groups:ProviderUsage[]}[]}
+
+export function totals():Totals{
+  return {calls:0,tokens:0,usd:0,recorded:0,catalogPrice:0,subscription:0,unpriced:0}
+}
+
+export function combine(groups:Totals[]){
+  const sum=totals()
+  for(const field of Object.keys(sum) as (keyof Totals)[]){
+    for(const group of groups)sum[field]+=group[field]
+  }
+  return sum
+}

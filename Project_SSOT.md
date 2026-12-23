@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Track local spending trends and show in-app alerts
+
+- Added daily, weekly and monthly provider totals, model breakdowns and recent calls to both quota views. Kept ambiguous OpenAI history together and separated local USD estimates, subscriptions and unpriced calls from provider readings.
+- Added configurable low-balance and upcoming subscription reset alerts with freshness checks and persistent dismissals. Monitoring uses the existing read-only database and meter snapshots without changing routing.
+- Updated the guides and added temporary SQLite, alert and bilingual Electron tests. Recompile the checkout to use the new panel. Existing account data needs no migration.
+
 ### 2026-12-23 - Monitor provider accounts and list visible models
 
 - Extended OpenRouter with period spending and permitted account credits. Added checks for Zhipu AI, Z.AI and MiniMax subscription windows. Added authenticated model lists for OpenCode Zen, OpenAI API, Anthropic, Gemini and MiniMax API.
