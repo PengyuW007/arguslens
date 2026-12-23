@@ -32,6 +32,12 @@ assert.equal(displayValue('en','go-save'),'Conserve Go quota')
 assert.equal(displayValue('zh','model-switched'),'切换模型')
 assert.equal(displayValue('zh','custom-status'),'custom-status')
 assert.equal(displayValue('en','constructor'),'constructor')
+for(const state of ['succeeded','failed','interrupted','idle','running','unknown']){
+ for(const lang of ['zh','en']){
+  assert.notEqual(displayValue(lang,state),state)
+  assert.ok(translate(lang,state+'Help').trim())
+ }
+}
 for(const lang of ['zh','en']){
  const {time,number}=formatters(lang)
  assert.equal(time(1700000000),time(1700000000000))

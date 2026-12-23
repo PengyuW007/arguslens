@@ -1,5 +1,5 @@
 import {snapshot,meter} from '../src/main/data.ts'
-import {sessionTree,taskUsage} from '../src/shared/task.ts'
+import {revealAncestors,savedBranches,sessionList,sessionStatus,sessionTree,taskUsage} from '../src/shared/task.ts'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {mkdtempSync,writeFileSync} from 'node:fs'
@@ -12,8 +12,9 @@ db.exec(`CREATE TABLE session_v2(id,parent_id,title,directory,time_busy,time_idl
 CREATE TABLE session_message(id,session_id,type,time_created,data,seq);
 CREATE TABLE session_part(session_id,message_id,time_created,data,type);`)
 assert.deepEqual(snapshot(path,true).overview,{count:0,calls:0,totals:[0,0,0,0,0],distribution:[]})
-db.exec(`INSERT INTO session_v2 VALUES('a',null,'test','',0,0,null,0);
-INSERT INTO session_message VALUES('u','a','user',0,'{}',0),('m','a','assistant',1,'{"tokens":{"input":2,"cache":{"read":5}}}',1);`)
+db.exec(`INSERT INTO session_v2 VALUES('a',null,'test','',2,12,'succeeded',0);
+INSERT INTO session_message VALUES('u','a','user',0,'{}',0),('m','a','assistant',1,'{"finish":"tool-calls","tokens":{"input":2,"cache":{"read":5}}}',1),
+('idle','a','idle',12,'{"outcome":"succeeded","finish":"stop"}',12);`)
 db.exec(`INSERT INTO session_message VALUES('u2','a','user',2,'{}',2);
 INSERT INTO session_v2 VALUES('b','a','child','',0,0,null,1);
 INSERT INTO session_part VALUES('a','m6',6,'{"name":"task","state":{"metadata":{"sessionID":"b"}}}','tool');`)
@@ -78,9 +79,49 @@ assert.equal(globalView.overview.distribution.reduce((n,g)=>n+g.count,0),8)
 const {sessions,rows}=snapshot(path)
 const row=rows[1]
 assert.equal(row.turn,'u')
+assert.equal(row.status,'tool-calls')
+assert.equal(rows.find(r=>r.kind==='idle').status,'succeeded')
+assert.equal(sessionStatus(sessions.find(s=>s.id==='a')),'succeeded')
+assert.equal(sessionStatus({time_busy:3,time_idle:2,idle_outcome:'failed'}),'running')
+assert.equal(sessionStatus({time_busy:3,time_idle:null}),'running')
+assert.equal(sessionStatus({time_busy:null,time_idle:null}),'idle')
+for(const outcome of ['failed','interrupted','succeeded']){
+ assert.equal(sessionStatus({time_busy:2,time_idle:2,idle_outcome:outcome}),outcome)
+}
+for(const outcome of ['running','stop','constructor','future-result']){
+ assert.equal(sessionStatus({time_busy:1,time_idle:2,idle_outcome:outcome}),'unknown')
+}
 assert.deepEqual(row.tokens,[2,0,0,5,0])
 assert.deepEqual(sessionTree(sessions).slice(0,2).map(({session,depth})=>[session.id,depth]),[['a',0],['b',1]])
 assert.equal(sessionTree([sessions[0]])[0].depth,0)
+const nested=[{id:'c',parent_id:'b'},{id:'b',parent_id:'a'},{id:'a'},{id:'d'}]
+const folded=new Set(['a','b','d'])
+const visible=(items,closed)=>sessionTree(items,closed).map(({session})=>session.id)
+assert.deepEqual(visible(nested,folded),['a','d'])
+assert.deepEqual(visible([...nested].reverse(),folded),['d','a'])
+assert.deepEqual(visible(nested.slice(0,2)),['b','c'])
+assert.deepEqual(sessionTree(nested).map(x=>x.hasChildren),[true,true,false,false])
+assert.deepEqual(visible(nested,revealAncestors(nested,'b',folded)),['a','b','d'])
+assert.deepEqual(revealAncestors(nested,'c',folded),new Set(['d']))
+assert.deepEqual(folded,new Set(['a','b','d']))
+for(const raw of [null,'{','null','{}','"a"'])assert.equal(savedBranches(raw).size,0)
+const partial=savedBranches('["b","b",null,42,""]')
+assert.deepEqual(partial,new Set(['b']))
+assert.equal(sessionList([],partial).hasBranches,false)
+assert.equal(sessionList([nested[0]],partial).hasBranches,false)
+assert.equal(sessionList(nested,partial).anyOpen,true)
+const closed=sessionList(nested,partial).toggleAll()
+assert.deepEqual(closed,new Set(['a','b']))
+const restored=sessionList(nested,savedBranches(JSON.stringify([...closed])))
+assert.equal(restored.hasBranches,true)
+assert.equal(restored.anyOpen,false)
+assert.deepEqual(restored.rows.map(row=>row.session.id),['a','d'])
+assert.deepEqual(restored.toggleAll(),new Set())
+assert.equal(sessionList(nested,new Set(['a'])).anyOpen,false)
+assert.deepEqual(sessionList(nested.slice(0,2),new Set()).toggleAll(),new Set(['b']))
+const cycle=[{id:'a',parent_id:'b'},{id:'b',parent_id:'a'}]
+assert.deepEqual(visible(cycle,folded),['a'])
+assert.deepEqual(visible(cycle,revealAncestors(cycle,'b',folded)),['a','b'])
 assert.equal(rows.find(r=>r.kind==='delegate').child,'b')
 // Planned routes must never inflate the totals, even if mixed into timeline rows.
 rows.push({session:'a',turn:'u2',kind:'route',model:'planned',tokens:[100]})

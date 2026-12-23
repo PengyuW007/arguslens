@@ -19,7 +19,8 @@ export function snapshot(file:string,includeAll=false){
  if(r.type==='user')turns.set(r.session_id,r.id)
  const turn=turns.get(r.session_id)
  links.set(r.id,turn)
- rows.push({session:r.session_id,turn,at:r.time_created,kind:r.type,text:r.type==='user'?String(d.text||'').slice(0,220):'',agent:d.agent,...usageFields(d),status:d.finish||d.outcome||(r.type==='assistant'?(d.time?.completed?'completed':'running'):''),cost:d.cost})
+ const status=r.type==='idle'?d.outcome:r.type==='assistant'?d.finish||(d.time?.completed?'completed':'running'):''
+ rows.push({session:r.session_id,turn,at:r.time_created,kind:r.type,text:r.type==='user'?String(d.text||'').slice(0,220):'',agent:d.agent,...usageFields(d),status,cost:d.cost})
  }
  for(const r of db.prepare("SELECT session_id,message_id,time_created,data FROM session_part WHERE type='tool' AND session_id IN ("+ids+")").iterate(...sessions.map(s=>s.id))){
  const d=JSON.parse(String(r.data||'{}')),s=d?.state||{},i=s.input||{}
