@@ -42,6 +42,17 @@ try {
   stage(initial)
   commit()
   const base = head()
+  // The same UTC date is valid for a GitHub-generated commit only.
+  const utcRecord = initial.replace('2026-01-02', '2026-01-01')
+  stage(utcRecord)
+  const tree = git('write-tree')
+  const local = git('commit-tree', tree, '-m', 'Local date mismatch')
+  run(process.execPath, ['check-ssot.mjs', '--range', '0'.repeat(40), local], /Expected/)
+  env.GIT_COMMITTER_EMAIL = 'noreply@github.com'
+  const hosted = git('commit-tree', tree, '-m', 'GitHub UTC date')
+  run(process.execPath, ['check-ssot.mjs', '--range', '0'.repeat(40), hosted])
+  env.GIT_COMMITTER_EMAIL = 'test@example.org'
+  stage(initial)
   writeFileSync(join(cwd, 'example.txt'), 'New feature')
   git('add', 'example.txt')
   writeFileSync(join(cwd, file), header + next + initial)

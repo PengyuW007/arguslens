@@ -5,12 +5,17 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 ## How to record a change
 
 - Add one new entry at the top of **Change history** in every commit, including merges. Keep separate entries for changes made on the same day.
-- Use the heading `### YYYY-MM-DD - Short description`. Use the local commit date as shown by `git log --format=%cs`.
+- Use the heading `### YYYY-MM-DD - Short description`. Use the local commit date as shown by `git log --format=%cs`. For GitHub-generated commits, CI also accepts the UTC date of the same timestamp.
 - Include at least one new `- ` bullet with three or more English words describing the specific change. Explain where it happened, how it affects users or contributors, and any required upgrade steps. Keep earlier entries intact and in order.
 - Stage this file with the change and run `npm run check:ssot`. See [README.md](README.md) for local hook setup and merge instructions.
 - Use `git log -- Project_SSOT.md` to find the commit for an entry. Entries reconstructed from earlier history include their original commit IDs.
 
 ## Change history
+
+### 2026-12-22 - Handle GitHub merge dates across time zones
+
+- Updated the range checker to recognize GitHub's UTC date when its recorded commit offset falls on a different day. PR #1 landed at 23:14 on December 22 local time, already December 23 UTC.
+- Kept the local date requirement for contributor commits and the staged Git hook.
 
 ### 2026-12-23 - Integrate English UI, startup fixes, and change tracking in PR #1
 
