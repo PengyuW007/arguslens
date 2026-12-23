@@ -27,6 +27,9 @@ assert.equal(select({go:0,codex:3,tier:2}).variant,'medium')
 assert.equal(select({go:0,oauth:false}),undefined)
 assert.equal(select({go:0,codex:0,allowFree:true}).providerID,FREE)
 assert.equal(select({go:0,codex:0,deepseek:true}),undefined)
+for(const id of ['openrouter','moonshotai-cn','moonshotai','vercel']){
+  assert.equal(select({go:0,codex:0,[id]:true,models:[model(id,'gpt-6-luna')]}),undefined)
+}
 assert.equal(select({go:null,codex:null}),undefined)
 assert.equal(select({go:0,models:[model(CODEX,'gpt-6-luna',1)]}),undefined)
 assert.equal(select({go:0,codex:0,models:[model(FREE,'big-pickle',1)],allowFree:true}),undefined)

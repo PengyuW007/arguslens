@@ -84,6 +84,7 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
         <small>{provider} · {t(monitor?.metric||'noQuotaSupport')} {meter?.at?' · '+time(meter.at):''}</small>
         {meter?.error&&<p className="quotaEmpty">{t(meter.error)}</p>}
         {monitor?.auth==='cli'&&<p>{t('codexMonitorHelp')}</p>}
+        {monitor&&'help' in monitor&&<p>{t(monitor.help)}</p>}
         {key&&<form id="account-key" onSubmit={async event=>{
           event.preventDefault()
           const form=event.currentTarget

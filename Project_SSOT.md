@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Monitor OpenRouter key limits and Kimi and Vercel balances
+
+- Added OpenRouter key limits, separate Kimi account balances for China and global users, and Vercel AI Gateway team credits. Both quota views show monetary readings only for saved keys and distinguish lifetime spend from remaining credit.
+- Restricted routing helper refreshes to Go and Codex. Updated the bilingual account settings and guides and tested response validation, credential isolation, routing and both layouts offline. Recompile the checkout to use the new monitors. Existing keys need no migration.
+
 ### 2026-12-23 - Browse Models.dev alongside locally detected models
 
 - Added daily and manual catalog updates in the desktop main process. Failed updates retain the last validated snapshot. Local discovery works without a download.

@@ -2,12 +2,16 @@
 export const monitors = [
   {id:'go', provider:'opencode-go', name:'OpenCode Go', auth:'key', metric:'subscription'},
   {id:'codex', provider:'openai', name:'Codex', auth:'cli', metric:'subscription'},
-  {id:'deepseek', provider:'deepseek', name:'DeepSeek API', auth:'key', metric:'balance'}
+  {id:'deepseek', provider:'deepseek', name:'DeepSeek API', auth:'key', metric:'balance'},
+  {id:'openrouter', provider:'openrouter', name:'OpenRouter', auth:'key', metric:'keyLimit', help:'openRouterHelp'},
+  {id:'moonshotai-cn', provider:'moonshotai-cn', name:'Kimi API (China)', auth:'key', metric:'balance', help:'kimiChinaHelp'},
+  {id:'moonshotai', provider:'moonshotai', name:'Kimi API (Global)', auth:'key', metric:'balance', help:'kimiGlobalHelp'},
+  {id:'vercel', provider:'vercel', name:'Vercel AI Gateway', auth:'key', metric:'teamBalance', help:'gatewayHelp'}
 ] as const
 
 // Directory entries are informational until an explicit monitor exists.
 const suggestions = new Map([
-  ['anthropic','Anthropic'], ['google','Google'], ['openrouter','OpenRouter'],
+  ['anthropic','Anthropic'], ['google','Google'],
   ['opencode','OpenCode'], ['mistral','Mistral'], ['xai','xAI'], ['groq','Groq']
 ])
 

@@ -15,7 +15,7 @@ npm install
 npm start
 ```
 
-The app reads local sessions without API keys. While open, it also checks quotas at startup and once a minute. It tries the local Codex CLI and queries Go and DeepSeek if their keys are available. These checks do not send prompts or project files.
+The app reads local sessions without API keys. At startup and once a minute while open, it checks the local Codex CLI and queries each API monitor with a saved key. These checks do not send prompts or project files.
 
 ## Interface language
 
@@ -61,13 +61,19 @@ Choose **Cards** to compare accounts side by side or **List** to expand individu
 
 Click anywhere on a row with a chevron or focus it and press Enter or Space. The chevron points right when collapsed and down when expanded. A dot marks an account with no details. **Expand all** and **Collapse all** affect only rows with details.
 
-Leave the field blank to check an existing key. Choose **Remove** and confirm to delete only that local key. The dashboard's **Sync now** refreshes all monitors.
+Leave the field blank to check an existing key. Choose **Remove** and confirm to delete only that local key. The dashboard's **Sync now** refreshes all configured monitors. Go and Codex always appear. Balance and key limit rows appear once you save the corresponding key and disappear when you remove it. Those rows never affect routing.
 
 | Account | Setup | What the row shows |
 | --- | --- | --- |
 | OpenCode Go | Enter a Go API key. | The lowest remaining percentage across the five-hour, weekly, and monthly windows. |
 | Codex | Install the Codex CLI and sign in with your subscription. | Remaining Codex quota reported by the CLI. ChatGPT web limits are separate. |
 | DeepSeek API | Enter a direct DeepSeek API key. | Paid and granted balances by currency. The router never uses this account. |
+| OpenRouter | Enter a standard API key. | Remaining [key limit](https://openrouter.ai/docs/api/reference/limits) in USD, its cap and period, and lifetime spend on this key. |
+| Kimi API (China) | Use a [China API key](https://platform.kimi.com/docs/api/balance). | Available account balance, cash and vouchers in CNY. |
+| Kimi API (Global) | Use a [global API key](https://platform.kimi.ai/docs/api/balance). | Available account balance, cash and vouchers in USD. Each Kimi region requires its own key. |
+| Vercel AI Gateway | Enter an AI Gateway API key. | [Team credit balance and lifetime spend](https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api) in USD. The balance excludes Token Pass credits. |
+
+**No key limit** means OpenRouter reports no spending cap on that key. Account credit, workspace budgets and other limits can still restrict access. ArgusLens does not request OpenRouter management credentials or query the account balance. Lifetime spend can cover several periods.
 
 ## Optional global routing
 
