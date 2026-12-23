@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Explain model selection in routing records
+
+- Added a searchable nine-column table with separate triggers, agents, decisions and fallback reasons. Session suffixes filter the log. Tier bars show the selected variant when available and explain differences from the requested difficulty on hover.
+- Updated the guides and added bilingual tests for routing notes, filters, layout and missing data. Recompile the checkout to use the new view. Stored logs and routing policy are unchanged.
+
 ### 2026-12-23 - Centralize account alerts in the header bell
 
 - Kept the spending trends drawer and replaced quota page alert controls with a bilingual notification center on every page. The compact alert list scrolls within 60% of the window height and opens wider settings. Added configurable low subscription quota alerts and extended reset reminders from one hour to 24 hours with countdowns and local times.

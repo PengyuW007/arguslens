@@ -1,0 +1,146 @@
+import {app,BrowserWindow} from 'electron'
+import assert from 'node:assert/strict'
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {setTimeout as delay} from 'node:timers/promises'
+import {displayValue,routingNote,translate} from '../src/shared/i18n.ts'
+
+const recent=[
+ {session:'ae92c15f',kind:'prompt',reason:'go',go:68,codex:92,tier:'high',model:'opencode-go/gpt-6-luna#high'},
+ {session:'b0e3117a',kind:'child',reason:'codex',go:0,codex:92,tier:'low',model:'openai/gpt-6-luna#low'},
+ {session:'ae92c15f',kind:'delegate',reason:'go',go:72,codex:92,tier:'low',model:'opencode-go/deepseek-v4.1-flash#low'},
+ {session:'8dc57210',kind:'continue',reason:'go-save',go:8,codex:90,tier:'high',model:'opencode-go/gpt-6-luna#medium'},
+ {session:'de2097ac',kind:'retry',reason:'codex-save',go:0,codex:6,tier:'xhigh',model:'openai/gpt-5.6-luna#high'},
+ {session:'24dce8b9',kind:'guard',reason:'codex',go:null,codex:84,tier:'medium',model:'openai/gpt-6-luna#medium'},
+ {session:'9cb3ff10',kind:'retry',reason:'free',go:0,codex:0,tier:'low',model:'opencode/big-pickle'},
+ {session:'73aa1d2c',kind:'guard',reason:'stop',go:0,codex:null,tier:'high',model:null},
+ {reason:'refresh-error'},{reason:'loaded'}
+]
+const unusual={session:'long-session-'.repeat(6),kind:'custom-event',reason:'custom-reason-'.repeat(4),
+ model:'example/'+'long-model-'.repeat(10)+'#low',tier:'extended-'.repeat(6)}
+const notes=['','Go quota exhausted','','','Go rate limit reached','Go quota unknown',
+ 'Go quota exhausted / Codex quota exhausted','Go quota exhausted / Codex quota unknown']
+const agents=['go-auto','go-dev','explore','go-expert','go-deep','go-auto','go-auto','go-dev']
+const sample=recent.map((event,i)=>({...event,agent:agents[i],note:notes[i]}))
+sample[4].go=42
+const events=[...sample,...sample,...recent,{...unusual,agent:'agent-'.repeat(10),note:'Other reason'}]
+ .map((event,i)=>({...event,at:new Date(2026,11,23,9,32,15-i*23).getTime()})).reverse()
+
+const directory=mkdtempSync(join(app.getPath('temp'),'arguslens-records-'))
+const preload=join(directory,'mock.cjs')
+writeFileSync(preload,`
+ const {contextBridge}=require('electron')
+ const params=new URLSearchParams(location.search)
+ const state=params.get('state')
+ const events=${JSON.stringify(events)}
+ contextBridge.exposeInMainWorld('lens',{
+   language:async next=>next||params.get('lang'),
+   dashboard:async()=>({rows:[],sessions:[],installed:true,events:state==='empty'?[]:events,error:state==='error'?'dbError':undefined})
+ })
+`)
+
+async function test(win,width,height,lang){
+ const run=code=>win.webContents.executeJavaScript(code)
+ const t=key=>translate(lang,key)
+ const value=key=>displayValue(lang,key)
+ async function until(condition){
+   for(let i=0;i<100;i++){
+     if(await run(condition))return
+     await delay(25)
+   }
+   assert.fail(condition)
+ }
+ async function load(state){
+   await win.loadFile('../out/renderer/index.html',{query:{lang,state}})
+   await until("document.querySelector('.task-page')")
+   await run("document.querySelector('nav button:last-child').click()")
+   await until("document.querySelector('.records-card')")
+   assert.deepEqual(await run('[document.documentElement.scrollWidth,document.documentElement.scrollHeight]'),[width,height])
+ }
+ async function capture(state){
+   if(!process.env.ARGUSLENS_PREVIEW)return
+   await delay(100)
+   const image=await win.webContents.capturePage()
+   writeFileSync(join(process.env.ARGUSLENS_PREVIEW,[state,lang,width].join('-')+'.png'),image.toPNG())
+ }
+ win.setContentSize(width,height)
+ await load('full')
+ assert.deepEqual(await run("Array.from(document.querySelectorAll('.records-head th'),th=>th.textContent)"),
+   [...['time','session','quotaSnapshot','trigger'].map(t),'Agent',...['decision','fallbackReason','models','variant'].map(t)])
+ assert.equal(await run("document.querySelectorAll('.record-row').length"),events.length)
+ const rows=await run(`Array.from(document.querySelectorAll('.record-row'),row=>{
+   const kind=row.cells[3].querySelector('.record-kind')
+   return {kind:kind.textContent,background:getComputedStyle(kind).backgroundColor,
+     agent:row.cells[4].textContent,reason:row.cells[5].textContent,note:row.cells[6].textContent,
+     model:row.querySelector('.record-model').textContent,tier:row.querySelector('.record-tier').innerText,
+     bars:row.querySelectorAll('.tier-bars rect[opacity="1"]').length,
+     label:row.querySelector('.tier-bars')?.getAttribute('aria-label')}
+ })`)
+ const colors=new Set(rows.slice(0,6).map(row=>row.background))
+ assert.equal(colors.size,1)
+ assert.ok(!colors.has('rgba(0, 0, 0, 0)'))
+ for(const [i,event] of events.toReversed().entries()){
+   const row=rows[i]
+   assert.equal(row.kind,value(event.kind==='prompt'?'new-task':event.kind||'system'))
+   assert.equal(row.reason,value(event.reason))
+   assert.equal(row.agent,event.agent||'—')
+   assert.equal(row.note,event.note?routingNote(lang,event.note):
+     ['codex','codex-save','free','stop'].includes(event.reason)?t('reasonMissing'):'—')
+   const [name,variant]=event.model?.split('#')??[]
+   assert.equal(row.model,name||(event.kind?t('noModel'):'—'))
+   assert.equal(row.bars,['low','medium','high','xhigh'].indexOf(variant||event.tier)+1)
+   if(row.bars)assert.ok(row.label.includes(value(variant||event.tier)))
+   if(variant&&variant!==event.tier)assert.ok(row.label.includes(t('requestedTier')+' '+value(event.tier)))
+ }
+ assert.ok(await run(`[...document.querySelectorAll('.records-card, .record-row td, .record-kind')]
+   .every(el=>el.scrollWidth<=el.clientWidth)`))
+ assert.ok(!(await run("document.querySelector('.records-card').textContent.includes('—%')")))
+ await capture('decisions')
+ await run("document.querySelector('.records-card').scrollTop=10000")
+ await capture('routing-long')
+ const top="document.querySelector('.records-head th').getBoundingClientRect().top"
+ const before=await run(top)
+ await run("document.querySelector('.records-card').scrollTop=300")
+ assert.equal(await run("document.querySelector('.records-card').scrollTop"),300)
+ assert.equal(await run(top),before)
+ await run("document.querySelector('.record-session').click()")
+ await until("document.querySelectorAll('.record-row').length===6 && document.activeElement.value==='ae92c15f' && document.activeElement.selectionStart===0 && document.activeElement.selectionEnd===8")
+ assert.equal(await run("document.querySelector('.records-tools [role=status]').textContent"),'6 / '+events.length)
+ await capture('filtered')
+ await run("document.querySelector('.languages [aria-pressed=false]').click()")
+ await until("document.querySelector('.record-kind').textContent==='"+displayValue(lang==='zh'?'en':'zh','new-task')+"'")
+ assert.equal(await run("document.querySelector('input[type=search]').value"),'ae92c15f')
+ await win.webContents.insertText('  PICKLE  ')
+ await until("document.querySelectorAll('.record-row').length===3 && document.querySelector('.record-model').textContent==='opencode/big-pickle'")
+ await win.webContents.insertText('missing')
+ await until("document.querySelector('.records-card .empty')")
+ win.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'})
+ win.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'})
+ await until("document.querySelectorAll('.record-row').length==="+events.length)
+ await load('empty')
+ assert.equal(await run("document.querySelector('.records-card .empty').textContent"),t('noEvents'))
+ await capture('routing-empty')
+ await load('error')
+ assert.ok((await run("document.querySelector('.statusbar').textContent")).includes(t('dbError')))
+ assert.equal(await run("document.querySelectorAll('.record-row').length"),events.length)
+ await capture('routing-error')
+ console.log('Routing records passed',lang,width,height)
+}
+
+app.disableHardwareAcceleration()
+app.commandLine.appendSwitch('force-device-scale-factor','1')
+app.whenReady().then(async()=>{
+ const win=new BrowserWindow({show:false,frame:false,enableLargerThanScreen:true,
+   webPreferences:{preload,partition:'records-test',offscreen:true,backgroundThrottling:false}})
+ try{
+   for(const [width,height] of [[940,650],[1250,820],[1920,1000]]){
+     for(const lang of ['zh','en'])await test(win,width,height,lang)
+   }
+ }finally{
+   win.destroy()
+   rmSync(directory,{recursive:true})
+ }
+}).then(()=>app.quit(),error=>{
+ console.error(error)
+ app.exit(1)
+})

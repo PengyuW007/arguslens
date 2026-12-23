@@ -128,6 +128,14 @@ At 10% quota or less, the subscription's requested Luna tier drops by one level 
 
 After a tool call the plugin can switch models for the next request. A recognized quota failure puts the provider in cooldown for 60 seconds. The retry hook permits a different provider only before attempt three. The request-time guard checks eligibility again. It can substitute a model from the same provider. A provider change at that boundary stops the current request, even if a new primary model has been selected for the session.
 
+### Routing records
+
+The renderer displays the latest 200 entries from the dashboard snapshot in reverse log order. A local, case-insensitive search matches the recorded session suffix or model reference. Selecting a session suffix fills and selects the search text. Filtering leaves the snapshot and the task timeline unchanged.
+
+The nine columns separate time, session, quota snapshot, trigger, agent, decision, fallback reason, model and tier. Neutral trigger badges use `kind`, with `prompt` labeled **New task**. Plugin startup and refresh errors without a kind show **System**. The renderer displays the logged `agent` and `reason` and translates known parts of `note` on separate lines. Unknown reasons retain their text. The renderer never infers why a provider was skipped from the quota readings.
+
+The renderer moves standard reasoning suffixes from the model reference to the shared tier indicator. When the selected variant differs from the requested `tier`, the tooltip and accessible name include both. Without a standard suffix the indicator uses the logged difficulty. Search still matches the original reference. Neither field confirms that an assistant call took place.
+
 ## Installation and recovery
 
 Setup reads `out/opencode/template.json` and copies `index.js` and `policy.js` into `userData/quota-router/` with an ES module package manifest. The installed entry point resolves its policy locally and reads meters from its parent directory. The refresh command uses the packaged executable alone or Electron with the checkout path during development.

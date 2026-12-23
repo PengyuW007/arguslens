@@ -182,7 +182,10 @@ export const messages = {
   recordsHelp:['路由决策仅供参考，实际模型以任务记录为准','Routing decisions are approximate. Check task records for the actual model.'],
   time:['时间','Time'],
   quotaSnapshot:['额度快照','Quota snapshot'],
-  decisionModel:['决策与模型','Decision and model'],
+  trigger:['触发','Trigger'],
+  fallbackReason:['回退依据','Fallback reason'],
+  requestedTier:['请求档位','Requested tier'],
+  reasonMissing:['未记录原因','Reason not recorded'],
   decision:['决策','Decision'],
   noModel:['未指定模型','No model selected'],
   subscription:['订阅','Subscription'],
@@ -280,6 +283,21 @@ export function translate(lang:Language,key:Message):string {
 }
 
 // Only localize known application values. Keep identifiers and unknown provider values intact.
+const routingNotes:Record<string,string>={
+  'Go rate limit reached':'Go 触发限流',
+  'Go quota unknown':'Go 额度未知',
+  'Go quota exhausted':'Go 额度已用尽',
+  'No eligible Go model':'Go 无符合条件的模型',
+  'Codex rate limit reached':'Codex 触发限流',
+  'Codex quota unknown':'Codex 额度未知',
+  'Codex quota exhausted':'Codex 额度已用尽',
+  'Codex subscription sign-in unverified':'Codex 订阅登录未验证',
+  'Codex model or pricing unverified':'Codex 模型或定价未验证'
+}
+export function routingNote(lang:Language,note:string){
+  return note.split(' / ').map(part=>lang==='zh'&&Object.hasOwn(routingNotes,part)?routingNotes[part]:part).join('\n')
+}
+
 const values:Record<string,[string,string]>={
   user:['用户','User'], assistant:['助手','Assistant'], delegate:['委派','Delegation'],
   system:['系统','System'], 'new-task':['新任务','New task'],

@@ -121,6 +121,14 @@ Routing changes the global OpenCode configuration for your user. It requires a V
 
 The router classifies work into four difficulty levels. It tries Go first, then a verified Codex subscription, then the free model if allowed. When no eligible model is available, it stops the managed request. A DeepSeek model served through Go uses the Go account.
 
+### Read routing records
+
+**Routing records** shows up to 200 recent log entries, newest first. Search by model or session ID suffix, or select a session suffix to fill the search box. The count shows matches against the current log sample. Clear the search to see all entries again. The column headings stay visible as you scroll.
+
+- **Trigger** identifies a new task, subtask, delegation, continuation, retry, request check or system event. **Agent** shows the agent recorded by OpenCode.
+- **Decision** shows the subscription, quota conservation, free fallback or stop. **Fallback reason** explains why the router skipped Go or Codex. For example, Go can have remaining quota but hit a rate limit. Compare the reason with **Quota snapshot** for the readings at that time. Older entries may lack a recorded reason.
+- **Models** shows the provider and model. **Tier** shows the selected reasoning variant when available. Hover over the bars to compare it with the requested difficulty if they differ. Without a recorded variant the bars show the requested difficulty. Check **Task scheduling** for the actual call.
+
 ### Restore the previous configuration
 
 Closing ArgusLens leaves the plugin installed. It can start a background quota refresh. **Before moving or uninstalling ArgusLens**, close OpenCode, open **Routing settings** and select **Restore configuration**, and restart OpenCode. Restore first if you want to change the free fallback setting.
@@ -147,6 +155,7 @@ Run all npm commands from the repository root. The desktop app and the optional 
 | Command | Result |
 | --- | --- |
 | `npm test` | Runs offline policy, mock hook, SQLite, quota, commit message and change record tests. |
+| `npm run test:records-ui` | Compiles the app and checks routing badges, filters and table layout in both languages using synthetic logs in an offscreen Electron window. |
 | `npm run test:quota-ui` | Compiles the app and tests quota row interactions and card layout in a hidden Electron window with mock accounts. |
 | `npm run compile` | Builds the Electron bundles and copies renderer and plugin resources into `out/`. |
 | `npm start` | Compiles and launches Electron with the current user's data. |
