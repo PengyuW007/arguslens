@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Centralize account alerts in the header bell
+
+- Kept the spending trends drawer and replaced quota page alert controls with a bilingual notification center on every page. The compact alert list scrolls within 60% of the window height and opens wider settings. Added configurable low subscription quota alerts and extended reset reminders from one hour to 24 hours with countdowns and local times.
+- Preserved saved balance thresholds and dismissals. Updated the guides and offline alert and Electron tests. Recompile to use the new interface. No account migration or routing changes are required.
+
 ### 2026-12-23 - Keep quota accounts in place while reviewing trends and alerts
 
 - Moved spending trends and alerts into a shared right-hand drawer that preserves account position and trend filters. Added separate expand and collapse actions to the account list header.

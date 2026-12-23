@@ -14,7 +14,7 @@ export function useAlerts(meters?:any[]){
     if(meters&&Object.keys(muted).length!==Object.keys(dismissed).length)save(muted)
   },[meters,options,dismissed])
   function dismiss(alert:Alert){
-    save({...muted,[alert.key]:alert.kind==='reset'?alert.reset:Number.MAX_SAFE_INTEGER})
+    save({...muted,[alert.key]:alert.kind!=='balance'&&alert.reset?alert.reset:Number.MAX_SAFE_INTEGER})
   }
   return {options,configure,alerts,dismiss,restore:()=>save({}),hasMuted:Object.keys(muted).length>0}
 }

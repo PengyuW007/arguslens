@@ -4,6 +4,7 @@ import {useQuotaPreferences} from './hooks/useQuotaPreferences'
 import {useAlerts} from './hooks/useAlerts'
 import type {Lens,Action} from '../shared/ipc'
 import {display} from './display'
+import {Alerts} from './pages/Alerts'
 import {Tasks} from './pages/Tasks'
 import {Quota,type Settings} from './pages/Quota'
 import {Records} from './pages/Records'
@@ -55,10 +56,9 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  const header=<header>
    <strong><img src="assets/logo.svg" width="34" height="28" alt=""/>ArgusLens</strong>
    <small className="brand-sub">{t('subtitle')}</small><i/>
-   <nav>{pages.map((key,i)=><button key={key} aria-pressed={page===i} className={page===i?'on':''} onClick={()=>nav(i)}>{t(key)}
-     {key==='quota'&&reminders.alerts.length>0&&<span className="alert-count" title={t('alerts')}>{reminders.alerts.length}</span>}
-   </button>)}</nav>
+   <nav>{pages.map((key,i)=><button key={key} aria-pressed={page===i} className={page===i?'on':''} onClick={()=>nav(i)}>{t(key)}</button>)}</nav>
    {languages}
+   <Alerts state={reminders} ui={ui} meters={d?.meters||[]}/>
  </header>
  if(!d)return <main>{header}<div className="loading"><h2>{t(msg||'loading')}</h2></div></main>
  return <main>{header}
@@ -69,7 +69,7 @@ export function App({initial,api}:{initial:Language,api:Lens}){
      <button disabled={busy} onClick={()=>act('sync')}>{t(busy?'busy':'sync')}</button>
    </div>
    {page===0?<Tasks d={d} ui={ui} selection={selection} onChange={onChange}/>:
-    page===1?<Quota api={api} reminders={reminders} languages={languages} clear={()=>notice(undefined)} d={d} ui={ui} views={views} settings={settings} showSettings={showSettings} busy={busy} msg={msg} act={act}/>:
+    page===1?<Quota api={api} options={reminders.options} languages={languages} clear={()=>notice(undefined)} d={d} ui={ui} views={views} settings={settings} showSettings={showSettings} busy={busy} msg={msg} act={act}/>:
     <Records d={d} ui={ui}/>}
  </main>
 }

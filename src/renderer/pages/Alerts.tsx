@@ -1,30 +1,106 @@
-import React from 'react'
+import React,{useState} from 'react'
 import type {Display} from '../display'
 import type {useAlerts} from '../hooks/useAlerts'
+import {defaults,type Alert} from '../alerts'
 
-export function Alerts({state,ui}:{state:ReturnType<typeof useAlerts>,ui:Display}){
+const paths={
+bell:<><path d="M18 9a6 6 0 0 0-12 0c0 5-2.3 6.1-2.3 7.7 0 .8.6 1.3 1.4 1.3h13.8c.8 0 1.4-.5 1.4-1.3C20.3 15.1 18 14 18 9ZM10 21a3 3 0 0 0 4 0M12 2v1"/></>,
+gear:<><path d="m9.4 3.4.5-1.4h4.2l.5 1.4.7 1.4 2.1 1.1 2.7-.2 2.1 3.6-1.7 2v2.1l1.5 1.7-2.1 3.5-2.5-.3-2 1.1-.9 2.6H9.6l-.9-2.6-2-1.1-2.6.3L2 15l1.6-1.8v-2.3L2 9.1l2.1-3.6 2.6.4 2-1.1Z"/><circle cx="12" cy="12" r="3.6"/></>,
+wallet:<><path d="M20 9V7H5a2 2 0 0 1-.3-4H17v4M3 5v13a2 2 0 0 0 2 2h15v-4"/><path d="M22 11h-5a2.5 2.5 0 0 0 0 5h5Z"/><path d="M17.6 13.5h.1"/></>,
+gauge:<><path d="M3.7 18a10 10 0 1 1 16.6 0Z"/><path d="m12 14-4-4"/><circle cx="12" cy="14" r="1"/></>,
+clock:<><path d="M3 11a9 9 0 1 1 2.5 7.3M3 5.5V11h5.5M12 7v5l3 2"/></>,
+x:<><path d="m6 6 12 12M18 6 6 18"/></>,
+back:<><path d="M20 12H4m7 7-7-7 7-7"/></>,
+ok:<><path d="m5 12 4 4L19 6"/></>,
+refresh:<><path d="M3 11a9 9 0 0 1 15-6l3 3M21 3v5h-5M21 13a9 9 0 0 1-15 6l-3-3m0 5v-5h5"/></>,
+}
+
+function icon(id:keyof typeof paths,size=18){
+  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[id]}</svg>
+}
+
+export function Alerts({state,ui,meters}:{state:ReturnType<typeof useAlerts>,ui:Display,meters:any[]}){
   const {options,configure,alerts,dismiss,restore,hasMuted}=state
-  const {t,time,number}=ui
-  return <div className="alerts">
-    <div className="alert-options">
-      <label><input type="checkbox" checked={options.balance} onChange={e=>configure({...options,balance:e.target.checked})}/>{t('lowBalance')} ≤</label>
-      {(['USD','CNY'] as const).map(unit=><label key={unit}>{unit}
-        <input type="number" min="0" step="any" disabled={!options.balance} defaultValue={options[unit]}
-          onBlur={e=>{
-            const value=e.target.valueAsNumber
-            if(Number.isFinite(value)&&value>=0)configure({...options,[unit]:value})
-            else e.target.value=String(options[unit])
-          }} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/>
-      </label>)}
-      <label><input type="checkbox" checked={options.reset} onChange={e=>configure({...options,reset:e.target.checked})}/>{t('resetSoon')}</label>
-      {hasMuted&&<button onClick={restore}>{t('restoreAlerts')}</button>}
+  const {t,time,number,lang}=ui
+  const [settings,show]=useState(false)
+  const latest=Math.max(0,...meters.filter(m=>!m.error&&Number.isSafeInteger(m.at)&&m.at<=Date.now()).map(m=>m.at))
+  const money=(currency:string,value:number)=>new Intl.NumberFormat(lang==='zh'?'zh-CN':'en-US',
+    {style:'currency',currency,maximumFractionDigits:6}).format(value)
+  function countdown(reset:number){
+    const minutes=Math.max(1,Math.ceil((reset-Date.now())/60000))
+    const format=(n:number,unit:'hour'|'minute')=>new Intl.NumberFormat(lang==='zh'?'zh-CN':'en-US',
+      {style:'unit',unit,unitDisplay:'long'}).format(n)
+    return [minutes>=60&&format(Math.floor(minutes/60),'hour'),minutes%60&&format(minutes%60,'minute')].filter(Boolean).join(' ')
+  }
+  function line(a:Alert){
+    const remaining=lang==='zh'?t('remaining')+' '+number(a.value)+'%':number(a.value)+'% '+t('remaining')
+    const balance=a.kind==='balance'
+    const reset=a.kind==='reset'
+    const symbol=balance?'wallet':reset?'clock':'gauge'
+    return <div className={'alert-line entry '+symbol} key={a.key}>
+      <div className="symbol">{icon(symbol,16)}</div>
+      <div className="copy">
+        <div className="row"><b>{a.name}{!balance&&' · '+(a.hours?number(a.hours)+' '+t(a.hours===1?'hour':'hours'):t(a.period))}</b>
+          <button onClick={()=>dismiss(a)}>{t('dismissAlert')}</button></div>
+        <div className="metric">
+          {balance?t('shortBalance'):reset?t('resetIn'):null}
+          <em>{balance?money(a.currency,a.value):reset?countdown(a.reset!):remaining}</em>
+          {!reset&&<span className="desc">{t('alertThreshold')} {balance?money(a.currency,options[a.currency]):number(options.percent)+'%'}</span>}
+        </div>
+        {!balance&&a.reset&&<div className="when">{t('reset')} {time(a.reset)}{reset&&' · '+remaining}</div>}
+      </div>
     </div>
-    {alerts.map(alert=><div className="alert-line" key={alert.key}>
-      <b>{alert.name}</b>
-      {alert.kind==='balance'?<span>{t('lowBalance')} · {alert.currency} {number(alert.value)}</span>:
-        <span>{alert.hours?number(alert.hours)+' '+t(alert.hours===1?'hour':'hours'):t(alert.period)} · {number(alert.value)}% {t('remaining')} · {t('reset')} {time(alert.reset)}</span>}
-      <button onClick={()=>dismiss(alert)}>{t('dismissAlert')}</button>
-    </div>)}
-    {!alerts.length&&<small>{t('noAlerts')}</small>}
-  </div>
+  }
+  function field(key:'percent'|'USD'|'CNY'){
+    const percent=key==='percent'
+    return <label key={key}>{percent?t('remaining')+' ≤':key}
+      <input type="number" min="0" max={percent?99:undefined} step={percent?1:'any'}
+        disabled={percent?!options.quota:!options.balance} defaultValue={options[key]}
+        onBlur={e=>{
+          const input=e.currentTarget
+          if(input.validity.valid&&Number.isFinite(input.valueAsNumber))configure({...options,[key]:input.valueAsNumber})
+          else input.value=String(options[key])
+        }} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/>{percent&&'%'}
+    </label>
+  }
+  const attention=alerts.filter(a=>a.kind!=='reset').sort((a,b)=>a.kind.localeCompare(b.kind))
+  const resets=alerts.filter(a=>a.kind==='reset').sort((a,b)=>a.reset!-b.reset!)
+  return <>
+    <button className="bell" popoverTarget="notifications" aria-label={t('alertCenter')+' '+alerts.length}>
+      {icon('bell',21)}{alerts.length>0&&<b>{alerts.length}</b>}
+    </button>
+    <aside id="notifications" className={settings?undefined:"compact"} popover="auto" aria-label={t('alertCenter')} onToggle={e=>{if(e.newState==='closed')show(false)}}>
+      <div className="cap">
+        {settings&&<button className="back" aria-label={t('back')} onClick={()=>show(false)}>{icon('back')}</button>}
+        <h2>{t(settings?'alertSettings':'alertCenter')}</h2>
+        {!settings&&<button className="textbtn" onClick={()=>show(true)}>{icon('gear',16)}{t('alertSettings')}</button>}
+        <button className="x" popoverTarget="notifications" popoverTargetAction="hide" aria-label={t('close')}>{icon('x')}</button>
+      </div>
+      {settings?<div className="prefs alert-options">
+        {(['balance','quota','reset'] as const).map(kind=>{
+          const symbol=kind==='balance'?'wallet':kind==='quota'?'gauge':'clock'
+          const suggested=kind==='quota'?options.percent===defaults.percent:options.USD===defaults.USD&&options.CNY===defaults.CNY
+          return <div key={kind} className={'pref '+symbol}>
+            <label className="row">{icon(symbol,19)}<b>{t(kind==='balance'?'lowBalance':kind==='quota'?'quotaAlert':'resetAlert')}</b>
+              <input type="checkbox" role="switch" checked={options[kind]} onChange={e=>configure({...options,[kind]:e.target.checked})}/>
+            </label>
+            <div className="help">{t(kind==='balance'?'balanceHelp':kind==='quota'?'quotaHelp':'resetHelp')}</div>
+            {kind==='reset'?<div className="fixed">{t('resetSoon')}</div>:<div className="fields">
+              {kind==='quota'?field('percent'):<>{field('USD')}{field('CNY')}</>}
+              {suggested&&<small>{t('suggested')}</small>}
+            </div>}
+          </div>
+        })}
+      </div>:<div className="inside">
+        {attention.map(line)}
+        {resets.map(line)}
+        {!alerts.length&&<div className="blank"><div className="silent">{icon('bell',32)}<b>{icon('ok',14)}</b></div>
+          <h3>{t('emptyCenter')}</h3><p>{t('noAlerts')}</p></div>}
+      </div>}
+      {settings?<div className="foot save"><span>{icon('ok',16)}{t('savedLocally')}</span><i/>
+        <button disabled={!hasMuted} onClick={restore}>{t('restoreAlerts')}</button></div>:
+        <div className="foot">{icon('refresh',15)}{t('lastCheck')} {latest?time(latest):'—'}<i/>{t('localClock')}</div>}
+    </aside>
+  </>
 }

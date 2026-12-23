@@ -106,7 +106,7 @@ test('reject incomplete or invalid costs and counts without dropping calls or tr
 })
 
 const balance={id:'deepseek',at:now,rows:[{currency:'USD',value:'5'},{currency:'CNY',value:20}]}
-const plan={id:'codex',at:now,rows:[{period:'hours',hours:5,value:0,reset:now/1000+3600}]}
+const plan={id:'codex',at:now,rows:[{period:'hours',hours:5,value:20,reset:now/1000+3600}]}
 const check=(meters,muted={},options=defaults)=>assess(meters,options,muted,now)
 test('check real balances per currency, ignore key caps, stale data and incomplete readings',()=>{
   const router={id:'openrouter',at:now,...meter('openrouter',{data:{limit:5,limit_remaining:0,limit_reset:null,usage:5}})}
@@ -140,7 +140,19 @@ test('deduplicate active alerts, preserve dismissals across errors and rearm on 
     const next={...plan,rows:[{...plan.rows[0],reset:value}]}
     assert.equal(check([balance,next],muted).alerts[0].reset,reset)
   }
-  for(const extra of [{reset:now},{reset:now-1},{reset:null},{reset:now+3600001},{value:null},{value:100}]){
+  for(const extra of [{reset:now},{reset:now-1},{reset:null},{reset:now+86400001},{value:null},{value:100}]){
     assert.equal(check([{...plan,rows:[{...plan.rows[0],...extra}]}]).alerts.length,0)
   }
+})
+
+test('check quota independently and include exactly 24 hours for used windows',()=>{
+  const low={...plan,rows:[{period:'weekly',value:10,reset:now+86400000}]}
+  const {alerts}=check([low])
+  assert.deepEqual(alerts.map(a=>a.kind),['quota','reset'])
+  const muted={[alerts[0].key]:alerts[0].reset}
+  assert.deepEqual(check([low],muted).alerts.map(a=>a.kind),['reset'])
+  assert.deepEqual(check([low],{},preferences('{"quota":false}')).alerts.map(a=>a.kind),['reset'])
+  assert.deepEqual(check([low],{},preferences('{"percent":9,"reset":false}')).alerts,[])
+  assert.deepEqual(check([{...plan,rows:[{value:0}]}]).alerts.map(a=>a.kind),['quota'])
+  assert.deepEqual(check([{...low,rows:[{...low.rows[0],value:100}]}],muted).muted,{})
 })

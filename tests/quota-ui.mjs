@@ -29,7 +29,7 @@ writeFileSync(preload,`
    {id:'openai-api',rows:[{models:[]}]},
    {id:'gemini',error:'invalidKey'},
    {id:'moonshotai-cn',at:Date.now(),left:true,rows:[{currency:'CNY',value:25.12345,cash:20,voucher:5.12345}]},
-   {id:'zhipuai-coding-plan',left:6,rows:[{period:'weekly',value:6}]},
+   {id:'zhipuai-coding-plan',at:Date.now(),left:6,rows:[{period:'weekly',value:6}]},
    {id:'minimax-coding-plan',left:null,rows:[{period:'hours',hours:5,value:null}]}
  ]
  const extended=location.search.includes('accounts')
@@ -149,7 +149,7 @@ async function test(win){
  const capture=async name=>{
    await delay(process.env.ARGUS_UI_CAPTURE?180:60)
    assert.ok(await run("document.documentElement.scrollWidth<=document.documentElement.clientWidth"))
-   assert.deepEqual(await run(`[...document.querySelectorAll('.quota-summary,.quota-card,.quota-detail,dialog[open],.provider-row,.trends,.usage-line,.trend-chart button,.alert-options')]
+   assert.deepEqual(await run(`[...document.querySelectorAll('.quota-summary,.quota-card,.quota-detail,dialog[open],.provider-row,.trends,.usage-line,.trend-chart button,.alert-options,#notifications:popover-open,.alert-line')]
      .filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className)`),[])
    if(process.env.ARGUS_UI_CAPTURE){
      writeFileSync(join(process.env.ARGUS_UI_CAPTURE,name+'.png'),(await win.webContents.capturePage()).toPNG())
@@ -199,17 +199,6 @@ async function test(win){
      await capture(prefix+'-monthly')
      await click('.trend-tools button:nth-child(2)')
      await until("document.querySelector('.trend-empty')")
-     await click('.quota-drawer .panel-heading button:nth-child(2)')
-     await until("!document.querySelector('.trends') && document.querySelectorAll('.alert-line').length===2")
-     await capture(prefix+'-alerts')
-     await run("document.querySelector('.alert-options input[type=checkbox]').click()")
-     await until("document.querySelectorAll('.alert-line').length===1 && document.querySelector('.alert-options input[type=number]').disabled")
-     await run("document.querySelector('.alert-options input[type=checkbox]').click()")
-     await until("document.querySelectorAll('.alert-line').length===2")
-     await run("document.querySelector('.alert-line button').click()")
-     await until("document.querySelectorAll('.alert-line').length===1")
-     await run("document.querySelector('.alert-options button').click()")
-     await until("document.querySelectorAll('.alert-line').length===2")
      await click('.drawer-close')
      await until("!document.querySelector('.quota-drawer')")
      await run("scrollTo(0,100);document.querySelector('.monitor-tools button').click()")
@@ -218,6 +207,34 @@ async function test(win){
      await until("!document.querySelector('.quota-drawer')")
      assert.equal(await run('scrollY'),100)
      assert.equal(await run("document.querySelectorAll('.quota-summary[aria-expanded=true]').length"),8)
+     await run("scrollTo(0,0)")
+     const pressAlert=selector=>run(`document.querySelector('${selector}').click()`)
+     await pressAlert('.bell')
+     await until("document.querySelector('#notifications:popover-open') && document.querySelectorAll('.alert-line').length===3")
+     const panelWidth=()=>run("document.querySelector('#notifications').offsetWidth")
+     assert.equal(await panelWidth(),width===940?290:320)
+     assert.equal(await run("document.querySelector('#notifications .cap').offsetHeight"),44)
+     assert.ok(await run("document.querySelector('#notifications').offsetHeight<=innerHeight*0.6"))
+     await capture(prefix+'-bell')
+     await pressAlert('#notifications .textbtn')
+     await until("document.querySelector('.alert-options')")
+     assert.equal(await panelWidth(),width===940?410:440)
+     await capture(prefix+'-options')
+     await pressAlert('.alert-options input[type=checkbox]')
+     await until("document.querySelector('.bell b').textContent==='2' && document.querySelector('.alert-options input[type=number]').disabled")
+     await pressAlert('.alert-options input[type=checkbox]')
+     await pressAlert('#notifications .back')
+     for(const n of [2,1,0]){
+       await pressAlert('.alert-line button')
+       await until(`document.querySelectorAll('.alert-line').length===${n}`)
+     }
+     await until("!document.querySelector('.bell b')")
+     assert.equal(await panelWidth(),width===940?290:320)
+     await capture(prefix+'-quiet')
+     await pressAlert('#notifications .textbtn')
+     await pressAlert('#notifications .save button')
+     await until("document.querySelector('.bell b').textContent==='3'")
+     await pressAlert('#notifications .x')
      await run("document.querySelectorAll('.quota-group')[3].scrollIntoView()")
      await capture(prefix+'-list')
      await run("scrollTo(0,0);document.querySelector('.quota-switch button:first-child').click()")
