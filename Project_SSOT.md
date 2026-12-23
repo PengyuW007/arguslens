@@ -1,0 +1,49 @@
+# ArgusLens project single source of truth
+
+This file is the authoritative record of what changed in ArgusLens and when. See [README.md](README.md) for current usage, [DESIGN.md](DESIGN.md) for implementation details, and [AGENTS.md](AGENTS.md) for contributor instructions.
+
+## How to record a change
+
+- Add one new entry at the top of **Change history** in every commit, including merges. Keep separate entries for changes made on the same day.
+- Use the heading `### YYYY-MM-DD - Short description`. Use the local commit date as shown by `git log --format=%cs`.
+- Include at least one new `- ` bullet with three or more English words describing the specific change. Explain where it happened, how it affects users or contributors, and any required upgrade steps. Keep earlier entries intact and in order.
+- Stage this file with the change and run `npm run check:ssot`. See [README.md](README.md) for local hook setup and merge instructions.
+- Use `git log -- Project_SSOT.md` to find the commit for an entry. Entries reconstructed from earlier history include their original commit IDs.
+
+## Change history
+
+### 2026-12-23 - Integrate English UI, startup fixes, and change tracking in PR #1
+
+- Combined the English desktop interface, multilingual routing tests, Windows startup fix, and contributor guides for the first pull request to main.
+- Added local commit checks and GitHub Actions validation. The private repository's current plan does not enforce the check as a merge requirement, so maintainers must confirm that the ssot job passed before merging.
+
+### 2026-12-22 - Check the project record on every commit
+
+- Added Git hooks that check the staged entry against the committer's local date and earlier records. Run `npm run hooks:install` in a new checkout to enable them.
+- Added a GitHub Actions check for each commit in a branch push or pull request. A later entry cannot hide an earlier omission.
+- Added temporary repository tests for invalid entries, merge history, and commits that bypass local hooks.
+
+### 2026-12-22 - Establish the project change record
+
+- Added `Project_SSOT.md` and reconstructed the first four changes from Git history.
+- Linked the record from the README and updated the contributor instructions to require a dated entry with every project change.
+
+### 2026-12-22 - Adopt English throughout ArgusLens and fix startup (2786291)
+
+- Converted the interface, date and number formatting, account messages, router errors, logs, metadata, and test examples to English. Adjusted the layout for longer labels and preserved multilingual prompt matching with Unicode escapes and regression tests.
+- Selected the ES module entry for `jsonc-parser` in the build so development and packaged versions can start without the missing `./impl/format` error.
+- Rewrote the README, added design and contributor guides, and established English as the language for future contributions. Added ignore rules for dependencies and generated builds.
+
+### 2026-12-22 - Automate Windows packaging (a34b647)
+
+- Added the GitHub Actions packaging workflow. It runs on manual dispatch or pushes that change the workflow file and retains the Windows installer artifact for seven days.
+
+### 2026-12-22 - Introduce the desktop monitor and optional router (c1b0a04)
+
+- Built the Electron and React dashboard for OpenCode V2 sessions, model calls, token usage, subscription quotas, and DeepSeek balances.
+- Added encrypted key storage, optional subscription routing, configuration backup and restore, and a routing log. Free fallback requires explicit consent.
+- Added offline tests and build scripts for the Windows NSIS installer and macOS disk image.
+
+### 2026-12-22 - Create the repository (4f37f4d)
+
+- Added the initial README with the project name `arguslens-windows`.

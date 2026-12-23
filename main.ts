@@ -52,19 +52,19 @@ let pending:Promise<any>|undefined
 function sync(){
  return pending??=Promise.all(names.map(async n=>{
  let info:any
- try{info=meter(n,await query(n))}catch{info={left:null,error:n==='codex'?'检查 Codex CLI 登录':fs.existsSync(path(n+'.key'))?'请检查网络或密钥':'未设置密钥'}}
+ try{info=meter(n,await query(n))}catch{info={left:null,error:n==='codex'?'Check your Codex CLI login':fs.existsSync(path(n+'.key'))?'Check your connection or API key':'No API key set'}}
  put(n+'.meter',{at:Date.now(),...info})
  })).finally(()=>pending=undefined)
 }
 function enable(free:boolean){
- if(dialog.showMessageBoxSync({type:'warning',message:'请关闭 OpenCode，并确认 Go 的 Use balance、Codex 自动充值均已关闭，且额度账户与 OpenCode 登录一致。将备份并更新全局配置。'+(free?'免费模型可能使用提交的数据进行训练。':''),buttons:['取消','确认并启用'],defaultId:0})!==1)return '已取消'
- if(fs.existsSync(path('installed.txt')))return '请先还原上次安装'
+ if(dialog.showMessageBoxSync({type:'warning',message:'Close OpenCode before continuing. Turn off "Use balance" in Go and automatic top-ups in Codex. Verify that the accounts here match those in OpenCode.\n\nArgusLens will back up and update your global OpenCode configuration.'+(free?'\n\nThe free model provider may use submitted data for training.':''),buttons:['Cancel','Back up and enable'],defaultId:0})!==1)return 'Canceled.'
+ if(fs.existsSync(path('installed.txt')))return 'Restore the previous configuration first.'
  const exists=fs.existsSync(cfg)
- if(!exists&&fs.existsSync(join(configDir,'opencode.json')))return '检测到另一配置文件，已停止'
+ if(!exists&&fs.existsSync(join(configDir,'opencode.json')))return 'Found opencode.json. Routing was not enabled.'
  const old=exists?fs.readFileSync(cfg,'utf8'):'{}'
  let next=old.replace(/^\uFEFF/,'')
  const errors:any[]=[],c=parse(next,errors,{allowTrailingComma:true}),base=JSON.parse(read(join(__dirname,'template.json')))
- if(errors.length||!c||typeof c!=='object'||Array.isArray(c)||!Array.isArray(c.plugins??[])||c.plugins?.some((p:any)=>/quota-router|arguslens/i.test(p.package||p)))return '配置冲突，请先检查旧路由插件'
+ if(errors.length||!c||typeof c!=='object'||Array.isArray(c)||!Array.isArray(c.plugins??[])||c.plugins?.some((p:any)=>/quota-router|arguslens/i.test(p.package||p)))return 'Check your OpenCode configuration for errors or an existing routing plugin.'
  const plugin=path('quota-router')
  const edit=(keys:string[],value:any)=>{next=applyEdits(next,modify(next,keys,value,{formattingOptions:{insertSpaces:true,tabSize:2}}))}
  for(const k of Object.keys(base.agents)){
@@ -79,21 +79,21 @@ function enable(free:boolean){
  put('runtime.json',{exe:process.execPath,args:app.isPackaged?[]:[app.getAppPath()]})
  put('routing.json',{allowFree:free===true})
  put('original.json',{exists,old})
- if(exists?fs.readFileSync(cfg,'utf8')!==old:fs.existsSync(cfg))return '配置发生变化，已停止'
+ if(exists?fs.readFileSync(cfg,'utf8')!==old:fs.existsSync(cfg))return 'The configuration changed during setup. Routing was not enabled.'
  atomic(cfg,next);atomic(path('installed.txt'),next)
- return '已启用，请重启 OpenCode 并选择 go-auto'
+ return 'Routing enabled. Restart OpenCode and select go-auto.'
 }
 function restore(){
- if(!fs.existsSync(path('installed.txt'))||fs.readFileSync(cfg,'utf8')!==read(path('installed.txt')))return '配置已变更或尚未安装，保留现状'
+ if(!fs.existsSync(path('installed.txt'))||fs.readFileSync(cfg,'utf8')!==read(path('installed.txt')))return 'The configuration has changed or routing is not installed. No changes made.'
  const b=get('original.json')
- if(typeof b.old!=='string')return '备份不可用'
+ if(typeof b.old!=='string')return 'Configuration backup unavailable.'
  if(b.exists)atomic(cfg,b.old);else fs.unlinkSync(cfg)
  fs.unlinkSync(path('installed.txt'))
- return '已还原，请重启 OpenCode'
+ return 'Configuration restored. Restart OpenCode.'
 }
 function dashboard(){
  let data:any={sessions:[],rows:[]},events=[]
- try{data=snapshot(join(env.XDG_DATA_HOME||join(home,'.local/share'),'opencode/opencode.db'))}catch{data.error='无法读取 OpenCode V2 数据库'}
+ try{data=snapshot(join(env.XDG_DATA_HOME||join(home,'.local/share'),'opencode/opencode.db'))}catch{data.error='Cannot read the OpenCode V2 database.'}
  try{events=read(path('decisions.jsonl')).trim().split('\n').slice(-200).map(x=>JSON.parse(x))}catch{}
  return {...data,events,meters:names.map(n=>get(n+'.meter')),installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}
 }
@@ -104,17 +104,17 @@ app.whenReady().then(async()=>{
  w.webContents.setWindowOpenHandler(()=>({action:'deny'}))
  w.webContents.on('will-navigate',e=>e.preventDefault())
  app.on('second-instance',()=>{w.restore();w.show();w.focus()})
- const handlers={dashboard,sync:async()=>{await sync();return '查询完成，请查看各账户状态'},enable,restore,save:async (keys:any)=>{
- if(!safeStorage.isEncryptionAvailable())return '系统加密不可用'
+ const handlers={dashboard,sync:async()=>{await sync();return 'Sync complete. Check each account for errors.'},enable,restore,save:async (keys:any)=>{
+ if(!safeStorage.isEncryptionAvailable())return 'System encryption is unavailable.'
  await pending
  for(const n of ['go','deepseek']){
  if(keys[n]?.trim())atomicKey(n,safeStorage.encryptString(keys[n].trim()))
  else if(keys['remove'+n])fs.rmSync(path(n+'.key'),{force:true})
  put(n+'.meter',{left:null,at:0})
  }
- await sync();return '已更新账户'
+ await sync();return 'Account settings updated.'
  }}
- for(const [k,f] of Object.entries(handlers))ipcMain.handle(k,async(e,a)=>{if(e.senderFrame!==w.webContents.mainFrame)return;try{return await f(a)}catch{return '操作失败，请检查配置及文件权限'}})
+ for(const [k,f] of Object.entries(handlers))ipcMain.handle(k,async(e,a)=>{if(e.senderFrame!==w.webContents.mainFrame)return;try{return await f(a)}catch{return 'Operation failed. Check your configuration and file permissions.'}})
  await w.loadFile(join(__dirname,'index.html'))
  sync().catch(()=>{});setInterval(()=>sync().catch(()=>{}),60000)
 })

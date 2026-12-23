@@ -1,0 +1,68 @@
+# ArgusLens design
+
+ArgusLens combines a read-only view of OpenCode V2 activity with an optional plugin that runs inside OpenCode. The two processes exchange files under Electron's `userData` directory. Monitoring works without installing the plugin.
+
+## Process boundaries
+
+| Component | Responsibility |
+| --- | --- |
+| `main.ts` | Owns the Electron window, local files, account queries, and configuration edits. |
+| `preload.ts` | Exposes `dashboard`, `sync`, `save`, `enable`, and `restore` on `window.lens`. |
+| `ui.tsx`, `index.html`, `ui.css` | Render the session timeline, account cards, routing log, and settings. |
+| `data.ts` | Reads SQLite snapshots and converts provider responses into meter rows. |
+| `template.json` | Supplies agent defaults when installing the plugin. |
+| `index.js` | Registers OpenCode hooks, refreshes stale meters, and records decisions. |
+| `policy.js` | Scores prompts and selects models without filesystem or network access. |
+
+The renderer is sandboxed with context isolation and no Node integration. Its content security policy blocks direct connections. The main process checks the sending frame on IPC calls and denies navigation and new windows. Keys travel from the settings form to the main process. The dashboard response omits them.
+
+The Node bundle uses esbuild's `--main-fields=module,main` to select the ES module entry for `jsonc-parser`. The UMD entry can leave relative imports such as `./impl/format` unresolved at startup, even when packaging succeeds.
+
+## Session timeline
+
+Every two seconds the renderer requests a dashboard snapshot. The main process opens the OpenCode database read-only and starts a transaction. It selects up to 200 sessions by update time from `session_v2`. In `session_message` sequence order, each user message starts a turn. Tool records from `session_part` link delegations to turns by message ID. Prompt previews are limited to 220 characters and delegation descriptions to 180.
+
+The UI sums input, output, reasoning, cache read, and cache write tokens from assistant messages in the current selection. It joins the last 200 log entries to sessions using the final eight characters of the session ID. For a selected turn, it also limits matches to the interval before the next user message. Suffix collisions and timing differences can produce misleading matches, so assistant messages remain the source for actual usage.
+
+## Quota refresh
+
+The main process shares one pending refresh across concurrent callers. It queries Go usage and DeepSeek balances with their respective saved keys and asks `codex app-server` for `account/rateLimits/read`. Subscription meters use the lowest remaining percentage across reported windows. DeepSeek records whether any balance is positive for monitoring only.
+
+Each meter contains a timestamp and a `left` value. A failed query writes `null` and an English error. The router treats future timestamps and readings at least 60 seconds old as unknown. If a required reading is missing, the plugin can invoke the executable in `runtime.json` with `--refresh-quotas`. It shares an in-flight helper and waits up to about 16.5 seconds for updates. A failed reading suppresses another refresh for 15 seconds.
+
+## Routing decisions
+
+The prompt hook handles `go-auto`, `go-dev`, `go-expert`, and `go-deep`, plus child sessions of `go-auto`. The delegation hook selects a model for new subagent calls from `go-auto`. Prompt length, keywords, and the selected agent determine the requested reasoning tier.
+
+| Tier | Typical work | Agent rule |
+| --- | --- | --- |
+| `low` | Short questions and read-only exploration | `explore` always uses this tier. |
+| `medium` | Implementation, tests, and routine debugging | Minimum for `general` and `go-dev`. |
+| `high` | Refactoring or investigating complex failures | Minimum for `go-expert`. |
+| `xhigh` | Distributed systems or complex migrations | Required for `go-deep`. |
+
+Selection filters the OpenCode model list for provider, availability, supported variants, and any explicit endpoint overrides. It skips providers in cooldown.
+
+1. With positive Go quota, prefer `deepseek-v4.1-flash` for low-tier work and `gpt-6-luna` for higher tiers. Try the other model if the preferred one is unavailable.
+2. With positive Codex quota, require an active OpenAI OAuth connection and zero reported model costs. Try `gpt-6-luna`, then `gpt-5.6-luna`.
+3. Only with explicit consent, consider `opencode/big-pickle` if its reported costs are zero. Otherwise return a stop decision.
+
+At 10% quota or less, the subscription's requested Luna tier drops by one level where possible. Go also prefers Flash for medium work at that threshold. The direct DeepSeek provider is never a candidate.
+
+After a tool call the plugin can switch models for the next request. A recognized quota failure puts the provider in cooldown for 60 seconds. The retry hook permits a different provider only before attempt three. The request-time guard checks eligibility again. It can substitute a model from the same provider. A provider change at that boundary stops the current request, even if a new primary model has been selected for the session.
+
+## Installation and recovery
+
+Setup parses the global JSONC file, checks for conflicts, and edits individual keys. It preserves existing agent definitions where present and replaces a known legacy instruction in `go-auto` to respect router stops. It sets `default_agent` to `go-auto` and appends the plugin path. It does not copy the entire template over the user's configuration.
+
+| File under `userData` | Purpose |
+| --- | --- |
+| `go.key`, `deepseek.key` | API keys encrypted by Electron `safeStorage`. |
+| `go.meter`, `codex.meter`, `deepseek.meter` | Latest quota or balance snapshots. |
+| `quota-router/`, `runtime.json`, `routing.json` | Installed plugin, helper launch command, and fallback consent. |
+| `original.json`, `installed.txt` | Original file contents and existence flag, plus the exact installed configuration. |
+| `decisions.jsonl` | Routing decisions and metadata without prompt bodies. The log rotates to `.old` above 512,000 bytes. |
+
+Setup checks the original file again before replacing it. Restore compares the current configuration with the installed copy. On a match it restores the previous contents or removes the file created by setup, then removes the installation marker. Other local files remain. Configuration copies and logs can contain sensitive information and should stay private.
+
+Keep future project text in English. Preserve user content, provider identifiers, and multilingual prompt recognition across changes.

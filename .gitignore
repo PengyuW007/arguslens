@@ -1,0 +1,5 @@
+/node_modules/
+/dist/
+/main.cjs
+/preload.cjs
+/ui.js
