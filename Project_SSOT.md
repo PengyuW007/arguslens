@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Clarify which quota rows are expanded
+
+- Switched the account list to controlled shadcn/ui Collapsible components with SVG chevrons. Rows without details show a dot. Existing view and expansion preferences carry over.
+- Documented the controls and added an offline Electron test for keyboard and pointer activation, language and view changes, reloads, bulk actions and sync errors. Run `npm install` to add the Radix dependency when updating a checkout.
+
 ### 2026-12-23 - Switch between quota cards and expandable rows
 
 - Added a view switch to Subscription & quota. The list remains the default and preserves expanded rows when users switch to cards. Both views share the settings dialogs. Updated the guides and tested saved view selection and fallback behavior. No migration is required.

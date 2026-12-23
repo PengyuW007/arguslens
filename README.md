@@ -37,6 +37,8 @@ In **Subscription & quota**, open **Account connection settings**, enter a Go or
 
 Choose **Cards** to compare accounts side by side or **List** to expand individual accounts and inspect reset times or balances by currency. The list is the default. Up to three accounts expand by default. Larger lists start collapsed. ArgusLens remembers your view and expanded rows separately on this device.
 
+Click anywhere on a row with a chevron or focus it and press Enter or Space. The chevron points right when collapsed and down when expanded. A dot marks an account with no details. **Expand all** and **Collapse all** affect only rows with details.
+
 Leave a field blank to keep its existing key. To delete a key, leave its field blank, select its removal checkbox, and save. Use **Sync now** to refresh all three accounts.
 
 | Account | Setup | What the row shows |
@@ -67,6 +69,7 @@ ArgusLens refuses to overwrite a configuration that changed after setup. If this
 | Command | Result |
 | --- | --- |
 | `npm test` | Runs offline policy, mock hook, SQLite, quota, commit message and change record tests. |
+| `npm run test:quota-ui` | Compiles the app and tests quota row interactions in a hidden Electron window with mock accounts. |
 | `npm run compile` | Bundles the main process, preload bridge, and React UI with esbuild. |
 | `npm start` | Compiles and launches Electron with the current user's data. |
 | `npm run packapp` | Tests, compiles, and packages the current platform into `dist/` without publishing. Windows uses NSIS and macOS uses DMG. |

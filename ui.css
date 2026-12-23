@@ -125,7 +125,11 @@ main:has(.task-page){height:100vh;min-height:610px;display:flex;flex-direction:c
 .quota-summary:enabled:hover{background:#182633}
 .quota-summary:focus-visible{outline-offset:-2px}
 .quota-summary>b:first-child{display:flex;align-items:center;gap:10px;font-size:14px}
-.quota-summary>b:first-child span{color:var(--accent);font-size:18px}
+.quota-summary svg{flex:none;color:var(--accent)}
+.quota-summary[data-state=open] svg{transform:rotate(90deg)}
+@media (prefers-reduced-motion:no-preference){
+ .quota-summary svg{transition:transform .15s ease}
+}
 .quota-detail{background:var(--panel2);font-size:12px;color:#b6c9d9;padding-block:7px}
 .quota-detail>span:first-child{padding-left:26px}
 .quota-value{display:flex;align-items:center;gap:10px;color:var(--accent)}

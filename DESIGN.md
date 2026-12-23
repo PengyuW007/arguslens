@@ -36,6 +36,8 @@ The timeline joins the last 200 log entries to sessions using the final eight ch
 
 ## Quota refresh
 
+Each account in the list uses a controlled [shadcn/ui Collapsible](https://ui.shadcn.com/docs/components/radix/collapsible). The local wrapper in `collapsible.tsx` imports the individual Radix package. The entire summary is the trigger, and its state controls the SVG chevron. Rows without details are disabled. Refreshes can temporarily hide details without overwriting the saved expansion preference.
+
 The main process shares one pending refresh across concurrent callers. It queries Go usage and DeepSeek balances with their respective saved keys and asks `codex app-server` for `account/rateLimits/read`. Subscription meters use the lowest remaining percentage across reported windows. The summary identifies the lowest remaining window and flags positive quota at or below 10%. Details preserve provider status and use the same quota thresholds for normal or omitted states. DeepSeek records whether any balance is positive for monitoring only.
 
 Each meter contains a timestamp and a `left` value. A failed query writes `null` and a language-independent error code. The router treats future timestamps and readings at least 60 seconds old as unknown. If a required reading is missing, the plugin can invoke the executable in `runtime.json` with `--refresh-quotas`. It shares an in-flight helper and waits up to about 16.5 seconds for updates. A failed reading suppresses another refresh for 15 seconds.
