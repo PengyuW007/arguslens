@@ -114,6 +114,7 @@ main:has(.task-page){height:100vh;min-height:610px;display:flex;flex-direction:c
 .card-total .progress-track{position:absolute;bottom:0;left:0;right:0}
 .card-period,.card-check{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--border);padding:9px 0;font-size:12px}
 .card-period>small{text-align:right}
+.card-percent{flex:none;min-width:36px;text-align:right;white-space:nowrap}
 .card-check{margin-top:auto;padding-bottom:0;font-size:11px}
 .quota-list{overflow:hidden}
 .quota-line{display:grid;grid-template-columns:1.1fr 1.35fr 1fr .88fr 1fr;gap:14px;align-items:center;padding:10px 16px;overflow-wrap:anywhere}

@@ -9,7 +9,9 @@ const directory=mkdtempSync(join(app.getPath('temp'),'arguslens-quota-'))
 const preload=join(directory,'mock.cjs')
 writeFileSync(preload,`
  const {contextBridge}=require('electron')
- const go={left:75,rows:[{period:'weekly',value:75}]}
+ const go={left:3,rows:[3,75,100].map(value=>({
+   title:'Extended subscription usage window for multiple projects',value,reset:1893456000
+ }))}
  const codex={left:20,rows:[{period:'hours',hours:5,value:20}]}
  const error={error:'noKey',rows:[{currency:'USD',value:'12'}]}
  let meters=[go,codex,error]
@@ -72,6 +74,17 @@ async function test(win){
  await until("document.documentElement.lang==='zh-CN'")
  await click('.quota-switch button:first-child')
  await until("document.querySelectorAll('.quota-card').length===3")
+ for(const [width,height] of [[940,650],[1250,820]]){
+   win.setContentSize(width,height)
+   await until(`innerWidth===${width} && innerHeight===${height}`)
+   const values=await run(`[...document.querySelectorAll('.quota-card:first-child .card-period>b')].map(value=>{
+     const range=document.createRange()
+     range.selectNodeContents(value)
+     const lines=new Set([...range.getClientRects()].map(rect=>rect.top))
+     return [value.textContent,lines.size]
+   })`)
+   assert.deepEqual(values,[['3%',1],['75%',1],['100%',1]],'Keep each percentage on one line at '+width)
+ }
  await click('.quota-switch button:last-child')
  await checkRows(codex)
  await openList()

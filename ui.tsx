@@ -125,7 +125,7 @@ function App({initial}:{initial:Language}){
        <div className="card-total">{percent(m.left)}<small>{t('remaining')}</small></div>
        {rows.map((r:any,j:number)=><div key={j} className="card-period">
          <span>{period(r)}<small>{rowStatus(r)}</small></span>
-         <b className={quotaLevel(r.value)||undefined}>{number(r.value)}%</b>
+         <b className={'card-percent '+(quotaLevel(r.value)||'')}>{number(r.value)}%</b>
          <small>{t('reset')} {time(r.reset)}</small>
        </div>)}
      </>}

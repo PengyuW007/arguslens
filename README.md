@@ -69,7 +69,7 @@ ArgusLens refuses to overwrite a configuration that changed after setup. If this
 | Command | Result |
 | --- | --- |
 | `npm test` | Runs offline policy, mock hook, SQLite, quota, commit message and change record tests. |
-| `npm run test:quota-ui` | Compiles the app and tests quota row interactions in a hidden Electron window with mock accounts. |
+| `npm run test:quota-ui` | Compiles the app and tests quota row interactions and card layout in a hidden Electron window with mock accounts. |
 | `npm run compile` | Bundles the main process, preload bridge, and React UI with esbuild. |
 | `npm start` | Compiles and launches Electron with the current user's data. |
 | `npm run packapp` | Tests, compiles, and packages the current platform into `dist/` without publishing. Windows uses NSIS and macOS uses DMG. |
