@@ -1,5 +1,5 @@
-import {snapshot,meter} from './data.ts'
-import {sessionTree,taskUsage} from './task.ts'
+import {snapshot,meter} from '../src/main/data.ts'
+import {sessionTree,taskUsage} from '../src/shared/task.ts'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {mkdtempSync} from 'node:fs'

@@ -1,5 +1,5 @@
 import {DatabaseSync} from 'node:sqlite'
-import {summarizeCalls} from './task.ts'
+import {summarizeCalls} from '../shared/task.ts'
 
 function usageFields(d:any){
  const m=d.model||{},t=d.tokens||{}
