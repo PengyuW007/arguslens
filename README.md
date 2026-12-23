@@ -55,6 +55,8 @@ Context and maximum output are token counts. Input and output prices are base es
 
 ArgusLens downloads the public catalog at first launch and refreshes it daily while open. The request sends no account, project or search data. **Update catalog** checks immediately. If an update fails, the dialog keeps the last successful snapshot and shows its timestamp. Without a snapshot, local discovery and built-in entries still work.
 
+**Spending trends** and **Alerts** share a right-hand drawer. Switch between them at the top of the drawer. Press Escape, click outside or use the close button to return to the same account position. Trend filters and the selected period stay in place while you remain on the quota page.
+
 ### Review spending trends
 
 In **Subscription & quota**, select **Spending trends** above either account view. Choose **Daily**, **Weekly** or **Monthly** to compare the current period with the previous seven. Periods use local calendar boundaries and weeks start on Monday. Each bar pair shows the local USD estimate and the call count on separate scales. The chart refreshes once a minute while open.
@@ -68,7 +70,7 @@ The USD total includes only priced calls. The breakdown counts calls from each s
 - **Subscription** counts calls to dedicated plan providers without assigning a per-call price.
 - **Unpriced** includes incomplete pricing and shared OpenAI history without a positive recorded cost. A dash means no priced calls. A reported zero can appear as zero.
 
-Provider-reported spend, balances and limits stay in the account cards and list below. They can cover other clients or billing periods. ArgusLens keeps currencies separate and never adds those figures to local estimates.
+Provider-reported spend, balances and limits stay in the account cards and list. They can cover other clients or billing periods. ArgusLens keeps currencies separate and never adds those figures to local estimates.
 
 ### Manage alerts
 
@@ -83,7 +85,7 @@ Only successful readings less than a minute old qualify. Use **Sync now** to ref
 
 Choose **Cards** to compare accounts side by side or **List** to expand individual accounts and inspect reset times or balances by currency. The list is the default. Up to three accounts expand by default. Larger lists start collapsed. ArgusLens remembers your view and expanded rows separately on this device.
 
-Click anywhere on a row with a chevron or focus it and press Enter or Space. The chevron points right when collapsed and down when expanded. A dot marks an account with no details. **Expand all** and **Collapse all** affect only rows with details.
+Click anywhere on a row with a chevron or focus it and press Enter or Space. The chevron points right when collapsed and down when expanded. A dot marks an account with no details. The list header shows how many accounts with details are open. **Expand all accounts** and **Collapse all accounts** both work when some rows are open. These controls appear only in list view when at least one account has details.
 
 Leave the field blank to check an existing key. Choose **Remove** and confirm to clear that local key and its reading. The dashboard's **Sync now** refreshes the CLI and all configured monitors. Go and Codex always appear. Other accounts appear on the dashboard only after you save a key.
 
