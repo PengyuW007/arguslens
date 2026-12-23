@@ -6,10 +6,15 @@ function model(providerID,id,price=0){
 }
 const models=[model(GO,'deepseek-v4.1-flash',0.1),model(GO,'gpt-6-luna',1),model(CODEX,'gpt-6-luna'),model(FREE,'big-pickle'),model('deepseek','deepseek-v4.1-flash',0.1)]
 const select=(params={})=>choose({models,go:60,codex:73,oauth:true,tier:1,...params}).model
-assert.equal(difficulty('查看当前 git status'),0)
-assert.equal(difficulty('修复页面组件并编写测试'),1)
-assert.equal(difficulty('跨模块重构'),2)
-assert.equal(difficulty('设计分布式架构'),3)
+assert.equal(difficulty('Show the current git status'),0)
+assert.equal(difficulty('Fix the component and write tests'),1)
+assert.equal(difficulty('Refactor across modules'),2)
+assert.equal(difficulty('Design a distributed system'),3)
+// Keep non-English input fixtures separate from the English examples.
+assert.equal(difficulty('\u67e5\u770b'+'x'.repeat(80)),0)
+assert.equal(difficulty('\u4fee\u590d\u9875\u9762\u7ec4\u4ef6\u5e76\u7f16\u5199\u6d4b\u8bd5'),1)
+assert.equal(difficulty('\u8de8\u6a21\u5757\u91cd\u6784'),2)
+assert.equal(difficulty('\u8bbe\u8ba1\u5206\u5e03\u5f0f\u67b6\u6784'),3)
 assert.equal(difficulty('yes','go-expert'),2)
 assert.equal(select().providerID,GO)
 assert.equal(select({tier:0}).id,'deepseek-v4.1-flash')
@@ -31,4 +36,4 @@ assert.equal(!!quotaError({status:403,message:'not allowed'}),false)
 assert.equal(fresh({at:100,left:41},60099),41)
 assert.equal(fresh({at:100,left:41},60100),null)
 assert.equal(fresh({at:101,left:41},100),null)
-console.log('25 policy assertions passed')
+console.log('Routing policy tests passed')

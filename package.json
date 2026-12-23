@@ -1,13 +1,13 @@
 {
   "name": "arguslens",
   "version": "0.1.0",
-  "description": "ArgusLens · 独眼巨人之眼",
+  "description": "Monitor OpenCode V2 sessions and quotas with optional model routing.",
   "author": "PengyuW007",
   "main": "main.cjs",
   "type": "module",
   "scripts": {
     "test": "node test.mjs && node test-hooks.mjs && node --experimental-strip-types data.test.mjs",
-    "compile": "esbuild main.ts preload.ts --bundle --platform=node --external:electron --outdir=. --out-extension:.js=.cjs && esbuild ui.tsx --bundle --minify --outfile=ui.js",
+    "compile": "esbuild main.ts preload.ts --bundle --platform=node --main-fields=module,main --external:electron --outdir=. --out-extension:.js=.cjs && esbuild ui.tsx --bundle --minify --outfile=ui.js",
     "start": "npm run compile && electron .",
     "packapp": "npm test && npm run compile && electron-builder --publish never"
   },

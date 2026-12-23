@@ -75,8 +75,8 @@ export default {id:'monitor.quota-router',async setup(ctx){
     const oauth=q.codex>0&&await isSubscription(ctx)
     const cfg=read('routing.json')
     const result=choose({tier,models,...q,oauth,allowFree:cfg.allowFree===true,blocked})
-    const skip=blocked.includes(GO)?'Go 限流':q.go==null?'Go 未确认':q.go<=0?'Go 用尽':result.model?.providerID!==GO?'Go 型号不可用':''
-    const why=blocked.includes(CODEX)?'Codex 限流':q.codex==null?'Codex 未确认':q.codex<=0?'Codex 用尽':!oauth?'非订阅登录':'Codex 型号或费用未确认'
+    const skip=blocked.includes(GO)?'Go rate limit reached':q.go==null?'Go quota unknown':q.go<=0?'Go quota exhausted':result.model?.providerID!==GO?'No eligible Go model':''
+    const why=blocked.includes(CODEX)?'Codex rate limit reached':q.codex==null?'Codex quota unknown':q.codex<=0?'Codex quota exhausted':!oauth?'Codex subscription sign-in unverified':'Codex model or pricing unverified'
     const note=result.model?.providerID===GO?'':result.model?.providerID===CODEX?skip:[skip,why].filter(Boolean).join(' / ')
     trace({session:sessionID.slice(-8),agent,kind,note,tier:tiers[tier],reason:result.reason,go:q.go,codex:q.codex,
       deepseek:q.deepseek,blocked,model:result.model?ref(result.model):null})
@@ -101,7 +101,7 @@ export default {id:'monitor.quota-router',async setup(ctx){
     if(!agent){sessions.delete(sessionID);return}
     const tier=difficulty(e.prompt.text,agent)
     const model=await select(sessionID,agent,tier,s.parentID?'child':'prompt')
-    if(!model)throw new Error('OpenCode Monitor：没有可确认的订阅额度或已授权的免费模型。已停止，未使用按量 API。请查看调度日志。')
+    if(!model)throw new Error('OpenCode Monitor stopped the prompt. No verified subscription quota or approved free model was available. No pay-as-you-go API was used. Check the routing log.')
     if(!same(s.model,model))await ctx.session.switchModel({sessionID,model})
     remember(sessionID,agent,tier)
   })
@@ -109,7 +109,7 @@ export default {id:'monitor.quota-router',async setup(ctx){
     if(e.tool!=='subagent'||e.agent!=='go-auto'||e.input.sessionID)return
     const tier=difficulty(e.input.prompt,e.input.agent)
     const model=await select(e.sessionID,e.input.agent,tier,'delegate')
-    if(!model)throw new Error('OpenCode Monitor：无可用订阅或已授权免费模型，已停止委派。')
+    if(!model)throw new Error('OpenCode Monitor stopped delegation. No subscription or approved free model was available.')
     e.input.model=ref(model)
   })
   // At tool boundaries OpenCode can still switch across providers without replaying a tool.
@@ -159,6 +159,6 @@ export default {id:'monitor.quota-router',async setup(ctx){
     if(model&&model.providerID===m.providerID){e.model=model;return}
     if(model&&e.kind==='primary')await ctx.session.switchModel({sessionID:e.sessionID,model})
     // OpenCode disallows switching providers in this particular hook. Never issue the original unsafe request.
-    throw new Error('OpenCode Monitor：请求已停止。额度或授权已变化，请查看调度记录并确认任务进度。')
+    throw new Error('OpenCode Monitor stopped the request because quota or authorization changed. Check the routing log and review task progress.')
   })
 }}

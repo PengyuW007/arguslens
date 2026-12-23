@@ -1,0 +1,26 @@
+# Contributor instructions
+
+These instructions apply to the entire ArgusLens repository. Read [README.md](README.md) for usage and [DESIGN.md](DESIGN.md) for process boundaries and routing behavior.
+
+## Use English for every change
+
+- Write all new and revised project content in natural English. This includes documentation, code identifiers, comments, UI labels, dates and number formats, dialogs, errors, log messages, agent templates, test descriptions, package metadata, workflows, commit messages, and pull request text.
+- Preserve external identifiers and contracts exactly, including model IDs, provider names, hook names, schema fields, file paths, and IPC keys.
+- Keep user data in its original language. Never translate stored prompts, session titles, directories, account data, or provider responses. Keep the agent's ability to answer users in their language.
+- Preserve multilingual input recognition. Use Unicode escapes for non-English matching patterns and compatibility fixtures. Explain their purpose in English and test the resulting behavior. Do not encode non-English interface copy as escapes.
+- Review all tracked text for language consistency before committing. Check UI formatting and error paths as well as visible labels.
+
+## Work safely
+
+- Use Node.js 24 and npm. Install dependencies with `npm install`. Keep source edits in the repository root and follow the existing ES module conventions.
+- Keep database reads read-only. Use temporary SQLite databases, mock hooks, and synthetic account data for tests. Never use personal credentials or change a user's OpenCode configuration during validation.
+- Keep network and filesystem access in the main process or plugin. Preserve the narrow preload API, sandbox, and IPC sender checks.
+- Keep routing opt-in. Preserve backup and restore checks, quota freshness rules, provider restrictions, and explicit consent for free fallback. Never add direct paid fallback or log keys and prompt bodies.
+- Update the usage and design documents when behavior changes. Keep the template and the legacy instruction replacement in `main.ts` consistent.
+
+## Verify changes
+
+1. Run `npm test` for policy decisions, simulated OpenCode hooks, SQLite snapshots, and quota parsing. Add regression cases for changed behavior.
+2. Run `npm run compile` to check bundling. For UI changes, inspect all affected pages at 940 x 650 and 1250 x 820 with mock data. Check long labels, empty states, and errors. A normal `npm start` uses real account services and local data.
+3. For packaging changes, run `npm run packapp` on the target platform. It runs tests and compiles before building without publishing.
+4. Inspect the staged diff and run `git diff --cached --check`. Exclude dependencies, generated bundles, installers, local account files, and logs.

@@ -25,12 +25,12 @@ export function meter(name:string,data:any){
  const left=(x:number)=>{if(!Number.isFinite(x)||x<0||x>100)throw Error();return 100-x}
  let rows:any[]
  if(name==='go')rows=['rolling','weekly','monthly'].map((k,i)=>{
- const v=data.usage[k];return {title:['5 小时','每周','每月'][i],value:v.status==='ok'?left(v.percent):0,reset:v.resetsAt,state:v.status}})
+ const v=data.usage[k];return {title:['5 hours','Weekly','Monthly'][i],value:v.status==='ok'?left(v.percent):0,reset:v.resetsAt,state:v.status}})
  else if(name==='codex'){
  const c=data.rateLimitsByLimitId?.codex||data.rateLimits
  if(c.limitId&&c.limitId!=='codex')throw Error()
- rows=[c.primary,c.secondary].filter(Boolean).map(v=>({title:v.windowDurationMins?v.windowDurationMins/60+' 小时':'订阅',value:c.rateLimitReachedType?0:left(v.usedPercent),reset:v.resetsAt,state:c.rateLimitReachedType}))
- }else rows=data.balance_infos.map((v:any)=>({title:v.currency,value:v.total_balance,state:'充值 '+v.topped_up_balance+' · 赠送 '+v.granted_balance}))
+ rows=[c.primary,c.secondary].filter(Boolean).map(v=>({title:v.windowDurationMins?v.windowDurationMins/60+(v.windowDurationMins===60?' hour':' hours'):'Subscription',value:c.rateLimitReachedType?0:left(v.usedPercent),reset:v.resetsAt,state:c.rateLimitReachedType}))
+ }else rows=data.balance_infos.map((v:any)=>({title:v.currency,value:v.total_balance,state:'Paid '+v.topped_up_balance+' · Granted '+v.granted_balance}))
  if(!rows.length)throw Error()
  return {rows,left:name==='deepseek'?rows.some(v=>Number(v.value)>0):Math.min(...rows.map(v=>v.value))}
 }
