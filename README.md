@@ -23,9 +23,17 @@ Select **English** or **中文** in the upper-right corner. ArgusLens starts in 
 
 ## Inspect a task
 
-1. Open **Task scheduling**. The default **All sessions** view totals calls and tokens across the entire local database, including child sessions. The model breakdown covers the same history. The timeline previews up to 200 calls from the 200 most recently updated sessions. Select a title to open the session, or search the recent list by title or directory. Select **All sessions** to clear the filters and return to the totals.
+1. Open **Task scheduling**. The default **All sessions** view totals calls and tokens across the entire local database, including child sessions. The model breakdown covers the same history. The timeline previews up to 200 calls from the 200 most recently updated sessions. Select a title to open the session, or search the recent list by title or directory. The **All sessions** row stays below the search box as you scroll. Select it to clear the filters and return to the totals.
 2. Select a session and choose a turn or **All turns**. The six cards, **Model call breakdown** and timeline follow that selection. Each child has its own totals. Follow a delegation to inspect the child or return to its parent. Links outside the latest 200 sessions are unavailable.
 3. Check **Model calls** for the number of assistant messages recorded by OpenCode. The breakdown groups those calls by provider, model and reasoning tier, with the most frequent combinations first. A dash means a field was missing. **Planned** timeline entries match routing decisions by session ID suffix and time, so the association is approximate. Only **Actual** calls contribute to the totals.
+
+Use the arrow beside a parent session to hide or show its children. **Collapse all** and **Expand all** beside **Tasks and subsessions** apply to every level. Collapsing a branch keeps the current details and turn open. Branches start expanded. ArgusLens remembers collapsed branches on this device when you reopen the app.
+
+Search includes hidden sessions. While searching, the arrows and bulk button affect only the current results. Clearing the search restores the full list. Selecting a result or following a link opens the path to that session in the full list and saves the change.
+
+Hover over the small marker beside a session ID for its meaning. A green dot in the list and a green check in the details indicate a successful run. A red cross means the run failed and an amber pause symbol means it was interrupted. A blue pulse means a run has started with no recorded end. A gray dash means idle with no recorded outcome. A purple question mark shows an unfamiliar outcome on hover. A successful run does not guarantee that the work is correct.
+
+The detail header shows the current session status even when you select an earlier turn. Each **Idle** event shows the outcome at that point. **Assistant** rows show how individual model requests ended, such as **Stop** or **Tool calls**.
 
 Input tokens measure prompts and context. Output tokens cover replies and tool calls. Reasoning tokens track internal reasoning. Cache reads measure context reused from the cache, and cache writes measure context saved for later use. Missing counts appear as zero. Recorded costs are estimates from session data and may differ from your bill.
 

@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Navigate collapsible sessions and show execution status
+
+- Added persistent branch controls and a pinned All sessions row below search. Navigation reveals hidden targets and search uses temporary expansion settings.
+- Added bilingual status markers beside session IDs and labeled outcomes in the timeline and details. Kept request finish reasons separate. Updated the guides and tested nested sessions, saved preferences and status handling. No migration is required.
+
 ### 2026-12-23 - Check the change record before squashing a pull request
 
 - Added a pull request check that compares the merged tree with the target branch and rejects multiple new records before a squash. Documented the merge procedure and tested single and combined entries.
