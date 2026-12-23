@@ -68,12 +68,29 @@ ArgusLens refuses to overwrite a configuration that changed after setup. If this
 
 ## Development
 
+Run all npm commands from the repository root. The desktop app and the optional OpenCode plugin run in separate processes. See [Process boundaries](DESIGN.md#process-boundaries) for their interfaces and storage rules.
+
+| Directory | Contents |
+| --- | --- |
+| `src/main/` | Electron startup, IPC handlers, local storage, database reads, quota refresh and routing setup. |
+| `src/preload/` | The sandboxed bridge to the desktop app. |
+| `src/renderer/` | React entry point, page components, preference hooks, styles and image assets. |
+| `src/shared/` | IPC channel names, translations and task calculations shared by the desktop processes. |
+| `src/opencode/` | OpenCode hooks, routing policy and the agent template. |
+| `tests/` | Offline tests and temporary fixtures. |
+| `scripts/` | Build and commit checks used locally and in CI. |
+| `.githooks/` | Git entry points for commit and merge checks. |
+
+### Commands
+
 | Command | Result |
 | --- | --- |
 | `npm test` | Runs offline policy, mock hook, SQLite, quota, commit message and change record tests. |
-| `npm run compile` | Bundles the main process, preload bridge, and React UI with esbuild. |
+| `npm run compile` | Builds the Electron bundles and copies renderer and plugin resources into `out/`. |
 | `npm start` | Compiles and launches Electron with the current user's data. |
 | `npm run packapp` | Tests, compiles, and packages the current platform into `dist/` without publishing. Windows uses NSIS and macOS uses DMG. |
+
+After moving from the previous layout, run `npm run compile` before launching Electron directly. The build no longer reads bundles from the repository root. Installed plugins, language preferences, quota views and account files need no migration.
 
 The [packaging workflow](.github/workflows/package.yml) runs manually or on pushes that change the workflow file. It uploads the Windows installer as `ArgusLens-windows` for seven days.
 

@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {parseTree,findNodeAtLocation,type ParseError,type Node} from 'jsonc-parser'
-import type {Discovery,ModelRef} from './connections.ts'
+import type {Discovery,ModelRef} from '../shared/connections.ts'
 
 function properties(node?:Node){
   return node?.type==='object'?node.children||[]:[]

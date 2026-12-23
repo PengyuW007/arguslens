@@ -106,7 +106,7 @@ try {
   const args = process.argv.slice(2)
   if (!args.length) checkIndex()
   else if (args[0] === '--range' && args.length === 3) checkRange(args[1], args[2])
-  else throw Error('Usage: node check-ssot.mjs [--range BASE_SHA HEAD_SHA]')
+  else throw Error('Usage: node scripts/check-ssot.mjs [--range BASE_SHA HEAD_SHA]')
 } catch (error) {
   console.error('Commit check — ' + error.message)
   process.exitCode = 1

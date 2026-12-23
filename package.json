@@ -3,13 +3,13 @@
   "version": "0.1.0",
   "description": "Monitor OpenCode V2 sessions and quotas with optional model routing.",
   "author": "PengyuW007",
-  "main": "main.cjs",
+  "main": "out/main.cjs",
   "type": "module",
   "scripts": {
-    "test": "node test.mjs && node test-hooks.mjs && node --experimental-strip-types data.test.mjs && node --experimental-strip-types i18n.test.mjs && node check-ssot.test.mjs",
-    "check:ssot": "node check-ssot.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "check:ssot": "node scripts/check-ssot.mjs",
     "hooks:install": "git config --worktree core.hooksPath .githooks",
-    "compile": "esbuild main.ts preload.ts --bundle --platform=node --main-fields=module,main --external:electron --outdir=. --out-extension:.js=.cjs && esbuild ui.tsx --bundle --minify --outfile=ui.js",
+    "compile": "node scripts/build.mjs",
     "start": "npm run compile && electron .",
     "packapp": "npm test && npm run compile && electron-builder --publish never"
   },
@@ -26,14 +26,15 @@
     "productName": "ArgusLens",
     "appId": "io.github.pengyuw007.arguslens",
     "files": [
-      "main.cjs",
-      "preload.cjs",
-      "ui.js",
-      "index.html",
-      "ui.css",
-      "index.js",
-      "policy.js",
-      "template.json"
+      "out/main.cjs",
+      "out/preload.cjs",
+      "out/renderer/index.html",
+      "out/renderer/ui.js",
+      "out/renderer/ui.css",
+      "out/renderer/assets/logo.svg",
+      "out/opencode/index.js",
+      "out/opencode/policy.js",
+      "out/opencode/template.json"
     ],
     "win": {
       "target": "nsis"

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
-import {copyFileSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {checkSubject} from './check-commit-message.mjs'
+import {checkSubject} from '../scripts/check-commit-message.mjs'
 
 for (const type of ['feat', 'fix', 'refactor', 'perf', 'docs', 'style', 'test', 'chore', 'build', 'ci', 'ops', 'revert']) {
   checkSubject(type + ': update the session list')
@@ -36,7 +36,7 @@ const git = (...args) => run('git', args)
 const commit = (failure, message = 'test: verify the session change record') =>
   run('git', ['commit', '-qm', message], failure)
 const head = () => git('rev-parse', 'HEAD')
-const range = (base, failure) => run(process.execPath, ['check-ssot.mjs', '--range', base, head()], failure)
+const range = (base, failure) => run(process.execPath, ['scripts/check-ssot.mjs', '--range', base, head()], failure)
 const file = 'Project_SSOT.md'
 const header = '## Change history\n\n'
 const initial = '### 2026-01-02 - Start the record\n\n- Added the initial project record.\n'
@@ -48,11 +48,12 @@ function stage(history) {
 
 try {
   git('init', '-q')
+  mkdirSync(join(cwd, 'scripts'))
   for (const script of ['check-ssot.mjs', 'check-commit-message.mjs']) {
-    copyFileSync(new URL('./' + script, import.meta.url), join(cwd, script))
+    copyFileSync(new URL('../scripts/' + script, import.meta.url), join(cwd, 'scripts', script))
   }
   for (const hook of ['pre-commit', 'pre-merge-commit', 'commit-msg']) {
-    copyFileSync(new URL('./.githooks/' + hook, import.meta.url), join(cwd, '.git/hooks', hook))
+    copyFileSync(new URL('../.githooks/' + hook, import.meta.url), join(cwd, '.git/hooks', hook))
   }
   stage(initial)
   commit(/<type>/, 'Start the change record')
@@ -64,10 +65,10 @@ try {
   stage(utcRecord)
   const tree = git('write-tree')
   const local = git('commit-tree', tree, '-m', 'test: simulate a local date mismatch')
-  run(process.execPath, ['check-ssot.mjs', '--range', '0'.repeat(40), local], /Expected/)
+  run(process.execPath, ['scripts/check-ssot.mjs', '--range', '0'.repeat(40), local], /Expected/)
   env.GIT_COMMITTER_EMAIL = 'noreply@github.com'
   const hosted = git('commit-tree', tree, '-m', 'test: simulate a GitHub UTC date')
-  run(process.execPath, ['check-ssot.mjs', '--range', '0'.repeat(40), hosted])
+  run(process.execPath, ['scripts/check-ssot.mjs', '--range', '0'.repeat(40), hosted])
   env.GIT_COMMITTER_EMAIL = 'test@example.org'
   stage(initial)
   writeFileSync(join(cwd, 'example.txt'), 'New feature')
@@ -103,7 +104,7 @@ try {
   const mergeTitle = 'Merge pull request #12 from example/feature'
   const checkMerge = (tree, parents, title, failure) => {
     const id = git('commit-tree', tree, ...parents.flatMap(parent => ['-p', parent]), '-m', title)
-    run(process.execPath, ['check-ssot.mjs', '--range', base, id], failure)
+    run(process.execPath, ['scripts/check-ssot.mjs', '--range', base, id], failure)
   }
   const parents = [head(), 'feature']
   checkMerge(mergeTree, parents, mergeTitle, /<type>/)
@@ -127,7 +128,7 @@ try {
   // A valid tip cannot hide a malformed subject earlier in the range.
   const badMessage = git('commit-tree', mergeTree, '-p', validMerge + '^1', '-p', validMerge + '^2', '-m', 'Missing type')
   const tip = git('commit-tree', 'HEAD^{tree}', '-p', badMessage, '-m', 'feat: sort sessions by title')
-  run(process.execPath, ['check-ssot.mjs', '--range', base, tip], new RegExp(badMessage + '.*<type>'))
+  run(process.execPath, ['scripts/check-ssot.mjs', '--range', base, tip], new RegExp(badMessage + '.*<type>'))
   console.log('Commit message and change record hook and range tests passed.')
 } finally {
   rmSync(cwd, {recursive:true, force:true})

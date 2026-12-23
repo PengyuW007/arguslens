@@ -1,13 +1,14 @@
+import type {Lens,Action} from '../../shared/ipc'
 import React,{useEffect,useState} from 'react'
-import {catalog,connectionState,directory,type Discovery} from './connections'
-import type {Message} from './i18n'
+import {catalog,connectionState,directory,type Discovery} from '../../shared/connections'
+import type {Message} from '../../shared/i18n'
 
 const empty:Discovery={configuration:[],history:[],plugin:[],warnings:[]}
 const filters=['allProviders','connected','canConnect','needsAttention','detectedOnly','providerDirectory'] as const
-const api=(window as any).lens
 
-export function AccountPanel({dashboard,busy,act,t,time,number,clear}:{
-  dashboard:any,busy:boolean,act:(action:string,input?:unknown)=>Promise<void>,
+
+export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
+  api:Lens,dashboard:any,busy:boolean,act:(action:Action,input?:unknown)=>Promise<void>,
   t:(key:Message)=>string,time:(timestamp:number)=>string,number:(value:number)=>string,clear:()=>void
 }){
   const [data,setData]=useState(empty)
@@ -20,7 +21,7 @@ export function AccountPanel({dashboard,busy,act,t,time,number,clear}:{
     setLoading(true)
     try{
       const result=await api.discover()
-      if(!result?.history)throw Error()
+      if(result==='failed')throw Error()
       setData(result)
     }catch{setData({...empty,warnings:['discovery']})}
     finally{setLoading(false)}
