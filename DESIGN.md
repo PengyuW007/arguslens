@@ -14,7 +14,7 @@ ArgusLens combines a read-only view of OpenCode V2 activity with an optional plu
 | `index.js` | Registers OpenCode hooks, refreshes stale meters, and records decisions. |
 | `policy.js` | Scores prompts and selects models without filesystem or network access. |
 
-The renderer is sandboxed with context isolation and no Node integration. Its content security policy blocks direct connections. The main process checks the sending frame on IPC calls and denies navigation and new windows. Keys travel from the settings form to the main process. The dashboard response omits them.
+The renderer is sandboxed with context isolation and no Node integration. Its content security policy blocks direct connections. The main process checks the sending frame on IPC calls and denies navigation and new windows. Keys travel from the settings form to the main process. The dashboard returns only file presence flags in `savedKeys` for Go and DeepSeek. A saved indicator does not confirm that decryption or the latest account query succeeded.
 
 The Node bundle uses esbuild's `--main-fields=module,main` to select the ES module entry for `jsonc-parser`. The UMD entry can leave relative imports such as `./impl/format` unresolved at startup, even when packaging succeeds.
 
@@ -30,7 +30,7 @@ The UI sums input, output, reasoning, cache read, and cache write tokens from as
 
 ## Quota refresh
 
-The main process shares one pending refresh across concurrent callers. It queries Go usage and DeepSeek balances with their respective saved keys and asks `codex app-server` for `account/rateLimits/read`. Subscription meters use the lowest remaining percentage across reported windows. DeepSeek records whether any balance is positive for monitoring only.
+The main process shares one pending refresh across concurrent callers. It queries Go usage and DeepSeek balances with their respective saved keys and asks `codex app-server` for `account/rateLimits/read`. Subscription meters use the lowest remaining percentage across reported windows. The UI displays the localized OK status when a subscription row has no explicit state. DeepSeek records whether any balance is positive for monitoring only.
 
 Each meter contains a timestamp and a `left` value. A failed query writes `null` and a language-independent error code. The router treats future timestamps and readings at least 60 seconds old as unknown. If a required reading is missing, the plugin can invoke the executable in `runtime.json` with `--refresh-quotas`. It shares an in-flight helper and waits up to about 16.5 seconds for updates. A failed reading suppresses another refresh for 15 seconds.
 

@@ -76,6 +76,7 @@ export const messages = {
   noEvents:['暂无记录。启用后重启 OpenCode，选择 go-auto。','No events yet. After enabling routing, restart OpenCode and select go-auto.'],
   accounts:['账户连接','Connected accounts'],
   keyHelp:['密钥由系统加密保存。留空保留现有密钥。Codex 使用 CLI 登录。','The system encrypts saved keys. Leave a field blank to keep its current key. Codex uses your CLI sign-in.'],
+  storedLocally:['已保存到本机','Saved locally'],
   apiKey:['API 密钥','API key'],
   remove:['删除','Remove'],
   key:['密钥','key'],
@@ -143,6 +144,10 @@ const values:Record<string,[string,string]>={
 export function displayValue(lang:Language,value?:string) {
   if(!value)return ''
   return Object.hasOwn(values,value)?values[value][lang==='zh'?0:1]:value
+}
+
+export function quotaStatus(lang:Language,state?:string|null){
+  return displayValue(lang,state||'ok')
 }
 
 export function formatters(lang:Language){

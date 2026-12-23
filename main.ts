@@ -116,7 +116,8 @@ function dashboard(){
  let data:any={sessions:[],rows:[]},events=[]
  try{data=snapshot(join(env.XDG_DATA_HOME||join(home,'.local/share'),'opencode/opencode.db'))}catch{data.error='dbError'}
  try{events=read(path('decisions.jsonl')).trim().split('\n').slice(-200).map(x=>JSON.parse(x))}catch{}
- return {...data,events,meters:names.map(n=>cachedMeter(n,get(n+'.meter'))),installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}
+ const savedKeys={go:fs.existsSync(path('go.key')),deepseek:fs.existsSync(path('deepseek.key'))}
+ return {...data,events,savedKeys,meters:names.map(n=>cachedMeter(n,get(n+'.meter'))),installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}
 }
 app.whenReady().then(async()=>{
  if(process.argv.includes('--refresh-quotas')){try{await sync()}finally{app.quit()}return}
