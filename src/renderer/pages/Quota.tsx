@@ -2,7 +2,7 @@ import {Collapsible,CollapsibleContent,CollapsibleTrigger} from '../collapsible'
 import {monitors} from '../../shared/connections'
 import {AccountPanel} from './AccountPanel'
 import React,{useEffect,useRef,useState} from 'react'
-import {Trends} from './Trends'
+import {Trends,useTrendSelection} from './Trends'
 import {Alerts} from './Alerts'
 import type {useAlerts} from '../hooks/useAlerts'
 import {quotaStatus,type Message} from '../../shared/i18n'
@@ -25,8 +25,10 @@ export function Quota({api,reminders,languages,clear,d,ui,views,settings,showSet
  const {lang,t,time,number}=ui
  const {layout,switchLayout,preferences,expand}=views
  const dialog=useRef<HTMLDialogElement>(null)
- const [trends,showTrends]=useState(false)
- const [alerts,showAlerts]=useState(false)
+ const drawer=useRef<HTMLDialogElement>(null)
+ const [panel,setPanel]=useState<'trends'|'alerts'|null>(null)
+ const selection=useTrendSelection()
+ useEffect(()=>{if(panel)drawer.current?.showModal()},[panel])
  useEffect(()=>{if(settings)dialog.current?.showModal()},[settings])
  function period(row:any){
    if(row.period==='hours')return number(row.hours)+' '+t(row.hours===1?'hour':'hours')
@@ -35,7 +37,7 @@ export function Quota({api,reminders,languages,clear,d,ui,views,settings,showSet
  const meters:any[]=(d.meters||[]).filter((m:any)=>accounts.has(m.id))
  const names=meters.filter(m=>m.rows?.length&&!m.error).map(m=>accounts.get(m.id)!.name)
  const isOpen=(name:string)=>expandedQuota(preferences,name,meters.length)
- const anyOpen=names.some(isOpen)
+ const opened=names.filter(isOpen).length
  function percent(n:number|null){
    if(n===null)return <span className="unlimited">{t('unlimitedWindow')}</span>
    return <span className={'quota-value '+(quotaLevel(n)||'')}>
@@ -147,25 +149,40 @@ export function Quota({api,reminders,languages,clear,d,ui,views,settings,showSet
          </button>)}
        </div>
        <div className="quota-actions">
-         {layout==='list'&&<button className="expand-all" disabled={!names.length} onClick={()=>expand(names,!anyOpen)}>{t(anyOpen?'collapseAll':'expandAll')}</button>}
          <button className="primary" onClick={()=>{showSettings('accounts')}}>{t('accountSettings')}</button>
          <button onClick={()=>{showSettings('routing')}}>{t('routeSettings')}</button>
        </div>
      </div>
      <div className="monitor-tools">
-       <button aria-expanded={trends} onClick={()=>showTrends(!trends)}>{t('trends')}</button>
-       <button aria-expanded={alerts} onClick={()=>showAlerts(!alerts)}>{t('alerts')}
+       <button aria-haspopup="dialog" onClick={()=>setPanel('trends')}>{t('trends')}</button>
+       <button aria-haspopup="dialog" onClick={()=>setPanel('alerts')}>{t('alerts')}
          {reminders.alerts.length>0&&<span className="alert-count">{reminders.alerts.length}</span>}
        </button>
-       {!trends&&<small>{t('officialNote')}</small>}
+       <small>{t('officialNote')}</small>
      </div>
-     {alerts&&<Alerts state={reminders} ui={ui}/>}
-     {trends&&<Trends api={api} ui={ui} busy={busy} catalogAt={d.catalog?.at}/>}
-     {trends&&<small>{t('officialNote')}</small>}
+     {panel&&<dialog ref={drawer} className="quota-drawer" aria-label={t(panel)} onClose={()=>setPanel(null)}
+       onClick={e=>{if(e.target===e.currentTarget&&e.clientX<e.currentTarget.getBoundingClientRect().left)e.currentTarget.close()}}>
+       <div className="panel-heading">
+         {(['trends','alerts'] as const).map(key=><button key={key} aria-pressed={panel===key} onClick={()=>setPanel(key)}>{t(key)}</button>)}
+         <button className="drawer-close" aria-label={t('close')} onClick={()=>drawer.current?.close()}>×</button>
+       </div>
+       <div className="drawer-body" key={panel}>
+         {panel==='alerts'?<Alerts state={reminders} ui={ui}/>:
+           <Trends api={api} ui={ui} busy={busy} catalogAt={d.catalog?.at} selection={selection}/>}
+       </div>
+     </dialog>}
      {layout==='cards'?<div className="quota-cards">
        {meters.length?meters.map(meterGroup):<div className="empty">{t('checking')}</div>}
      </div>:<article className="quota-list">
-       <div className="quota-line table-head"><span>{t('accountLabel')}</span><span>{t('available')}</span><span>{t('periodReset')}</span><span>{t('status')}</span><span>{t('lastCheck')}</span></div>
+       <div className="account-header">
+         {names.length>0&&<div className="account-bulk">
+           <b>{t('accountList')}</b>
+           <small>{opened} / {names.length}</small>
+           <button className="expand-all" disabled={opened===names.length} onClick={()=>expand(names,true)}>{t('expandAccounts')}</button>
+           <button className="collapse-all" disabled={!opened} onClick={()=>expand(names,false)}>{t('collapseAccounts')}</button>
+         </div>}
+         <div className="quota-line table-head"><span>{t('accountLabel')}</span><span>{t('available')}</span><span>{t('periodReset')}</span><span>{t('status')}</span><span>{t('lastCheck')}</span></div>
+       </div>
        {meters.length?meters.map(meterGroup):<div className="empty">{t('checking')}</div>}
      </article>}
      <small>{t('quotaNote')}</small>

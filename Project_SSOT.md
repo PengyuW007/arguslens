@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Keep quota accounts in place while reviewing trends and alerts
+
+- Moved spending trends and alerts into a shared right-hand drawer that preserves account position and trend filters. Added separate expand and collapse actions to the account list header.
+- Updated both guides and offline Electron coverage for the drawer and account controls. Recompile the checkout to use the layout. No migration is required.
+
 ### 2026-12-23 - Track local spending trends and show in-app alerts
 
 - Added daily, weekly and monthly provider totals, model breakdowns and recent calls to both quota views. Kept ambiguous OpenAI history together and separated local USD estimates, subscriptions and unpriced calls from provider readings.

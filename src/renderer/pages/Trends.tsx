@@ -25,11 +25,16 @@ function useTrend(api:Lens,interval:Interval,busy:boolean,catalogAt:number){
   return result&&result.interval!==interval?undefined:result
 }
 
-export function Trends({api,ui,busy,catalogAt}:{api:Lens,ui:Display,busy:boolean,catalogAt:number}){
-  const {lang,t,number,time}=ui
+export function useTrendSelection(){
   const [interval,selectInterval]=useState<Interval>('daily')
   const [provider,filter]=useState('')
   const [selected,select]=useState<number>()
+  return {interval,selectInterval,provider,filter,selected,select}
+}
+
+export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,busy:boolean,catalogAt:number,selection:ReturnType<typeof useTrendSelection>}){
+  const {lang,t,number,time}=ui
+  const {interval,selectInterval,provider,filter,selected,select}=selection
   const result=useTrend(api,interval,busy,catalogAt)
   const locale=lang==='zh'?'zh-CN':'en-US'
   const date=new Intl.DateTimeFormat(locale,interval==='monthly'?{month:'short',year:'numeric'}:{month:'short',day:'numeric'})
@@ -59,7 +64,6 @@ export function Trends({api,ui,busy,catalogAt}:{api:Lens,ui:Display,busy:boolean
   </div>
   return <article className="trends">
     <div className="trend-tools">
-      <h3>{t('trends')}</h3>
       <select aria-label={t('providerDirectory')} value={provider} onChange={e=>filter(e.target.value)}>
         <option value="">{t('monitoredProviders')}</option>
         {Array.from(sources,([id,source])=><option key={id} value={id}>{source.name}</option>)}

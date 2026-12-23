@@ -44,6 +44,10 @@ For individual sessions, the renderer filters rows by session ID and optional tu
 
 The timeline joins the last 200 log entries to sessions using the final eight characters of the session ID. For a selected turn, it also limits matches to the interval before the next user message. Suffix collisions and timing differences can produce misleading matches, so these planned routes never contribute to usage or supply missing model details.
 
+## Quota drawer
+
+The quota page keeps the account view mounted behind a native modal dialog. The drawer scrolls independently and mounts only the active view. The page owns the provider, interval and selected period so closing the drawer or switching to alerts stops trend polling without losing the selection. The sticky account header counts only expandable rows and sends bulk changes to the existing quota preference hook.
+
 ## Spending trends
 
 The existing dashboard channel accepts the three fixed interval names in `shared/usage.ts` alongside the boolean task selector. Opening the trend panel, changing intervals, finishing a sync or receiving a new catalog timestamp triggers a separate query. While the panel is open, it repeats once a minute independently of the task timer. No new preload method, user-supplied SQL, account request or routing input is involved.
