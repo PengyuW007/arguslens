@@ -59,3 +59,11 @@ assert.equal(expandedQuota({Go:true},'Go',10),true)
 assert.equal(quotaLevel(0),'quotaEmpty')
 assert.equal(quotaLevel(10),'quotaLow')
 assert.equal(quotaLevel(11),null)
+// Keep the summary aligned with the tightest window when the short window is healthy.
+const mixedWindows=meter('codex',{rateLimits:{
+  primary:{windowDurationMins:300,usedPercent:12},
+  secondary:{windowDurationMins:10080,usedPercent:96}
+}})
+assert.equal(quotaLevel(mixedWindows.rows[0].value),null)
+assert.equal(quotaLevel(mixedWindows.left),'quotaLow')
+assert.equal(mixedWindows.rows.find(row=>row.value===mixedWindows.left).hours,168)
