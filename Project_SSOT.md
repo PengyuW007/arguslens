@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Make task activity and usage easier to compare
+
+- Balanced the session tree and model breakdown, aligned task events with token and cost columns, and added status and tier icons. Large values adapt to available space and can be copied at full precision.
+- Grouped monitoring and sync controls in the shared header alongside the language switch and alert bell. Added bilingual layout and interaction tests with mock sessions. No upgrade steps are required.
+
 ### 2026-12-23 - Explain model selection in routing records
 
 - Added a searchable nine-column table with separate triggers, agents, decisions and fallback reasons. Session suffixes filter the log. Tier bars show the selected variant when available and explain differences from the requested difficulty on hover.
