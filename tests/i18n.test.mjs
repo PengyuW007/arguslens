@@ -2,7 +2,7 @@ import {expandedQuota,quotaLevel,quotaView} from '../src/renderer/quota-view.ts'
 import {join} from 'node:path'
 import {readdirSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {displayValue,formatters,languageOf,messages,quotaStatus,translate} from '../src/shared/i18n.ts'
+import {displayValue,formatters,languageOf,messages,quotaStatus,routingNote,translate} from '../src/shared/i18n.ts'
 import {cachedMeter,meter} from '../src/main/data.ts'
 
 // Missing UI messages throw during rendering, including in quota fallback paths.
@@ -34,6 +34,13 @@ for(const key of ['allProviders','connected','canConnect','needsAttention','dete
   assert.deepEqual(translate('en',key).match(/\{\w+\}/g),translate('zh',key).match(/\{\w+\}/g),key)
 }
 assert.equal(displayValue('en','go-save'),'Conserve Go quota')
+for(const note of ['Go rate limit reached','Go quota unknown','Go quota exhausted','No eligible Go model',
+ 'Codex rate limit reached','Codex quota unknown','Codex quota exhausted','Codex subscription sign-in unverified',
+ 'Codex model or pricing unverified']){
+ assert.match(routingNote('zh',note),/\p{Script=Han}/u)
+ assert.equal(routingNote('en',note),note)
+}
+assert.equal(routingNote('zh','Go quota exhausted / Custom reason'),routingNote('zh','Go quota exhausted')+'\nCustom reason')
 assert.equal(displayValue('zh','model-switched'),'切换模型')
 assert.equal(displayValue('zh','custom-status'),'custom-status')
 assert.equal(displayValue('en','constructor'),'constructor')
