@@ -53,7 +53,7 @@ async function test(win,width,height,lang){
  async function load(state){
    await win.loadFile('../out/renderer/index.html',{query:{lang,state}})
    await until("document.querySelector('.task-page')")
-   await run("document.querySelector('nav button:last-child').click()")
+   await run("document.querySelector('nav button:nth-child(3)').click()")
    await until("document.querySelector('.records-card')")
    assert.deepEqual(await run('[document.documentElement.scrollWidth,document.documentElement.scrollHeight]'),[width,height])
  }

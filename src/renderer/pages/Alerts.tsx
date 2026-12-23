@@ -20,7 +20,8 @@ function icon(id:keyof typeof paths,size=18){
     strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[id]}</svg>
 }
 
-export function Alerts({state,ui,meters}:{state:ReturnType<typeof useAlerts>,ui:Display,meters:any[]}){
+import {Schedule,type News} from './Intelligence'
+export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof useAlerts>,ui:Display,meters:any[],news:News,navigate:()=>void}){
   const {options,configure,alerts,dismiss,restore,hasMuted}=state
   const {t,time,number,lang}=ui
   const [settings,show]=useState(false)
@@ -66,9 +67,10 @@ export function Alerts({state,ui,meters}:{state:ReturnType<typeof useAlerts>,ui:
   }
   const attention=alerts.filter(a=>a.kind!=='reset').sort((a,b)=>a.kind.localeCompare(b.kind))
   const resets=alerts.filter(a=>a.kind==='reset').sort((a,b)=>a.reset!-b.reset!)
+  const count=alerts.length+news.alerts.length
   return <>
-    <button className="bell" popoverTarget="notifications" aria-label={t('alertCenter')+' '+alerts.length}>
-      {icon('bell',21)}{alerts.length>0&&<b>{alerts.length}</b>}
+    <button className="bell" popoverTarget="notifications" aria-label={t('alertCenter')+' '+count}>
+      {icon('bell',21)}{count>0&&<b>{count}</b>}
     </button>
     <aside id="notifications" className={settings?undefined:"compact"} popover="auto" aria-label={t('alertCenter')} onToggle={e=>{if(e.newState==='closed')show(false)}}>
       <div className="cap">
@@ -95,7 +97,12 @@ export function Alerts({state,ui,meters}:{state:ReturnType<typeof useAlerts>,ui:
       </div>:<div className="inside">
         {attention.map(line)}
         {resets.map(line)}
-        {!alerts.length&&<div className="blank"><div className="silent">{icon('bell',32)}<b>{icon('ok',14)}</b></div>
+        {news.alerts.map(item=><button className="news-link" key={item.url} popoverTarget="notifications" popoverTargetAction="hide"
+          onClick={()=>{news.open(item);navigate()}}>
+          <small>{t(item.kind)} · {item.feed.author||new URL(item.feed.id).hostname}</small>{item.text.slice(0,105)}
+            <Schedule item={item} ui={ui}/>
+        </button>)}
+        {!count&&<div className="blank"><div className="silent">{icon('bell',32)}<b>{icon('ok',14)}</b></div>
           <h3>{t('emptyCenter')}</h3><p>{t('noAlerts')}</p></div>}
       </div>}
       {settings?<div className="foot save"><span>{icon('ok',16)}{t('savedLocally')}</span><i/>

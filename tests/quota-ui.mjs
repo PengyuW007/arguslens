@@ -175,7 +175,7 @@ async function test(win){
      await run("document.querySelector('nav button:first-child').click()")
      await until("document.querySelector('.task-page')")
      await capture(prefix+'-tasks')
-     await run("document.querySelector('nav button:last-child').click()")
+     await run("document.querySelector('nav button:nth-child(3)').click()")
      await until("document.querySelector('.records-page')")
      await capture(prefix+'-records')
      await run("document.querySelector('nav button:nth-child(2)').click()")

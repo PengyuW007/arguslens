@@ -1,6 +1,7 @@
 import {createCatalog} from './catalog.ts'
 import {discover} from './discovery.ts'
-import {app,BrowserWindow,ipcMain,dialog,Menu,safeStorage} from 'electron'
+import {app,BrowserWindow,ipcMain,dialog,Menu,safeStorage,shell} from 'electron'
+import {createIntelligence} from './intelligence.ts'
 import * as fs from 'node:fs'
 import {join} from 'node:path'
 import {homedir} from 'node:os'
@@ -66,7 +67,15 @@ app.whenReady().then(async()=>{
  const catalog=createCatalog(files)
  void catalog.refresh()
  setInterval(()=>void catalog.refresh(),60*60*1000)
+ const news=createIntelligence()
  const handlers:Record<Channel,(arg:any)=>unknown>={
+   intelligence:disabled=>news.read(status(),disabled),
+   openBulletin:async value=>{
+     const url=news.link(value)
+     if(!url)return false
+     await shell.openExternal(url)
+     return true
+   },
    language:setLanguage,dashboard:all=>dashboard(all,catalog),
    discover:()=>discover(database,configDir,get('listed-models.json')),
    catalog:async force=>{

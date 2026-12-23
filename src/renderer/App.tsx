@@ -9,7 +9,8 @@ import {Tasks} from './pages/Tasks'
 import {Quota,type Settings} from './pages/Quota'
 import {Records} from './pages/Records'
 
-const pages=['taskScheduling','quota','routingRecords'] as const
+import {Intelligence,useNews} from './pages/Intelligence'
+const pages=['taskScheduling','quota','routingRecords','intelligence'] as const
 
 export function App({initial,api}:{initial:Language,api:Lens}){
  const views=useQuotaPreferences()
@@ -18,6 +19,9 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  const [lang,setLang]=useState(initial)
  const [d,set]=useState<any>(),[page,nav]=useState(0)
  const reminders=useAlerts(d?.meters)
+ const codex=d?.meters?.find(m=>m.id==='codex')
+ const news=useNews(api,JSON.stringify([d?.savedKeys,!!codex?.rows?.length&&!codex.error]))
+ const [visit,reveal]=useState(0)
  const [msg,notice]=useState<Message>(),[action,wait]=useState<Action>()
  const [syncHint,showHint]=useState(false)
  const busy=!!action,syncing=action==='sync'
@@ -86,7 +90,7 @@ export function App({initial,api}:{initial:Language,api:Lens}){
        </button>
      </div>}
      {languages}
-     <Alerts state={reminders} ui={ui} meters={d?.meters||[]}/>
+     <Alerts state={reminders} ui={ui} meters={d?.meters||[]} news={news} navigate={()=>{nav(3);reveal(v=>v+1)}}/>
      {msg==='synced'&&!settings&&!busy?<div className="notice sync-feedback" role="status">
        {t(msg)}<button aria-label={t('close')} onClick={()=>notice(undefined)}>×</button>
      </div>:syncHint&&!busy&&<div className="sync-hint" role="tooltip">
@@ -102,6 +106,6 @@ export function App({initial,api}:{initial:Language,api:Lens}){
    </div>}
    {page===0?<Tasks d={d} ui={ui} selection={selection} onChange={onChange}/>:
     page===1?<Quota api={api} options={reminders.options} languages={languages} clear={()=>notice(undefined)} d={d} ui={ui} views={views} settings={settings} showSettings={showSettings} busy={busy} msg={msg} act={act}/>:
-    <Records d={d} ui={ui}/>}
+    page===2?<Records d={d} ui={ui}/>:<Intelligence key={visit} news={news} ui={ui} meters={d.meters||[]} api={api}/>}
  </main>
 }

@@ -82,6 +82,22 @@ The USD total includes only priced calls. The breakdown counts calls from each s
 
 Provider-reported spend, balances and limits stay in the account cards and list. They can cover other clients or billing periods. ArgusLens keeps currencies separate and never adds those figures to local estimates.
 
+### Follow public updates
+
+Open **Intelligence** to search posts and replies, filter by connected account or topic, and compare the source time with your latest quota check. A saved key selects the corresponding feeds even if the latest check failed. Codex uses a successful CLI reading. Catalog entries and historical usage alone never subscribe you. Related accounts indicate potential relevance. A shared company feed may cover other products, plans or regions.
+
+While the desktop app is running, it automatically checks public sources about every five minutes. No extra API key or X login is needed. Requests expose your network address and the selected public feed to its host. ArgusLens sends no account keys, quota values or prompts. **Sources** shows the last successful check and lets you pause individual feeds or all feeds on this device. Requests already in progress may finish. Opening a post launches the default browser.
+
+The feed includes unofficial X mirrors, selected service status feeds and GitHub releases. Tibo, Sam Altman, Boris Cherny, Logan Kilpatrick, Dax and Guillermo Rauch have separate reply feeds. If a Tibo feed fails, ArgusLens also checks a public Bluesky mirror. Mirrors can miss replies, edits, deletions and image-only announcements. Some providers have only social coverage. Check the original before relying on an announcement.
+
+The bell lists recent unread quota news, corrections and service updates. **Follow source** includes other unread updates from that source for 24 hours. Select a post to mark it read. Topics and associations are estimates.
+
+For a reset with a recognizable time, Intelligence shows the local time and a live countdown. For example, "tomorrow by 4pm PST" uses the calendar day of the post in PST and indicates a deadline. Ambiguous times have no countdown. While the app is running, the bell shows unread announcements within 24 hours of publication or the upcoming reset and reminds you again in the final 30 minutes. Opening that reminder clears it.
+
+Linked corrections replace the countdown and keep earlier posts under **Announcement history**. A postponement without a new time suspends the countdown. A withdrawal or reported completion stops the announcement reminder. Missing posts alone do not imply cancellation. Check the original and your account reading before relying on an update. Announcements never change quota or routing.
+
+Run `npm install` and recompile when updating a checkout. To exercise the page offline after compilation, run `npx --no-install electron tests/intelligence-ui.mjs`.
+
 ### Manage alerts
 
 Open the bell in the header on any page. The compact list scrolls when needed. Its badge counts active alerts and disappears at zero. Select **Alert settings** to switch each type on or off, change thresholds or restore dismissed alerts. All three types start enabled for new installations. Existing preferences and dismissals stay on this device. Alerts do not send desktop notifications, play sounds or change routing.

@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Match public intelligence feeds to connected accounts
+
+- Added a bilingual Intelligence page with automatic public updates for all 17 monitor types, including Tibo posts, replies and a fallback mirror. Added source controls, search, read tracking and bell links alongside independent quota readings. No additional credentials or routing changes are required.
+- Added local countdowns for announced resets, a final 30-minute bell reminder and linked correction history. Matching updates reschedule or stop the announcement reminder without affecting the account reset time. Added time zone, cancellation and bilingual countdown tests.
+- Documented public requests and mirror limitations. Added offline feed and Electron tests and updated navigation checks. Run `npm install` and recompile to include the XML parser.
+
 ### 2026-12-23 - Filter quota accounts and show subscription reset times
 
 - Added account search across cards and list rows. Bulk actions affect only matching rows with details. Grouped view controls beside the search and moved sync feedback away from settings.
