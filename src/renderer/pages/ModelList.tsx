@@ -4,14 +4,18 @@ import type {Message} from '../../shared/i18n'
 
 const pageSize=40
 
-export function ModelList({models,initial,t,number}:{
-  models:Map<string,ListedModel>,initial:string,t:(key:Message)=>string,number:(value:number)=>string
+export function ModelList({models,initial,t,number,access}:{
+  models:Map<string,ListedModel>,initial:string,t:(key:Message)=>string,number:(value:number)=>string,
+  access?:{models:string[],partial:boolean}
 }){
   const [search,setSearch]=useState(initial)
+  const [visibleOnly,setVisibleOnly]=useState(false)
   const [limit,setLimit]=useState(pageSize)
   const query=search.trim().toLowerCase()
-  const results:ListedModel[]=useMemo(()=>Array.from(models.values()).filter(model=>matchesModel(model,query)),[models,query])
-  if(!models.size)return <p>{t('noModels')}</p>
+  const filter=!!access&&visibleOnly
+  const results:ListedModel[]=useMemo(()=>Array.from(models.values()).filter(model=>
+    (!filter||model.visible)&&matchesModel(model,query)),[models,query,filter])
+  if(!models.size&&!access)return <p>{t('noModels')}</p>
   const value=(x?:number)=>x===undefined?'—':number(x)
   const support=(x?:boolean)=>x===undefined?'—':t(x?'supported':'unsupported')
   return <section className="model-list">
@@ -24,16 +28,21 @@ export function ModelList({models,initial,t,number}:{
           e.target.closest('section')?.scrollIntoView({block:'start'})
         }}/>
     </div>
-    <small>{t('unverifiedModels')} · {t('modelUnits')}</small>
+    {access&&<label className="account-models">
+      <input type="checkbox" checked={visibleOnly} onChange={e=>{setVisibleOnly(e.target.checked);setLimit(pageSize)}}/>
+      {t('listedModels')} ({number(access.models.length)}) {access.partial&&t('partialList')}
+    </label>}
+    <small>{!access&&t('unverifiedModels')+' · '}{t('modelUnits')}</small>
     {!results.length&&<p>{t('noModelMatches')}</p>}
-    {results.slice(0,limit).map(({id,info,sources})=>{
+    {results.slice(0,limit).map(({id,info,sources,visible})=>{
       const {input,output}=info?.modalities||{}
       const modes=new Set([...(input||[]),...(output||[])])
       const multi=modes.size>1?true:input&&output?false:undefined
       return <article key={id}>
         <div className="model-summary">
           <div><b>{info?.name||id}</b>{info?.name&&<small>{id}</small>}</div>
-          <small>{[...Array.from(sources,t),...(info?['Models.dev']:[])].join(' · ')}</small>
+          <small>{visible&&<span className="connected">{t('keyVisible')}</span>}
+            {[...Array.from(sources,t),...(info?['Models.dev']:[])].join(' · ')}</small>
         </div>
         <div className="model-stats">
           <span>{t('contextWindow')} <b>{value(info?.limit.context)}</b></span>

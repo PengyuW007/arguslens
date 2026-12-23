@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Monitor provider accounts and list visible models
+
+- Extended OpenRouter with period spending and permitted account credits. Added checks for Zhipu AI, Z.AI and MiniMax subscription windows. Added authenticated model lists for OpenCode Zen, OpenAI API, Anthropic, Gemini and MiniMax API.
+- Updated bilingual account settings, cards and expandable rows to distinguish model visibility, balances, key spending, subscription limits and permission errors. Kept Codex separate from OpenAI API and preserved routing isolation.
+- Documented key selection and refresh behavior. Added offline request, parser, storage and Electron layout tests. Recompile a checkout to use the new monitors. Existing keys and preferences need no migration.
+
 ### 2026-12-23 - Monitor OpenRouter key limits and Kimi and Vercel balances
 
 - Added OpenRouter key limits, separate Kimi account balances for China and global users, and Vercel AI Gateway team credits. Both quota views show monetary readings only for saved keys and distinguish lifetime spend from remaining credit.

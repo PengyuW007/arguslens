@@ -15,7 +15,7 @@ npm install
 npm start
 ```
 
-The app reads local sessions without API keys. At startup and once a minute while open, it checks the local Codex CLI and queries each API monitor with a saved key. These checks do not send prompts or project files.
+The app reads local sessions without API keys. It checks the local Codex CLI and configured usage monitors at startup and once a minute. Connection-only monitors run at startup and on demand. These checks never run inference or send prompts or project files.
 
 ## Interface language
 
@@ -61,19 +61,27 @@ Choose **Cards** to compare accounts side by side or **List** to expand individu
 
 Click anywhere on a row with a chevron or focus it and press Enter or Space. The chevron points right when collapsed and down when expanded. A dot marks an account with no details. **Expand all** and **Collapse all** affect only rows with details.
 
-Leave the field blank to check an existing key. Choose **Remove** and confirm to delete only that local key. The dashboard's **Sync now** refreshes all configured monitors. Go and Codex always appear. Balance and key limit rows appear once you save the corresponding key and disappear when you remove it. Those rows never affect routing.
+Leave the field blank to check an existing key. Choose **Remove** and confirm to clear that local key and its reading. The dashboard's **Sync now** refreshes the CLI and all configured monitors. Go and Codex always appear. Other accounts appear on the dashboard only after you save a key.
+
+Choose the region and plan that issued your key. Use an ordinary API key or the indicated subscription key. Never enter an admin or management key. Each entry has its own credentials. New monitors have no effect on routing.
 
 | Account | Setup | What the row shows |
 | --- | --- | --- |
 | OpenCode Go | Enter a Go API key. | The lowest remaining percentage across the five-hour, weekly, and monthly windows. |
 | Codex | Install the Codex CLI and sign in with your subscription. | Remaining Codex quota reported by the CLI. ChatGPT web limits are separate. |
 | DeepSeek API | Enter a direct DeepSeek API key. | Paid and granted balances by currency. The router never uses this account. |
-| OpenRouter | Enter a standard API key. | Remaining [key limit](https://openrouter.ai/docs/api/reference/limits) in USD, its cap and period, and lifetime spend on this key. |
-| Kimi API (China) | Use a [China API key](https://platform.kimi.com/docs/api/balance). | Available account balance, cash and vouchers in CNY. |
-| Kimi API (Global) | Use a [global API key](https://platform.kimi.ai/docs/api/balance). | Available account balance, cash and vouchers in USD. Each Kimi region requires its own key. |
 | Vercel AI Gateway | Enter an AI Gateway API key. | [Team credit balance and lifetime spend](https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api) in USD. The balance excludes Token Pass credits. |
+| [OpenRouter](https://openrouter.ai/docs/api_reference/limits) | Enter a regular key. | Remaining key budget, cap, reset period and spend. Details include the effective budget, daily free requests and account credits when available. |
+| [OpenCode Zen](https://opencode.ai/docs/console/api/models) | Use a Console key with model read access. | Connection and visible OpenCode models. Go has its own monitor. |
+| [OpenAI API](https://developers.openai.com/api/reference/resources/models/methods/list), [Anthropic](https://platform.claude.com/docs/en/api/models/list), [Google Gemini](https://aistudio.google.com/api-reference/models/list-models) | Use the provider's API key. The OpenAI API entry is independent of Codex. | Connection and visible models only. |
+| Moonshot AI / Kimi | Use a [CN](https://platform.kimi.com/docs/api/balance) or [Global](https://platform.kimi.ai/docs/api/balance) platform key. | Available balance, cash and vouchers in CNY or USD respectively. Kimi membership is separate. |
+| [Zhipu AI or Z.AI Coding Plan](https://github.com/zai-org/zcode/blob/main/docs/coding-plan-quota-remaining-api.md) | Use the corresponding Coding Plan key. | Remaining five-hour, weekly and MCP allowances when reported. Standard GLM accounts have no monitor here. |
+| MiniMax M Plan | Use a [CN](https://platform.minimax.cn/docs/m-plan/usage-rules.md) or [Global](https://platform.minimax.io/docs/m-plan/usage-rules.md) subscription key. | Five-hour and weekly windows, including exhausted and unlimited states. |
+| MiniMax API | Use a [CN](https://platform.minimax.cn/docs/api-reference/models/openai/list-models.md) or [Global](https://platform.minimax.io/docs/api-reference/models/openai/list-models.md) API key. | Connection and visible models only. |
 
-**No key limit** means OpenRouter reports no spending cap on that key. Account credit, workspace budgets and other limits can still restrict access. ArgusLens does not request OpenRouter management credentials or query the account balance. Lifetime spend can cover several periods.
+For OpenRouter, **No key limit** says nothing about available credit. The provider reports all-time key spend separately from the remaining amount for the current budget period. If the [account balance request](https://openrouter.ai/docs/api/api-reference/credits/get-remaining-credits) returns **Insufficient access**, the key's own readings remain available.
+
+For **Connection only**, the number is a model count. A plus sign marks a partial list. Open the account and select **Models visible to this key** to search the IDs returned by the provider. A successful list request can return zero models. It does not verify inference access, spending limits or credit. Check the provider console for billing. An unsupported directory entry cannot accept a key.
 
 ## Optional global routing
 

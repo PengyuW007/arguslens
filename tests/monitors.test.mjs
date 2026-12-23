@@ -21,12 +21,12 @@ const examples={
 test('keep per-key limits separate from lifetime spend, account credits and other budgets',()=>{
   const parse=fields=>meter('openrouter',{data:{...key,...fields}})
   assert.deepEqual(parse({total_credits:500,effective_budget:{remaining_usd:1}}),{
-    rows:[{currency:'USD',value:3.25,cap:10,window:'weekly',spent:120.75}],left:true
+    rows:[{currency:'USD',value:3.25,cap:10,window:'weekly',spent:120.75,effective:1,daily:undefined,weekly:undefined,monthly:undefined,freeRequests:undefined}],left:true
   })
   assert.equal(parse({limit_remaining:0}).left,false)
   assert.equal(parse({limit_reset:null}).rows[0].window,'allTime')
   const unlimited=parse({limit:null,limit_remaining:null,limit_reset:null,usage:0})
-  assert.deepEqual(unlimited,{rows:[{currency:'USD',value:null,spent:0}],left:null})
+  assert.deepEqual(unlimited,{rows:[{currency:'USD',value:null,spent:0,effective:undefined,daily:undefined,weekly:undefined,monthly:undefined,freeRequests:undefined}],left:null})
   assert.equal(connectionState(monitors.find(m=>m.id==='openrouter'),true,unlimited),'connected')
   for(const data of [{limit_remaining:null},{limit:null},{limit_remaining:11},{limit_reset:'unknown'},
     {usage:null},{usage:-1},{usage:Infinity},{limit_remaining:'0'},{limit_remaining:undefined}]){
@@ -66,6 +66,7 @@ test('use only local endpoints and separate key files through save, refresh, fai
   const calls=[]
   let failure,cliCalls=0
   const quotas=createQuotas(files,storage,async(url,options)=>{
+    if(url==='https://openrouter.ai/api/v1/credits')return new Response(null,{status:403})
     calls.push({url,options})
     const [,response]=Object.values(examples).find(([endpoint])=>endpoint===url)
     return failure??Response.json(response)
@@ -106,7 +107,7 @@ test('use only local endpoints and separate key files through save, refresh, fai
   calls.length=0
   for(failure of [new Response('private',{status:403}),Response.json({error:'private'}),new Response('bad')]){
     await quotas.refresh('openrouter')
-    assert.equal(find('openrouter').error,'checkKey')
+    assert.equal(find('openrouter').error,failure.status===403?'permissionDenied':'invalidReading')
     assert.equal(find('openrouter').left,null)
     assert.equal(find('openrouter').rows,undefined)
     assert.doesNotMatch(JSON.stringify(files.get('openrouter.meter')),/private|synthetic/)

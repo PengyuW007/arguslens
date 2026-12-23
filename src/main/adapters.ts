@@ -9,8 +9,16 @@ function subscription(rows:{value:number}[]){
   return {rows,left:Math.min(...rows.map(row=>row.value))}
 }
 
-function amount(value:unknown,allowDebt=false){
-  if(typeof value!=='number'||!Number.isFinite(value)||(!allowDebt&&value<0))throw Error('Invalid amount')
+export class AccountError extends Error {
+  code:'invalidKey'|'permissionDenied'|'tooManyChecks'|'invalidReading'|'checkKey'
+  constructor(code:AccountError['code']){
+    super(code)
+    this.code=code
+  }
+}
+
+function amount(value:unknown,negative=false){
+  if(typeof value!=='number'||!Number.isFinite(value)||(!negative&&value<0))throw new AccountError('invalidReading')
   return value
 }
 
@@ -28,14 +36,69 @@ function kimi(response:any,currency:'CNY'|'USD'){
 }
 
 type Remaining={
-  subscription:number
+  subscription:number|null
+  connectionOnly:null
   balance:boolean
   teamBalance:boolean
   keyLimit:boolean|null
 }
+export function credits(data:any){
+  const purchased=amount(data.data.total_credits),spent=amount(data.data.total_usage)
+  return {balance:Number((purchased-spent).toFixed(12)),spent}
+}
+
+function codingPlan(response:any){
+  if(response.success===false||response.code!=null&&response.code!==200)throw new AccountError('invalidReading')
+  const rows=[]
+  for(const item of response.data.limits){
+    const token=item.type==='TOKENS_LIMIT'
+    const period=token&&item.unit===3&&item.number===5?'hours':
+      token&&item.unit===6?'weekly':
+      item.type==='TIME_LIMIT'&&item.unit===5&&item.number===1?'mcpQuota':null
+    if(period)rows.push({period,hours:period==='hours'?5:undefined,value:left(item.percentage),
+      reset:Number.isSafeInteger(item.nextResetTime)?item.nextResetTime:undefined})
+  }
+  return subscription(rows)
+}
+
+function miniMaxPlan(response:any){
+  const code=response.base_resp.status_code
+  if(code===1016)throw new AccountError('invalidKey')
+  if(code===1003)throw new AccountError('permissionDenied')
+  if(code!==0)throw new AccountError('invalidReading')
+  const pool=response.model_remains.find((item:any)=>item.model_name==='general')
+  const rows=['interval','weekly'].map(window=>{
+    const status=pool['current_'+window+'_status']
+    const used=pool['current_'+window+'_used_percent']
+    const period=window==='interval'?{period:'hours',hours:5}:{period:'weekly'}
+    if(status===3)return {...period,value:null}
+    if(![1,2].includes(status)||typeof used!=='string'||!/^\d+(\.\d+)?%$/.test(used))throw new AccountError('invalidReading')
+    const reset=pool[window==='interval'?'end_time':'weekly_end_time']
+    return {...period,value:status===2?0:left(parseFloat(used)),
+      reset:Number.isSafeInteger(reset)?reset:undefined}
+  })
+  const limits=rows.flatMap(row=>row.value===null?[]:[row.value])
+  return {rows,left:limits.length?Math.min(...limits):null}
+}
+
+// A successful empty list verifies the endpoint, but promises no model access.
+function models(ids:unknown[],partial=false){
+  if(ids.length>5000)throw new AccountError('invalidReading')
+  const names=new Set<string>()
+  for(const id of ids){
+    if(typeof id!=='string'||!id.trim()||id.length>512||/[\x00-\x1f\x7f]/.test(id))throw new AccountError('invalidReading')
+    names.add(id)
+  }
+  return {left:null,rows:[{models:[...names],partial}]}
+}
+function list(data:any){
+  if(data.error||data.base_resp&&data.base_resp.status_code!==0)throw new AccountError('invalidReading')
+  return models(data.data.map((m:any)=>m.id),!!(data.has_more||data.next_page))
+}
+
 type Adapter<M extends Monitor>={
   parse:(data:any)=>{rows:unknown[],left:Remaining[M['metric']]}
-} & (M['auth'] extends 'key'?{url:string}:{command:'codex'})
+} & (M['auth'] extends 'key'?{url:string,header?:'raw'|'anthropic'|'google'}:{command:'codex'})
 
 // Each local monitor must supply a transport and a parser for its declared metric.
 export const adapters={
@@ -77,14 +140,18 @@ export const adapters={
       if(response.error)throw Error('Key information unavailable')
       const {limit,limit_remaining,limit_reset,usage}=response.data
       const spent=amount(usage)
+      const optional=(v:unknown)=>v==null?undefined:amount(v)
+      const {usage_daily,usage_weekly,usage_monthly,effective_budget,free_model_daily_requests}=response.data
+      const details={daily:optional(usage_daily),weekly:optional(usage_weekly),monthly:optional(usage_monthly),
+        effective:optional(effective_budget?.remaining_usd),freeRequests:optional(free_model_daily_requests?.remaining)}
       if(limit===null&&limit_remaining===null){
-        return {rows:[{currency:'USD',value:null,spent}],left:null}
+        return {rows:[{currency:'USD',value:null,spent,...details}],left:null}
       }
       // All-time spend may span multiple cap windows. Never subtract it from the cap.
       const value=amount(limit_remaining)
       const cap=amount(limit)
       if(value>cap||![null,'daily','weekly','monthly'].includes(limit_reset))throw Error('Invalid key limit')
-      return {rows:[{currency:'USD',value,cap,window:limit_reset??'allTime',spent}],left:value>0}
+      return {rows:[{currency:'USD',value,cap,window:limit_reset??'allTime',spent,...details}],left:value>0}
     }
   },
   'moonshotai-cn':{
@@ -102,7 +169,28 @@ export const adapters={
       const value=gatewayAmount(data.balance,true)
       return {rows:[{currency:'USD',value,spent:gatewayAmount(data.total_used)}],left:value>0}
     }
-  }
+  },
+  zen:{
+    url:'https://opencode.ai/console/api/v1/models',
+    parse({opencode}:any){
+      if(opencode.id!=='opencode'||!opencode.models||Array.isArray(opencode.models)||typeof opencode.models!=='object')throw new AccountError('invalidReading')
+      return models(Object.keys(opencode.models).map(id=>opencode.models[id]?.id===id?id:null))
+    }
+  },
+  'openai-api':{url:'https://api.openai.com/v1/models',parse:list},
+  anthropic:{url:'https://api.anthropic.com/v1/models?limit=1000',header:'anthropic',parse:list},
+  gemini:{
+    url:'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',header:'google',
+    parse(data){
+      return models(data.models.map((m:any)=>m.name?.startsWith('models/')?m.name.slice(7):null),!!data.nextPageToken)
+    }
+  },
+  'zhipuai-coding-plan':{url:'https://open.bigmodel.cn/api/monitor/usage/quota/limit',header:'raw',parse:codingPlan},
+  'zai-coding-plan':{url:'https://api.z.ai/api/monitor/usage/quota/limit',header:'raw',parse:codingPlan},
+  'minimax-cn-coding-plan':{url:'https://api.minimax.cn/backend/account/token_plan/remains_percent',parse:miniMaxPlan},
+  'minimax-coding-plan':{url:'https://api.minimax.io/backend/account/token_plan/remains_percent',parse:miniMaxPlan},
+  'minimax-cn':{url:'https://api.minimax.cn/v1/models',parse:list},
+  minimax:{url:'https://api.minimax.io/v1/models',parse:list}
 } satisfies {[M in Monitor as M['id']]:Adapter<M>}
 
 export function meter(id:Monitor['id'],data:unknown){

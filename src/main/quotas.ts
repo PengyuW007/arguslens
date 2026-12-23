@@ -4,7 +4,8 @@ import {join} from 'node:path'
 import {homedir} from 'node:os'
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
-import {adapters,meter} from './adapters.ts'
+import {AccountError,meter} from './adapters.ts'
+import {queryAccount} from './account-query.ts'
 import {cachedMeter} from './data.ts'
 import type {userFiles} from './storage.ts'
 
@@ -31,33 +32,46 @@ function codex(){
 }
 
 type KeyStorage=Pick<Electron.SafeStorage,'isEncryptionAvailable'|'encryptString'|'decryptString'>
-const routingMonitors=monitors.filter(m=>m.id==='go'||m.id==='codex')
-
 export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyStorage,request=fetch,commands={codex}){
  const {path,put,get}=files
- async function query(monitor:Monitor){
-  if(monitor.auth==='cli')return commands[adapters[monitor.id].command]()
-  const key=safeStorage.decryptString(fs.readFileSync(path(monitor.id+'.key')))
-  const {url}=adapters[monitor.id]
-  const r=await request(url,{redirect:'error',credentials:'omit',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+key}})
-  if(!r.ok)throw Error()
-  return r.json()
- }
- let pending:Promise<any>|undefined
- function sync(targets:readonly Monitor[]){
-  return pending??=Promise.all(targets.map(async monitor=>{
+ const saved=(id:string)=>fs.existsSync(path(id+'.key'))
+ const legacy=(id:string)=>id==='go'||id==='codex'
+ async function update(monitor:Monitor,timer:boolean){
    const n=monitor.id
-   if(monitor.metric!=='subscription'&&!fs.existsSync(path(n+'.key')))return
-   let info:any
-   try{info=meter(n,await query(monitor))}catch{info={left:null,error:monitor.auth==='cli'?'codexLogin':fs.existsSync(path(n+'.key'))?'checkKey':'noKey'}}
+   if(monitor.auth==='key'&&!saved(n)){
+     // Go's explicit failure also suppresses repeated router helper launches.
+     if(legacy(n))put(n+'.meter',{at:Date.now(),left:null,error:'noKey'})
+     return
+   }
+   let info
+   try{
+     if(monitor.auth==='cli')info=meter(n,await commands.codex())
+     else{
+       const key=safeStorage.decryptString(fs.readFileSync(path(n+'.key')))
+       const checkCredits=!timer||n!=='openrouter'||get(n+'.meter').creditError!=='permissionDenied'
+       info=await queryAccount(monitor.id,key,request,checkCredits)
+     }
+   }catch(error){
+     info={left:null,error:monitor.auth==='cli'?'codexLogin':error instanceof AccountError?error.code:'checkKey'}
+   }
    put(n+'.meter',{at:Date.now(),...info})
-  })).finally(()=>pending=undefined)
+ }
+ let pending:Promise<void>|undefined
+ function sync(mode:'startup'|'timer'|'routing'|'manual'='startup',id?:Monitor['id']){
+   const targets=monitors.filter(m=>{
+     if(id)return m.id===id
+     if(mode==='routing')return m.id==='go'||m.id==='codex'
+     return mode!=='timer'||m.metric!=='connectionOnly'
+   })
+   return pending??=Promise.allSettled(targets.map(m=>update(m,mode==='timer'))).then(results=>{
+     if(results.some(r=>r.status==='rejected'))throw Error('Could not store a reading')
+   }).finally(()=>pending=undefined)
  }
  async function refresh(id?:unknown){
-   const targets=id===undefined?monitors:monitors.filter(m=>m.id===id)
-   if(!targets.length)return 'failed'
+   const target=monitors.find(m=>m.id===id)
+   if(id!==undefined&&!target)return 'failed'
    while(pending)await pending
-   await sync(targets)
+   await sync('manual',target?.id)
    return 'synced'
  }
  async function save(input:unknown){
@@ -69,13 +83,14 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    put(n+'.meter',{left:null,at:0})
    if(change.key)fs.writeFileSync(path(n+'.key'),safeStorage.encryptString(change.key),{mode:0o600})
    else fs.rmSync(path(n+'.key'),{force:true})
-   await sync(monitors.filter(m=>m.id===n))
+   if(!change.key&&!legacy(n))fs.rmSync(path(n+'.meter'),{force:true})
+   else await sync('manual',n)
    return 'saved'
  }
  function status(){
-  const savedKeys=Object.fromEntries(monitors.filter(m=>m.auth==='key').map(m=>[m.id,fs.existsSync(path(m.id+'.key'))]))
-  const visible=monitors.filter(m=>m.metric==='subscription'||savedKeys[m.id])
+  const savedKeys=Object.fromEntries(monitors.filter(m=>m.auth==='key').map(m=>[m.id,saved(m.id)]))
+  const visible=monitors.filter(m=>legacy(m.id)||savedKeys[m.id])
   return {savedKeys,meters:visible.map(({id})=>({...cachedMeter(id,get(id+'.meter')),id}))}
  }
- return {sync:()=>sync(monitors),syncRouting:()=>sync(routingMonitors),save,status,refresh}
+ return {sync,syncRouting:()=>sync('routing'),save,status,refresh}
 }
