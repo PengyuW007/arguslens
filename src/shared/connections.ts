@@ -6,7 +6,7 @@ export const monitors = [
 ] as const
 
 // Directory entries are informational until an explicit monitor exists.
-export const catalog = new Map([
+const suggestions = new Map([
   ['anthropic','Anthropic'], ['google','Google'], ['openrouter','OpenRouter'],
   ['opencode','OpenCode'], ['mistral','Mistral'], ['xai','xAI'], ['groq','Groq']
 ])
@@ -16,25 +16,59 @@ export type ModelRef = {provider:string, model?:string}
 export type Source = "configuration"|"history"|"plugin"
 export type Discovery = {history:ModelRef[], configuration:ModelRef[], plugin:ModelRef[], warnings:string[]}
 
-export function directory(data:Discovery) {
-  const entries = new Map<string, {provider:string, monitor?:Monitor, models:Set<string>, sources:Set<Source>}>()
-  for(const monitor of monitors){
-    entries.set(monitor.provider,{provider:monitor.provider, monitor, models:new Set(), sources:new Set()})
+export type Model={
+  id:string,name?:string,reasoning?:boolean,tool_call?:boolean,
+  limit:{context?:number,output?:number},cost:{input?:number,output?:number},
+  modalities:{input?:string[],output?:string[]}
+}
+export type ProviderModels=Record<string,{id:string,name?:string,models:Record<string,Model>}>
+export type Catalog={at:number,providers:ProviderModels}
+export type ListedModel={id:string,info?:Model,sources:Set<Source>}
+type Entry={
+  provider:string,monitor?:Monitor,models:Map<string,ListedModel>,sources:Set<Source>,
+  online:boolean,onlineName?:string
+}
+
+export function directory(data:Discovery,providers:ProviderModels={}){
+  const entries=new Map<string,Entry>()
+  function entry(provider:string){
+    if(!entries.has(provider))entries.set(provider,{provider,models:new Map(),sources:new Set(),online:false})
+    return entries.get(provider)!
   }
+  for(const monitor of monitors)entry(monitor.provider).monitor=monitor
   for(const source of ['configuration','plugin','history'] as const){
     for(const item of data[source]){
       const provider=item?.provider
       if(typeof provider!=='string'||!provider.trim())continue
-      if(!entries.has(provider))entries.set(provider,{provider,models:new Set(),sources:new Set()})
-      const entry=entries.get(provider)!
-      entry.sources.add(source)
-      if(typeof item.model==='string'&&item.model.trim())entry.models.add(item.model)
+      const local=entry(provider)
+      local.sources.add(source)
+      const id=item.model
+      if(typeof id!=='string'||!id.trim())continue
+      if(!local.models.has(id))local.models.set(id,{id,sources:new Set()})
+      local.models.get(id)!.sources.add(source)
     }
   }
-  for(const provider of catalog.keys()){
-    if(!entries.has(provider))entries.set(provider,{provider,models:new Set(),sources:new Set()})
+  for(const p of Object.values(providers)){
+    const remote=entry(p.id)
+    remote.online=true
+    remote.onlineName=p.name
+    for(const info of Object.values(p.models)){
+      const sources=remote.models.get(info.id)?.sources??new Set<Source>()
+      remote.models.set(info.id,{id:info.id,info,sources})
+    }
   }
-  return Array.from(entries.values())
+  for(const id of suggestions.keys())entry(id)
+  return Array.from(entries.values(),e=>({
+    ...e,name:e.monitor?.name||e.onlineName||suggestions.get(e.provider)||e.provider
+  }))
+}
+
+export function matchesModel(model:ListedModel,query:string){
+  return model.id.toLowerCase().includes(query)||!!model.info?.name?.toLowerCase().includes(query)
+}
+
+export function matchesProvider(entry:Entry & {name:string},query:string){
+  return [entry.provider,entry.name,entry.onlineName].some(value=>value?.toLowerCase().includes(query))
 }
 
 export function connectionState(monitor:Monitor|undefined, saved:boolean, meter:any){

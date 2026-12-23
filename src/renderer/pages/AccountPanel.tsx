@@ -1,17 +1,20 @@
 import type {Lens,Action} from '../../shared/ipc'
-import React,{useEffect,useState} from 'react'
-import {catalog,connectionState,directory,type Discovery} from '../../shared/connections'
+import React,{useEffect,useMemo,useState} from 'react'
+import {ModelList} from './ModelList'
+import {connectionState,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
 import type {Message} from '../../shared/i18n'
 
 const empty:Discovery={configuration:[],history:[],plugin:[],warnings:[]}
-const filters=['allProviders','connected','canConnect','needsAttention','detectedOnly','providerDirectory'] as const
-
+const filters=['allProviders','connected','canConnect','needsAttention','detectedOnly','localDetection','onlineCatalog'] as const
 
 export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
   api:Lens,dashboard:any,busy:boolean,act:(action:Action,input?:unknown)=>Promise<void>,
   t:(key:Message)=>string,time:(timestamp:number)=>string,number:(value:number)=>string,clear:()=>void
 }){
   const [data,setData]=useState(empty)
+  const [catalog,setCatalog]=useState<Catalog>({at:0,providers:{}})
+  const [failed,setFailed]=useState(false)
+  const [updating,setUpdating]=useState(false)
   const [loading,setLoading]=useState(true)
   const [search,setSearch]=useState('')
   const [filter,setFilter]=useState<typeof filters[number]>('allProviders')
@@ -27,15 +30,41 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
     finally{setLoading(false)}
   }
   useEffect(()=>{scan()},[])
-  const entries=directory(data).map(entry=>{
-    const {monitor,provider}=entry
+  const status=dashboard.catalog
+  useEffect(()=>{
+    // A manual update may already have delivered this snapshot before the dashboard poll.
+    if(status?.at===catalog.at&&status.failed===failed)return
+    let active=true
+    api.catalog().then(result=>{
+      if(!active)return
+      if(result==='failed'){setFailed(true);return}
+      setCatalog(result)
+      setFailed(result.failed)
+    }).catch(()=>{if(active)setFailed(true)})
+    return ()=>{active=false}
+  },[status?.at,status?.failed])
+  async function updateCatalog(){
+    setUpdating(true)
+    try{
+      const result=await api.catalog(true)
+      if(result==='failed')throw Error()
+      setCatalog(result)
+      setFailed(result.failed)
+    }catch{setFailed(true)}
+    finally{setUpdating(false)}
+  }
+  const syncing=updating||status?.updating
+  const providers:ReturnType<typeof directory>=useMemo(()=>directory(data,catalog.providers),[data,catalog.providers])
+  const entries=providers.map(entry=>{
+    const {monitor}=entry
     const meter=monitor&&dashboard.meters.find((m:any)=>m.id===monitor.id)
     const saved=!!monitor&&dashboard.savedKeys?.[monitor.id]===true
     const state=!monitor&&!entry.sources.size?'providerDirectory':connectionState(monitor,saved,meter)
     const category=state==='pendingCheck'||state==='checkFailed'?'needsAttention':state
-    return {...entry,meter,saved,state,category,name:monitor?.name||catalog.get(provider)||provider} as const
+    return {...entry,meter,saved,state,category} as const
   }).sort((a,b)=>Number(b.state==='connected')-Number(a.state==='connected')||
     Number(!!b.monitor)-Number(!!a.monitor)||a.name.localeCompare(b.name))
+  const query=search.trim().toLowerCase()
   const item=entries.find(e=>e.provider===selected)
   function open(provider?:string){
     clear()
@@ -51,7 +80,7 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
         <b className="provider-title" title={name}>{name}</b>
         <span className="tag">{t(state)}</span>
       </div>
-      <div className="connection-scroll connection-detail">
+      <div className="connection-scroll connection-detail" key={provider}>
         <small>{provider} · {t(monitor?.metric||'noQuotaSupport')} {meter?.at?' · '+time(meter.at):''}</small>
         {meter?.error&&<p className="quotaEmpty">{t(meter.error)}</p>}
         {monitor?.auth==='cli'&&<p>{t('codexMonitorHelp')}</p>}
@@ -68,9 +97,8 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
           <small>{t('keyPrivacy')}</small>
         </form>}
         {!monitor&&<p>{t('noMonitor')}</p>}
-        <h3>{t('models')} ({number(models.size)})</h3>
-        <small>{sources.size>0&&Array.from(sources,t).join(' / ')+' · '}{t(models.size?'unverifiedModels':'noModels')}</small>
-        <ul>{Array.from(models).sort().map(model=><li key={model}>{model}</li>)}</ul>
+        <small>{[...Array.from(sources,t),...(item.online?['Models.dev']:[])].join(' · ')}</small>
+        <ModelList models={models} initial={matchesProvider(item,query)?'':search} t={t} number={number}/>
       </div>
       {monitor&&<div className="form-actions">
         {remove?<>
@@ -85,9 +113,13 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
       </div>}
     </>
   }
-  const query=search.trim().toLowerCase()
-  const results=entries.filter(e=>(filter==='allProviders'||filter===e.category)&&
-    [e.name,e.provider,...e.models].some(value=>value.toLowerCase().includes(query)))
+  function inFilter(e:typeof entries[number],f:typeof filter){
+    if(f==='localDetection')return e.sources.size>0
+    if(f==='onlineCatalog')return e.online
+    return f==='allProviders'||f===e.category
+  }
+  const results=entries.filter(e=>inFilter(e,filter)&&(matchesProvider(e,query)||
+    Array.from(e.models.values()).some(model=>matchesModel(model,query))))
   return <>
     <div className="connection-tools">
       <input type="search" aria-label={t('providerSearch')} placeholder={t('providerSearch')}
@@ -95,10 +127,21 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
       <button className="primary" onClick={()=>{setSearch('');setFilter('canConnect')}}>+ {t('addConnection')}</button>
     </div>
     <div className="connection-filters">{filters.map(f=>
-      <button key={f} aria-pressed={filter===f} className={filter===f?'on':''} onClick={()=>setFilter(f)}>{t(f)} {number(f==='allProviders'?entries.length:entries.filter(e=>e.category===f).length)}</button>)}</div>
+      <button key={f} aria-pressed={filter===f} className={filter===f?'on':''} onClick={()=>setFilter(f)}>{t(f)} {number(entries.filter(e=>inFilter(e,f)).length)}</button>)}</div>
+    <div className="catalog-status">
+      <b>Models.dev</b>
+      <span role="status" className={failed&&!syncing?'quotaLow':''}>
+        {syncing?t('updatingCatalog'):failed?t(catalog.at?'catalogCached':'catalogUnavailable'):''}
+        {!syncing&&!!catalog.at&&' '+t('catalogTime').replace('{time}',time(catalog.at))}
+      </span>
+      <button disabled={syncing} onClick={updateCatalog}>{t('updateCatalog')}</button>
+    </div>
     <div className="connection-scroll" key={filter+query}>
       {results.map(e=><button key={e.provider} className="provider-row" onClick={()=>open(e.provider)}>
-        <span className="provider-title" title={e.name}><b>{e.name}</b><small>{t(e.models.size===1?'oneModel':'modelCount').replace('{count}',number(e.models.size))}</small></span>
+        <span className="provider-title" title={e.name+' · '+e.provider}><b>{e.name}</b><small>
+          {t(e.models.size===1?'oneModel':'modelCount').replace('{count}',number(e.models.size))}
+          {e.sources.size>0&&' · '+t('localDetection')}{e.online&&' · Models.dev'}
+        </small></span>
         <span className={e.state==='connected'?'connected':e.state==='checkFailed'?'quotaEmpty':''}>{t(e.state)}</span>
         <span>{t(e.monitor?.metric||'noQuotaSupport')}</span>
         <b>{t(!e.monitor?'providerView':e.state==='canConnect'?'connect':'manage')} ›</b>

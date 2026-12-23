@@ -1,0 +1,53 @@
+import React,{useMemo,useState} from 'react'
+import {matchesModel,type ListedModel} from '../../shared/connections'
+import type {Message} from '../../shared/i18n'
+
+const pageSize=40
+
+export function ModelList({models,initial,t,number}:{
+  models:Map<string,ListedModel>,initial:string,t:(key:Message)=>string,number:(value:number)=>string
+}){
+  const [search,setSearch]=useState(initial)
+  const [limit,setLimit]=useState(pageSize)
+  const query=search.trim().toLowerCase()
+  const results:ListedModel[]=useMemo(()=>Array.from(models.values()).filter(model=>matchesModel(model,query)),[models,query])
+  if(!models.size)return <p>{t('noModels')}</p>
+  const value=(x?:number)=>x===undefined?'—':number(x)
+  const support=(x?:boolean)=>x===undefined?'—':t(x?'supported':'unsupported')
+  return <section className="model-list">
+    <div className="connection-tools">
+      <h3>{t('models')} ({number(results.length)})</h3>
+      <input type="search" aria-label={t('modelSearch')} placeholder={t('modelSearch')}
+        value={search} onChange={e=>{
+          setSearch(e.target.value)
+          setLimit(pageSize)
+          e.target.closest('section')?.scrollIntoView({block:'start'})
+        }}/>
+    </div>
+    <small>{t('unverifiedModels')} · {t('modelUnits')}</small>
+    {!results.length&&<p>{t('noModelMatches')}</p>}
+    {results.slice(0,limit).map(({id,info,sources})=>{
+      const {input,output}=info?.modalities||{}
+      const modes=new Set([...(input||[]),...(output||[])])
+      const multi=modes.size>1?true:input&&output?false:undefined
+      return <article key={id}>
+        <div className="model-summary">
+          <div><b>{info?.name||id}</b>{info?.name&&<small>{id}</small>}</div>
+          <small>{[...Array.from(sources,t),...(info?['Models.dev']:[])].join(' · ')}</small>
+        </div>
+        <div className="model-stats">
+          <span>{t('contextWindow')} <b>{value(info?.limit.context)}</b></span>
+          <span>{t('maxOutput')} <b>{value(info?.limit.output)}</b></span>
+          <span>{t('inputPrice')} <b>{value(info?.cost.input)}</b></span>
+          <span>{t('outputPrice')} <b>{value(info?.cost.output)}</b></span>
+        </div>
+        <div className="model-features">
+          <span>{t('canReason')} · {support(info?.reasoning)}</span>
+          <span>{t('canUseTools')} · {support(info?.tool_call)}</span>
+          <span>{t('multimodal')} · {support(multi)}</span>
+        </div>
+      </article>
+    })}
+    {results.length>limit&&<button onClick={()=>setLimit(limit+pageSize)}>{t('showMoreModels')}</button>}
+  </section>
+}

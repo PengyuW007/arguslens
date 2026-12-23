@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Browse Models.dev alongside locally detected models
+
+- Added daily and manual catalog updates in the desktop main process. Failed updates retain the last validated snapshot. Local discovery works without a download.
+- Added bilingual source filters, model search, limits, prices and capability details to account settings. Paired the three existing monitors with local query adapters and tested catalog isolation, cache recovery and merging. Account setup and routing remain unchanged. Recompile a checkout to use the updated IPC bridge. No data migration is required.
+
 ### 2026-12-23 - Navigate collapsible sessions and show execution status
 
 - Added persistent branch controls and a pinned All sessions row below search. Navigation reveals hidden targets and search uses temporary expansion settings.

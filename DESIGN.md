@@ -7,9 +7,10 @@ ArgusLens combines a read-only view of OpenCode V2 activity with an optional plu
 | Component | Responsibility |
 | --- | --- |
 | `src/main/main.ts` | Creates the window and menu, checks IPC senders, confirms routing changes and assembles dashboard snapshots. |
-| `src/main/storage.ts`, `data.ts`, `quotas.ts` | Manage local files, read SQLite snapshots, query account services and convert responses to meter rows. |
+| `src/main/storage.ts`, `data.ts`, `quotas.ts`, `adapters.ts` | Manage local files, read SQLite snapshots, query account services and convert responses to meter rows. |
+| `src/main/catalog.ts` | Fetch, validate and cache public model metadata. |
 | `src/main/routing.ts` | Installs the router, edits the global JSONC configuration and restores backups. |
-| `src/preload/preload.ts` | Exposes only the seven channels in `src/shared/ipc.ts` on `window.lens` (`language`, `dashboard`, `discover`, `sync`, `save`, `enable` and `restore`). |
+| `src/preload/preload.ts` | Exposes only the eight channels in `src/shared/ipc.ts` on `window.lens` (`language`, `dashboard`, `discover`, `catalog`, `sync`, `save`, `enable` and `restore`). |
 | `src/renderer/index.tsx`, `App.tsx` | Start React, poll the dashboard and retain navigation, filters and notices across pages. |
 | `src/renderer/pages/`, `hooks/` | Render tasks, quotas, settings dialogs and routing records. The quota preference hook persists the view and expanded rows independently. |
 | `src/shared/i18n.ts`, `task.ts` | Provide translations, locale formatting and session usage calculations without privileged APIs. |
@@ -53,6 +54,18 @@ New plugin installations save provider and model IDs from the existing model lis
 
 `connections.ts` merges exact provider IDs and deduplicates model IDs within each provider. Only registered monitors can select credential files and query endpoints. Directory suggestions and observed models do not establish account access. In particular, OpenAI model history does not identify the account signed into the Codex CLI. A key change targets one registered API monitor and refreshes only its meter.
 
+### Public model catalog
+
+After taking the single-instance lock, the desktop main process checks the age of `models-dev.json` at startup and hourly. A missing or day-old snapshot triggers a GET to [Models.dev v1](https://models.dev/api.json). The quota helper skips this step. Manual refresh bypasses the age check and shares any pending request. Redirects are disabled. The request times out after 20 seconds and the decoded response is limited to 24 MiB.
+
+`catalog.ts` validates IDs against dictionary keys and copies only names, IDs, token limits, base prices, reasoning, tool calling and modality lists. It applies the same checks to the disk cache. Empty or invalid responses and write failures leave the prior snapshot intact. Future timestamps and unreadable caches trigger a fresh download. The dashboard carries only the timestamp and update flags. The account dialog reads the snapshot via `catalog()` and can request a refresh with `catalog(true)`. Searching, filtering and showing more rows happen locally.
+
+Exact provider and model IDs join local evidence with the catalog. A model can have several sources. Multimodal support means more than one distinct reported input or output modality. Missing data stays unknown. Catalog entries never select a credential, endpoint, executable or routing candidate. The plugin uses its own OpenCode model list and eligibility checks.
+
+### Monitor registration
+
+Declare the stable monitor ID, provider ID, display name, authentication method and metric in `src/shared/connections.ts`. Supply a matching entry in `src/main/adapters.ts` with the fixed HTTPS endpoint or registered CLI command and a parser for that metric. The main process validates key changes and refresh targets against local registrations. Keep credential handling in `quotas.ts` and test each parser with synthetic responses. A monitor registration grants no routing privileges.
+
 ## Quota refresh
 
 Each account in the list uses a controlled [shadcn/ui Collapsible](https://ui.shadcn.com/docs/components/radix/collapsible). The local wrapper in `collapsible.tsx` imports the individual Radix package. The entire summary is the trigger, and its state controls the SVG chevron. Rows without details are disabled. Refreshes can temporarily hide details without overwriting the saved expansion preference.
@@ -90,6 +103,7 @@ Setup parses the global JSONC file, checks for conflicts, and edits individual k
 
 | File under `userData` | Purpose |
 | --- | --- |
+| `models-dev.json` | Last successful public catalog snapshot and download timestamp. |
 | `go.key`, `deepseek.key` | API keys encrypted by Electron `safeStorage`. |
 | `go.meter`, `codex.meter`, `deepseek.meter` | Latest quota or balance snapshots. |
 | `quota-router/`, `runtime.json`, `routing.json` | Installed plugin, helper launch command, and fallback consent. |

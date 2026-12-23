@@ -161,7 +161,7 @@ dialog.settings{width:min(540px,94vw);padding:20px;background:var(--panel);color
 .settings>.panel-heading>button{font-size:18px;padding:2px 9px}
 .dialog-message{margin-top:12px}
 .settings .panel-heading{padding-bottom:11px;border-bottom:1px solid #202e39}
-dialog.connections[open]{display:flex;flex-direction:column;width:min(680px,94vw);height:min(560px,85vh);overflow:hidden}
+dialog.connections[open]{display:flex;flex-direction:column;width:min(820px,94vw);height:min(680px,90vh);overflow:hidden}
 .connection-tools,.connection-filters{display:flex;align-items:center;gap:8px}
 .connection-tools input,.connection-tools b{flex:1;min-width:0}
 .connection-filters{gap:4px;flex-wrap:wrap;margin:12px 0}
@@ -175,9 +175,22 @@ dialog.connections[open]{display:flex;flex-direction:column;width:min(680px,94vw
 .provider-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .provider-title small{margin-top:3px}
 .connection-detail{margin-top:14px;padding:14px 8px;overflow-wrap:anywhere}
-.connection-detail form,.connection-detail h3{margin-top:20px}
+.connection-detail form{margin:12px 0}
 .connection-detail input{width:100%;margin:6px 0}
-.connection-detail li{padding:5px 0}
+.catalog-status,.model-summary,.model-features{display:flex;align-items:center;gap:12px}
+.catalog-status{font-size:12px;color:var(--muted);margin-bottom:10px}
+.catalog-status button{margin-left:auto;padding:4px 9px}
+.model-list{margin-top:10px}
+.model-list .connection-tools{position:sticky;top:-14px;background:var(--panel);padding:4px 0;gap:20px}
+.model-list input{padding:6px 10px}
+.model-list article{background:var(--panel2);padding:10px 14px;margin:9px 0}
+.model-summary{justify-content:space-between}
+.model-summary>small{flex:none}
+.model-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:8px 0}
+.model-stats,.model-features{color:var(--muted);font-size:12px}
+.model-stats b{color:var(--text);font-variant-numeric:tabular-nums;font-weight:500}
+.model-features{gap:24px}
+.model-list>button{width:100%}
 .connections .form-actions>span{font-size:12px;color:var(--muted)}
 label{color:#b4c3ce;font-size:11px}
 input[type=checkbox]{accent-color:#49c9a6;vertical-align:middle}
