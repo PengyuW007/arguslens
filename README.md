@@ -17,9 +17,13 @@ npm start
 
 The app reads local sessions without API keys. While open, it also checks quotas at startup and once a minute. It tries the local Codex CLI and queries Go and DeepSeek if their keys are available. These checks do not send prompts or project files.
 
+## Interface language
+
+Select **English** or **中文** in the upper-right corner. ArgusLens starts in Chinese and remembers your choice. Switching keeps the current page, filters and unsaved form values. Session content and model identifiers remain unchanged.
+
 ## Inspect a task
 
-1. Open **Sessions** and search by session title or directory. The list covers the 200 most recently updated sessions and refreshes every two seconds.
+1. Open **Task monitor** and search by session title or directory. The list covers the 200 most recently updated sessions and refreshes every two seconds.
 2. Select a session, then choose a turn to narrow the timeline and token totals. Follow a delegation to its child session or return to the parent.
 3. Use **Actual** entries to identify the model and variant recorded by OpenCode. **Planned** entries match routing decisions by session ID suffix and time, so the association is approximate. Missing token counts appear as zero. Recorded costs are estimates from session data and may differ from your bill.
 
@@ -42,7 +46,7 @@ Routing changes the global OpenCode configuration for your user. It requires a V
 1. Check that the accounts shown in ArgusLens match the ones used by OpenCode. Turn off **Use balance** in Go and automatic top-ups in Codex. Remove any older copy of the routing plugin.
 2. Close OpenCode. In **Accounts & settings**, decide whether to allow Big Pickle as a free fallback. Its provider may use submitted data for training. This option is off by default.
 3. Select **Back up and enable** and confirm. ArgusLens backs up and edits `~/.config/opencode/opencode.jsonc` or `$XDG_CONFIG_HOME/opencode/opencode.jsonc`. If only `opencode.json` exists, setup stops.
-4. Restart OpenCode and select `go-auto`. Look for `loaded` in **Routing log**. After a task, compare the routing events with its actual assistant messages.
+4. Restart OpenCode and select `go-auto`. Look for **Plugin loaded** in **Routing log**. After a task, compare the routing events with its actual assistant messages.
 
 The router classifies work into four difficulty levels. It tries Go first, then a verified Codex subscription, then the free model if allowed. When no eligible model is available, it stops the managed request. A DeepSeek model served through Go uses the Go account.
 

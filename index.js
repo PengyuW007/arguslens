@@ -9,6 +9,10 @@ const routed=new Set(['go-auto','go-dev','go-expert','go-deep'])
 function read(name){
   try{return JSON.parse(readFileSync(join(root,name),'utf8').replace(/^\uFEFF/,''))}catch{return {}}
 }
+// This plugin runs separately in OpenCode. Read the preference when reporting an error.
+function stopped(zh,en){
+  return new Error(read('language.json')?.language==='en'?'OpenCode Monitor: '+en:'OpenCode Monitor：'+zh)
+}
 function trace(obj){
   try{
     const path=join(root,'decisions.jsonl')
@@ -101,7 +105,7 @@ export default {id:'monitor.quota-router',async setup(ctx){
     if(!agent){sessions.delete(sessionID);return}
     const tier=difficulty(e.prompt.text,agent)
     const model=await select(sessionID,agent,tier,s.parentID?'child':'prompt')
-    if(!model)throw new Error('OpenCode Monitor stopped the prompt. No verified subscription quota or approved free model was available. No pay-as-you-go API was used. Check the routing log.')
+    if(!model)throw stopped('没有可确认的订阅额度或已授权的免费模型。已停止，未使用按量 API。请查看调度日志。','No verified subscription quota or authorized free model is available. Stopped without using a metered API. Check the routing log.')
     if(!same(s.model,model))await ctx.session.switchModel({sessionID,model})
     remember(sessionID,agent,tier)
   })
@@ -109,7 +113,7 @@ export default {id:'monitor.quota-router',async setup(ctx){
     if(e.tool!=='subagent'||e.agent!=='go-auto'||e.input.sessionID)return
     const tier=difficulty(e.input.prompt,e.input.agent)
     const model=await select(e.sessionID,e.input.agent,tier,'delegate')
-    if(!model)throw new Error('OpenCode Monitor stopped delegation. No subscription or approved free model was available.')
+    if(!model)throw stopped('无可用订阅或已授权免费模型，已停止委派。','Delegation stopped. No subscription or authorized free model is available.')
     e.input.model=ref(model)
   })
   // At tool boundaries OpenCode can still switch across providers without replaying a tool.
@@ -159,6 +163,6 @@ export default {id:'monitor.quota-router',async setup(ctx){
     if(model&&model.providerID===m.providerID){e.model=model;return}
     if(model&&e.kind==='primary')await ctx.session.switchModel({sessionID:e.sessionID,model})
     // OpenCode disallows switching providers in this particular hook. Never issue the original unsafe request.
-    throw new Error('OpenCode Monitor stopped the request because quota or authorization changed. Check the routing log and review task progress.')
+    throw stopped('请求已停止。额度或授权已变化，请查看调度记录并确认任务进度。','Request stopped because quota or authorization changed. Check the routing log and task progress.')
   })
 }}
