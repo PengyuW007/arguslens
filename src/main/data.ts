@@ -48,7 +48,7 @@ export function cachedMeter(name:string,info:any){
  if(info.error){
    const legacy=new Map([['Check your Codex CLI login','codexLogin'],['Check your connection or API key','checkKey'],['No API key set','noKey'],['检查 Codex CLI 登录','codexLogin'],['请检查网络或密钥','checkKey'],['未设置密钥','noKey']])
    const error=legacy.get(info.error)??info.error
-   return {...info,error:['codexLogin','checkKey','noKey'].includes(error)?error:'failed'}
+   return {...info,error:['codexLogin','checkKey','noKey','permissionDenied','invalidKey','tooManyChecks','invalidReading'].includes(error)?error:'failed'}
  }
  if(!Array.isArray(info.rows))return {}
  const rows=info.rows.map(row=>{

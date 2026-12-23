@@ -1,7 +1,7 @@
 import type {Lens,Action} from '../../shared/ipc'
 import React,{useEffect,useMemo,useState} from 'react'
 import {ModelList} from './ModelList'
-import {connectionState,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
+import {accountModels,connectionState,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
 import type {Message} from '../../shared/i18n'
 
 const empty:Discovery={configuration:[],history:[],plugin:[],warnings:[]}
@@ -61,15 +61,16 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
     const saved=!!monitor&&dashboard.savedKeys?.[monitor.id]===true
     const state=!monitor&&!entry.sources.size?'providerDirectory':connectionState(monitor,saved,meter)
     const category=state==='pendingCheck'||state==='checkFailed'?'needsAttention':state
-    return {...entry,meter,saved,state,category} as const
+    const models=accountModels(entry.models,meter?.rows?.[0]?.models)
+    return {...entry,models,meter,saved,state,category} as const
   }).sort((a,b)=>Number(b.state==='connected')-Number(a.state==='connected')||
     Number(!!b.monitor)-Number(!!a.monitor)||a.name.localeCompare(b.name))
   const query=search.trim().toLowerCase()
-  const item=entries.find(e=>e.provider===selected)
-  function open(provider?:string){
+  const item=entries.find(e=>e.uid===selected)
+  function open(uid?:string){
     clear()
     confirmRemoval(false)
-    select(provider)
+    select(uid)
   }
   if(item){
     const {name,monitor,meter,saved,models,state,sources,provider}=item
@@ -80,8 +81,11 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
         <b className="provider-title" title={name}>{name}</b>
         <span className="tag">{t(state)}</span>
       </div>
-      <div className="connection-scroll connection-detail" key={provider}>
+      <div className="connection-scroll connection-detail" key={item.uid}>
         <small>{provider} · {t(monitor?.metric||'noQuotaSupport')} {meter?.at?' · '+time(meter.at):''}</small>
+        {monitor?.metric==='connectionOnly'&&<p>{t('connectionHelp')}</p>}
+        {meter?.creditError&&<p className="quotaLow">{t('balance')} · {t(meter.creditError)}</p>}
+        {monitor?.metric==='subscription'&&key&&monitor.id!=='go'&&<p>{t('planHelp')}</p>}
         {meter?.error&&<p className="quotaEmpty">{t(meter.error)}</p>}
         {monitor?.auth==='cli'&&<p>{t('codexMonitorHelp')}</p>}
         {monitor&&'help' in monitor&&<p>{t(monitor.help)}</p>}
@@ -92,14 +96,15 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
           form.reset()
           await act(input?'save':'sync',input?{id:monitor.id,key:input}:monitor.id)
         }}>
-          <label htmlFor="monitor-key">{name} {t('apiKey')} {saved?' · '+t('storedLocally'):''}</label>
+          <label htmlFor="monitor-key">{t('apiKey')} {saved?' · '+t('storedLocally'):''}</label>
           <input id="monitor-key" name="key" type="password" autoComplete="off" disabled={busy||remove}
             required={!saved} pattern=".*\S.*" placeholder={t(saved?'keepSavedKey':'enterKey')}/>
           <small>{t('keyPrivacy')}</small>
         </form>}
         {!monitor&&<p>{t('noMonitor')}</p>}
         <small>{[...Array.from(sources,t),...(item.online?['Models.dev']:[])].join(' · ')}</small>
-        <ModelList models={models} initial={matchesProvider(item,query)?'':search} t={t} number={number}/>
+        <ModelList models={models} access={meter?.rows?.[0]?.models?meter.rows[0]:undefined}
+          initial={matchesProvider(item,query)?'':search} t={t} number={number}/>
       </div>
       {monitor&&<div className="form-actions">
         {remove?<>
@@ -138,7 +143,7 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
       <button disabled={syncing} onClick={updateCatalog}>{t('updateCatalog')}</button>
     </div>
     <div className="connection-scroll" key={filter+query}>
-      {results.map(e=><button key={e.provider} className="provider-row" onClick={()=>open(e.provider)}>
+      {results.map(e=><button key={e.uid} className="provider-row" onClick={()=>open(e.uid)}>
         <span className="provider-title" title={e.name+' · '+e.provider}><b>{e.name}</b><small>
           {t(e.models.size===1?'oneModel':'modelCount').replace('{count}',number(e.models.size))}
           {e.sources.size>0&&' · '+t('localDetection')}{e.online&&' · Models.dev'}

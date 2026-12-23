@@ -22,18 +22,32 @@ writeFileSync(preload,`
    title:'Extended subscription usage window for multiple projects',value,reset:1893456000
  }))}
  const codex={id:'codex',left:20,rows:[{period:'hours',hours:5,value:20}]}
- const error={id:'deepseek',error:'checkKey',rows:[{currency:'USD',value:'12'}]}
+ const error={id:'deepseek',error:'noKey',rows:[{currency:'USD',value:'12'}]}
+ const more=[
+   {id:'openrouter',creditError:'permissionDenied',rows:[{cap:10,value:0,spent:34.502,daily:0,weekly:3,monthly:5,window:'monthly',freeRequests:1}]},
+   {id:'zen',rows:[{models:['long-model-'.repeat(15),'other'],partial:true}]},
+   {id:'openai-api',rows:[{models:[]}]},
+   {id:'gemini',error:'invalidKey'},
+   {id:'moonshotai-cn',left:true,rows:[{currency:'CNY',value:45.12345,cash:40,voucher:5.12345}]},
+   {id:'zhipuai-coding-plan',left:6,rows:[{period:'weekly',value:6}]},
+   {id:'minimax-coding-plan',left:null,rows:[{period:'hours',hours:5,value:null}]}
+ ]
  const extended=location.search.includes('accounts')
  const accounts=${JSON.stringify(accounts)}
  let meters=extended?[go,codex,...accounts]:[go,codex,error]
+
+ let count=0
  contextBridge.exposeInMainWorld('lens',{
    language:async next=>next||'en',
-   discover:async()=>({configuration:[],history:[],plugin:[],warnings:[]}),
-   catalog:async()=>({at:0,providers:{},failed:false}),
-   dashboard:async()=>({sessions:[],rows:[],meters,savedKeys:{go:true,...Object.fromEntries(accounts.map(m=>[m.id,true]))}}),
+   dashboard:async()=>({sessions:[],rows:[],meters,savedKeys:Object.fromEntries(more.map(m=>[m.id,true]))}),
+   discover:async()=>({configuration:[{provider:'openai',model:'local-model'}],history:[],plugin:[],warnings:[]}),
+   catalog:async()=>({at:0,providers:{},failed:true}),
    sync:async()=>{
      if(extended)meters=meters.map(m=>m.id==='openrouter'?{...m,...${JSON.stringify(uncapped)}}:m)
-     else meters=meters[0].error?[go,codex,error]:[{...error,id:'go'},{id:'codex'},error]
+     else {
+       count++
+       meters=count>2?[go,codex,error,...more]:meters[0].error?[go,codex,error]:[{...error,id:'go'},{id:'codex'},error]
+     }
      return 'synced'
    }
  })
@@ -113,8 +127,63 @@ async function test(win){
  await checkRows()
  await click('.expand-all')
  await checkRows(go,codex)
- console.log('Quota row interactions passed')
-
+ await click('.statusbar button')
+ await until("document.querySelectorAll('.quota-summary').length===10")
+ await click('.expand-all')
+ await click('.expand-all')
+ await until("document.querySelectorAll('.quota-summary[aria-expanded=true]').length===8")
+ const capture=async name=>{
+   await delay(60)
+   assert.equal(await run("document.documentElement.scrollWidth"),await run("document.documentElement.clientWidth"))
+   assert.deepEqual(await run(`[...document.querySelectorAll('.quota-summary,.quota-card,.quota-detail,dialog[open],.provider-row')]
+     .filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className)`),[])
+   if(process.env.ARGUS_UI_CAPTURE){
+     writeFileSync(join(process.env.ARGUS_UI_CAPTURE,name+'.png'),(await win.webContents.capturePage()).toPNG())
+   }
+ }
+ for(const [width,height] of [[940,650],[1250,820]]){
+   win.setContentSize(width,height)
+   await until(`innerWidth===${width} && innerHeight===${height}`)
+   for(const lang of ['en','zh']){
+     const prefix=width+'-'+lang
+     await run(`document.querySelector('header [lang=${lang}]').click()`)
+     await until(`document.documentElement.lang.startsWith('${lang}')`)
+     await run("document.querySelectorAll('.quota-group')[3].scrollIntoView()")
+     await capture(prefix+'-list')
+     await run("scrollTo(0,0);document.querySelector('.quota-switch button:first-child').click()")
+     await until("document.querySelectorAll('.quota-card').length===10")
+     assert.ok(await run("document.querySelectorAll('.quota-card')[3].textContent.includes('USD 34.502')"))
+     assert.ok(await run("document.querySelectorAll('.quota-card')[7].textContent.includes('CNY')"))
+     assert.ok(await run("!document.querySelector('.quota-cards').textContent.includes('NaN')"))
+     await capture(prefix+'-cards')
+     await run("scrollTo(0,document.body.scrollHeight)")
+     await capture(prefix+'-last')
+     await run("scrollTo(0,0);document.querySelector('.quota-switch button:last-child').click()")
+     await until("document.querySelectorAll('.quota-summary').length===10")
+     await run("document.querySelector('.quota-actions .primary').click()")
+     await until("document.querySelector('.provider-row')")
+     await capture(prefix+'-accounts')
+     await run(`[...document.querySelectorAll('.provider-row')].find(el=>el.innerText.includes('OpenCode Zen')).click()`)
+     await until("document.querySelector('.account-models')")
+     await run("document.querySelector('.account-models input').click()")
+     await until("document.querySelectorAll('.model-list article .connected').length===2")
+     await capture(prefix+'-detail')
+     await run("document.querySelector('.connection-tools button').click()")
+     await until("document.querySelector('.provider-row')")
+     await run(`[...document.querySelectorAll('.provider-row')].find(el=>el.innerText.includes('OpenAI API')).click()`)
+     await until("document.querySelector('#monitor-key') && document.querySelector('.model-list')?.innerText.includes('local-model')")
+     await run("document.querySelector('.account-models input').click()")
+     await until("document.querySelector('.model-list p') && !document.querySelector('.model-list article')")
+     await capture(prefix+'-empty')
+     await run("document.querySelector('.connection-tools button').click()")
+     await until("document.querySelector('.provider-row')")
+     await run(`[...document.querySelectorAll('.provider-row')].find(el=>el.innerText.includes('OpenRouter')).click()`)
+     await until("document.querySelector('.connection-detail .quotaLow')")
+     await capture(prefix+'-permission')
+     await run("document.querySelector('dialog').close()")
+     await until("!document.querySelector('dialog')")
+   }
+ }
  const press=selector=>run(`document.querySelector('${selector}').click()`)
  const fits=async selector=>{
    const overflow=await run(`[...document.querySelectorAll('${selector}')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className)`)
@@ -128,7 +197,7 @@ async function test(win){
    await until("document.querySelectorAll('.quota-summary').length===6")
    if(await run("!!document.querySelector('.quota-summary[aria-expanded=true]')"))await press('.expand-all')
    await press('.expand-all')
-   await until("document.querySelectorAll('.money-detail').length===3")
+   await until("document.querySelectorAll('.quota-group:nth-child(4) .quota-detail').length>=2")
    for(const lang of ['en','zh']){
      const t=key=>translate(lang,key)
      await press('header [lang='+lang+']')

@@ -73,6 +73,6 @@ app.whenReady().then(async()=>{
  }
  for(const [k,f] of Object.entries(handlers))ipcMain.handle(k,async(e,a)=>{if(e.senderFrame!==w.webContents.mainFrame)return;try{return await f(a)}catch{return 'failed'}})
  await w.loadFile(join(__dirname,'renderer','index.html'))
- sync().catch(()=>{});setInterval(()=>sync().catch(()=>{}),60000)
+ sync().catch(()=>{});setInterval(()=>sync('timer').catch(()=>{}),60000)
 })
 app.on('window-all-closed',()=>app.quit())

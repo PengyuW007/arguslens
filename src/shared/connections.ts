@@ -6,13 +6,22 @@ export const monitors = [
   {id:'openrouter', provider:'openrouter', name:'OpenRouter', auth:'key', metric:'keyLimit', help:'openRouterHelp'},
   {id:'moonshotai-cn', provider:'moonshotai-cn', name:'Kimi API (China)', auth:'key', metric:'balance', help:'kimiChinaHelp'},
   {id:'moonshotai', provider:'moonshotai', name:'Kimi API (Global)', auth:'key', metric:'balance', help:'kimiGlobalHelp'},
-  {id:'vercel', provider:'vercel', name:'Vercel AI Gateway', auth:'key', metric:'teamBalance', help:'gatewayHelp'}
+  {id:'vercel', provider:'vercel', name:'Vercel AI Gateway', auth:'key', metric:'teamBalance', help:'gatewayHelp'},
+  {id:'zen', provider:'opencode', name:'OpenCode Zen', auth:'key', metric:'connectionOnly'},
+  {id:'openai-api', provider:'openai', name:'OpenAI API', auth:'key', metric:'connectionOnly'},
+  {id:'anthropic', provider:'anthropic', name:'Anthropic', auth:'key', metric:'connectionOnly'},
+  {id:'gemini', provider:'google', name:'Google Gemini', auth:'key', metric:'connectionOnly'},
+  {id:'zhipuai-coding-plan', provider:'zhipuai-coding-plan', name:'Zhipu AI Coding Plan', auth:'key', metric:'subscription'},
+  {id:'zai-coding-plan', provider:'zai-coding-plan', name:'Z.AI Coding Plan', auth:'key', metric:'subscription'},
+  {id:'minimax-cn-coding-plan', provider:'minimax-cn-coding-plan', name:'MiniMax M Plan (CN)', auth:'key', metric:'subscription'},
+  {id:'minimax-coding-plan', provider:'minimax-coding-plan', name:'MiniMax M Plan (Global)', auth:'key', metric:'subscription'},
+  {id:'minimax-cn', provider:'minimax-cn', name:'MiniMax API (CN)', auth:'key', metric:'connectionOnly'},
+  {id:'minimax', provider:'minimax', name:'MiniMax API (Global)', auth:'key', metric:'connectionOnly'}
 ] as const
 
 // Directory entries are informational until an explicit monitor exists.
 const suggestions = new Map([
-  ['anthropic','Anthropic'], ['google','Google'],
-  ['opencode','OpenCode'], ['mistral','Mistral'], ['xai','xAI'], ['groq','Groq']
+  ['zhipuai','Zhipu AI'], ['zai','Z.AI'], ['mistral','Mistral'], ['xai','xAI'], ['groq','Groq']
 ])
 
 export type Monitor = typeof monitors[number]
@@ -27,7 +36,7 @@ export type Model={
 }
 export type ProviderModels=Record<string,{id:string,name?:string,models:Record<string,Model>}>
 export type Catalog={at:number,providers:ProviderModels}
-export type ListedModel={id:string,info?:Model,sources:Set<Source>}
+export type ListedModel={id:string,info?:Model,sources:Set<Source>,visible?:boolean}
 type Entry={
   provider:string,monitor?:Monitor,models:Map<string,ListedModel>,sources:Set<Source>,
   online:boolean,onlineName?:string
@@ -39,7 +48,7 @@ export function directory(data:Discovery,providers:ProviderModels={}){
     if(!entries.has(provider))entries.set(provider,{provider,models:new Map(),sources:new Set(),online:false})
     return entries.get(provider)!
   }
-  for(const monitor of monitors)entry(monitor.provider).monitor=monitor
+  for(const monitor of monitors)entry(monitor.provider)
   for(const source of ['configuration','plugin','history'] as const){
     for(const item of data[source]){
       const provider=item?.provider
@@ -62,13 +71,28 @@ export function directory(data:Discovery,providers:ProviderModels={}){
     }
   }
   for(const id of suggestions.keys())entry(id)
-  return Array.from(entries.values(),e=>({
-    ...e,name:e.monitor?.name||e.onlineName||suggestions.get(e.provider)||e.provider
-  }))
+  // Codex and OpenAI API share catalog evidence, never credentials or readings.
+  return Array.from(entries.values()).flatMap(e=>{
+    const accounts:(Monitor|undefined)[]=monitors.filter(m=>m.provider===e.provider)
+    if(!accounts.length)accounts.push(undefined)
+    return accounts.map(monitor=>({
+      ...e,monitor,uid:monitor?'monitor:'+monitor.id:'provider:'+e.provider,
+      name:monitor?.name||suggestions.get(e.provider)||e.onlineName||e.provider
+    }))
+  })
 }
 
 export function matchesModel(model:ListedModel,query:string){
   return model.id.toLowerCase().includes(query)||!!model.info?.name?.toLowerCase().includes(query)
+}
+
+// Keep key-specific visibility out of the shared directory and local filters.
+export function accountModels(directory:Map<string,ListedModel>,ids?:string[]){
+  if(!ids?.length)return directory
+  const models=new Map<string,ListedModel>()
+  for(const id of ids)models.set(id,{id,sources:new Set(),...directory.get(id),visible:true})
+  for(const [id,model] of directory)if(!models.has(id))models.set(id,model)
+  return models
 }
 
 export function matchesProvider(entry:Entry & {name:string},query:string){
@@ -89,5 +113,5 @@ export function keyChange(input:unknown){
   const monitor=monitors.find(m=>m.id===id&&m.auth==='key')
   if(!monitor)return
   if(remove===true&&key===undefined)return {id:monitor.id,remove:true as const}
-  if(remove===undefined&&typeof key==='string'&&key.trim())return {id:monitor.id,key:key.trim()}
+  if(remove===undefined&&typeof key==='string'&&/^[!-~]{1,4096}$/.test(key.trim()))return {id:monitor.id,key:key.trim()}
 }

@@ -7,7 +7,7 @@ ArgusLens combines a read-only view of OpenCode V2 activity with an optional plu
 | Component | Responsibility |
 | --- | --- |
 | `src/main/main.ts` | Creates the window and menu, checks IPC senders, confirms routing changes and assembles dashboard snapshots. |
-| `src/main/storage.ts`, `data.ts`, `quotas.ts`, `adapters.ts` | Manage local files, read SQLite snapshots, query account services and convert responses to meter rows. |
+| `src/main/storage.ts`, `data.ts`, `quotas.ts`, `account-query.ts`, `adapters.ts` | Manage local files, read SQLite snapshots, query account services and convert responses to meter rows. |
 | `src/main/catalog.ts` | Fetch, validate and cache public model metadata. |
 | `src/main/routing.ts` | Installs the router, edits the global JSONC configuration and restores backups. |
 | `src/preload/preload.ts` | Exposes only the eight channels in `src/shared/ipc.ts` on `window.lens` (`language`, `dashboard`, `discover`, `catalog`, `sync`, `save`, `enable` and `restore`). |
@@ -16,7 +16,7 @@ ArgusLens combines a read-only view of OpenCode V2 activity with an optional plu
 | `src/shared/i18n.ts`, `task.ts` | Provide translations, locale formatting and session usage calculations without privileged APIs. |
 | `src/opencode/index.js`, `policy.js`, `template.json` | Register OpenCode hooks, select eligible models and supply agent defaults for installation. The policy runs without filesystem or network access. |
 
-The renderer is sandboxed with context isolation and no Node integration. Its content security policy blocks direct connections. The main process checks the sending frame on IPC calls and denies navigation and new windows. Keys travel from the settings form to the main process. The dashboard returns only file presence flags in `savedKeys` for registered API monitors. A saved indicator does not confirm that decryption or the latest account query succeeded.
+The renderer is sandboxed with context isolation and no Node integration. Its content security policy blocks direct connections. The main process checks the sending frame on IPC calls and denies navigation and new windows. Keys travel from the settings form to the main process. The dashboard returns only file presence flags in `savedKeys` for registered key monitors. A saved indicator does not confirm that decryption or the latest account query succeeded.
 
 ### Build and runtime paths
 
@@ -66,20 +66,24 @@ Exact provider and model IDs join local evidence with the catalog. A model can h
 
 Declare the stable monitor ID, provider ID, display name, authentication method and metric in `src/shared/connections.ts`. Supply a matching entry in `src/main/adapters.ts` with the fixed HTTPS endpoint or registered CLI command and a parser for that metric. The main process validates key changes and refresh targets against local registrations. Keep credential handling in `quotas.ts` and test each parser with synthetic responses. A monitor registration grants no routing privileges.
 
+The dashboard resolves each reading by monitor ID. Codex and OpenAI API have separate selectors for the same `openai` provider. Each account overlays its own visible model IDs on a copy of the directory list. An exact match preserves local evidence and catalog metadata. This overlay never changes detection filters, the public cache or routing candidates.
+
+### Account requests
+
+`account-query.ts` sends HTTPS GET requests only to registered endpoints. It disables redirects and ambient credentials, uses a ten-second deadline per monitor and limits each decoded body to 8 MiB. Keys stay in request headers. Gemini uses `x-goog-api-key`, Anthropic uses `x-api-key` with the API version, and the [GLM plan clients](https://github.com/zai-org/zai-coding-plugins/blob/main/plugins/glm-plan-usage/skills/usage-query-skill/scripts/query-usage.mjs) use the raw Authorization header. Other services use bearer authentication. No request follows an endpoint from a response, configuration file or catalog.
+
+- OpenRouter reads `/api/v1/key` first. It takes `limit_remaining` directly from the provider and keeps effective budgets separate. When `/api/v1/credits` succeeds, the account balance is total credits minus total usage. A failure of this second request leaves key data intact. After a 403, timed refreshes skip the balance check until a manual check or restart.
+- [Vercel AI Gateway](https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api) returns decimal strings for team `balance` and lifetime `total_used` through `/v1/credits`. Token Pass allowances stay outside the balance.
+- Moonshot keeps the provider's available balance even when cash is negative. Zhipu AI and Z.AI recognize the documented window types and units. MiniMax uses the general pool and excludes unlimited windows from the minimum. An all-unlimited plan has a null minimum and labeled rows.
+- Connection checks retain only model IDs and a pagination flag from the first page. Zen requires the authenticated Console model list and keeps only the `opencode` group. The public inference list alone cannot verify credentials. The app does not request [workspace exports](https://opencode.ai/docs/console/api/usage-export/), [OpenAI organization costs](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs), [Anthropic analytics](https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api) or [MiniMax admin balances](https://platform.minimax.io/docs/api-reference/admin/overview.md).
+
+Only normalized readings and fixed error codes reach the dashboard. HTTP 401, 403 and 429 have distinct messages. An invalid response clears the previous reading. A successful connection check has rows and a null `left`. A missing key never triggers an HTTP request. Removing a new monitor deletes its snapshot as well as the encrypted key.
+
 ## Quota refresh
 
 Each account in the list uses a controlled [shadcn/ui Collapsible](https://ui.shadcn.com/docs/components/radix/collapsible). The local wrapper in `collapsible.tsx` imports the individual Radix package. The entire summary is the trigger, and its state controls the SVG chevron. Rows without details are disabled. Refreshes can temporarily hide details without overwriting the saved expansion preference.
 
-The main process shares one pending refresh across concurrent callers. API monitors use a fixed HTTPS GET with a monitor-specific bearer key, a ten-second timeout and redirects disabled. The desktop skips balance and key limit monitors without a saved key. The renderer matches readings by monitor ID so missing accounts cannot shift another account's label. The routing helper refreshes only Go and Codex.
-
-Go reports usage and `codex app-server` supplies `account/rateLimits/read`. Subscription meters use the lowest remaining percentage across reported windows. The summary identifies the lowest remaining window and flags positive quota at or below 10%. Details preserve provider status and use the same quota thresholds for normal or omitted states.
-
-Monetary readings never supply subscription percentages or routing candidates. For balances, `left` records whether any reported balance is positive. The adapters retain only the fields needed for display.
-
-- DeepSeek reports paid and granted balances by currency.
-- [OpenRouter](https://openrouter.ai/docs/api/reference/limits) supplies the current key's `limit_remaining`, `limit`, `limit_reset` and lifetime `usage` through `/api/v1/key`. The adapter never subtracts lifetime usage from a periodic cap. Two explicit null limits produce a successful row with null value and `left`, distinct from zero remaining or a query error.
-- The [China](https://platform.kimi.com/docs/api/balance) and [global](https://platform.kimi.ai/docs/api/balance) Kimi adapters use separate keys and hosts for `/v1/users/me/balance`. Both use `available_balance` directly because negative cash can coexist with spendable vouchers.
-- [Vercel AI Gateway](https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api) returns decimal strings for team `balance` and lifetime `total_used` through `/v1/credits`. Token Pass allowances stay outside the balance.
+The main process shares one pending refresh across concurrent background callers. Startup and manual sync include configured connection checks. The minute timer only checks usage, budgets, balances and subscriptions. A key change waits for pending work and refreshes only that monitor. The routing helper checks only Go and Codex. Codex uses `codex app-server` for `account/rateLimits/read`. Subscription meters use the lowest remaining percentage across limited windows. The summary identifies the lowest remaining window and flags positive quota at or below 10%. Details preserve provider status and use the same quota thresholds for normal or omitted states. DeepSeek records whether any balance is positive for monitoring only.
 
 Each meter contains a timestamp and a `left` value. A failed query writes `null` and a language-independent error code. The router treats future timestamps and readings at least 60 seconds old as unknown. If a required reading is missing, the plugin can invoke the executable in `runtime.json` with `--refresh-quotas`. It shares an in-flight helper and waits up to about 16.5 seconds for updates. A failed reading suppresses another refresh for 15 seconds.
 
@@ -113,8 +117,8 @@ Setup parses the global JSONC file, checks for conflicts, and edits individual k
 | File under `userData` | Purpose |
 | --- | --- |
 | `models-dev.json` | Last successful public catalog snapshot and download timestamp. |
-| `<id>.key` | Electron `safeStorage` encrypts keys for `go`, `deepseek`, `openrouter`, `moonshotai-cn`, `moonshotai` and `vercel`. |
-| `<id>.meter` | Latest reading or error for each API monitor and `codex`. |
+| `<monitor-id>.key` | API keys encrypted by Electron `safeStorage`. Existing Go and DeepSeek paths remain unchanged. |
+| `<monitor-id>.meter` | Latest normalized reading or error, including visible model IDs for connection checks. |
 | `quota-router/`, `runtime.json`, `routing.json` | Installed plugin, helper launch command, and fallback consent. |
 | `original.json`, `installed.txt` | Original file contents and existence flag, plus the exact installed configuration. |
 | `decisions.jsonl` | Routing decisions and metadata without prompt bodies. The log rotates to `.old` above 512,000 bytes. |
