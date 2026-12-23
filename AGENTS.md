@@ -6,6 +6,8 @@ These instructions apply to the entire ArgusLens repository. Read [README.md](RE
 
 Read [Project_SSOT.md](Project_SSOT.md) before starting work. Add a dated English entry in the same commit as each project change, including documentation, tests, configuration, and build changes. Follow the format in that file. Before committing, compare the entry with the staged diff to confirm the date, scope, and effects are accurate.
 
+Follow the [commit check setup](README.md#commit-checks) in a fresh checkout. Stage the record with the other changes and run `npm run check:ssot` before committing. Resolve failures without bypassing the hooks. Preserve both parent histories when recording a merge.
+
 ## Use English for every change
 
 - Write all new and revised project content in natural English. This includes documentation, code identifiers, comments, UI labels, dates and number formats, dialogs, errors, log messages, agent templates, test descriptions, package metadata, workflows, commit messages, and pull request text.

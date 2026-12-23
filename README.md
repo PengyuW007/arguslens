@@ -56,11 +56,21 @@ ArgusLens refuses to overwrite a configuration that changed after setup. If this
 
 | Command | Result |
 | --- | --- |
-| `npm test` | Runs offline policy, mock hook, SQLite, and quota tests. |
+| `npm test` | Runs offline policy, mock hook, SQLite, quota, and change record tests. |
 | `npm run compile` | Bundles the main process, preload bridge, and React UI with esbuild. |
 | `npm start` | Compiles and launches Electron with the current user's data. |
 | `npm run packapp` | Tests, compiles, and packages the current platform into `dist/` without publishing. Windows uses NSIS and macOS uses DMG. |
 
 The [packaging workflow](.github/workflows/package.yml) runs manually or on pushes that change the workflow file. It uploads the Windows installer as `ArgusLens-windows` for seven days.
+
+### Commit checks
+
+Run `npm run hooks:install` once in a new checkout to point Git at `.githooks`. If you already use custom hooks, integrate the tracked hooks into your existing setup instead. Git does not enable repository hooks when cloning.
+
+For every commit, add a dated heading and a specific bullet at the top of the [change history](Project_SSOT.md#change-history). Stage the file with your other changes. The pre-commit hook runs automatically. Use `npm run check:ssot` to check the staged version manually. The date must match the committer's local calendar date.
+
+For a merge commit, use `git merge --no-commit`, retain both histories, add an entry for the merge, stage the result, and run `git commit`. The merge hook pauses automatic merge commits for this step. Fast-forward updates create no new commit.
+
+The [change record workflow](.github/workflows/check-ssot.yml) checks each commit on branch pushes and pull requests, including commits made without hooks. Reviewers should compare the description with the diff to verify its accuracy.
 
 Use English for all future project contributions. See [AGENTS.md](AGENTS.md) for contributor instructions and [DESIGN.md](DESIGN.md) for architecture, routing behavior, and storage details.

@@ -4,12 +4,19 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## How to record a change
 
-- Add a new entry at the top of **Change history** in the same commit as the change. Keep separate entries for changes made on the same day.
+- Add one new entry at the top of **Change history** in every commit, including merges. Keep separate entries for changes made on the same day.
 - Use the heading `### YYYY-MM-DD - Short description`. Use the local commit date as shown by `git log --format=%cs`.
-- Describe what changed, where, and how it affects users or contributors. Include any required upgrade steps. Write in English and keep earlier entries intact.
+- Include at least one new `- ` bullet with three or more English words describing the specific change. Explain where it happened, how it affects users or contributors, and any required upgrade steps. Keep earlier entries intact and in order.
+- Stage this file with the change and run `npm run check:ssot`. See [README.md](README.md) for local hook setup and merge instructions.
 - Use `git log -- Project_SSOT.md` to find the commit for an entry. Entries reconstructed from earlier history include their original commit IDs.
 
 ## Change history
+
+### 2026-12-22 - Check the project record on every commit
+
+- Added Git hooks that check the staged entry against the committer's local date and earlier records. Run `npm run hooks:install` in a new checkout to enable them.
+- Added a GitHub Actions check for each commit in a branch push or pull request. A later entry cannot hide an earlier omission.
+- Added temporary repository tests for invalid entries, merge history, and commits that bypass local hooks.
 
 ### 2026-12-22 - Establish the project change record
 
