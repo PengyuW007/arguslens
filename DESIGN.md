@@ -7,7 +7,7 @@ ArgusLens combines a read-only view of OpenCode V2 activity with an optional plu
 | Component | Responsibility |
 | --- | --- |
 | `main.ts` | Owns the Electron window, local files, account queries, and configuration edits. |
-| `preload.ts` | Exposes `dashboard`, `sync`, `save`, `enable`, and `restore` on `window.lens`. |
+| `preload.ts` | Exposes `language`, `dashboard`, `sync`, `save`, `enable`, and `restore` on `window.lens`. |
 | `ui.tsx`, `index.html`, `ui.css` | Render the session timeline, account cards, routing log, and settings. |
 | `data.ts` | Reads SQLite snapshots and converts provider responses into meter rows. |
 | `template.json` | Supplies agent defaults when installing the plugin. |
@@ -17,6 +17,10 @@ ArgusLens combines a read-only view of OpenCode V2 activity with an optional plu
 The renderer is sandboxed with context isolation and no Node integration. Its content security policy blocks direct connections. The main process checks the sending frame on IPC calls and denies navigation and new windows. Keys travel from the settings form to the main process. The dashboard response omits them.
 
 The Node bundle uses esbuild's `--main-fields=module,main` to select the ES module entry for `jsonc-parser`. The UMD entry can leave relative imports such as `./impl/format` unresolved at startup, even when packaging succeeds.
+
+## Interface language
+
+The main process saves the selected language in `language.json` under userData. The renderer uses `i18n.ts` to format dates, numbers, labels and messages without resetting the current view. New plugin installations read the preference when reporting a stopped request. Existing installations keep their previous messages until reinstalled.
 
 ## Session timeline
 
@@ -28,7 +32,7 @@ The UI sums input, output, reasoning, cache read, and cache write tokens from as
 
 The main process shares one pending refresh across concurrent callers. It queries Go usage and DeepSeek balances with their respective saved keys and asks `codex app-server` for `account/rateLimits/read`. Subscription meters use the lowest remaining percentage across reported windows. DeepSeek records whether any balance is positive for monitoring only.
 
-Each meter contains a timestamp and a `left` value. A failed query writes `null` and an English error. The router treats future timestamps and readings at least 60 seconds old as unknown. If a required reading is missing, the plugin can invoke the executable in `runtime.json` with `--refresh-quotas`. It shares an in-flight helper and waits up to about 16.5 seconds for updates. A failed reading suppresses another refresh for 15 seconds.
+Each meter contains a timestamp and a `left` value. A failed query writes `null` and a language-independent error code. The router treats future timestamps and readings at least 60 seconds old as unknown. If a required reading is missing, the plugin can invoke the executable in `runtime.json` with `--refresh-quotas`. It shares an in-flight helper and waits up to about 16.5 seconds for updates. A failed reading suppresses another refresh for 15 seconds.
 
 ## Routing decisions
 

@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict'
+import {displayValue,formatters,languageOf,messages,translate} from './i18n.ts'
+import {cachedMeter,meter} from './data.ts'
+
+for(const key of Object.keys(messages)){
+  assert.ok(translate('zh',key).trim(),key)
+  assert.ok(translate('en',key).trim(),key)
+  assert.doesNotMatch(translate('en',key),/\p{Script=Han}/u,key)
+}
+assert.equal(languageOf(undefined),'zh')
+assert.equal(languageOf('en'),'en')
+assert.equal(languageOf('invalid'),'zh')
+assert.equal(displayValue('en','go-save'),'Conserve Go quota')
+assert.equal(displayValue('zh','model-switched'),'切换模型')
+assert.equal(displayValue('zh','custom-status'),'custom-status')
+assert.equal(displayValue('en','constructor'),'constructor')
+for(const lang of ['zh','en']){
+ const {time,number}=formatters(lang)
+ assert.equal(time(1700000000),time(1700000000000))
+ assert.equal(time(null),'—')
+ assert.equal(time('unknown'),'—')
+ assert.equal(number(12345),'12,345')
+}
+const old=cachedMeter('codex',{error:'检查 Codex CLI 登录'})
+assert.equal(translate('en',old.error),'Check CLI sign-in')
+const periods=cachedMeter('go',{rows:[{title:'5 小时'},{title:'每周'},{title:'每月'}]})
+assert.deepEqual(periods.rows.map(x=>x.period),['hours','weekly','monthly'])
+assert.equal(periods.rows[0].hours,5)
+assert.equal(cachedMeter('codex',{rows:[{title:'1 hour'}]}).rows[0].hours,1)
+assert.equal(cachedMeter('go',{error:'No API key set'}).error,'noKey')
+const balance=meter('deepseek',{balance_infos:[{currency:'CNY',total_balance:'5',topped_up_balance:'3',granted_balance:'2'}]})
+assert.deepEqual(cachedMeter('deepseek',{rows:[{title:'CNY',value:'5',state:'充值 3 · 赠送 2'}]}).rows,balance.rows)
+assert.deepEqual(cachedMeter('deepseek',balance),balance)
+assert.equal(meter('codex',{rateLimits:{primary:{windowDurationMins:300,usedPercent:3}}}).rows[0].hours,5)
+console.log('Bilingual messages, locale formatting and cached quota tests passed')

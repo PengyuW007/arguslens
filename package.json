@@ -6,7 +6,7 @@
   "main": "main.cjs",
   "type": "module",
   "scripts": {
-    "test": "node test.mjs && node test-hooks.mjs && node --experimental-strip-types data.test.mjs && node check-ssot.test.mjs",
+    "test": "node test.mjs && node test-hooks.mjs && node --experimental-strip-types data.test.mjs && node --experimental-strip-types i18n.test.mjs && node check-ssot.test.mjs",
     "check:ssot": "node check-ssot.mjs",
     "hooks:install": "git config --worktree core.hooksPath .githooks",
     "compile": "esbuild main.ts preload.ts --bundle --platform=node --main-fields=module,main --external:electron --outdir=. --out-extension:.js=.cjs && esbuild ui.tsx --bundle --minify --outfile=ui.js",

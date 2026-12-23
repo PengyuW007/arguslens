@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-22 - Switch between Chinese and English
+
+- Added a persistent language switch for all desktop pages, menus, dialogs and status messages. Preserved session content and added offline tests for localized messages and older quota snapshots.
+- New plugin installations use the selected language for stop messages. Existing routing installations remain unchanged.
+
 ### 2026-12-22 - Handle GitHub merge dates across time zones
 
 - Updated the range checker to recognize GitHub's UTC date when its recorded commit offset falls on a different day. PR #1 landed at 23:14 on December 22 local time, already December 23 UTC.
