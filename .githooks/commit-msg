@@ -1,0 +1,2 @@
+#!/bin/sh
+exec node check-commit-message.mjs "$1"

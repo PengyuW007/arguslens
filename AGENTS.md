@@ -8,6 +8,16 @@ Read [Project_SSOT.md](Project_SSOT.md) before starting work. Add a dated Englis
 
 Follow the [commit check setup](README.md#commit-checks) in a fresh checkout. Stage the record with the other changes and run `npm run check:ssot` before committing. Resolve failures without bypassing the hooks. Preserve both parent histories when recording a merge.
 
+## Write every commit message
+
+Follow the [Areone Commit Message Guide](https://github.com/AreoneDev/Areone-Development-Handbook/blob/main/Guidance/Commit_Message_Guide.md) and the [ArgusLens examples and type definitions](README.md#commit-messages). Apply these rules to every message you write, including merge, squash and revert messages.
+
+- Keep each commit focused on one logical change. Split unrelated work and give each commit its own change record.
+- Write `<type>: <short summary>` in English. Choose the type that best describes the diff from `feat`, `fix`, `refactor`, `perf`, `docs`, `style`, `test`, `chore`, `build`, `ci`, `ops` and `revert`.
+- Start the summary with an imperative verb. Name the specific change and make its purpose clear. Aim for 50–72 characters on the first line, including the prefix. Keep shorter subjects when they convey the change clearly.
+- For larger changes, use an optional body with `- ` bullets to explain details and motivation.
+- Before committing, verify that tests and compilation pass, inspect the staged diff for debug code and secrets, and review the message against the diff. Check the type, wording, rationale and scope yourself even when the format checks pass.
+
 ## Use English for every change
 
 - Write all new and revised project content in natural English. This includes documentation, code identifiers, comments, UI labels, dates and number formats, dialogs, errors, log messages, agent templates, test descriptions, package metadata, workflows, commit messages, and pull request text.

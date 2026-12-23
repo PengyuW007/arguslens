@@ -1,4 +1,4 @@
-name: Check project change records
+name: Check commit messages and project change records
 on:
   push:
     branches: ['**']
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Check each commit in the push or pull request
+      - name: Check each commit message and change record in the push or pull request
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}

@@ -66,7 +66,7 @@ ArgusLens refuses to overwrite a configuration that changed after setup. If this
 
 | Command | Result |
 | --- | --- |
-| `npm test` | Runs offline policy, mock hook, SQLite, quota, and change record tests. |
+| `npm test` | Runs offline policy, mock hook, SQLite, quota, commit message and change record tests. |
 | `npm run compile` | Bundles the main process, preload bridge, and React UI with esbuild. |
 | `npm start` | Compiles and launches Electron with the current user's data. |
 | `npm run packapp` | Tests, compiles, and packages the current platform into `dist/` without publishing. Windows uses NSIS and macOS uses DMG. |
@@ -81,6 +81,38 @@ For every commit, add a dated heading and a specific bullet at the top of the [c
 
 For a merge commit, use `git merge --no-commit`, retain both histories, add an entry for the merge, stage the result, and run `git commit`. The merge hook pauses automatic merge commits for this step. Fast-forward updates create no new commit.
 
-The [change record workflow](.github/workflows/check-ssot.yml) checks each commit on branch pushes and pull requests, including commits made without hooks. Reviewers should compare the description with the diff to verify its accuracy.
+The `commit-msg` hook checks the first line of your message. The [commit checks workflow](.github/workflows/check-ssot.yml) verifies both the message and the change record for each new commit in branch pushes and pull requests, including commits made without hooks. It excludes `cb32933` and its ancestors so that a new branch can include history from before these rules.
+
+### Commit messages
+
+Follow the [Areone Commit Message Guide](https://github.com/AreoneDev/Areone-Development-Handbook/blob/main/Guidance/Commit_Message_Guide.md). Write an English subject in the form `<type>: <short summary>`. Start the summary with a command such as `add`, `fix` or `remove`. State what changed and why. Keep each commit focused on one logical change.
+
+| Type | Use for |
+| --- | --- |
+| `feat` | A new capability |
+| `fix` | A correction to existing behavior |
+| `refactor` | Code restructuring that preserves behavior |
+| `perf` | Faster execution or lower resource use |
+| `docs` | Guides, comments or diagrams |
+| `style` | Formatting changes that preserve behavior |
+| `test` | New or revised tests |
+| `chore` | Other project maintenance |
+| `build` | Dependencies, versions, build tools or configuration |
+| `ci` | Automation for integration or delivery |
+| `ops` | Deployment, monitoring or infrastructure |
+| `revert` | Undoing a previous change |
+
+Aim for 50–72 characters on the first line. The guide includes shorter examples, so the checks accept shorter subjects. They require a listed lowercase type, a colon, one space and a nonempty summary. The 72-character limit includes the prefix. For larger changes, an optional list of bullets can explain the reasons and effects.
+
+```text
+fix: include older sessions in the task overview totals
+
+- Count calls beyond the recent list so totals cover the full history.
+- Keep the timeline limited to recent calls for quick navigation.
+```
+
+Before committing, run `npm test` and `npm run compile`. Check the staged changes for debug code, passwords and other secrets. Authors and reviewers should compare the message and change record with the diff to verify the type, imperative English wording, purpose and scope.
+
+Edit local merge and revert subjects to follow the same format. Check the final squash subject on GitHub, including any PR number. CI allows GitHub's default pull request and branch update titles only for two-parent merges attributed to GitHub. These merges still need their own dated change record.
 
 Use English for all future project contributions. See [AGENTS.md](AGENTS.md) for contributor instructions and [DESIGN.md](DESIGN.md) for architecture, routing behavior, and storage details.

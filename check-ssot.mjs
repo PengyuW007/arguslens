@@ -1,5 +1,6 @@
 import {execFileSync} from 'node:child_process'
 import {existsSync, readFileSync} from 'node:fs'
+import {checkSubject} from './check-commit-message.mjs'
 
 const file = 'Project_SSOT.md'
 const git = (...args) => execFileSync('git', args, {
@@ -71,17 +72,25 @@ function checkIndex() {
 
 function checkRange(base, head) {
   if (![base, head].every(id => /^[a-f0-9]{40,64}$/i.test(id))) throw Error('Expected two full commit IDs.')
-  // A new branch has an all-zero base. Its history can predate the first change record.
+  // New branches have an all-zero base. Exclude the fixed pre-policy history,
+  // including the old PR #4 merge that reused its second parent's record.
+  const baseline = 'cb329333899cb2f6b12ed129a65cd054d0b929ed'
+  const exclude = git('rev-parse', '--revs-only', '^' + baseline + '^{commit}')
   const range = /^0+$/.test(base) ? head : base + '..' + head
-  const commits = git('log', '--reverse', '--topo-order', '--format=%H %cs %ct %ce%x09%P', range)
+  const revisions = exclude ? [range, exclude] : [range]
+  const commits = git('log', '--reverse', '--topo-order', '--format=%H %cs %ct %ce%x09%P', ...revisions)
   for (const row of commits.split('\n').filter(Boolean)) {
     const [metadata, parentList] = row.split('\t')
     const [id, date, timestamp, email] = metadata.split(' ')
     const parents = parentList ? parentList.split(' ') : []
     try {
+      // %s would fold an adjacent bullet list into the first line.
+      const [committer, subject = ''] = git('show', '-s', '--format=%cn%n%B', id).split(/\r?\n/, 2)
+      const githubMerge = parents.length === 2 && committer === 'GitHub' && email === 'noreply@github.com' &&
+        (/^Merge pull request #\d+ from \S+\/\S+$/.test(subject) || /^Merge branch '.+' into .+$/.test(subject))
+      if (!githubMerge) checkSubject(subject)
       const current = readHistory(id)
       const histories = parents.map(readHistory)
-      if (id !== head && !current.length && histories.every(items => !items.length)) continue
       // GitHub can stamp a squash commit with a different offset from its API clock.
       const utc = new Date(Number(timestamp) * 1000).toISOString().slice(0, 10)
       const apiDate = email === 'noreply@github.com' && current[0]?.startsWith('### ' + utc + ' - ')
@@ -90,7 +99,7 @@ function checkRange(base, head) {
       throw Error(id + ' — ' + error.message)
     }
   }
-  console.log('Project change records passed for ' + range)
+  console.log('Commit messages and project change records passed for ' + range)
 }
 
 try {
@@ -99,6 +108,6 @@ try {
   else if (args[0] === '--range' && args.length === 3) checkRange(args[1], args[2])
   else throw Error('Usage: node check-ssot.mjs [--range BASE_SHA HEAD_SHA]')
 } catch (error) {
-  console.error(file + ' — ' + error.message)
+  console.error('Commit check — ' + error.message)
   process.exitCode = 1
 }
