@@ -8,8 +8,9 @@ import {join} from 'node:path'
 const path=join(mkdtempSync(join(tmpdir(),'lens-')),'test.db'),db=new DatabaseSync(path)
 db.exec(`CREATE TABLE session_v2(id,parent_id,title,directory,time_busy,time_idle,idle_outcome,time_updated);
 CREATE TABLE session_message(id,session_id,type,time_created,data,seq);
-CREATE TABLE session_part(session_id,message_id,time_created,data,type);
-INSERT INTO session_v2 VALUES('a',null,'test','',0,0,null,0);
+CREATE TABLE session_part(session_id,message_id,time_created,data,type);`)
+assert.deepEqual(snapshot(path,true).overview,{count:0,calls:0,totals:[0,0,0,0,0],distribution:[]})
+db.exec(`INSERT INTO session_v2 VALUES('a',null,'test','',0,0,null,0);
 INSERT INTO session_message VALUES('u','a','user',0,'{}',0),('m','a','assistant',1,'{"tokens":{"input":2,"cache":{"read":5}}}',1);`)
 db.exec(`INSERT INTO session_message VALUES('u2','a','user',2,'{}',2);
 INSERT INTO session_v2 VALUES('b','a','child','',0,0,null,1);

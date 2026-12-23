@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Verify the empty all-session overview
+
+- Added a SQLite regression test for a new database with no sessions. The overview returns zero sessions, calls and token usage with an empty model breakdown.
+
 ### 2026-12-23 - Test the exact session detail limit
 
 - Checked the all-session call count, token totals and model distribution at exactly 200 sessions before adding the older session in the SQLite fixture. This covers the path that reuses recent records without reading additional history.
