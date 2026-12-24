@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Attach new pull requests to the current Codex chat
+
+- Update AGENTS.md to require immediate attachment and URL verification for every new pull request, including drafts. Report any attachment failure with the PR link. No application upgrade is required.
+
 ### 2026-12-24 - Reveal and copy saved API keys in account settings
 
 - Add a masked row for each saved API key. Show bilingual copy feedback beside the label without moving the form. Reveal the key temporarily or copy it directly from the main process. Clear an unchanged copy after 30 seconds or on normal exit. Cover existing files, replacements, removal, errors and both window sizes with synthetic data. Rebuild and restart ArgusLens. Existing encrypted keys need no migration.
