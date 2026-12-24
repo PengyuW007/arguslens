@@ -2,7 +2,7 @@ import {Tier} from './Tier'
 import {compactCount,UsageNumber,useUsageNumbers} from './UsageNumber'
 import React,{useState} from 'react'
 import {displayValue,translate,type Language,type Message} from '../../shared/i18n'
-import {idleStatus,revealAncestors,savedBranches,sessionList,sessionStatus,taskUsage,tokenLabels} from '../../shared/task'
+import {idleStatus,revealAncestors,savedBranches,sessionList,sessionStatus,taskUsage,timelineRows,tokenLabels,type TimelineEntry} from '../../shared/task'
 import type {Display} from '../display'
 
 const metricHelp=['callsHelp','inputHelp','outputHelp','reasoningHelp','cacheReadHelp','cacheWriteHelp'] as const
@@ -53,12 +53,31 @@ function EventStatus({ui,status}:{ui:Display,status?:string}){
  return icon?<StatusIcon state={icon} help={label} label={label}/>:<span className="event-value" title={label}>{label}</span>
 }
 
+function EarlierIssues({ui,calls}:{ui:Display,calls:NonNullable<TimelineEntry['calls']>}){
+ const counts=new Map<keyof typeof statusPaths,number>()
+ const latest=eventIcons.get(calls[0].status||'')
+ for(const call of calls){
+   const icon=eventIcons.get(call.status||'')
+   if(icon&&icon!==latest&&['failed','interrupted','aborted','cancelled'].includes(icon)){
+     counts.set(icon,(counts.get(icon)||0)+1)
+   }
+ }
+ if(!counts.size)return null
+ return <div className="call-issues">{Array.from(counts,([state,count])=>
+   <StatusIcon key={state} state={state} label={compactCount(count)}
+     help={ui.value(state)+' · '+ui.number(count)+' '+ui.t(count===1?'call':'calls')}/>
+ )}</div>
+}
+
 type Selection={id:string,turn:string,search:string}
 
-function TimelineRow({row,ui,session,child}:{
- row:any,ui:Display,session?:React.ReactNode,child?:React.ReactNode
+function TimelineRow({row,ui,session,child,detail=false}:{
+ row:TimelineEntry,ui:Display,session?:React.ReactNode,child?:React.ReactNode,detail?:boolean
 }){
- const {lang,t,value,time}=ui
+ const {lang,t,value,time,number}=ui
+ const [open,setOpen]=useState(false)
+ const calls=row.calls
+ const range=calls&&time(calls.at(-1)!.at)+' – '+time(row.at)+' · '+number(calls.length)+' '+t('calls')
  const call=row.kind==='assistant',planned=row.kind==='route'
  const tokens=call?tokenLabels.map((_,i)=>Number(row.tokens?.[i])||0):[]
  const cost=typeof row.cost==='number'?<UsageNumber ui={ui} amount={row.cost} money/>:row.cost??'—'
@@ -66,11 +85,17 @@ function TimelineRow({row,ui,session,child}:{
  const model=[row.provider,row.model].filter(Boolean).join('/')
  const provider=(call||row.provider)&&<small>{session?row.provider||'—':[call&&t('actual'),row.provider].filter(Boolean).join(' · ')}</small>
  const tier=call||row.variant?<Tier ui={ui} variant={row.variant}/>:'—'
- return <tr>
-   <td className="timeline-time">
+ return <><tr className={detail?'call-detail':undefined}>
+   <td className="timeline-time" title={range}>
      <time>{time(row.at)}</time>
-     <span className={'kind kind-'+row.kind}>{value(row.kind)||'—'}</span>
-     {row.agent&&<span className="event-agent" title={row.agent}>{row.agent}</span>}
+     <div className="event-meta">
+       {calls?<button type="button" className="kind kind-assistant call-group" aria-expanded={open}
+         aria-label={range} onClick={()=>setOpen(!open)}>
+         <svg width="10" height="10" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+         {session&&calls.length>=100?'×'+compactCount(calls.length):compactCount(calls.length)+' '+t('calls')}
+       </button>:<span className={'kind kind-'+row.kind}>{value(row.kind)||'—'}</span>}
+       {row.agent&&<span className="event-agent" title={row.agent}>{row.agent}</span>}
+     </div>
    </td>
    {session&&<td>{session}</td>}
    {description?<td colSpan={tokenLabels.length+4}>
@@ -93,8 +118,12 @@ function TimelineRow({row,ui,session,child}:{
    </>}
    <td className="timeline-status">{row.kind==='idle'
      ?<SessionStatus lang={lang} state={idleStatus(row.status)} outcome={row.status}/>
-     :<EventStatus ui={ui} status={row.status}/>}</td>
+     :<EventStatus ui={ui} status={row.status}/>}
+     {calls&&<EarlierIssues ui={ui} calls={calls}/>}
+   </td>
  </tr>
+ {open&&calls?.map((call,i)=><TimelineRow key={calls.length-i} row={call} ui={ui} session={session} detail/>)}
+ </>
 }
 
 export function Tasks({d,ui,selection,onChange}:{
@@ -126,13 +155,13 @@ export function Tasks({d,ui,selection,onChange}:{
  const usage=taskUsage(d.rows,s?.id,selectedTurn)
  const {sessionRows:rows,sessionCalls}=usage
  const {calls,totals,distribution}=all&&d.overview?d.overview:usage
- const shown=all?d.rows.filter((x:any)=>x.kind==='assistant').sort((a:any,b:any)=>b.at-a.at).slice(0,200):usage.shown
  const byId=new Map<string,{title:string,source?:string}>(sessions.map((x:any)=>[x.id,x]))
  const modelHeader=all?(lang==='en'?'Model':t('models'))+' / '+t('variant'):t('modelEvents')
  const tokenHeader=(key:typeof tokenLabels[number])=>all?t(key).replace(/ tokens?$/i,''):t(key)
- const first=shown[0]?.at
+ const first=usage.shown[0]?.at
  const nextUser=rows.find((x:any)=>x.kind==='user'&&x.at>first)?.at||Infinity
  const events=(d.events||[]).filter((x:any)=>s&&!s.source&&x.session===s.id.slice(-8)&&(!selectedTurn||x.at>=first&&x.at<nextUser)).map((x:any)=>({...x,kind:'route'}))
+ const shown=timelineRows(all?d.rows:[...usage.shown,...events],all)
  function select(x:string,keepSearch=false){
    if(x&&collapsed.size){
      const next=revealAncestors(d.sessions,x,collapsed)
@@ -199,7 +228,7 @@ export function Tasks({d,ui,selection,onChange}:{
            <div className="task-meta"><SessionStatus lang={lang} state={sessionStatus(s)} outcome={s.idle_outcome}/><span>{t('session')} <b>{s.id.slice(-8)}</b></span></div>
          </div></>}
          <div className={all?'timeline with-sessions':'timeline'} key={(s?.id||'')+selectedTurn}>
-           {!shown.length&&!events.length?<div className="empty">{t(all?'noRecentCalls':'noTaskRecords')}</div>:
+           {!shown.length?<div className="empty">{t(all?'noRecentCalls':'noTaskRecords')}</div>:
            <table aria-label={t('modelEvents')}>
              <thead><tr>
                <th>{t('timeType')}</th>{all&&<th>{t('session')}</th>}
@@ -209,13 +238,14 @@ export function Tasks({d,ui,selection,onChange}:{
                <th className="numeric timeline-cost" title={t('cost')} aria-label={t('cost')}>{all?'USD':t('cost')}</th>
                <th className="timeline-status">{t('status')}</th>
              </tr></thead>
-             <tbody>{[...shown,...events].sort((a:any,b:any)=>b.at-a.at).map((x:any,i:number)=>{
+             <tbody>{shown.map((x,i)=>{
                const item=byId.get(x.session)
                const title=item?.title||t('untitled')
                // Local history adds the source to titles. The adjacent agent already identifies it.
                const prefix=item?.source&&item.source===x.agent?item.source+' · ':''
                const caption=prefix&&title.startsWith(prefix)?title.slice(prefix.length):title
-               return <TimelineRow key={i} row={x} ui={ui}
+               const key=x.calls?JSON.stringify([x.session,x.calls.at(-1)!.at,x.provider,x.model,x.variant]):i
+               return <TimelineRow key={key} row={x} ui={ui}
                  session={all&&<button className="session-title" title={title} onClick={()=>select(x.session)}>
                    <span>{caption||title}</span><small>{x.session.slice(-8)}</small>
                  </button>}

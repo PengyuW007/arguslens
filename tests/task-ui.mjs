@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
-import {displayValue,translate} from '../src/shared/i18n.ts'
+import {displayValue,formatters,translate} from '../src/shared/i18n.ts'
 import {summarizeCalls} from '../src/shared/task.ts'
 
 // Include a multilingual session title to check that language changes preserve user data.
@@ -50,6 +50,13 @@ const meters=['go','codex'].map((id,i)=>({id,at:now,left:i?59:100,
  rows:Array.from({length:15},(_,j)=>({period:'hours',hours:(j+1)*5,value:i?59:100,reset:now+3600000}))
 }))
 const data={sessions,rows,events,meters,overview:{count:sessions.length,...summarizeCalls(rows)}}
+const repeated=Array.from({length:15},(_,i)=>({
+ session:sessions[3].id,kind:'assistant',agent:'Codex',at:now-i*5000,provider:'openai',
+ model:i===14?'gpt-6-luna':'gpt-6.3-astra',variant:i===12?'high':'low',
+ tokens:[320,140,0,179000,0],status:i===1?'interrupted':'completed'
+}))
+repeated.push({...repeated[0],session:sessions[7].id,at:now-1000,agent:'go-auto',cost:0.125})
+const grouped={sessions,rows:repeated,events:[],meters,overview:{count:sessions.length,...summarizeCalls(repeated)}}
 const empty={sessions:[],rows:[],installed:true,overview:{count:0,...summarizeCalls([])},
  meters:[{id:'deepseek',rows:[{currency:'USD',value:2}]}]}
 
@@ -59,6 +66,7 @@ const preload=join(directory,'mock.cjs')
 writeFileSync(preload,[
  "const {contextBridge}=require('electron')",
  'const data='+JSON.stringify(data),
+ 'const grouped='+JSON.stringify(grouped),
  'const empty='+JSON.stringify(empty),
  'empty.meters[0].at=Date.now()',
  "const state=new URLSearchParams(location.search).get('state')",
@@ -68,8 +76,15 @@ writeFileSync(preload,[
  "contextBridge.exposeInMainWorld('lens',{",
  " language:async next=>next||new URLSearchParams(location.search).get('lang'),",
  " intelligence:async()=>[],",
- " sync:async()=>new Promise(resolve=>setTimeout(()=>resolve('synced'),300)),",
- " dashboard:async()=>state==='empty'?empty:state==='error'?{rows:[],sessions:[],error:'dbError'}:data",
+ " sync:async()=>{",
+ "   if(state==='grouped'){",
+ "     const latest=grouped.rows[0]",
+ "     grouped.rows.unshift({...latest,at:latest.at+5000})",
+ "     return 'synced'",
+ "   }",
+ "   return new Promise(resolve=>setTimeout(()=>resolve('synced'),300))",
+ " },",
+ " dashboard:async()=>state==='grouped'?grouped:state==='empty'?empty:state==='error'?{rows:[],sessions:[],error:'dbError'}:data",
  '})'
 ].join('\n'))
 
@@ -309,6 +324,44 @@ async function test(win,width,height,lang){
  await until("window.copied==='26970827'")
  await query('.timeline tbody tr:nth-child(4) .timeline-cost button','click()')
  await until("window.copied==='0.01234'")
+ await load('grouped')
+ const {time}=formatters(lang)
+ assert.equal(await run("document.querySelectorAll('.timeline tbody tr').length"),5)
+ assert.equal(await query('.call-group','textContent'),'12 '+t('calls'))
+ assert.equal(await query('.call-group','getAttribute("aria-expanded")'),'false')
+ assert.equal(await query('.timeline-time','title'),time(now-55000)+' – '+time(now)+' · 12 '+t('calls'))
+ assert.equal(await query('.token-summary b','textContent'),'16')
+ assert.equal(await query('td.timeline-usage button','dataset.raw'),String(12*179460))
+ assert.equal(await query('td.timeline-cost','textContent'),'—')
+ await capture('grouped')
+ const widths=await run(`['.event-meta','.call-group','.event-meta .event-agent'].map(selector=>{
+   const element=document.querySelector(selector)
+   return [element.scrollWidth,element.clientWidth]
+ })`)
+ assert.ok(widths.every(([content,box])=>content<=box),JSON.stringify(widths))
+ assert.equal(await query('.call-issues .interrupted','title'),displayValue(lang,'interrupted')+' · 1 '+t('call'))
+ await query('.call-group','click()')
+ await until("document.querySelectorAll('.call-detail').length===12")
+ assert.equal(await query('.call-detail .timeline-usage button','dataset.raw'),'179460')
+ assert.equal(await query('.call-detail .interrupted','textContent'),displayValue(lang,'interrupted'))
+ assert.equal(await query('.token-summary b','textContent'),'16')
+ await capture('calls')
+ await query('.call-group','click()')
+ await until("!document.querySelector('.call-detail')")
+ await query('.session-title','click()')
+ await until("document.querySelector('.detail-heading')")
+ assert.equal(await query('.token-summary b','textContent'),'15')
+ assert.equal(await run("document.querySelectorAll('.timeline tbody tr').length"),4)
+ await query('.call-group','click()')
+ await until("document.querySelectorAll('.call-detail').length===12")
+ await capture('session-calls')
+ // A new call should update the expanded group in place on the next snapshot.
+ await query('.statusbar button','click()')
+ await until("document.querySelectorAll('.call-detail').length===13")
+ assert.equal(await query('.call-group','textContent'),'13 '+t('calls'))
+ assert.equal(await query('td.timeline-usage button','dataset.raw'),String(13*179460))
+ assert.equal(await query('.token-summary b','textContent'),'16')
+ assert.equal(await run("document.querySelectorAll('.timeline tbody tr:not(.call-detail)').length"),4)
  await load('empty')
  assert.equal(await query('.statusbar b','textContent'),t('routingOn'))
  assert.equal(await query('.bell b','textContent'),'1')
@@ -331,6 +384,8 @@ app.whenReady().then(async()=>{
    for(const [width,height] of [[924,611],[940,650],[1234,781],[1250,820],[1320,820],[1536,794],[1920,1000],[2560,1080]]){
      for(const lang of ['zh','en'])await test(win,width,height,lang)
    }
+   // Finish painting the final offscreen frame before releasing the window.
+   await win.webContents.capturePage()
  }finally{
    win.destroy()
    rmSync(directory,{recursive:true})
