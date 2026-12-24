@@ -5,7 +5,7 @@ import {join} from 'node:path'
 
 export type LocalCall={
   kind:'assistant',session:string,turn?:string,at:number,provider:string,
-  model:string,variant:string,tokens:number[],status:string,agent:string
+  model:string,variant:string,missingWrite?:boolean,tokens:number[],status:string,agent:string
 }
 type Marker={kind:'user'|'idle'|'interrupted',session:string,turn?:string,at:number,
   status?:string,provider?:string,model?:string}
@@ -92,7 +92,8 @@ class Rollout extends LogFile {
     }
     if(!direct&&p.type!=='token_count')return
     if(direct&&p.thread_id&&'codex:'+p.thread_id!==session.id)return
-    const tokens=counts(direct?p.usage:p.info?.last_token_usage)
+    const usage=direct?p.usage:p.info?.last_token_usage
+    const tokens=counts(usage)
     if(!tokens)return
     const total=direct?p.thread_token_usage?.total_tokens:p.info?.total_token_usage?.total_tokens
     const turn=label(p.turn_id)||this.turn
@@ -112,7 +113,7 @@ class Rollout extends LogFile {
     this.lastTotal=total
     const call:LocalCall={kind:'assistant',session:session.id,turn,at,
       model:label(p.model)||this.model,provider:this.provider,variant:this.variant,
-      agent:'Codex',tokens,status:'completed'}
+      agent:'Codex',missingWrite:usage.cache_write_input_tokens==null,tokens,status:'completed'}
     if(response)responseIds.set(call,response)
     rows.push(call)
   }
@@ -169,6 +170,7 @@ class Harness extends LogFile {
     if(included>output||input+output+read+write+reasoning===0)return
     rows.push({kind:'assistant',session:session.id,turn,at,agent:session.source,
       provider,model,variant:'',
+      missingWrite:usage.cacheWriteTokens==null,
       tokens:[input,output-included,reasoning,read,write],
       status:type==='assistant/message'?'completed':'interrupted'})
   }

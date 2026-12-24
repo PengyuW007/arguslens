@@ -59,3 +59,18 @@ test('The overview limits groups after combining all calls, including the oldest
   assert.equal(shown.at(-1).calls.length,2)
   assert.deepEqual(timelineRows([],true),[])
 })
+
+test('Task pricing distinguishes plans, recorded zeros and incomplete catalog rates',async()=>{
+  const {taskPrice}=await import('../src/main/usage.ts')
+  const price=(provider,cost)=>taskPrice(provider,'alpha',cost,[1,2,3,4,5],{
+    openai:{models:{alpha:{cost:{input:1,output:2,cache_read:1}}}}
+  })
+  assert.equal(price('opencode-go',0).source,'subscription')
+  assert.deepEqual(price('openai',0),{source:'recorded',usd:0})
+  assert.equal(price('openai').source,'unpriced')
+  const [group]=timelineRows([call(1,{missingWrite:true,priceSource:'catalogPrice',cost:0.1}),
+    call(2,{priceSource:'recorded',cost:0.2})],true)
+  assert.equal(group.missingWrite,true)
+  assert.equal(group.priceSource,'catalogPrice')
+  assert.equal(group.cost,0.3)
+})

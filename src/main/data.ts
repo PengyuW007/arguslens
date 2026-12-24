@@ -2,13 +2,15 @@ import {existsSync} from 'node:fs'
 import type {LocalSession} from './local-history.ts'
 import {DatabaseSync} from 'node:sqlite'
 import {summarizeCalls} from '../shared/task.ts'
+import type {ProviderModels} from '../shared/connections.ts'
+import {taskPrice} from './usage.ts'
 
 function usageFields(d:any){
  const m=d.model||{},t=d.tokens||{}
- return {model:m.id,provider:m.providerID,variant:m.variant,tokens:[t.input,t.output,t.reasoning,t.cache?.read,t.cache?.write].map(x=>Number(x)||0)}
+ return {missingWrite:t.cache?.write==null,model:m.id,provider:m.providerID,variant:m.variant,tokens:[t.input,t.output,t.reasoning,t.cache?.read,t.cache?.write].map(x=>Number(x)||0)}
 }
 
-export function snapshot(file:string,includeAll=false,local:LocalSession[]=[]){
+export function snapshot(file:string,includeAll=false,local:LocalSession[]=[],catalog:ProviderModels={}){
  const extra=local.flatMap(item=>item.rows)
  let data
  let error
@@ -22,7 +24,11 @@ export function snapshot(file:string,includeAll=false,local:LocalSession[]=[]){
  const sessions=[...data.sessions,...local.map(item=>item.session)]
    .sort((a,b)=>Number(b.time_updated)-Number(a.time_updated)).slice(0,200)
  const visible=new Set(sessions.map(item=>item.id))
- const rows=[...data.rows,...extra].filter(row=>visible.has(row.session))
+ const rows=[...data.rows,...extra].filter(row=>visible.has(row.session)).map(row=>{
+   if(row.kind!=='assistant')return row
+   const price=taskPrice(row.provider,row.model,row.cost,row.tokens,catalog)
+   return {...row,cost:price.usd??undefined,priceSource:price.source}
+ })
  return {sessions,rows,overview:data.overview,error}
 }
 

@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Distinguish missing cache writes and estimated task costs
+
+- Preserve explicit zero writes, show a dash for incomplete write counts, label dedicated plans and mark catalog estimates in both task timelines. Cover native history, grouped prices and bilingual layouts. Rebuild and restart to apply the change.
+
 ### 2026-12-24 - Show total tokens and cache hit rate in task summaries
 
 - Keep eight cards in one row for both languages and show descriptions on hover in narrow windows. Cover aggregate counts, empty input and layout in the mock task tests. No upgrade steps are required.
