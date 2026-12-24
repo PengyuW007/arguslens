@@ -227,11 +227,11 @@ Run all npm commands from the repository root. The desktop app and the optional 
 
 After moving from the previous layout, run `npm run compile` before launching Electron directly. The build no longer reads bundles from the repository root. Installed plugins, language preferences, quota views and account files need no migration.
 
-### Request an installer
+### Installer builds
 
-Packaging runs on explicit request. Merging a pull request or pushing code leaves both packaging workflows idle. Ask a repository-connected agent to package the Mac version, the Windows version or both. You can also choose **Run workflow** on `main` in GitHub Actions.
+Every push to `main`, including a merged pull request, automatically starts both installer workflows. To rebuild one or both platforms, choose **Run workflow** on `main` in GitHub Actions or ask a repository-connected agent.
 
-- [Package ArgusLens for macOS](.github/workflows/package-macos.yml) builds an Apple Silicon DMG on the dedicated `arguslens-mac` runner. PengyuW007 must start this workflow. Keep the Mac signed in, awake and online. The local `package-arguslens` command checks the requested revision, builds in a temporary sandbox and verifies the app signature and disk image.
+- [Package ArgusLens for macOS](.github/workflows/package-macos.yml) builds an Apple Silicon DMG on the dedicated `arguslens-mac` runner. Only PengyuW007 can start a manual build. Keep the Mac signed in, awake and online. The local `package-arguslens` command checks the requested revision, builds in a temporary sandbox and verifies the app signature and disk image.
 - [Package ArgusLens for Windows](.github/workflows/package-windows.yml) builds a Windows x64 installer on a GitHub-hosted runner.
 
 Each workflow uses the version in `package.json` and retains its installer artifact for seven days.

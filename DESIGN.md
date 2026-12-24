@@ -26,6 +26,8 @@ The renderer is sandboxed with context isolation and no Node integration. Its co
 
 `scripts/build.mjs` writes `out/main.cjs` and `out/preload.cjs` side by side. The main process resolves the preload bridge, `renderer/index.html` and `opencode/` relative to its bundle directory. The renderer loads `ui.js`, `ui.css` and `assets/logo.svg`. Development and packaged builds share this layout inside the project and `app.asar`, respectively. When adding a runtime resource, include it in the build script and the `build.files` allowlist in `package.json`.
 
+GitHub Actions builds both installers on every push to `main`. The macOS job runs only in `PengyuW007/arguslens` on the dedicated Mac runner. Automatic builds accept any actor who updates `main`, while manual builds require `PengyuW007`. Windows builds run on a GitHub-hosted runner.
+
 The Node bundle uses esbuild's `mainFields: ['module', 'main']` to select the ES module entry for `jsonc-parser`. The UMD entry can leave relative imports such as `./impl/format` unresolved at startup, even when packaging succeeds.
 
 ## Header and interface language
