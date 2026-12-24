@@ -231,6 +231,10 @@ main:has(.quota-page) .sync-feedback{position:fixed;top:auto;bottom:18px;right:v
 .card-total .progress-track{position:absolute;bottom:0;left:0;right:0}
 .card-period,.card-check{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--border);padding:9px 0;font-size:12px}
 .card-period>small{text-align:right}
+.early-reset{display:inline-flex;align-items:center;max-width:100%}
+.early-reset .reset-dot{display:grid;place-items:center;flex:none;width:18px;height:20px;padding:0;background:none;border:0}
+.reset-dot::before{content:"";width:8px;height:8px;border-radius:50%;background:#a78bfa}
+button.reset-dot:hover::before{box-shadow:0 0 0 4px #a78bfa26}
 .card-period>b{text-align:right}
 .account-detail b{grid-column:2/-1}
 .card-percent{flex:none;min-width:36px;text-align:right;white-space:nowrap}

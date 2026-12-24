@@ -1,12 +1,16 @@
 import type {Bulletin,Feed} from '../shared/ipc.ts'
 
 export type Article=Bulletin & {feed:Feed}
-type Plan={history:Article[],at?:number,by:boolean,cancelled:boolean,reportedComplete:boolean}
+type Plan={history:Article[],at?:number,originalAt?:number,by:boolean,cancelled:boolean,reportedComplete:boolean}
 export type Story=Article & {plan?:Plan}
 const minute=60000,day=1440*minute
 const months='jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
 const fixed:Record<string,number>={UTC:0,GMT:0,Z:0,PST:-8,PDT:-7,MST:-7,MDT:-6,EST:-5,EDT:-4,CDT:-5,JST:9,KST:9,CET:1,CEST:2}
 const regions:Record<string,string>={PT:'America/Los_Angeles',ET:'America/New_York',CT:'America/Chicago',MT:'America/Denver'}
+const zoneName=/(?:utc|gmt)(?:\s*[+-]\d{1,2}(?::?\d\d)?)?|[pmec][sd]?t|jst|kst|cest|cet/
+const clockPart=/\d{1,2}(?::\d\d)?(?:\s*(?:am|pm))?/
+const clockWithZone='('+clockPart.source+')(?:\\s*('+zoneName.source+'))?'
+const movedTime=new RegExp('\\bfrom\\s+'+clockWithZone+'\\s+to\\s+'+clockWithZone+'\\b')
 function offsets(zone:string,at:number){
  if(Object.hasOwn(fixed,zone))return [fixed[zone]*60]
  if(Object.hasOwn(regions,zone)){
@@ -27,19 +31,27 @@ function instant(wall:number,zone:string){
  if(valid.length===1)return wall-valid[0]*minute
 }
 
-export function announcementTime(input:string,published:number,previous?:number){
+export function announcementTime(input:string,published:number,previous?:number,original=false){
  // Normalize Chinese time labels before matching English and numeric formats.
- const text=input.toLowerCase().replace(/https?:\/\/\S+/g,' ').replace(/\u660e\u5929/g,' tomorrow ').replace(/\u4eca\u5929/g,' today ')
+ let text=input.toLowerCase().replace(/https?:\/\/\S+/g,' ').replace(/\u660e\u5929/g,' tomorrow ').replace(/\u4eca\u5929/g,' today ')
   .replace(/\u5317\u4eac\u65f6\u95f4/g,' utc+8 ').replace(/\u70b9/g,':00 ')
   .replace(/(\d{4})\u5e74(\d{1,2})\u6708(\d{1,2})\u65e5/g,(_,y,m,d)=>y+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0')+' ')
   .replace(/\bpacific time\b/g,'pt').replace(/\beastern time\b/g,'et')
-  .replace(/\bfrom\s+\d{1,2}(?::\d\d)?\s*(?:am|pm)?\s*(?:[pmec][sd]?t|utc|gmt)?\s+to\s+(?=\d)/,match=>revision.test(input)?'':match)
   .replace(/\u4e0b\u5348\s*(\d{1,2}):(\d\d)/g,' $1:$2 pm ')
   .replace(/\u4e0a\u5348\s*(\d{1,2}):(\d\d)/g,' $1:$2 am ')
+  .replace(/(?:\u4ece|\u539f\u5b9a)\s*(?:\u4e2d\u5348)?\s*(\d{1,2}:\d\d\s*(?:am|pm)?)\s*[,\uff0c]?\s*\u63d0\u524d(?:\u5230|\u81f3)\s*/,' from $1 to ')
+ // Keep the source clock for matching a particular provider window. A single
+ // trailing zone applies to both clocks in "moved from 12:00 to 11:00 UTC".
+ const move=movedTime.exec(text)
+ if(move&&revision.test(input)){
+  const [,from,fromZone,to,toZone]=move
+  const zone=original?fromZone??toZone:toZone??fromZone
+  text=text.replace(move[0],(original?from:to)+' '+(zone??'')+' ')
+ }else if(original)return
  const relative=/\bin\s+(\d{1,3})\s*(hours?|hrs?|minutes?|mins?)\b(?:\s+(?:and\s+)?(\d+)\s*min(?:ute)?s?)?/.exec(text)
  if(relative&&/\b(?:or|to)\s+\d/.test(text))return
  if(relative&&!/\d:\d|\d\s*[ap]m/.test(text))return published+(Number(relative[1])*(relative[2][0]==='h'?60:1)+Number(relative[3]||0))*minute
- const zones=[...text.matchAll(/\b((?:utc|gmt)(?:\s*[+-]\d{1,2}(?::?\d\d)?)?|[pmec][sd]?t|jst|kst|cest|cet)\b|(?<=\d)(z|[+-]\d\d:\d\d)\b/g)]
+ const zones=[...text.matchAll(new RegExp('\\b('+zoneName.source+')\\b|(?<=\\d)(z|[+-]\\d\\d:\\d\\d)\\b','g'))]
  if(zones.length!==1)return
  const clockText=text.replace(zones[0][0],' ')
  const clocks=[...clockText.matchAll(/(?:^|[^\d:])(\d{1,2})(?::(\d\d)(?::(\d\d))?)?\s*(am|pm)?(?=\s|[.,!?)]|$)/g)]
@@ -76,9 +88,9 @@ export function announcementTime(input:string,published:number,previous?:number)
  if(result!==undefined&&result>=published)return result
 }
 
-const reset=/\bresets?\b|\u91cd\u7f6e/i
+const reset=/\breset(?:s|ting)?\b|\u91cd\u7f6e/i
 const cancel=/\b(?:cancel(?:l?ed|l?ing)?|withdrawn|retracted|called off|no reset|won't reset|will not reset)\b|\u64a4\u56de|\u53d6\u6d88/i
-const revision=/\b(?:correction|corrected|actually|instead|rescheduled|postponed|delayed|moved|updated?|clarification|pushed back)\b|\u66f4\u6b63|\u63a8\u8fdf|\u6539\u4e3a/i
+const revision=/\b(?:correction|corrected|actually|instead|rescheduled|postponed|delayed|moved|updated?|clarification|pushed back|brought forward|earlier)\b|\u66f4\u6b63|\u63a8\u8fdf|\u6539\u4e3a|\u63d0\u524d/i
 const complete=/\b(?:back to 100%|reset (?:landed|completed|is live))|\u5df2\u91cd\u7f6e/i
 
 // Rebuild oldest first so discovery order never overrides publication order.
@@ -110,7 +122,8 @@ export function stories(items:Article[]):Story[]{
   const at=stop?undefined:announcementTime(text,item.date,old?.at)
   if(old&&!change&&at===undefined){put();continue}
   const id=root||item.url
-  const plan={history:[...(old?.history??[]),item],at,cancelled:stop,reportedComplete:complete.test(text),
+  const originalAt=old?old.originalAt:at&&revision.test(text)?announcementTime(text,item.date,undefined,true):undefined
+  const plan={history:[...(old?.history??[]),item],at,originalAt,cancelled:stop,reportedComplete:complete.test(text),
    by:/\b(?:by|before|no later than)\b/i.test(text)}
   roots.set(item.url,id)
   result.set(id,{...item,kind:old?'correction':'resetNews',plan})

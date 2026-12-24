@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Show earlier announced resets on subscription windows
+
+- Mark earlier reset estimates with a purple dot in quota cards and lists. Keep provider times in tooltips and link to Intelligence. Follow corrections, withdrawals and expiry without changing meter alerts or routing. Update both guides and test matching and bilingual layouts. Rebuild and restart to see the change.
+
 ### 2026-12-24 - Cancel superseded macOS builds
 
 - Group eligible Mac builds by ref so a newer request cancels older work without affecting Windows. Document the local runner restart settings to preserve on reinstall. No app upgrade is required.

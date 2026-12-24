@@ -5,10 +5,12 @@ import {compactCount,UsageNumber,useUsageNumbers} from './UsageNumber'
 import React,{useEffect,useRef,useState} from 'react'
 import {Trends,useTrendSelection} from './Trends'
 import {resetTimestamp,type Options} from '../alerts'
+import {earlyResets,type EarlyReset} from '../early-resets'
+import type {News} from './Intelligence'
 import {quotaStatus,type Message} from '../../shared/i18n'
 import {expandedQuota,quotaLevel} from '../quota-view'
 import type {useQuotaPreferences} from '../hooks/useQuotaPreferences'
-import type {Action,Feed,Lens} from '../../shared/ipc'
+import type {Action,Lens} from '../../shared/ipc'
 import type {Display} from '../display'
 
 const accounts=new Map<string,typeof monitors[number]>(monitors.map(m=>[m.id,m]))
@@ -39,8 +41,8 @@ function CardDetails({name,items,ui}:{name:string,items:React.ReactNode[],ui:Dis
 
 export type Settings='accounts'|'routing'|null
 
-export function Quota({reports,api,options,languages,clear,d,ui,views,settings,showSettings,busy,msg,act}:{
- reports?:Feed[],
+export function Quota({news,navigate,api,options,languages,clear,d,ui,views,settings,showSettings,busy,msg,act}:{
+ news:News,navigate:()=>void,
  options:Options,
  api:Lens,languages:React.ReactNode,clear:()=>void,
  d:any,ui:Display,views:ReturnType<typeof useQuotaPreferences>,
@@ -68,14 +70,25 @@ export function Quota({reports,api,options,languages,clear,d,ui,views,settings,s
  const isOpen=(name:string)=>expandedQuota(preferences,name,meters.length)
  const opened=names.filter(isOpen).length
  const duration=React.useMemo(()=>new Intl.DurationFormat(lang,{style:'long'}),[lang])
- function resetTime(value:unknown,card=false){
-   const at=resetTimestamp(value)
+ const now=Date.now()
+ function resetTime(value:unknown,early?:EarlyReset,view:'card'|'summary'|'detail'='detail'){
+   const card=view==='card'
+   const original=resetTimestamp(value)
+   const at=early?.at??original
    if(!Number.isFinite(at)||at<=0)return card?null:'—'
-   const seconds=Math.ceil((at-Date.now())/1000)
+   const seconds=Math.ceil((at-now)/1000)
    const days=Math.floor(seconds/86400),hours=Math.floor(seconds/3600)%24,minutes=Math.floor(seconds/60)%60
    const span=seconds>0?duration.format({days,hours,minutes,seconds:seconds<60?seconds:0}):''
    const title=span?(lang==='zh'?t('remaining')+' '+span:span+' '+t('remaining')):undefined
-   return <time title={title}>{card&&t('reset')+' '}{time(at)}</time>
+   if(!early)return <time title={title}>{card&&t('reset')+' '}{time(at)}</time>
+   const label=t(early.by?'resetDeadline':'announcedReset')
+   const hint=[label+' · @'+early.story.feed.author,title,t('newsChecks')+' · '+time(original)].join('\n')
+   return <span className="early-reset" title={hint}>
+     <time title={hint}>{card&&t('reset')+' '}{time(at)}</time>
+     {view==='summary'?<span className="reset-dot" role="img" aria-label={hint}/>:
+       <button className="reset-dot" aria-label={t('intelligence')+' · '+hint}
+         onClick={()=>{news.open(early.story);navigate()}}/>}
+   </span>
  }
  function percent(n:number|null){
    if(n===null)return <span className="unlimited">{t('unlimitedWindow')}</span>
@@ -109,6 +122,7 @@ export function Quota({reports,api,options,languages,clear,d,ui,views,settings,s
    const balance=metric==='balance',budget=metric==='keyLimit',connection=metric==='connectionOnly'
    const paid=t(m.id==='deepseek'?'paid':'cash'),bonus=t(m.id==='deepseek'?'bonus':'voucher')
    const rows=m.error?[]:m.rows||[]
+   const early=metric==='subscription'&&!news.failed?earlyResets(m.id,rows,news.items,now):undefined
    const open=rows.length>0&&isOpen(name)
    const limiting=rows.find((r:any)=>r.value===m.left)||rows[0]
    let level:Message|null=null
@@ -137,7 +151,7 @@ export function Quota({reports,api,options,languages,clear,d,ui,views,settings,s
    const modelCount=connection&&limiting?number(limiting.models.length)+(limiting.partial?'+':''):undefined
    const state=m.error?t(m.error):!limiting?t('checking'):level?t(level):connection||budget?t('connected'):quotaStatus(lang,limiting.state)
    const badge=<span className={'quota-state '+(m.error?'quotaEmpty':limiting?level||'good':'')}>{state}</span>
-   const report=m.error&&reports?.find(f=>f.ids.includes(m.id))?.items[0]
+   const report=m.error&&news.reports?.find(f=>f.ids.includes(m.id))?.items[0]
    const service=report?.stage&&<button className="service-report" data-stage={report.stage} title={t('incidentNote')} onClick={()=>api.openBulletin(report.url)}>
     <b>{t('incident')} · {t(report.stage)}</b> · {time(report.date)} · {report.text} ↗
    </button>
@@ -169,7 +183,7 @@ export function Quota({reports,api,options,languages,clear,d,ui,views,settings,s
        items=rows.map((r:any,j:number)=><div key={j} className="card-period">
          <span>{period(r)}<small>{rowStatus(r)}</small></span>
          {r.value===null?<b>{t('unlimitedWindow')}</b>:<b className={'card-percent '+(quotaLevel(r.value)||'')}>{number(r.value)}%</b>}
-         <small>{resetTime(r.reset,true)}</small>
+         <small>{resetTime(r.reset,early?.get(r),'card')}</small>
        </div>)
      }
      return <article key={name} className="quota-card">
@@ -191,7 +205,7 @@ export function Quota({reports,api,options,languages,clear,d,ui,views,settings,s
        </b>
        {summary!==null?<span title={modelCount}>{summary}</span>:balance?<b>{rows.map((r:any)=>r.currency+' '+(typeof r.value==='number'?number(r.value):r.value)).join(' · ')}</b>:percent(m.left)}
        <span>{metric==='subscription'&&limiting?period(limiting):t(metric)}</span>
-       <span>{resetTime(limiting?.reset)}</span>
+       <span>{resetTime(limiting?.reset,early?.get(limiting),'summary')}</span>
        {badge}
        <span>{time(m.at)}</span>
      </CollapsibleTrigger>
@@ -201,7 +215,7 @@ export function Quota({reports,api,options,languages,clear,d,ui,views,settings,s
          <div className="quota-line quota-detail account-detail" key={label}><span>{label}</span><b>{value}</b></div>):
        rows.map((r:any,j:number)=>balance?
          <div className="quota-line quota-detail" key={j}><span>{r.currency}</span><b>{typeof r.value==='number'?number(r.value):r.value}</b><span>{paid} {r.cash==null?r.paid:number(r.cash)}</span><span>—</span><span>{bonus} {r.voucher==null?r.bonus:number(r.voucher)}</span></div>:
-         <div className="quota-line quota-detail" key={j}><span></span>{percent(r.value)}<span>{period(r)}</span><span>{resetTime(r.reset)}</span><span className={quotaLevel(r.value)||undefined}>{rowStatus(r)}</span></div>)}
+         <div className="quota-line quota-detail" key={j}><span></span>{percent(r.value)}<span>{period(r)}</span><span>{resetTime(r.reset,early?.get(r))}</span><span className={quotaLevel(r.value)||undefined}>{rowStatus(r)}</span></div>)}
      </CollapsibleContent>
    </Collapsible>
  }
