@@ -20,13 +20,19 @@ The renderer uses one English compact number formatter with up to two decimal pl
 | `src/main/storage.ts`, `data.ts`, `quotas.ts`, `account-query.ts`, `adapters.ts` | Manage local files, read SQLite snapshots, query account services and convert responses to meter rows. |
 | `src/main/catalog.ts` | Fetch, validate and cache public model metadata. |
 | `src/main/routing.ts` | Installs the router, edits the global JSONC configuration and restores backups. |
-| `src/preload/preload.ts` | Exposes only the eight channels in `src/shared/ipc.ts` on `window.lens` (`language`, `dashboard`, `discover`, `catalog`, `sync`, `save`, `enable` and `restore`). |
+| `src/preload/preload.ts` | Exposes the allowlisted channels in `src/shared/ipc.ts` on `window.lens` and requires a recent user gesture for saved key access. |
 | `src/renderer/index.tsx`, `App.tsx` | Start React, poll the dashboard and retain navigation, filters and notices across pages. |
 | `src/renderer/pages/`, `hooks/` | Render tasks, quotas, settings dialogs and routing records. The quota preference hook persists the view and expanded rows independently. |
 | `src/shared/i18n.ts`, `task.ts` | Provide translations, locale formatting and session usage calculations without privileged APIs. |
 | `src/opencode/index.js`, `policy.js`, `template.json` | Register OpenCode hooks, select eligible models and supply agent defaults for installation. The policy runs without filesystem or network access. |
 
 The renderer is sandboxed with context isolation and no Node integration. Its content security policy blocks direct connections. The main process checks the sending frame on IPC calls and denies navigation and new windows. Keys travel from the settings form to the main process. The dashboard returns only file presence flags in `savedKeys` for registered key monitors. A saved indicator does not confirm that decryption or the latest account query succeeded.
+
+### Saved API keys
+
+The `savedKey` channel accepts a monitor ID and either `reveal` or `copy` from the focused main window. `src/main/saved-key.ts` validates the ID against registered API key monitors before reading the existing encrypted file. Each request decrypts the current file with `safeStorage` independently of quota checks. Only an explicit reveal returns a key to the renderer. The account panel keeps the revealed text separate from the replacement input, discards late replies on blur or unmount and masks the value after 30 seconds.
+
+A fixed-height heading pairs the saved key label with localized status messages so feedback leaves the form in place. Copy writes directly to the system clipboard in the main process and returns a status. Each successful write restarts a 30-second timer. The app retains a digest and the list of clipboard formats for comparison. At expiry or normal exit, it attempts to clear only a matching clipboard. It cannot clear clipboard history or guarantee cleanup after a crash.
 
 ### Build and runtime paths
 

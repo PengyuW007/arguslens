@@ -82,6 +82,10 @@ If the database cannot be read, check that OpenCode uses the V2 schema and that 
 
 In **Subscription & quota**, open **Account connection settings**. Search for providers and models by name or ID. Select **Add connection** to see available API monitors. Open one account, enter its key and select **Save and sync**. All models under that account share one key. Codex uses the CLI sign-in. ArgusLens encrypts keys with Electron `safeStorage` in its local user data directory. **Saved locally** means a key file exists. **Connected** means the latest monitor query succeeded. Check **Needs attention** for pending or failed checks.
 
+Open a saved account and select the eye icon to show its full API key. Select it again to hide the key. The key also hides after 30 seconds, when the window loses focus or when you leave the account. **Copy** works while the key is hidden. The confirmation appears beside the saved key label in the selected language. It always copies the saved key, even if you have typed a replacement under **Edit API key**. Select **Save and sync** to apply the replacement.
+
+ArgusLens tries to clear the copied key after 30 seconds or on normal exit, whichever comes first. It leaves changed clipboard contents alone. Clipboard history and other apps may retain copies. Keys saved by earlier versions work without migration on the same device and user account, provided the system can still decrypt them. ArgusLens cannot retrieve keys you never saved here.
+
 Opening the dialog or choosing **Rescan** combines global OpenCode provider declarations, recorded calls and the latest model list saved by the optional routing plugin. **Local** shows every provider found on this device. **Detected only** narrows that list to providers without an account monitor. **All** includes supported monitors and built-in directory suggestions. Only supported API monitors accept keys. Discovery works without routing and never changes OpenCode settings.
 
 The language switch inside account settings updates the entire app. It keeps your search, filter, open provider and unsaved input.

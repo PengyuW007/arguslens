@@ -3,6 +3,7 @@ import type {Lens,Action} from '../../shared/ipc'
 import {compactCount} from './UsageNumber'
 import React,{useEffect,useMemo,useState} from 'react'
 import {ModelList} from './ModelList'
+import {SavedKey} from './SavedKey'
 import {accountModels,connectionState,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
 import type {Message} from '../../shared/i18n'
 
@@ -107,7 +108,8 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
           form.reset()
           await act(input?'save':'sync',input?{id:monitor.id,key:input}:monitor.id)
         }}>
-          <label htmlFor="monitor-key">{t('apiKey')} {saved?' · '+t('storedLocally'):''}</label>
+          {saved&&!busy&&!remove&&<SavedKey api={api} id={monitor.id} t={t}/>}
+          <label htmlFor="monitor-key">{saved&&t('edit')+' '}{t('apiKey')}</label>
           <input id="monitor-key" name="key" type="password" autoComplete="off" disabled={busy||remove}
             required={!saved} pattern=".*\S.*" placeholder={t(saved?'keepSavedKey':'enterKey')}/>
           <small>{t('keyPrivacy')}</small>

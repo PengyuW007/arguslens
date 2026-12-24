@@ -1,7 +1,8 @@
 import {cursorAccount} from './cursor.ts'
 import {createCatalog} from './catalog.ts'
 import {discover} from './discovery.ts'
-import {app,BrowserWindow,ipcMain,dialog,Menu,safeStorage,shell} from 'electron'
+import {app,BrowserWindow,clipboard,ipcMain,dialog,Menu,safeStorage,shell} from 'electron'
+import {savedKeyAccess} from './saved-key.ts'
 import {createIntelligence} from './intelligence.ts'
 import * as fs from 'node:fs'
 import {join} from 'node:path'
@@ -75,7 +76,10 @@ app.whenReady().then(async()=>{
  void catalog.refresh()
  setInterval(()=>void catalog.refresh(),60*60*1000)
  const news=createIntelligence()
+ const keys=savedKeyAccess(files,safeStorage,clipboard)
+ app.once('will-quit',keys.clearCopy)
  const handlers:Record<Channel,(arg:any)=>unknown>={
+   savedKey:input=>w.isFocused()?keys.access(input):'failed',
    intelligence:disabled=>news.read(status(),disabled),
    openBulletin:async value=>{
      const url=value==='https://cursor.com/dashboard?tab=usage'?value:news.link(value)

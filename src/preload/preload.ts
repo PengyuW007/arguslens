@@ -2,5 +2,8 @@ import {contextBridge,ipcRenderer} from 'electron'
 import {channels} from '../shared/ipc'
 
 contextBridge.exposeInMainWorld('lens',Object.fromEntries(
- channels.map(key=>[key,(arg?:unknown)=>ipcRenderer.invoke(key,arg)])
+ channels.map(key=>[key,(arg?:unknown)=>{
+   if(key==='savedKey'&&!navigator.userActivation.isActive)return Promise.resolve('failed')
+   return ipcRenderer.invoke(key,arg)
+ }])
 ))
