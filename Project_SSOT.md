@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Read complete Harness frames before a partial append
+
+- Isolated each complete Zstandard frame before decoding Harness history so a pending write leaves earlier usage visible on Windows. Extended the incremental scan test to cover partial headers and payloads. Rebuild the app to use the updated reader.
+
 ### 2026-12-23 - Dispatch Mac and Windows packaging independently
 
 - Replaced label-based packaging after merges with two manual workflows on main. Documented explicit agent requests and the GitHub Actions controls. Mac packaging uses the dedicated runner and Windows packaging uses a GitHub-hosted runner.
