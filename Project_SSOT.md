@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Discover Codex CLI in NVM installations
+
+- Find Codex and its matching Node runtime from desktop launches and distinguish missing CLI, signed-out sessions and failed quota checks. Add mock coverage and update both guides. Rebuild and restart ArgusLens to apply the change.
+
 ### 2026-12-24 - Build both installers on every update to main
 
 - Trigger macOS and Windows packaging on pushes to `main`, including merged pull requests. Keep manual rebuilds available and apply the Mac owner check only to manual runs. Update the contributor and build guides. No app upgrade is required.

@@ -62,7 +62,7 @@ writeFileSync(preload,`
      if(extended)meters=meters.map(m=>m.id==='openrouter'?{...m,...${JSON.stringify(uncapped)}}:m)
      else {
        count++
-       meters=count>2?[go,codex,error,...more]:meters[0].error?[go,codex,error]:[{...error,id:'go'},{id:'codex'},error]
+       meters=count>2?[go,codex,error,...more]:meters[0].error?[go,codex,error]:[{...error,id:'go'},{id:'codex',error:'codexMissing'},error]
      }
      return 'synced'
    }
@@ -145,6 +145,7 @@ async function test(win){
  await checkRows(codex)
  await click('.statusbar button')
  await until("document.querySelector('.quota-list:not(:has(.account-bulk))')")
+ await until("document.body.innerText.includes('Codex CLI not found')")
  await checkRows()
  await click('.statusbar button')
  await until("document.querySelector('.expand-all:enabled')")

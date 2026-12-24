@@ -36,6 +36,8 @@ The app reads local sessions without API keys. You can use each client independe
 
 Search for `Codex` or `DeepSeek Harness` in **Task scheduling** to find those sessions. The app reads session titles, directories, activity and reported usage locally. A provider key enables account checks. Activity from other devices or clients needs a local record in one of these sources.
 
+On macOS and Linux, ArgusLens checks standard locations and PATH before looking in NVM_BIN and installed Node versions under NVM_DIR or ~/.nvm. If the CLI is signed out, run `codex login` and refresh. A failed quota check alone does not indicate a missing login.
+
 ArgusLens checks the local Codex CLI and configured usage monitors at startup and once a minute. Connection-only monitors run at startup and on demand. These checks never run inference or send prompts or project files.
 
 Use the center navigation to switch pages. An underline marks the current page. The header and content edges stay aligned across all four pages, even when the account list needs a scrollbar.
