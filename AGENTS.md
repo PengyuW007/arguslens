@@ -8,6 +8,10 @@ Read [Project_SSOT.md](Project_SSOT.md) before starting work. Add a dated Englis
 
 Follow the [commit check setup](README.md#commit-checks) in a fresh checkout. Stage the record with the other changes and run `npm run check:ssot` before committing. Resolve failures without bypassing the hooks. Preserve both parent histories when recording a merge.
 
+## Attach every pull request to the current Codex chat
+
+Immediately after creating a pull request, including a draft, call `mcp__codex_app__attach_pull_request` with its full GitHub URL, regardless of which tool or command created it. Verify that the returned attachment URL matches the PR before reporting success or merging. If attachment fails, retry. If the tool is unavailable or the retry fails, share the PR link and clearly report that the chat attachment is unconfirmed.
+
 ## Write every commit message
 
 Before merging a GitHub PR, verify that the squash preview adds exactly one dated record relative to the current base. Follow the squash instructions in README.md and verify the resulting push check.
