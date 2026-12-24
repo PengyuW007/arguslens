@@ -174,19 +174,43 @@ class Harness extends LogFile {
   }
 }
 
-// Each Harness append is a separate Zstandard frame containing complete JSON lines.
+// RFC 8878 section 3.1.1. Locate one complete frame before passing it to
+// Node so a partial append cannot affect decoding of the preceding records.
+function frameEnd(bytes:Buffer,start:number){
+  if(bytes.length-start<5||bytes.readUInt32LE(start)!==0xfd2fb528)return
+  const descriptor=bytes[start+4]
+  const singleSegment=Boolean(descriptor&32)
+  const dictionarySize=[0,1,2,4][descriptor&3]
+  const contentSize=[singleSegment?1:0,2,4,8][descriptor>>6]
+  let offset=start+5+(singleSegment?0:1)+dictionarySize+contentSize
+  while(offset+3<=bytes.length){
+    const header=bytes.readUIntLE(offset,3)
+    const type=(header>>1)&3
+    if(type===3)return
+    // Run-length blocks store one byte regardless of their decoded length.
+    offset+=3+(type===1?1:header>>3)
+    if(header&1){
+      if(descriptor&4)offset+=4
+      if(offset<=bytes.length)return offset
+      return
+    }
+  }
+}
+
 function frames(state:Harness,bytes:Buffer){
   let start=0
   while(start<bytes.length){
+    const end=frameEnd(bytes,start)
+    if(end===undefined)break
     let frame
     try{
-      frame=zstdDecompressSync(bytes.subarray(start),{info:true,maxOutputLength:64*1024*1024})
+      frame=zstdDecompressSync(bytes.subarray(start,end),{maxOutputLength:64*1024*1024})
     }catch{return start}
-    if(!frame.engine.bytesWritten||frame.buffer.at(-1)!==10)break
-    for(const line of frame.buffer.toString().split('\n')){
+    if(frame.at(-1)!==10)break
+    for(const line of frame.toString().split('\n')){
       if(line)state.accept(Buffer.from(line))
     }
-    start+=frame.engine.bytesWritten
+    start=end
   }
   return start
 }

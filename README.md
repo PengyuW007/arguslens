@@ -64,7 +64,7 @@ The detail header shows the current session status even when you select an earli
 
 Input tokens measure prompts and context. Output tokens cover replies and tool calls. Reasoning tokens track internal reasoning. Cache reads measure context reused from the cache, and cache writes measure context saved for later use. Missing counts appear as zero. Recorded costs are estimates from session data and may differ from your bill.
 
-Codex input excludes tokens shown under cache reads, and output excludes tokens shown under reasoning. This keeps the total consistent with the client. DeepSeek Harness reports cache usage separately. A missing usage record cannot establish how much a provider billed.
+Codex input excludes tokens shown under cache reads, and output excludes tokens shown under reasoning. This keeps the total consistent with the client. DeepSeek Harness reports cache usage separately. While Harness is writing a compressed record, ArgusLens shows completed records and retries the unfinished one on the next scan. A missing usage record cannot establish how much a provider billed.
 
 If the database cannot be read, check that OpenCode uses the V2 schema and that both apps share the same home directory and `XDG_DATA_HOME`. The default database is `~/.local/share/opencode/opencode.db`.
 

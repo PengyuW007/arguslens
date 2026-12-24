@@ -4,7 +4,7 @@ import {appendFileSync,copyFileSync,mkdirSync,mkdtempSync,rmSync,writeFileSync} 
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {DatabaseSync} from 'node:sqlite'
-import {zstdCompressSync} from 'node:zlib'
+import {constants,zstdCompressSync} from 'node:zlib'
 import {localHistory} from '../src/main/local-history.ts'
 import {snapshot} from '../src/main/data.ts'
 import {usageTrend} from '../src/main/usage.ts'
@@ -18,7 +18,7 @@ function fixture(t){
   const folder=join(codex,'sessions','2026','12','23')
   const work=join(harness,'sessions','workspace','session1')
   for(const dir of [folder,work,join(codex,'archived_sessions')])mkdirSync(dir,{recursive:true})
-  return {root,codex,scan:localHistory(codex,harness),file:join(folder,'rollout-1.jsonl'),
+  return {root,codex,harness,scan:localHistory(codex,harness),file:join(folder,'rollout-1.jsonl'),
     archive:join(codex,'archived_sessions','rollout-2.jsonl'),
     log:join(work,'session.v4.jsonl.zstd'),db:join(root,'opencode.db')}
 }
@@ -71,7 +71,7 @@ test('resume partial appends, skip malformed rows and drop removed or truncated 
 })
 
 test('read Harness frames and distinguish interrupted attempts from metered model responses',async t=>{
-  const {scan,log,root,db}=fixture(t)
+  const {scan,log,root,db,codex,harness}=fixture(t)
   const frame=record=>zstdCompressSync(line(record))
   const record=(type,data)=>frame({type,data,time:now})
   const usage={inputTokens:5,cacheReadTokens:10,cacheWriteTokens:1,outputTokens:6,totalTokens:22}
@@ -86,10 +86,17 @@ test('read Harness frames and distinguish interrupted attempts from metered mode
     record('request/context',{provider:'deepseek',model:'deepseek-chat'})
   ]))
   const chunk=record('assistant/attempt',{stream:[sample,sample]})
-  appendFileSync(log,chunk.subarray(0,10))
-  const initial=await scan()
-  assert.equal(snapshot(db,true,initial.sessions).overview.calls,1)
-  appendFileSync(log,chunk.subarray(10))
+  // Stop in the magic number, header and payload before completing the frame.
+  for(const [start,end] of [[0,2],[2,5],[5,10],[10,chunk.length-1]]){
+    appendFileSync(log,chunk.subarray(start,end))
+    const partial=await scan()
+    if(end===10){
+      const cold=await localHistory(codex,harness)()
+      assert.equal(snapshot(db,true,cold.sessions).overview.calls,1)
+    }
+    assert.equal(snapshot(db,true,partial.sessions).overview.calls,1)
+  }
+  appendFileSync(log,chunk.subarray(-1))
   appendFileSync(log,record('turn/end',{turn:1,reason:{kind:'aborted'}}))
   const local=await scan()
   const result=snapshot(db,true,local.sessions)
@@ -100,6 +107,17 @@ test('read Harness frames and distinguish interrupted attempts from metered mode
   const trend=usageTrend(db,'daily',{},now,local.sessions)
   assert.deepEqual(trend.buckets.at(-1).groups.map(g=>[g.provider,g.tokens]),[['deepseek-account',22],['deepseek',22]])
   assert.equal(discover(db,root,[],local).history.length,2)
+})
+
+test('wait for a complete Harness checksum across multiple Zstandard blocks',async t=>{
+  const {scan,log}=fixture(t)
+  const session=line({type:'session',id:'large',createdAt:now,cwd:'/local'})
+  const title=line({type:'session/title',time:now,data:{title:'Complete'},padding:'x'.repeat(300000)})
+  const frame=zstdCompressSync(session+title,{params:{[constants.ZSTD_c_checksumFlag]:1}})
+  writeFileSync(log,frame.subarray(0,-1))
+  assert.equal((await scan()).sessions.length,0)
+  appendFileSync(log,frame.subarray(-1))
+  assert.match((await scan()).sessions[0].session.title,/Complete$/)
 })
 
 test('preserve the full overview across local sources and a shared 200-session detail window',async t=>{
