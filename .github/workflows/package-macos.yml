@@ -1,0 +1,24 @@
+name: Package ArgusLens for macOS
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    if: >-
+      github.repository == 'PengyuW007/arguslens' &&
+      github.actor == 'PengyuW007' &&
+      github.ref == 'refs/heads/main'
+    runs-on: arguslens-mac
+    timeout-minutes: 15
+    steps:
+      - name: Build in the local Mac sandbox
+        run: package-arguslens
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ArgusLens-macos-arm64
+          path: ${{ runner.temp }}/output/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

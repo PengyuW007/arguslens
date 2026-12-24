@@ -36,6 +36,10 @@ Follow the [Areone Commit Message Guide](https://github.com/AreoneDev/Areone-Dev
 - Keep routing opt-in. Preserve backup and restore checks, quota freshness rules, provider restrictions, and explicit consent for free fallback. Never add direct paid fallback or log keys and prompt bodies.
 - Update the usage and design documents when behavior changes. Keep `src/opencode/template.json` and the legacy instruction replacement in `src/main/routing.ts` consistent.
 
+## Dispatch installer builds
+
+Run GitHub packaging workflows only when the user explicitly requests an installer build. Use `gh workflow run package-macos.yml --ref main` for Mac and `gh workflow run package-windows.yml --ref main` for Windows. Run both only when requested. A merge, a push or a request to check status does not authorize a dispatch. Verify the requested runs and report the artifact links.
+
 ## Verify changes
 
 1. Run `npm test` for policy decisions, simulated OpenCode hooks, SQLite snapshots, and quota parsing. Add regression cases for changed behavior.
