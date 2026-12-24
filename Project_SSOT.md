@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Limit first branch checks to new commits
+
+- Compare new topic branches and rewritten branches with missing previous tips against origin/main. Keep normal push and pull request validation intact. Add regression tests for inherited and newly introduced violations. No application upgrade is required.
+
 ### 2026-12-24 - Attach new pull requests to the current Codex chat
 
 - Update AGENTS.md to require immediate attachment and URL verification for every new pull request, including drafts. Report any attachment failure with the PR link. No application upgrade is required.

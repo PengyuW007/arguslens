@@ -92,6 +92,20 @@ try {
   range(base)
   range('0'.repeat(40))
   const single = head()
+  // Reproduce an inherited overlong title and a force push whose old tip is gone.
+  const inherited = git('commit-tree', tree, '-m', limit + 'b')
+  git('update-ref', 'refs/remotes/origin/main', inherited)
+  env.BRANCH_PUSH = 'true'
+  const checkPush = (before, tip, failure) => run(process.execPath,
+    ['scripts/check-ssot.mjs', '--range', before, tip], failure)
+  const zero = '0'.repeat(40)
+  checkPush(zero, inherited)
+  const invalid = git('commit-tree', tree, '-p', inherited, '-m', 'invalid')
+  checkPush(zero, invalid, /<type>/)
+  checkPush('a'.repeat(40), invalid, /<type>/)
+  range(base)
+  delete env.BRANCH_PUSH
+  checkPush(zero, inherited, /72 characters/)
   const squash = (parent, failure) => run(process.execPath,
     ['scripts/check-ssot.mjs', '--squash', parent, head()], failure)
   squash(base)

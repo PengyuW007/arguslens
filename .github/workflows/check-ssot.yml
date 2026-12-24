@@ -19,6 +19,8 @@ jobs:
       - name: Check each commit message and change record in the push or pull request
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # A new branch has no before SHA. A rewritten tip may no longer be fetchable.
+          BRANCH_PUSH: ${{ github.event_name == 'push' && github.ref != 'refs/heads/main' }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/check-ssot.mjs --range "$BASE_SHA" "$HEAD_SHA"
       - name: Check the pull request as a single squash commit
