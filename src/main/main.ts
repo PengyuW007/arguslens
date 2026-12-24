@@ -1,3 +1,4 @@
+import {cursorAccount} from './cursor.ts'
 import {createCatalog} from './catalog.ts'
 import {discover} from './discovery.ts'
 import {app,BrowserWindow,ipcMain,dialog,Menu,safeStorage,shell} from 'electron'
@@ -12,7 +13,7 @@ import {usageTrend} from './usage.ts'
 import {intervals} from '../shared/usage.ts'
 import {languageOf,translate,type Language,type Message} from '../shared/i18n.ts'
 import {read,userFiles} from './storage.ts'
-import {createQuotas} from './quotas.ts'
+import {codex,createQuotas} from './quotas.ts'
 import {createRouting} from './routing.ts'
 
 const home=homedir(),env=process.env
@@ -20,7 +21,10 @@ const database=join(env.XDG_DATA_HOME||join(home,'.local/share'),'opencode/openc
 const history=localHistory(env.CODEX_HOME||join(home,'.codex'),env.DSH_HOME||join(home,'.dsh'))
 const files=userFiles(app.getPath('userData'))
 const {path,put,get}=files
-const {sync,syncRouting,save,status,refresh}=createQuotas(files,safeStorage)
+const cursor=cursorAccount(files)
+const {sync,syncRouting,save,status,refresh}=createQuotas(files,safeStorage,fetch,{
+ codex,cursor:cursor.read,harnessRoot:env.DSH_HOME||join(home,'.dsh'),clients:{home,env,appData:app.getPath('appData')}
+})
 const configDir=join(env.XDG_CONFIG_HOME||join(home,'.config'),'opencode')
 const routing=createRouting(files,configDir,join(__dirname,'opencode'),{
  exe:process.execPath,args:app.isPackaged?[]:[app.getAppPath()]
@@ -74,7 +78,7 @@ app.whenReady().then(async()=>{
  const handlers:Record<Channel,(arg:any)=>unknown>={
    intelligence:disabled=>news.read(status(),disabled),
    openBulletin:async value=>{
-     const url=news.link(value)
+     const url=value==='https://cursor.com/dashboard?tab=usage'?value:news.link(value)
      if(!url)return false
      await shell.openExternal(url)
      return true
@@ -84,6 +88,12 @@ app.whenReady().then(async()=>{
    catalog:async force=>{
      if(force===true)await catalog.refresh(true)
      return {...catalog.read(),failed:catalog.status().failed}
+   },
+   cursorConnect:()=>cursor.connect(w,()=>refresh('cursor')),
+   cursorDisconnect:async()=>{
+     await cursor.disconnect()
+     await refresh('cursor')
+     return 'cursorDisconnected'
    },
    sync:refresh,enable,restore:routing.restore,save
  }

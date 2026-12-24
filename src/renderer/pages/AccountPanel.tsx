@@ -1,3 +1,4 @@
+import {claudeSettings} from '../../shared/claude-status'
 import type {Lens,Action} from '../../shared/ipc'
 import {compactCount} from './UsageNumber'
 import React,{useEffect,useMemo,useState} from 'react'
@@ -88,8 +89,17 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
         {meter?.creditError&&<p className="quotaLow">{t('balance')} · {t(meter.creditError)}</p>}
         {monitor?.metric==='subscription'&&key&&monitor.id!=='go'&&<p>{t('planHelp')}</p>}
         {meter?.error&&<p className="quotaEmpty">{t(meter.error)}</p>}
+        {monitor?.auth==='client'&&meter?.identity&&<strong>{meter.identity}</strong>}
+        {meter?.notice&&<p>{t(meter.notice)}</p>}
+        {monitor?.id==='cursor'&&(!meter?.cursorEnabled||meter.error)&&<button className="primary" disabled={busy} onClick={()=>act('cursorConnect')}>{t('cursorConnect')}</button>}
+        {monitor?.id==='cursor'&&meter?.cursorEnabled&&<button disabled={busy} onClick={()=>act('cursorDisconnect')}>{t('cursorDisconnect')}</button>}
+        {monitor?.id==='cursor'&&<button onClick={()=>api.openBulletin('https://cursor.com/dashboard?tab=usage')}>{t('cursorUsage')} ↗</button>}
+        {monitor?.auth==='desktop'&&<p>{meter?.identity&&<strong>{meter.identity} · </strong>}{t('harnessHelp')}</p>}
         {monitor?.auth==='cli'&&<p>{t('codexMonitorHelp')}</p>}
         {monitor&&'help' in monitor&&<p>{t(monitor.help)}</p>}
+        {monitor?.id==='claude-code'&&<details><summary>statusLine · settings.json</summary>
+          <textarea readOnly rows={6} style={{width:'100%'}} value={claudeSettings} onFocus={e=>e.target.select()}/>
+        </details>}
         {key&&<form id="account-key" onSubmit={async event=>{
           event.preventDefault()
           const form=event.currentTarget
@@ -121,7 +131,7 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
     </>
   }
   function inFilter(e:typeof entries[number],f:typeof filter){
-    if(f==='localDetection')return e.sources.size>0
+    if(f==='localDetection')return e.sources.size>0||!!e.meter&&e.monitor?.auth==='client'
     if(f==='onlineCatalog')return e.online
     return f==='allProviders'||f===e.category
   }

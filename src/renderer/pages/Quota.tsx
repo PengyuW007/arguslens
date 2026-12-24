@@ -120,7 +120,8 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
  function meterGroup(m:any){
    const {name,metric}=accounts.get(m.id)!
    const balance=metric==='balance',budget=metric==='keyLimit',connection=metric==='connectionOnly'
-   const paid=t(m.id==='deepseek'?'paid':'cash'),bonus=t(m.id==='deepseek'?'bonus':'voucher')
+   const deepseek=m.id==='deepseek'||m.id==='harness'
+   const paid=t(deepseek?'paid':'cash'),bonus=t(deepseek?'bonus':'voucher')
    const rows=m.error?[]:m.rows||[]
    const early=metric==='subscription'&&!news.failed?earlyResets(m.id,rows,news.items,now):undefined
    const open=rows.length>0&&isOpen(name)
@@ -128,7 +129,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
    let level:Message|null=null
    let summary:string|null=null
    let details:[string,React.ReactNode][]=[]
-   if(!limiting)summary='—'
+   if(!limiting)summary=m.notice&&m.identity?m.identity:'—'
    else if(connection){
      const ids:string[]=limiting.models
      summary=compactCount(ids.length)+(limiting.partial?'+':'')
@@ -149,12 +150,31 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
      (r.currency==='USD'||r.currency==='CNY')&&r.value!=null&&Number(r.value)<=options[r.currency as 'USD'|'CNY']
    ))level='lowBalance'
    const modelCount=connection&&limiting?number(limiting.models.length)+(limiting.partial?'+':''):undefined
-   const state=m.error?t(m.error):!limiting?t('checking'):level?t(level):connection||budget?t('connected'):quotaStatus(lang,limiting.state)
+   const state=m.error?t(m.error):m.notice?t(m.notice):!limiting?t('checking'):level?t(level):connection||budget?t('connected'):quotaStatus(lang,limiting.state)
    const badge=<span className={'quota-state '+(m.error?'quotaEmpty':limiting?level||'good':'')}>{state}</span>
    const report=m.error&&news.reports?.find(f=>f.ids.includes(m.id))?.items[0]
-   const service=report?.stage&&<button className="service-report" data-stage={report.stage} title={t('incidentNote')} onClick={()=>api.openBulletin(report.url)}>
+   const plan=m.cursorPlan
+   const cursorDetails:[string,string][]=[]
+   if(plan){
+     if(plan.tier)cursorDetails.push([t('cursorTier'),plan.tier])
+     for(const [key,label] of [['used','cursorUsed'],['limit','cursorLimit'],['extra','cursorExtra']] as const){
+       if(plan[key]!=null)cursorDetails.push([t(label),'USD '+number(plan[key]/100)])
+     }
+   }
+   const service=m.id==='cursor'?<div className="cursor-actions">
+     {(!m.cursorEnabled||m.error)&&<button className="cursor-usage" disabled={busy} onClick={()=>act('cursorConnect')}>{t('cursorConnect')}</button>}
+     <button className="cursor-usage" onClick={()=>api.openBulletin('https://cursor.com/dashboard?tab=usage')}>{t('cursorUsage')} ↗</button></div>:report?.stage&&<button className="service-report" data-stage={report.stage} title={t('incidentNote')} onClick={()=>api.openBulletin(report.url)}>
     <b>{t('incident')} · {t(report.stage)}</b> · {time(report.date)} · {report.text} ↗
    </button>
+   if(layout==='cards'&&m.id==='cursor')return <article key={name} className="quota-card cursor-card">
+     <div className="panel-heading"><h3>{name}</h3>{badge}</div>
+     <div className="card-period"><span>{t('accountLabel')}</span><b>{m.identity||'—'}</b></div>
+     <div className="card-period"><span>{t('cursorRemaining')}</span>{limiting?percent(m.left):<small>{t('cursorUnavailable')}</small>}</div>
+     {cursorDetails.map(([label,value])=><div className="card-period" key={label}><span>{label}</span><b>{value}</b></div>)}
+     {limiting?.reset&&<div className="card-period"><span>{t('reset')}</span>{resetTime(limiting.reset,undefined)}</div>}
+     {service}
+     <small className="card-check">{t('lastCheck')}<span>{time(m.at)}</span></small>
+   </article>
    if(layout==='cards'){
      let total:React.ReactNode=summary
      let items:React.ReactNode[]
@@ -188,7 +208,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
      }
      return <article key={name} className="quota-card">
        <div className="panel-heading"><h3>{name}</h3>{badge}</div>
-       {service}<small>{t(metric)}{connection&&limiting?.partial&&' · '+t('partialList')}</small>
+       {service}<small>{t(metric)}{m.identity&&!m.notice&&' · '+m.identity}{connection&&limiting?.partial&&' · '+t('partialList')}</small>
        {total!==null&&<div className="card-total" title={modelCount}>{total}</div>}
        <CardDetails name={name} items={items} ui={ui}/>
        <small className="card-check">{t('lastCheck')}<span>{time(m.at)}</span></small>
@@ -211,6 +231,8 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
      </CollapsibleTrigger>
      {service}
      <CollapsibleContent>
+       {m.identity&&<div className="quota-line quota-detail account-detail"><span>{t('accountLabel')}</span><b>{m.identity}</b></div>}
+       {cursorDetails.map(([label,value])=><div className="quota-line quota-detail account-detail" key={label}><span>{label}</span><b>{value}</b></div>)}
        {details.length?details.map(([label,value])=>
          <div className="quota-line quota-detail account-detail" key={label}><span>{label}</span><b>{value}</b></div>):
        rows.map((r:any,j:number)=>balance?

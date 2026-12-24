@@ -34,7 +34,7 @@ The app reads local sessions without API keys. You can use each client independe
 | Codex desktop and CLI | `~/.codex/sessions`, `~/.codex/archived_sessions` and titles from `session_index.jsonl`. Set `CODEX_HOME` for a different root. |
 | DeepSeek Harness | Session logs under `~/.dsh/sessions`, including compressed v4 logs. Set `DSH_HOME` for a different root. |
 
-Search for `Codex` or `DeepSeek Harness` in **Task scheduling** to find those sessions. The app reads session titles, directories, activity and reported usage locally. A provider key enables account checks. Activity from other devices or clients needs a local record in one of these sources.
+Search for `Codex` or `DeepSeek Harness` in **Task scheduling** to find those sessions. The app reads session titles, directories, activity and reported usage locally. Local client monitors can use existing sign-ins. API monitors use provider keys. Activity from other devices or clients needs a local record in one of these sources.
 
 On macOS and Linux, ArgusLens checks standard locations and PATH before looking in NVM_BIN and installed Node versions under NVM_DIR or ~/.nvm. If the CLI is signed out, run `codex login` and refresh. A failed quota check alone does not indicate a missing login.
 
@@ -155,7 +155,20 @@ Search by account name or monitor ID in the **Account** field. Switching between
 
 Click anywhere on a row with a chevron or focus it and press Enter or Space. The chevron points right when collapsed and down when expanded. A dot marks an account with no details. The list header shows how many accounts with details are open. **Expand all accounts** and **Collapse all accounts** both work when some rows are open. These controls appear only in list view when at least one account has details.
 
-Leave the field blank to check an existing key. Choose **Remove** and confirm to clear that local key and its reading. The dashboard's **Sync now** refreshes the CLI and all configured monitors. Go and Codex always appear. Other accounts appear on the dashboard only after you save a key.
+Leave the field blank to check an existing key. Choose **Remove** and confirm to clear that local key and its reading. The dashboard's **Sync now** refreshes the CLI and all configured monitors. Go and Codex always appear. DeepSeek Harness appears when its home directory exists. ArgusLens also looks for the local clients below. Other API monitors appear after you save a key.
+
+Sign in to DeepSeek Harness Desktop and select **Sync now** in ArgusLens. Expand **DeepSeek Harness** to see a masked phone number or email when available and the combined recharge and bonus balance for each currency. The account reports wallet amounts without a subscription percentage or reset time. ArgusLens checks the local sign-in at startup and every minute. It uses the default Platform grant from `~/.dsh/.credentials.yaml` or the absolute `DSH_HOME` directory to request your profile and balances from `platform.deepseek.com`. It keeps the result in memory. Signing out in Desktop clears the reading on the next sync. The separate DeepSeek API monitor may show the same funds if you use the same account. Neither balance enables routing.
+
+### Local client accounts
+
+Open **Subscription & quota** and select **Sync now** after signing in. Local clients are checked at startup and once a minute. Find the setup notes for each client under **Account connection settings**. These checks do not change routing or send prompts.
+
+- **GitHub Copilot** requires a compatible standalone `copilot` CLI on PATH or in a common install location. Sign in through the CLI. The [account quota interface](https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/usage-and-billing) reports the remaining percentages and reset dates it has for premium requests, chat and completions. Unlimited categories are excluded from the minimum.
+- **Kimi Code** uses a current Kimi Code login in `~/.kimi-code` or `KIMI_CODE_HOME`. For a global account, launch both clients with `KIMI_CODE_BASE_URL=https://api.kimi.ai/coding/v1`. The default is `https://api.kimi.com/coding/v1`. Reopen Kimi Code to renew an expired login. Kimi API cash balances remain separate.
+- **Claude Code** uses `claude auth status`. To display recent limits, open **Claude Code** in account settings and select the text under **statusLine · settings.json**. Merge its `statusLine` property into your Claude Code user settings and restart Claude Code. The command requires Node.js. If you already use a [custom status line](https://code.claude.com/docs/en/statusline), preserve it and integrate the numeric fields into your existing script instead of replacing it. Quota appears only when Claude Code supplies rate limits. After a minute without a fresh observation the app waits for the next one. Remove the added property to stop sharing limits.
+- **Cursor** shows a masked local account hint until you choose **Sign in to Cursor** in the card or account settings. Sign in on the official site in the separate window. Once the dashboard confirms your account, the window closes and ArgusLens checks the signed-in account immediately, on startup and every minute. The account may differ from the editor cache. The card shows the reported remaining percentage, plan, included spending, limit, extra spending and reset date when available. A missing quota stays unavailable. The dashboard interface is unofficial and can change. Use **Disconnect** in account settings to stop checks and clear the local web session.
+
+### Provider keys and readings
 
 Choose the region and plan that issued your key. Use an ordinary API key or the indicated subscription key. Never enter an admin or management key. Each entry has its own credentials. New monitors have no effect on routing.
 
@@ -163,6 +176,7 @@ Choose the region and plan that issued your key. Use an ordinary API key or the 
 | --- | --- | --- |
 | OpenCode Go | Enter a Go API key. | The lowest remaining percentage across the five-hour, weekly, and monthly windows. |
 | Codex | Install the Codex CLI and sign in with your subscription. | Remaining Codex quota reported by the CLI. ChatGPT web limits are separate. |
+| DeepSeek Harness | Sign in to Desktop. | Masked contact and remaining wallet balances by currency. |
 | DeepSeek API | Enter a direct DeepSeek API key. | Paid and granted balances by currency. The router never uses this account. |
 | Vercel AI Gateway | Enter an AI Gateway API key. | [Team credit balance and lifetime spend](https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api) in USD. The balance excludes Token Pass credits. |
 | [OpenRouter](https://openrouter.ai/docs/api_reference/limits) | Enter a regular key. | Remaining key budget, cap, reset period and spend. Details include the effective budget, daily free requests and account credits when available. |

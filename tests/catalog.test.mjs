@@ -68,7 +68,12 @@ test('merge only exact IDs, retain local evidence and keep monitors independent 
   for(const m of monitors){
     const adapter=adapters[m.id]
     if(m.auth==='key')assert.match(adapter.url,/^https:\/\//)
-    else assert.equal(adapter.command,'codex')
+    else if(m.id==='kimi-code')assert.equal(adapter.cn,'https://api.kimi.com/coding/v1')
+    else if(m.auth==='client')assert.equal(adapter.client,m.id)
+    else if(m.auth==='desktop'){
+      assert.equal(m.id,'harness')
+      for(const url of [adapter.wallet,adapter.profile])assert.equal(new URL(url).origin,'https://platform.deepseek.com')
+    }else assert.equal(adapter.command,'codex')
   }
 })
 

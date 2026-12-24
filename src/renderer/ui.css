@@ -224,6 +224,15 @@ main:has(.quota-page) .sync-feedback{position:fixed;top:auto;bottom:18px;right:v
 .quota-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px}
 .quota-cards .empty{grid-column:1/-1}
 .quota-card{display:flex;flex-direction:column;padding:16px;overflow-wrap:anywhere}
+.cursor-card .panel-heading{margin-bottom:12px}
+.cursor-card .card-period>span{flex:none;color:var(--muted)}
+.cursor-card .card-period>b{min-width:0;font-weight:500}
+.cursor-card .card-period>small{font-size:inherit}
+.cursor-actions{display:flex;gap:0 14px;flex-wrap:wrap}
+.cursor-card .quota-value{min-width:0;width:52%}
+.cursor-usage{align-self:flex-start;width:fit-content;background:none;border:0;padding:5px 0;margin:0 0 10px;color:var(--accent);font-size:12px}
+.cursor-usage:hover{text-decoration:underline}
+.quota-group .cursor-usage{margin-left:16px}
 .quota-card h3{font-size:15px}
 .quota-card .quota-state{flex:none;font-size:12px;text-align:right;max-width:52%;text-wrap:balance}
 .card-total{display:flex;align-items:baseline;gap:8px;font-size:27px;font-weight:600;margin:9px 0;position:relative}

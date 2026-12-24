@@ -125,7 +125,7 @@ function AccountReading({monitor,meter,ui}:{monitor:Monitor,meter:any,ui:Display
      <span>{t(monitor.metric)}{monitor.metric==='keyLimit'&&' · '+t('remaining')}</span>
      <b>{row.value===null?t('noKeyLimit'):row.currency+' '+row.value}</b>
     </div>
-    const period=row.hours?row.hours+' '+t(row.hours===1?'hour':'hours'):t(row.period==='weekly'||row.period==='monthly'||row.period==='mcpQuota'?row.period:'subscription')
+    const period=row.hours?row.hours+' '+t(row.hours===1?'hour':'hours'):t(row.period==='weekly'||row.period==='monthly'||['mcpQuota','premium_interactions','chat','completions'].includes(row.period)?row.period:'subscription')
     return <div className="intel-window" key={index}>
      <span>{period}</span>
      {row.value===null?<span>{t('unlimitedWindow')}</span>:!Number.isFinite(row.value)?<span>—</span>:<span className={'quota-value '+(quotaLevel(row.value)||'')}>

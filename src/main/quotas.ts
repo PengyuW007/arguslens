@@ -6,6 +6,8 @@ import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {AccountError,meter} from './adapters.ts'
 import {queryAccount} from './account-query.ts'
+import {clientUsage,type ClientPaths,type ClientID} from './client-usage.ts'
+import {harnessBalance} from './harness.ts'
 import {cachedMeter} from './data.ts'
 import type {userFiles} from './storage.ts'
 
@@ -73,11 +75,29 @@ export function codex(home=homedir(),environment=process.env){
 }
 
 type KeyStorage=Pick<Electron.SafeStorage,'isEncryptionAvailable'|'encryptString'|'decryptString'>
-export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyStorage,request=fetch,commands={codex}){
+type LocalAccounts={codex:typeof codex,harnessRoot?:string,clients?:ClientPaths,cursor?:ReturnType<typeof import('./cursor.ts').cursorAccount>['read']}
+export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyStorage,request=fetch,
+ commands:LocalAccounts={codex,harnessRoot:process.env.DSH_HOME||join(homedir(),'.dsh')}){
+ // Keep Desktop contacts and balances out of the plugin's file-based meter cache.
+ let harness:(Awaited<ReturnType<typeof harnessBalance>>&{at:number})|undefined
+ const clients=new Map<ClientID,{id:ClientID,at:number,identity?:string,rows?:unknown[]}>()
  const {path,put,get}=files
  const saved=(id:string)=>fs.existsSync(path(id+'.key'))
  const legacy=(id:string)=>id==='go'||id==='codex'
  async function update(monitor:Monitor,timer:boolean){
+   if(monitor.auth==='client'){
+     if(!commands.clients)return
+     const remote=monitor.id==='cursor'?await commands.cursor?.():undefined
+     const reading=remote??await clientUsage(monitor.id,commands.clients,request)
+     if(reading)clients.set(monitor.id,{id:monitor.id,at:Date.now(),...reading})
+     else clients.delete(monitor.id)
+     return
+   }
+   if(monitor.auth==='desktop'){
+     const root=commands.harnessRoot
+     harness=root&&fs.existsSync(root)?{...await harnessBalance(root,request),at:Date.now()}:undefined
+     return
+   }
    const n=monitor.id
    if(monitor.auth==='key'&&!saved(n)){
      // Go's explicit failure also suppresses repeated router helper launches.
@@ -131,7 +151,17 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
  function status(){
   const savedKeys=Object.fromEntries(monitors.filter(m=>m.auth==='key').map(m=>[m.id,saved(m.id)]))
   const visible=monitors.filter(m=>legacy(m.id)||savedKeys[m.id])
-  return {savedKeys,meters:visible.map(({id})=>({...cachedMeter(id,get(id+'.meter')),id}))}
+  const meters=visible.map(({id})=>({...cachedMeter(id,get(id+'.meter')),id}))
+  if(harness)meters.push({...harness,id:'harness'})
+  for(const m of monitors){
+    if(m.auth!=='client')continue
+    const reading=clients.get(m.id)
+    if(!reading)continue
+    if(m.id==='claude-code'&&reading.rows&&Date.now()-reading.at>=60000){
+      meters.push({id:m.id,at:reading.at,identity:reading.identity,left:null,notice:'statusLineWaiting'})
+    }else meters.push(reading)
+  }
+  return {savedKeys,meters}
  }
  return {sync,syncRouting:()=>sync('routing'),save,status,refresh}
 }

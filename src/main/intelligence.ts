@@ -17,6 +17,10 @@ export const sources:Record<Monitor['id'],Source[]>={
  'openai-api':openai,go:opencode,zen:opencode,
  anthropic:[status('status.claude.com','atom'),...social('AnthropicAI'),...social('bcherny',true)],
  gemini:[...social('GoogleAI'),...social('OfficialLoganK',true)],
+ 'kimi-code':kimi,'claude-code':[status('status.claude.com','atom'),...social('AnthropicAI')],
+ copilot:[status('www.githubstatus.com'),...social('github')],
+ cursor:[status('status.cursor.com')],
+ harness:[status('status.deepseek.com'),...social('DeepSeek_AI')],
  deepseek:[status('status.deepseek.com'),...social('DeepSeek_AI')],
  openrouter:[status('status.openrouter.ai'),...social('OpenRouter')],
  vercel:[status('www.vercel-status.com','atom'),...social('vercel'),...social('rauchg',true)],
@@ -159,10 +163,10 @@ export function createIntelligence(request=fetch,now=Date.now){
   const byUrl=new Map<string,Source>()
   for(const m of monitors){
    const meter=state.meters.find(x=>x.id===m.id)
-   const cli=m.auth==='cli'
-   const connected=cli?meter?.rows?.length&&!meter.error:state.savedKeys[m.id]
+   const local=m.auth!=='key'
+   const connected=local?meter?.rows?.length&&!meter.error:state.savedKeys[m.id]
    const failed=meter?.error&&meter.at>now()-120000&&meter.at<=now()&&
-    (cli?meter.error==='codexUnavailable':connected&&!['invalidKey','permissionDenied','noKey'].includes(meter.error))
+    (local?['codexUnavailable','harnessUnavailable','clientUnavailable'].includes(meter.error):connected&&!['invalidKey','permissionDenied','noKey'].includes(meter.error))
    if(!failed)checks.delete(m.id)
    else{
     const prior=checks.get(m.id)
