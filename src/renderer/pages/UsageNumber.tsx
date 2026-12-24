@@ -3,43 +3,23 @@ import type {Display} from '../display'
 
 const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2})
 
-export function UsageNumber({amount,ui}:{amount:number,ui:Display}){
- const full=amount!==0&&Math.abs(amount)<1e-20?String(amount):ui.number(amount)
- const short=Math.abs(amount)>=100000?compact.format(amount):undefined
- return <button type="button" className="usage-number" data-short={short} data-raw={String(amount)}
-   aria-label={ui.t('copy')+' · '+full}><span>{full}</span></button>
+export function compactCount(amount:number){
+ return compact.format(amount)
 }
 
-// A single floating hint serves the whole table and stays outside its scroll area.
-export function useUsageNumbers(ui:Display,view:string,data:unknown){
- const root=useRef<HTMLElement>(null)
+export function UsageNumber({amount,ui,money=false}:{amount:number,ui:Pick<Display,'number'|'t'>,money?:boolean}){
+ const full=amount!==0&&Math.abs(amount)<1e-20?String(amount):ui.number(amount)
+ return <button type="button" className="usage-number" data-full={full} data-raw={String(amount)}
+   aria-label={ui.t('copy')+' · '+full}>{money?full:compactCount(amount)}</button>
+}
+
+// Dialogs need their own hint above the modal backdrop.
+export function useUsageNumbers<T extends HTMLElement=HTMLElement>(ui:Display,view:string){
+ const root=useRef<T>(null)
  const hint=useRef<HTMLOutputElement>(null)
  useLayoutEffect(()=>{
    const page=root.current!
-   const table=page.querySelector<HTMLElement>('.timeline')
-   const cards=Array.from(page.querySelectorAll<HTMLElement>('.token-summary b'))
-   function fit(){
-     // Measure the full values before deciding whether abbreviations are needed.
-     const left=table?.scrollLeft||0
-     for(const el of cards)el.classList.remove('abbreviate')
-     table?.classList.remove('abbreviate')
-     const narrow=table&&table.scrollWidth>table.clientWidth
-     const overflowing=cards.filter(el=>el.scrollWidth>el.clientWidth)
-     if(table){
-       table.classList.toggle('abbreviate',!!narrow)
-       table.scrollLeft=left
-     }
-     for(const el of overflowing)el.classList.add('abbreviate')
-   }
-   fit()
-   const observer=new ResizeObserver(fit)
-   if(table)observer.observe(table)
-   for(const card of cards)observer.observe(card)
-   return ()=>observer.disconnect()
- },[data,view,ui.lang])
-
- useLayoutEffect(()=>{
-   const page=root.current!,tip=hint.current!
+   let tip=hint.current!
    let active:HTMLButtonElement|undefined
    let timer:number|undefined
    function hide(){
@@ -52,6 +32,8 @@ export function useUsageNumbers(ui:Display,view:string,data:unknown){
    }
    function show(button:HTMLButtonElement,text:string){
      window.clearTimeout(timer)
+     tip.hidden=true
+     tip=button.closest('dialog')?.querySelector<HTMLOutputElement>('.number-hint')??hint.current!
      active=button
      tip.textContent=text
      tip.hidden=false
@@ -63,7 +45,7 @@ export function useUsageNumbers(ui:Display,view:string,data:unknown){
    }
    function enter(e:Event){
      const button=target(e)
-     if(button&&button!==active)show(button,button.textContent+' · '+ui.t('copy'))
+     if(button&&button!==active)show(button,button.dataset.full+' · '+ui.t('copy'))
    }
    function leave(e:Event){
      const next=(e as MouseEvent).relatedTarget
@@ -73,7 +55,7 @@ export function useUsageNumbers(ui:Display,view:string,data:unknown){
      const button=target(e)
      if(!button)return
      const raw=button.dataset.raw!
-     show(button,button.textContent!)
+     show(button,button.dataset.full!)
      let result='✓'
      try{await navigator.clipboard.writeText(raw)}catch{result='✕'}
      if(active!==button||button.dataset.raw!==raw)return

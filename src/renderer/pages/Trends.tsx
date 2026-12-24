@@ -1,3 +1,4 @@
+import {compactCount,UsageNumber} from './UsageNumber'
 import React,{useEffect,useState} from 'react'
 import type {Lens} from '../../shared/ipc'
 import {combine,intervals,sources,type Interval,type Totals,type Trend} from '../../shared/usage'
@@ -45,9 +46,9 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
   function estimate(sum:Totals){
     return sum.recorded+sum.catalogPrice?amount(sum.usd):'—'
   }
-  function breakdown(sum:Totals){
+  function breakdown(sum:Totals,format=compactCount){
     return (['recorded','catalogPrice','subscription','unpriced'] as const)
-      .filter(key=>sum[key]).map(key=>t(key)+' '+number(sum[key])).join(' · ')
+      .filter(key=>sum[key]).map(key=>t(key)+' '+format(sum[key])).join(' · ')
   }
   const providers=new Map(Array.from(sources,([id,source])=>[id,source.name]))
   for(const bucket of result?.buckets??[]){
@@ -82,41 +83,41 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
     {!focus?<p className="empty">{t(result===null?'dbError':'loading')}</p>:<>
       <div className="trend-caption"><span>{t('estimateUSD')}</span><span>{t('modelCalls')}</span><small>{t('periodHelp')}</small></div>
       <div className="trend-chart">
-        {buckets.map(b=><button key={b.start} aria-pressed={focus===b} onClick={()=>select(b.start)} title={breakdown(b)}>
+        {buckets.map(b=><button key={b.start} aria-pressed={focus===b} onClick={()=>select(b.start)} title={number(b.calls)+' · '+breakdown(b,number)}>
           <b>{estimate(b)}</b>
           <span className="trend-bars" aria-hidden="true">
             <i style={{height:(max?100*b.usd/max:0)+'%'}}/>
             <i style={{height:(mostCalls?100*b.calls/mostCalls:0)+'%'}}/>
           </span>
-          <span>{number(b.calls)} {t(b.calls===1?'call':'calls')}</span>
+          <span>{compactCount(b.calls)} {t(b.calls===1?'call':'calls')}</span>
           <small>{date.format(b.start)}</small>
         </button>)}
       </div>
       <div className="trend-total">
         <b>{period} · {t('periodTotal')}</b>
-        <span>{number(focus.calls)} {t(focus.calls===1?'call':'calls')}</span>
-        <span>{number(focus.tokens)} Tokens</span>
+        <span><UsageNumber ui={ui} amount={focus.calls}/> {t(focus.calls===1?'call':'calls')}</span>
+        <span><UsageNumber ui={ui} amount={focus.tokens}/> Tokens</span>
         <b>{t('estimateUSD')} {estimate(focus)}</b>
       </div>
-      {focus.calls===0?<p className="trend-empty">{t('noUsage')}</p>:<small>{breakdown(focus)}</small>}
+      {focus.calls===0?<p className="trend-empty">{t('noUsage')}</p>:<small title={breakdown(focus,number)}>{breakdown(focus)}</small>}
       {focus.groups.map(group=><details key={group.provider} className="usage-group">
         <summary>
           <b>{providers.get(group.provider)}</b>
-          <span>{number(group.calls)} {t(group.calls===1?'call':'calls')}</span>
-          <span>{number(group.tokens)} Tokens</span>
+          <span><UsageNumber ui={ui} amount={group.calls}/> {t(group.calls===1?'call':'calls')}</span>
+          <span><UsageNumber ui={ui} amount={group.tokens}/> Tokens</span>
           <b>USD {estimate(group)}</b>
-          <small>{breakdown(group)}</small>
+          <small title={breakdown(group,number)}>{breakdown(group)}</small>
         </summary>
         {heading}
         {group.models.map(m=><div className="usage-line" key={m.model}>
-          <span>{m.model||'—'}<small>{breakdown(m)}</small></span>
-          <span>{number(m.calls)}</span><span>{number(m.tokens)}</span><span>{estimate(m)}</span>
+          <span>{m.model||'—'}<small title={breakdown(m,number)}>{breakdown(m)}</small></span>
+          <span><UsageNumber ui={ui} amount={m.calls}/></span><span><UsageNumber ui={ui} amount={m.tokens}/></span><span>{estimate(m)}</span>
         </div>)}
         <details className="usage-calls">
           <summary>{t('lastCalls')}</summary>
           {group.recent.map((c,i)=><div className="usage-line" key={i}>
             <span>{c.model||'—'}<small>{time(c.at)}</small></span>
-            <span>{t(c.source)}</span><span>{number(c.tokens)} Tokens</span><span>{c.usd===null?'—':'USD '+amount(c.usd)}</span>
+            <span>{t(c.source)}</span><span><UsageNumber ui={ui} amount={c.tokens}/> Tokens</span><span>{c.usd===null?'—':'USD '+amount(c.usd)}</span>
           </div>)}
         </details>
       </details>)}

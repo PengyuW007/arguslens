@@ -55,7 +55,9 @@ writeFileSync(preload,`
    language:async next=>next||'en',
    dashboard:async view=>typeof view==='string'?trend(view):({sessions:[],rows:[],meters,savedKeys:Object.fromEntries(more.map(m=>[m.id,true]))}),
    discover:async()=>({configuration:[{provider:'openai',model:'local-model'}],history:[],plugin:[],warnings:[]}),
-   catalog:async()=>({at:0,providers:{},failed:true}),
+   catalog:async()=>({at:1,providers:{opencode:{id:'opencode',models:{
+     other:{id:'other',limit:{context:1048576,output:128000},cost:{input:0.001,output:2}}
+   }}},failed:false}),
    sync:async()=>{
      if(extended)meters=meters.map(m=>m.id==='openrouter'?{...m,...${JSON.stringify(uncapped)}}:m)
      else {
@@ -224,6 +226,11 @@ async function test(win){
      await run("document.querySelector('.trend-chart button:nth-child(2)').click()")
      await until("document.querySelector('.trend-total').innerText.includes('0.006')")
      await run("document.querySelectorAll('.usage-group summary').forEach(el=>el.click());document.querySelector('.trend-total').scrollIntoView()")
+     assert.equal(await run("document.querySelector('.trend-total span:nth-child(3) button').textContent"),'257.1K')
+     assert.equal(await run("document.querySelector('.usage-calls .usage-number').textContent"),'1.01K')
+     await run(`Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>window.copied=text}})
+       document.querySelector('.trend-total span:nth-child(3) button').click()`)
+     await until("window.copied==='257100' && document.querySelector('.quota-drawer .number-hint:not([hidden])')")
      await capture(prefix+'-calls')
      const filter=id=>run(`(()=>{
        const select=document.querySelector('.trend-tools select')
@@ -305,6 +312,9 @@ async function test(win){
      await until("document.querySelector('.account-models')")
      await run("document.querySelector('.account-models input').click()")
      await until("document.querySelectorAll('.model-list article .connected').length===2")
+     assert.deepEqual(await run("Array.from(document.querySelectorAll('.model-stats .usage-number'),el=>el.textContent)"),['1.05M','128K'])
+     await run("document.querySelector('.model-stats .usage-number').click()")
+     await until("window.copied==='1048576' && document.querySelector('.settings .number-hint:not([hidden])')")
      await capture(prefix+'-detail')
      await run("document.querySelector('.connection-tools button').click()")
      await until("document.querySelector('.provider-row')")

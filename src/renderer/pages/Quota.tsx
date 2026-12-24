@@ -1,6 +1,7 @@
 import {Collapsible,CollapsibleContent,CollapsibleTrigger} from '../collapsible'
 import {monitors} from '../../shared/connections'
 import {AccountPanel} from './AccountPanel'
+import {compactCount,UsageNumber,useUsageNumbers} from './UsageNumber'
 import React,{useEffect,useRef,useState} from 'react'
 import {Trends,useTrendSelection} from './Trends'
 import {resetTimestamp,type Options} from '../alerts'
@@ -28,6 +29,7 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
  const [trends,showTrends]=useState(false)
  const [query,setQuery]=useState('')
  const selection=useTrendSelection()
+ const {root,hint}=useUsageNumbers<HTMLDivElement>(ui,settings??(trends?'trends':layout))
  useEffect(()=>{if(trends)drawer.current?.showModal()},[trends])
  useEffect(()=>{if(settings)dialog.current?.showModal()},[settings])
  function period(row:any){
@@ -63,7 +65,7 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
    return level&&(!row.state||row.state==='ok')?t(level):quotaStatus(lang,row.state)
  }
  function budgetDetails(row:any,m:any){
-   const items:[string,string][]=[]
+   const items:[string,React.ReactNode][]=[]
    const money=(value:number)=>'USD '+number(value)
    if(row.cap!=null)items.push([t('keyLimit')+(row.window?' · '+t(row.window):''),money(row.cap)])
    items.push([t('keySpend'),money(row.spent)])
@@ -71,7 +73,7 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
    if(row.weekly!=null)items.push([t('weekSpend'),money(row.weekly)])
    if(row.monthly!=null)items.push([t('monthSpend'),money(row.monthly)])
    if(row.effective!=null)items.push([t('effectiveBudget'),money(row.effective)])
-   if(row.freeRequests!=null)items.push([t('freeRequests'),number(row.freeRequests)])
+   if(row.freeRequests!=null)items.push([t('freeRequests'),<UsageNumber ui={ui} amount={row.freeRequests}/>])
    if(m.account){
      items.push([t('balance'),money(m.account.balance)],[t('accountSpend'),money(m.account.spent)])
    }else if(m.creditError)items.push([t('balance'),t(m.creditError)])
@@ -86,11 +88,11 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
    const limiting=rows.find((r:any)=>r.value===m.left)||rows[0]
    let level:Message|null=null
    let summary:string|null=null
-   let details:[string,string][]=[]
+   let details:[string,React.ReactNode][]=[]
    if(!limiting)summary='—'
    else if(connection){
      const ids:string[]=limiting.models
-     summary=number(ids.length)+(limiting.partial?'+':'')
+     summary=compactCount(ids.length)+(limiting.partial?'+':'')
      const title=t('listedModels')+(limiting.partial?' · '+t('partialList'):'')
      details.push([title,ids.slice(0,3).join(' · ')+(ids.length>3?' …':'')||'—'])
    }else if(budget){
@@ -107,15 +109,16 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
    if(!level&&options.balance&&funds.some((r:any)=>
      (r.currency==='USD'||r.currency==='CNY')&&r.value!=null&&Number(r.value)<=options[r.currency as 'USD'|'CNY']
    ))level='lowBalance'
+   const modelCount=connection&&limiting?number(limiting.models.length)+(limiting.partial?'+':''):undefined
    const state=m.error?t(m.error):!limiting?t('checking'):level?t(level):connection||budget?t('connected'):quotaStatus(lang,limiting.state)
    const badge=<span className={'quota-state '+(m.error?'quotaEmpty':limiting?level||'good':'')}>{state}</span>
    if(layout==='cards')return <article key={name} className="quota-card">
      <div className="panel-heading"><h3>{name}</h3>{badge}</div>
      <small>{t(metric)}</small>
      {summary!==null?<>
-       <div className="card-total">{summary}</div>
+       <div className="card-total" title={modelCount}>{summary}</div>
        {details.map(([label,value])=><div className={connection?'card-period card-models':'card-period'} key={label}>
-         {label}<b title={value}>{value}</b>
+         {label}<b title={typeof value==='string'?value:undefined}>{value}</b>
        </div>)}
      </>:balance?rows.map((r:any,j:number)=>
        <div key={j}>
@@ -141,7 +144,7 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
          </svg>
          {name}
        </b>
-       {summary!==null?<span>{summary}</span>:balance?<b>{rows.map((r:any)=>r.currency+' '+(typeof r.value==='number'?number(r.value):r.value)).join(' · ')}</b>:percent(m.left)}
+       {summary!==null?<span title={modelCount}>{summary}</span>:balance?<b>{rows.map((r:any)=>r.currency+' '+(typeof r.value==='number'?number(r.value):r.value)).join(' · ')}</b>:percent(m.left)}
        <span>{metric==='subscription'&&limiting?period(limiting):t(metric)}</span>
        <span>{resetTime(limiting?.reset)}</span>
        {badge}
@@ -156,7 +159,8 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
      </CollapsibleContent>
    </Collapsible>
  }
- return <div className="quota-page">
+ return <div className="quota-page" ref={root}>
+     <output ref={hint} className="number-hint" hidden/>
      <div className="page-title"><h2>{t('quota')}</h2>
        <div className="monitor-tools">
          <button aria-haspopup="dialog" onClick={()=>showTrends(true)}>{t('trends')}</button>
@@ -184,6 +188,7 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
      </div>
      {trends&&<dialog ref={drawer} className="quota-drawer" aria-label={t('trends')} onClose={()=>showTrends(false)}
        onClick={e=>{if(e.target===e.currentTarget&&e.clientX<e.currentTarget.getBoundingClientRect().left)e.currentTarget.close()}}>
+       <output className="number-hint" hidden/>
        <div className="panel-heading">
          <h3>{t('trends')}</h3>
          <button className="drawer-close" aria-label={t('close')} onClick={()=>drawer.current?.close()}>×</button>
@@ -208,6 +213,7 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
      </article>}
      <small>{t('quotaNote')}</small>
      {settings&&<dialog ref={dialog} className={settings==='accounts'?'settings connections':'settings'} aria-labelledby="settings-title" onClose={()=>showSettings(null)}>
+       <output className="number-hint" hidden/>
        <div className="panel-heading"><h2 id="settings-title">{t(settings==='accounts'?'accountSettings':'routeSettings')}</h2>
          {settings==='accounts'&&languages}
          <button aria-label={t('close')} onClick={()=>dialog.current?.close()}>×</button>

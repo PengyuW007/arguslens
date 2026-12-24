@@ -2,9 +2,9 @@
 
 ArgusLens combines a read-only view of OpenCode V2, Codex and DeepSeek Harness activity with an optional plugin that runs inside OpenCode. The two processes exchange files under Electron's `userData` directory. Monitoring works without installing the plugin.
 
-## Task usage values
+## Usage values
 
-The task renderer measures full numeric values after data and size changes. It abbreviates overflowing summary cards independently and switches the timeline as a unit. Only a user action writes a numeric value to the clipboard. The renderer never reads the clipboard.
+The renderer uses one English compact number formatter with up to two decimal places for task counts, spending trends, model limits and request counts in both interface languages. Calculations use the original numbers. Currency and percentage formatting stays separate. Numeric buttons expose the localized value in accessible labels and hints. Each modal has its own hint above the backdrop. Only a user action writes the raw number to the clipboard. The renderer never reads the clipboard.
 
 ## Process boundaries
 
