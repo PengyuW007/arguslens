@@ -546,11 +546,11 @@ main:has(.intel){padding-bottom:12px}
 .news-meta>span:last-child{margin-left:auto}
 .news-label{display:inline-flex;color:#b5c3cf;font-weight:500}
 .news-label>span{border:1px solid currentColor;border-radius:4px;padding:0 5px;font-size:12px;font-weight:500}
-.news-label[data-kind=resetNews],.news-label[data-kind=correction]{color:#e8b582}
-.news-label[data-kind=releaseNews],.news-label[data-kind=priceNews]{color:#9cb4c8}
-.news-label[data-stage=investigating],.news-label[data-stage=identified]{color:#f39491}
-.news-label[data-stage=monitoring]{color:#dec17a}
-.news-label[data-stage=resolved]{color:#72cbb4}
+.news-label[data-kind=resetNews]{color:#e8b582}
+.news-label[data-kind=releaseNews]{color:#9cb4c8}
+.service-report[data-stage=investigating],.service-report[data-stage=identified]{color:#f39491}
+.service-report[data-stage=monitoring]{color:#dec17a}
+.service-report[data-stage=resolved]{color:#72cbb4}
 [data-sync=newsStale]{color:#ff9791}
 [data-sync=connected],.news-unread{color:var(--accent)}
 [data-sync=newsOff]{color:#a8bed0}
@@ -571,3 +571,6 @@ main:has(.intel){padding-bottom:12px}
  header nav button{font-size:12px;padding-inline:5px}
  header .header-tools{gap:5px}
 }
+
+.news-label[data-kind=featureNews]{color:#6cdbbb}
+.service-report{display:block;height:auto;white-space:normal;text-align:left;overflow-wrap:anywhere;padding:8px 12px}

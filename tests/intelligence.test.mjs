@@ -82,7 +82,7 @@ test('poll once, retain stale posts on failure and try the separate mirror',asyn
   return new Response(rss)
  },()=>at)
  const [first]=await Promise.all([news.read(state,[]),news.read(state,[])])
- assert.equal(calls.length,sources.codex.length)
+ assert.equal(calls.length,sources.codex.filter(s=>s.author).length)
  assert.equal(first.filter(f=>f.items.length).length,2)
  assert.ok(news.link(first[0].items[0].url))
  assert.equal(news.link('https://example.com'),undefined)
@@ -90,4 +90,30 @@ test('poll once, retain stale posts on failure and try the separate mirror',asyn
  const next=await news.read(state,[])
  assert.ok(next[0].failed&&next[0].items.length)
  assert.ok(next.some(f=>f.mirror&&f.items.length))
+})
+
+test('distinguish plan changes, model launches and major capabilities from routine updates',()=>{
+ assert.equal(classify('Pro subscription price increased'),'resetNews')
+ assert.equal(classify('Introducing GPT-6'),'releaseNews')
+ assert.equal(classify('Fast mode is now available'),'featureNews')
+ for(const text of ['API price per million tokens','CLI release 4.3','Introducing a model picker','Friday Q&A'])assert.equal(classify(text),'posts')
+})
+test('check status only after distinct failures and stop on matching resolution',async()=>{
+ let time=now,calls=0
+ const news=createIntelligence(async url=>{
+  assert.ok(url.includes('status.openai.com'))
+  calls++
+  return new Response('<rss><channel><item><title>Latency</title><link>https://status.openai.com/incidents/a</link><pubDate>'+date+'</pubDate><status>'+(calls===1?'investigating':'resolved')+'</status></item></channel></rss>')
+ },()=>time)
+ const read=()=>news.read({savedKeys:{},meters:[{id:'codex',at:time,error:'codexUnavailable'}]},[])
+ await read()
+ await read()
+ assert.equal(calls,0)
+ time+=30000
+ assert.equal((await read())[0].items[0].stage,'investigating')
+ time+=300001
+ assert.equal((await read())[0].items[0].stage,'resolved')
+ time+=300001
+ assert.deepEqual(await read(),[])
+ assert.equal(calls,2)
 })

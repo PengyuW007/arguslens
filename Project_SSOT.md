@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Focus Intelligence on quota, models and major features
+
+- Group reset revisions with quota and plan news, alert on model launches and limit feature alerts to followed sources. Remove software release feeds and check official incidents on the quota page after repeated failed readings. Update both guides and exercise filtering, status recovery and bilingual layouts with synthetic data. Rebuild and restart to apply the changes.
+
 ### 2026-12-24 - Keep task overview tables aligned across languages
 
 - Share column widths and reserve space for wrapped headers and summary captions in All sessions. Compare table positions and cell sizes in English and Chinese with the same mock data. No upgrade steps are required.
