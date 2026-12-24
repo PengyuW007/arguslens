@@ -258,7 +258,7 @@ Every push to `main`, including a merged pull request, automatically starts both
 - [Package ArgusLens for macOS](.github/workflows/package-macos.yml) builds an Apple Silicon DMG on the dedicated `arguslens-mac` runner. Only PengyuW007 can start a manual build. Keep the Mac signed in, awake and online. The local `package-arguslens` command checks the requested revision, builds in a temporary sandbox and verifies the app signature and disk image.
 - [Package ArgusLens for Windows](.github/workflows/package-windows.yml) builds a Windows x64 installer on a GitHub-hosted runner.
 
-On `main`, a new push or an owner-requested Mac build cancels older queued or running Mac builds. Windows builds run independently. If the Mac runner goes offline, check its LaunchAgent and keep the Mac awake during packaging.
+On `main`, a new push or an owner-requested Mac build cancels older queued or running Mac builds. Windows builds run independently. [Recover macOS installer](.github/workflows/macos-fallback.yml) watches new Mac requests. If no runner picks up the job after about 90 seconds, the local build fails or the run stalls for 18 minutes, look for the same DMG artifact in the recovery run on GitHub-hosted Apple Silicon. The original run can still show a failure or cancellation. A successful or manually cancelled build needs no recovery. Start a fresh workflow dispatch to request recovery coverage again. GitHub does not send a new request event for a rerun.
 
 Each workflow uses the version in `package.json` and retains its installer artifact for seven days.
 

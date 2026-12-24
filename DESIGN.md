@@ -6,7 +6,9 @@ ArgusLens combines a read-only view of OpenCode V2, Codex and DeepSeek Harness a
 
 GitHub Actions groups Mac builds by ref. Owner dispatches and pushes share a group so the latest request supersedes older work. Other dispatches use unique run IDs so a skipped job cannot cancel a valid build.
 
-The dedicated Mac uses a user LaunchAgent with `KeepAlive` set to true and a 60-second `ThrottleInterval`. This restarts the listener after a clean exit or crash while limiting rapid retries. Preserve these settings when reinstalling the runner. The Mac must be awake with the user signed in.
+The dedicated Mac uses a user LaunchAgent with `KeepAlive` set to true and a 60-second `ThrottleInterval`. This restarts the listener after a clean exit or crash while limiting rapid retries. Preserve these settings when reinstalling the runner. Local builds need an awake Mac with the user signed in.
+
+An independent Ubuntu job watches new main-branch requests. Only this job can cancel the original workflow and it never checks out code. After six 15-second waits it cancels unassigned runs. It allows assigned workers up to 18 minutes, covering the 15-minute build timeout and cleanup. A failure or loss of the runner triggers a read-only GitHub-hosted Apple Silicon job for the original SHA. This job tests and compiles the app, signs it ad hoc, verifies the signature and DMG, and uploads the installer to the recovery run. New requests supersede older recovery attempts. The observer uses a separate concurrency group to avoid cancelling a healthy local build.
 
 ## Usage values
 
@@ -38,7 +40,7 @@ A fixed-height heading pairs the saved key label with localized status messages 
 
 `scripts/build.mjs` writes `out/main.cjs` and `out/preload.cjs` side by side. The main process resolves the preload bridge, `renderer/index.html` and `opencode/` relative to its bundle directory. The renderer loads `ui.js`, `ui.css` and `assets/logo.svg`. Development and packaged builds share this layout inside the project and `app.asar`, respectively. When adding a runtime resource, include it in the build script and the `build.files` allowlist in `package.json`.
 
-GitHub Actions builds both installers on every push to `main`. The macOS job runs only in `PengyuW007/arguslens` on the dedicated Mac runner. Automatic builds accept any actor who updates `main`, while manual builds require `PengyuW007`. Windows builds run on a GitHub-hosted runner.
+GitHub Actions builds both installers on every push to `main`. The macOS job runs only in `PengyuW007/arguslens` on the dedicated Mac runner first, with GitHub-hosted recovery. Automatic builds accept any actor who updates `main`, while manual builds require `PengyuW007`. Windows builds run on a GitHub-hosted runner.
 
 The Node bundle uses esbuild's `mainFields: ['module', 'main']` to select the ES module entry for `jsonc-parser`. The UMD entry can leave relative imports such as `./impl/format` unresolved at startup, even when packaging succeeds.
 

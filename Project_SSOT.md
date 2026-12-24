@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Recover interrupted local Mac builds on GitHub
+
+- Prefer the local Mac and recover unclaimed, failed or stalled jobs on GitHub-hosted Apple Silicon. Verify the signed app and disk image before upload. Document the recovery artifact location and simulate runner outcomes. No application upgrade or personal token is required.
+
 ### 2026-12-24 - Limit first branch checks to new commits
 
 - Compare new topic branches and rewritten branches with missing previous tips against origin/main. Keep normal push and pull request validation intact. Add regression tests for inherited and newly introduced violations. No application upgrade is required.
