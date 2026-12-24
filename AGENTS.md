@@ -38,7 +38,7 @@ Follow the [Areone Commit Message Guide](https://github.com/AreoneDev/Areone-Dev
 
 ## Dispatch installer builds
 
-Run GitHub packaging workflows only when the user explicitly requests an installer build. Use `gh workflow run package-macos.yml --ref main` for Mac and `gh workflow run package-windows.yml --ref main` for Windows. Run both only when requested. A merge, a push or a request to check status does not authorize a dispatch. Verify the requested runs and report the artifact links.
+Every push to `main`, including a merged pull request, automatically starts both installer workflows. Avoid duplicate runs. Dispatch a workflow manually only when the user explicitly requests an installer build. Use `gh workflow run package-macos.yml --ref main` for Mac and `gh workflow run package-windows.yml --ref main` for Windows. Dispatch both manually only when requested. A merge, a push or a request to check status does not authorize a dispatch. Verify the requested runs and report the artifact links.
 
 ## Verify changes
 

@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Build both installers on every update to main
+
+- Trigger macOS and Windows packaging on pushes to `main`, including merged pull requests. Keep manual rebuilds available and apply the Mac owner check only to manual runs. Update the contributor and build guides. No app upgrade is required.
+
 ### 2026-12-24 - Show total tokens and cache hit rate in task summaries
 
 - Keep eight cards in one row for both languages and show descriptions on hover in narrow windows. Cover aggregate counts, empty input and layout in the mock task tests. No upgrade steps are required.

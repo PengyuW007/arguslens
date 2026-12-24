@@ -1,5 +1,7 @@
 name: Package ArgusLens for macOS
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -8,7 +10,7 @@ jobs:
   macos:
     if: >-
       github.repository == 'PengyuW007/arguslens' &&
-      github.actor == 'PengyuW007' &&
+      (github.event_name == 'push' || github.actor == 'PengyuW007') &&
       github.ref == 'refs/heads/main'
     runs-on: arguslens-mac
     timeout-minutes: 15
