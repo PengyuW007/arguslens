@@ -209,6 +209,8 @@ async function test(win){
      assert.deepEqual(await run("[...document.querySelectorAll('.quota-card h3')].map(h=>h.textContent)"),['OpenCode Go','OpenCode Zen'])
      assert.deepEqual(await run("[...document.querySelectorAll('.quota-card time[title]')].map(t=>t.textContent)"),
        resets.slice(1).map(value=>translate(lang,'reset')+' '+value))
+     assert.ok(await run("document.querySelector('.quota-card').offsetWidth <= document.querySelector('.quota-cards').clientWidth / 3"))
+     await capture(prefix+'-two-cards')
      await search('missing-account',0)
      assert.equal(await run("document.querySelector('.quota-cards .empty').textContent"),translate(lang,'noProviderMatches'))
      await press('.quota-switch button:last-child')

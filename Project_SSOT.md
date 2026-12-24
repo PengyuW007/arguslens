@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Keep quota cards compact
+
+- Reserve unused columns in the quota grid and let each card fit its content so short results stay compact. Cover two matching accounts in the Electron layout test. No upgrade steps are required.
+
 ### 2026-12-24 - Discover Codex CLI in NVM installations
 
 - Find Codex and its matching Node runtime from desktop launches and distinguish missing CLI, signed-out sessions and failed quota checks. Add mock coverage and update both guides. Rebuild and restart ArgusLens to apply the change.
