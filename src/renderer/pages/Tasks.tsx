@@ -80,7 +80,8 @@ function TimelineRow({row,ui,session,child,detail=false}:{
  const range=calls&&time(calls.at(-1)!.at)+' – '+time(row.at)+' · '+number(calls.length)+' '+t('calls')
  const call=row.kind==='assistant',planned=row.kind==='route'
  const tokens=call?tokenLabels.map((_,i)=>Number(row.tokens?.[i])||0):[]
- const cost=typeof row.cost==='number'?<UsageNumber ui={ui} amount={row.cost} money/>:row.cost??'—'
+ const cost=row.priceSource==='subscription'?<span title={t('subscription')}>{lang==='en'?'Plan':t('subscription')}</span>:
+   typeof row.cost==='number'?<UsageNumber ui={ui} amount={row.cost} money estimated={row.priceSource==='catalogPrice'}/>:row.cost??'—'
  const description=!call&&(planned||row.text||child)
  const model=[row.provider,row.model].filter(Boolean).join('/')
  const provider=(call||row.provider)&&<small>{session?row.provider||'—':[call&&t('actual'),row.provider].filter(Boolean).join(' · ')}</small>
@@ -111,7 +112,7 @@ function TimelineRow({row,ui,session,child,detail=false}:{
        {session&&<div className="model-meta">{provider}<div className="timeline-tier">{tier}</div></div>}
      </td>
      {!session&&<td className="timeline-tier">{tier}</td>}
-     {call?<>{tokens.map((n,i)=><td className="numeric" key={tokenLabels[i]}><UsageNumber ui={ui} amount={n}/></td>)}
+     {call?<>{tokens.map((n,i)=><td className="numeric" key={tokenLabels[i]}>{i===4&&(row.missingWrite||row.tokens?.[i]==null)?'—':<UsageNumber ui={ui} amount={n}/>}</td>)}
        <td className="numeric timeline-usage"><UsageNumber ui={ui} amount={tokens.reduce((sum,n)=>sum+n,0)}/></td>
        <td className="numeric timeline-cost">{cost}</td>
      </>:<td colSpan={tokenLabels.length+2}/>}
@@ -247,7 +248,7 @@ export function Tasks({d,ui,selection,onChange}:{
                <th className="timeline-main">{modelHeader}</th>{!all&&<th className="timeline-tier">{t('variant')}</th>}
                {tokenLabels.map(key=><th className="numeric" key={key} title={t(key)} aria-label={t(key)}>{tokenHeader(key)}</th>)}
                <th className="numeric timeline-usage" title={t('totalTokens')} aria-label={t('totalTokens')}>{all&&lang==='en'?'Total':t('totalTokens')}</th>
-               <th className="numeric timeline-cost" title={t('cost')} aria-label={t('cost')}>{all?'USD':t('cost')}</th>
+               <th className="numeric timeline-cost" title={t('estimateHelp')} aria-label={t('cost')} aria-description={t('estimateHelp')}>USD <span aria-hidden="true">ⓘ</span></th>
                <th className="timeline-status">{t('status')}</th>
              </tr></thead>
              <tbody>{shown.map((x,i)=>{

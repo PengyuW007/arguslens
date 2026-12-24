@@ -54,7 +54,7 @@ async function dashboard(view:unknown,catalog:ReturnType<typeof createCatalog>){
  const interval=intervals.find(value=>value===view)
  const local=await history()
  if(interval)return usageTrend(database,interval,catalog.read().providers,Date.now(),local.sessions)
- const data=snapshot(database,view===true,local.sessions)
+ const data=snapshot(database,view===true,local.sessions,catalog.read().providers)
  let events=[]
  try{events=read(path('decisions.jsonl')).trim().split('\n').slice(-200).map(x=>JSON.parse(x))}catch{}
  return {...data,historyErrors:local.errors,events,catalog:catalog.status(),...status(),installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}

@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Clarify cache writes and task costs
+
+- Distinguish missing cache writes from zero, label dedicated plans and estimate missing costs from model prices in both task timelines. Show pricing sources on hover and copy numeric amounts. Rebuild and restart to apply the change.
+
 ### 2026-12-24 - Keep quota cards compact
 
 - Reserve unused columns in the quota grid and let each card fit its content so short results stay compact. Cover two matching accounts in the Electron layout test. No upgrade steps are required.
