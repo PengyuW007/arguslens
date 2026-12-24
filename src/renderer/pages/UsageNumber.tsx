@@ -1,6 +1,7 @@
 import React,{useLayoutEffect,useRef} from 'react'
 import type {Display} from '../display'
 
+const usd=new Intl.NumberFormat('en-US',{useGrouping:false,minimumFractionDigits:2,maximumFractionDigits:2})
 const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2})
 
 export function compactCount(amount:number){
@@ -10,8 +11,9 @@ export function compactCount(amount:number){
 export function UsageNumber({amount,ui,money=false,estimated=false}:{amount:number,ui:Pick<Display,'number'|'t'>,money?:boolean,estimated?:boolean}){
  const full=amount!==0&&Math.abs(amount)<1e-20?String(amount):ui.number(amount)
  const label=money?ui.t(estimated?'catalogPrice':'recorded')+' · '+full:full
- return <button type="button" className="usage-number" data-full={label} data-raw={String(amount)}
-   aria-label={ui.t('copy')+' · '+label}>{money?full:compactCount(amount)}</button>
+ const visible=money?(amount>0&&amount<0.01?'<0.01':usd.format(amount)):compactCount(amount)
+ return <button type="button" className={money&&visible.length>8?'usage-number long-price':'usage-number'} data-full={label} data-raw={String(amount)}
+   aria-label={ui.t('copy')+' · '+label}>{visible}</button>
 }
 
 // Dialogs need their own hint above the modal backdrop.

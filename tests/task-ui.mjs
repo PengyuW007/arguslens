@@ -44,7 +44,7 @@ for(const [offset,kind,fields] of [
  [1000,'idle',{status:'succeeded'}]
 ])rows.push({session,kind,at:now+offset,turn:'last',...fields})
 const events=[{session:session.slice(-8),at:now-4000,agent:'go-auto',reason:'go',tier:'low',model:'opencode-go/deepseek-v4.1-flash#low'}]
-Object.assign(rows[4],{missingWrite:true})
+Object.assign(rows[4],{missingWrite:true,cost:2.8975032})
 Object.assign(rows[1],{priceSource:'subscription',cost:undefined})
 Object.assign(rows[2],{priceSource:'catalogPrice',cost:0.001})
 rows.sort((a,b)=>a.at-b.at)
@@ -200,7 +200,9 @@ async function test(win,width,height,lang){
  assert.equal(await query('.timeline tbody tr:nth-child(2) .timeline-cost','textContent'),lang==='en'?'Plan':t('subscription'))
  assert.equal(await query('.timeline tbody tr:nth-child(5) .numeric:nth-last-child(4)','textContent'),'—')
  const estimate='.timeline tbody tr:nth-child(3) .timeline-cost button'
- assert.equal(await query(estimate,'textContent'),'0.001')
+ assert.equal(await query(estimate,'textContent'),'<0.01')
+ assert.equal(await query('td.timeline-cost','textContent'),'0.00')
+ assert.equal(await query('.timeline tbody tr:nth-child(5) .timeline-cost','textContent'),'2.90')
  assert.equal(await query(estimate,'dataset.full'),t('catalogPrice')+' · 0.001')
  assert.equal(await query(estimate,'dataset.raw'),'0.001')
  assert.equal(await query('th.timeline-cost','textContent'),'USD ⓘ')
@@ -208,7 +210,7 @@ async function test(win,width,height,lang){
  assert.equal(await query('.timeline-status .stop','textContent'),displayValue(lang,'stop'))
  assert.equal(await query('.timeline-status .tool','textContent'),displayValue(lang,'tool-calls'))
  assert.equal(await query('.timeline-tier .tier-bars','textContent'),'')
- assert.equal(await query('.timeline tr:nth-child(4) .timeline-usage+td','textContent'),'0.01234')
+ assert.equal(await query('.timeline tr:nth-child(4) .timeline-usage+td','textContent'),'0.01')
  assert.equal(await query('.session-title','title'),titles[0])
  assert.equal(await query('.timeline tbody tr:nth-child(4) .session-title span','textContent'),titles[3])
  assert.equal(await query('.timeline tbody tr:nth-child(4) .session-title','title'),sessions[3].title)
@@ -317,7 +319,8 @@ async function test(win,width,height,lang){
  assert.deepEqual(await run("Array.from(document.querySelectorAll('.token-summary b'),el=>el.textContent)"),
    ['220','1.41B','98.02%','26.97M','2.17M','645.55K','1.38B','1M'])
  assert.deepEqual(await run("Array.from(document.querySelectorAll('.timeline tbody tr:first-child .numeric button'),el=>el.textContent)"),
-   ['12.35M','1M','500K','1B','500K','1.01B','1,234,567.98765'])
+   ['12.35M','1M','500K','1B','500K','1.01B','1234567.99'])
+ assert.ok(await run("[...document.querySelectorAll('td.timeline-cost button')].every(b=>b.scrollWidth<=b.parentElement.clientWidth)"))
  await run("Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.copied=text}})")
  const point=await query(cost,'getBoundingClientRect().toJSON()')
  win.webContents.sendInputEvent({type:'mouseMove',x:Math.round(point.left+12),y:Math.round(point.top+12)})

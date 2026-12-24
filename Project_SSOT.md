@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Keep task costs on one line
+
+- Display USD amounts to two decimal places in both task timelines and distinguish positive amounts below one cent from zero. Keep full precision for hover and copy. Rebuild and restart to apply the change.
+
 ### 2026-12-24 - Clarify cache writes and task costs
 
 - Distinguish missing cache writes from zero, label dedicated plans and estimate missing costs from model prices in both task timelines. Show pricing sources on hover and copy numeric amounts. Rebuild and restart to apply the change.
