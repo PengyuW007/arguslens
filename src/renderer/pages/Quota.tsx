@@ -8,7 +8,7 @@ import {resetTimestamp,type Options} from '../alerts'
 import {quotaStatus,type Message} from '../../shared/i18n'
 import {expandedQuota,quotaLevel} from '../quota-view'
 import type {useQuotaPreferences} from '../hooks/useQuotaPreferences'
-import type {Action,Lens} from '../../shared/ipc'
+import type {Action,Feed,Lens} from '../../shared/ipc'
 import type {Display} from '../display'
 
 const accounts=new Map<string,typeof monitors[number]>(monitors.map(m=>[m.id,m]))
@@ -39,7 +39,8 @@ function CardDetails({name,items,ui}:{name:string,items:React.ReactNode[],ui:Dis
 
 export type Settings='accounts'|'routing'|null
 
-export function Quota({api,options,languages,clear,d,ui,views,settings,showSettings,busy,msg,act}:{
+export function Quota({reports,api,options,languages,clear,d,ui,views,settings,showSettings,busy,msg,act}:{
+ reports?:Feed[],
  options:Options,
  api:Lens,languages:React.ReactNode,clear:()=>void,
  d:any,ui:Display,views:ReturnType<typeof useQuotaPreferences>,
@@ -136,6 +137,10 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
    const modelCount=connection&&limiting?number(limiting.models.length)+(limiting.partial?'+':''):undefined
    const state=m.error?t(m.error):!limiting?t('checking'):level?t(level):connection||budget?t('connected'):quotaStatus(lang,limiting.state)
    const badge=<span className={'quota-state '+(m.error?'quotaEmpty':limiting?level||'good':'')}>{state}</span>
+   const report=m.error&&reports?.find(f=>f.ids.includes(m.id))?.items[0]
+   const service=report?.stage&&<button className="service-report" data-stage={report.stage} title={t('incidentNote')} onClick={()=>api.openBulletin(report.url)}>
+    <b>{t('incident')} · {t(report.stage)}</b> · {time(report.date)} · {report.text} ↗
+   </button>
    if(layout==='cards'){
      let total:React.ReactNode=summary
      let items:React.ReactNode[]
@@ -169,7 +174,7 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
      }
      return <article key={name} className="quota-card">
        <div className="panel-heading"><h3>{name}</h3>{badge}</div>
-       <small>{t(metric)}{connection&&limiting?.partial&&' · '+t('partialList')}</small>
+       {service}<small>{t(metric)}{connection&&limiting?.partial&&' · '+t('partialList')}</small>
        {total!==null&&<div className="card-total" title={modelCount}>{total}</div>}
        <CardDetails name={name} items={items} ui={ui}/>
        <small className="card-check">{t('lastCheck')}<span>{time(m.at)}</span></small>
@@ -190,6 +195,7 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
        {badge}
        <span>{time(m.at)}</span>
      </CollapsibleTrigger>
+     {service}
      <CollapsibleContent>
        {details.length?details.map(([label,value])=>
          <div className="quota-line quota-detail account-detail" key={label}><span>{label}</span><b>{value}</b></div>):

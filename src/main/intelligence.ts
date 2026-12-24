@@ -2,21 +2,20 @@ import {XMLParser} from 'fast-xml-parser'
 import {monitors,type Monitor} from '../shared/connections.ts'
 import type {Bulletin,Feed,IncidentStage} from '../shared/ipc.ts'
 
-type Source={url:string,author?:string,mirror?:boolean,releases?:boolean,incidents?:boolean}
-const releases=(repo:string):Source=>({url:'https://github.com/'+repo+'/releases.atom',releases:true})
+type Source={url:string,author?:string,mirror?:boolean,incidents?:boolean}
 const status=(host:string,format='rss'):Source=>({url:'https://'+host+'/history.'+format})
 const social=(author:string,replies=false):Source[]=>[false,...(replies?[true]:[])].map(reply=>({
  author,url:'https://teapawt.net/'+author+(reply?'/with_replies':'')+'/rss'
 }))
-const openai=[status('status.openai.com'),...social('OpenAIDevs'),...social('sama',true)]
-const opencode=[...social('opencode'),...social('thdxr',true),releases('anomalyco/opencode')]
+const openai=[status('status.openai.com'),...social('OpenAIDevs'),...social('sama')]
+const opencode=[...social('opencode'),...social('thdxr',true)]
 const kimi=[...social('Kimi_Moonshot'),...social('KimiDevs')]
 const cn=[status('status.minimaxi.com'),...social('MiniMax__AI')]
 const globalMini=[status('status.minimax.io'),...social('MiniMax__AI')]
 export const sources:Record<Monitor['id'],Source[]>={
- codex:[...social('thsottiaux',true),...openai,releases('openai/codex')],
+ codex:[...social('thsottiaux',true),...openai],
  'openai-api':openai,go:opencode,zen:opencode,
- anthropic:[status('status.claude.com','atom'),...social('AnthropicAI'),...social('bcherny',true),releases('anthropics/claude-code')],
+ anthropic:[status('status.claude.com','atom'),...social('AnthropicAI'),...social('bcherny',true)],
  gemini:[...social('GoogleAI'),...social('OfficialLoganK',true)],
  deepseek:[status('status.deepseek.com'),...social('DeepSeek_AI')],
  openrouter:[status('status.openrouter.ai'),...social('OpenRouter')],
@@ -30,11 +29,15 @@ const backup:Source={author:'thsottiaux',mirror:true,
 
 export function classify(text:string):Bulletin['kind']{
  // Recognize Chinese announcements as well as English posts.
- if(/retract|cancel[el]*d|correction|postponed|\u64a4\u56de|\u53d6\u6d88|\u66f4\u6b63/i.test(text))return 'correction'
- if(/\bresets?\b|back to 100%|usage limits?|\u91cd\u7f6e|\u989d\u5ea6/i.test(text))return 'resetNews'
+ if(/\b(?:password reset|reset (?:your |the )?(?:password|settings)|factory reset)\b/i.test(text))return 'posts'
+ if(/\b(?:usage limits?|rate limits?|quotas?|back to 100%|double usage|(?:double|2x|increased|higher) (?:your )?(?:weekly |daily )?limits?)\b|\breset(?:s|ting)?\b(?!\s+(?:password|settings))|\u91cd\u7f6e|\u989d\u5ea6/i.test(text))
+  return /cancel|withdraw|correction|postponed|\u53d6\u6d88|\u66f4\u6b63/i.test(text)?'correction':'resetNews'
  if(/outage|degraded|incident|disruption|resolved|\u6545\u969c/i.test(text))return 'incident'
- if(/pric(e|ing)|discount|\u964d\u4ef7|\u4ef7\u683c/i.test(text))return 'priceNews'
- if(/introducing|launch|releas|now available|\u4e0a\u7ebf|\u53d1\u5e03/i.test(text))return 'releaseNews'
+ const pricing=/pric(?:e|ing)|per month|\/month|\u4ef7\u683c|\u964d\u4ef7/i.test(text)
+ if(pricing&&/\b(?:subscription|plans?|plus|pro|monthly)\b|\u5957\u9910|\u8ba2\u9605/i.test(text)&&!/tokens?|discount|promo|\u4fc3\u9500/i.test(text))return 'resetNews'
+ const launch=/introducing|launch(?:ed|ing)?\b|releas(?:e|ed|ing)\b|now (?:available|live|open|supports?|in|on)|rolling out|available to|\u4e0a\u7ebf|\u53d1\u5e03|\u5f00\u653e/i.test(text)
+ if(/context (?:window|length)|\d[km] context|reasoning (?:level|effort|mode)|fast mode|agent mode|multi.agent|subagents?|\u4e0a\u4e0b\u6587|\u63a8\u7406\u6a21\u5f0f|\u5feb\u901f\u6a21\u5f0f/i.test(text)&&(launch||/doubl|increas|expand|\u6269\u5c55/i.test(text)))return 'featureNews'
+ if(launch&&/\bmodels?\b|\bgpt[- ]?\d|\b(?:claude|gemini|opus|sonnet|haiku|deepseek|kimi|glm|minimax)[ -]+(?:v?\d|[rmk]\d)|\u6a21\u578b/i.test(text)&&!/model picker|model selector|bug fix|price cuts?|pricing update/i.test(text))return 'releaseNews'
  return 'posts'
 }
 
@@ -108,11 +111,10 @@ export function parseFeed(source:Source,body:string,now:number):Bulletin[]{
    if(!link)continue
    const target=new URL(link)
    if(target.origin!==new URL(source.url).origin||target.username||target.password)continue
-   if(source.releases&&!link.startsWith(source.url.replace('.atom','/tag/')))continue
    url=target.href
   }
   if(!text)continue
-  const kind=author?classify(text):source.releases?'releaseNews':'incident'
+  const kind=author?classify(text):'incident'
   const stage=kind==='incident'&&!author?reportedStage(entry):undefined
   result.push({url,date,text,reference,kind,stage,reply:/^R to @/i.test(title)})
  }
@@ -151,20 +153,32 @@ export function createIntelligence(request=fetch,now=Date.now){
    cache.set(src.url,{items:last?.items??[],at:last?.at??0,failed:true,next:now()+(last?.failed?900000:300000)})
   }
  }
+ const checks=new Map<string,{at:number,count:number,incident?:string,resolved?:number}>()
  async function read(state:{savedKeys:Record<string,boolean>,meters:any[]},disabled:unknown):Promise<Feed[]>{
   const selected=new Map<Source,string[]>()
   const byUrl=new Map<string,Source>()
   for(const m of monitors){
    const meter=state.meters.find(x=>x.id===m.id)
-   if(m.auth==='cli'?(!meter?.rows?.length||meter.error):!state.savedKeys[m.id])continue
+   const cli=m.auth==='cli'
+   const connected=cli?meter?.rows?.length&&!meter.error:state.savedKeys[m.id]
+   const failed=meter?.error&&meter.at>now()-120000&&meter.at<=now()&&
+    (cli?meter.error==='codexUnavailable':connected&&!['invalidKey','permissionDenied','noKey'].includes(meter.error))
+   if(!failed)checks.delete(m.id)
+   else{
+    const prior=checks.get(m.id)
+    if(!prior||!prior.resolved&&meter.at>prior.at)checks.set(m.id,{...prior,at:meter.at,count:(prior?.count??0)+1})
+   }
+   const check=checks.get(m.id)
+   const showStatus=check&&check.count>=2&&(!check.resolved||now()-check.resolved<=300000)
    for(const src of sources[m.id]){
+    if(!(src.author?connected:showStatus))continue
     const key=byUrl.get(src.url)??src
     byUrl.set(src.url,key)
     selected.set(key,[...(selected.get(key)??[]),m.id])
    }
   }
   const enabled=(src:Source)=>!Array.isArray(disabled)||(!disabled.includes('*')&&!disabled.includes(src.url))
-  const list=[...selected.keys()].filter(enabled)
+  const list=[...selected.keys()].filter(src=>enabled(src)&&(src.author||selected.get(src)!.some(id=>!checks.get(id)?.resolved)))
   function refresh(src:Source){
    const running=pending.get(src.url)
    if(running)return running
@@ -179,11 +193,33 @@ export function createIntelligence(request=fetch,now=Date.now){
    selected.set(backup,['codex'])
    if(enabled(backup))await refresh(backup)
   }
-  return Array.from(selected,([src,ids])=>{
+  const feeds:Feed[]=[]
+  for(const [src,ids] of selected){
    const data=cache.get(src.url)
-   return {id:src.url,ids,author:src.author,mirror:src.mirror,at:data?.at??0,failed:data?.failed??true,
-    items:enabled(src)?data?.items??[]:[]}
-  })
+   if(!src.author){
+    if(!enabled(src)||!data||data.failed)continue
+    for(const id of ids){
+     const check=checks.get(id)
+     if(!check||check.count<2)continue
+     // A resolved entry supersedes older updates for the same incident.
+     const latest=new Map<string,Bulletin>()
+     for(const item of data.items){
+      if(item.date>now()-7*86400000&&item.date>(latest.get(item.url)?.date??0))latest.set(item.url,item)
+     }
+     const reports=[...latest.values()].filter(i=>i.stage).sort((a,b)=>b.date-a.date)
+     const previous=reports.find(i=>i.url===check.incident)
+     const report=check.resolved?previous:reports.find(i=>i.stage!=='resolved')??previous
+     if(!report)continue
+     if(report.stage!=='resolved')check.incident=report.url
+     else check.resolved??=now()
+     feeds.push({id:src.url,ids:[id],at:data.at,failed:false,items:[report]})
+    }
+    continue
+   }
+   feeds.push({id:src.url,ids,author:src.author,mirror:src.mirror,at:data?.at??0,failed:data?.failed??true,
+    items:enabled(src)?data?.items??[]:[]})
+  }
+  return feeds
  }
  function link(url:unknown){
   for(const data of cache.values())for(const item of data.items)if(item.url===url)return item.url

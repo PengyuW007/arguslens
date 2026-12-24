@@ -6,15 +6,11 @@ import type {Display} from '../display'
 
 type Item=Story
 const names=(feed:Feed)=>monitors.filter(m=>feed.ids.includes(m.id)).map(m=>m.name).join(' · ')
-const source=(f:Feed)=>f.author?'@'+f.author:f.id.endsWith('/releases.atom')?new URL(f.id).pathname.split('/')[2]+' · GitHub':new URL(f.id).hostname
-const channel=(f:Feed)=>f.author?'newsMirror':f.id.endsWith('/releases.atom')?'releaseNews':'incident'
+const source=(f:Feed)=>'@'+f.author
 const key=(item:Item)=>item.url+'|'+item.date+(item.plan?'|'+(item.plan.at??'')+'|'+item.plan.cancelled:'')
 
 export function NewsLabel({item,ui}:{item:Story,ui:Display}){
- const stage=item.kind==='incident'?item.stage??'unknownStage':undefined
- return <span className="news-label" data-kind={item.kind} data-stage={stage}>
-  {ui.t(item.kind)}{stage&&<span>{ui.t(stage)}</span>}
- </span>
+ return <span className="news-label" data-kind={item.kind}>{ui.t(item.kind)}</span>
 }
 
 export function Schedule({item,ui}:{item:Story,ui:Display}){
@@ -73,7 +69,7 @@ export function useNews(api:Lens,accounts:string){
   const unique=new Map<string,Article>()
   const originals=new Map<string,Article>()
   for(const feed of feeds??[]){
-   if(disabled.list.includes(feed.id)||disabled.list.includes('*'))continue
+   if(!feed.author||disabled.list.includes(feed.id)||disabled.list.includes('*'))continue
    for(const item of feed.items){
     const identity=feed.author+'|'+item.date+'|'+item.text
     const original=originals.get(identity)
@@ -89,7 +85,11 @@ export function useNews(api:Lens,accounts:string){
     }
    }
   }
-  return stories(Array.from(unique.values()))
+  return stories(Array.from(unique.values())).flatMap<Story>(item=>{
+   if(item.plan||item.kind==='resetNews'||item.kind==='correction'&&/reset|quota|usage limits?|\u989d\u5ea6|\u91cd\u7f6e/i.test(item.text))
+    return [{...item,kind:'resetNews'}]
+   return item.kind==='releaseNews'||item.kind==='featureNews'?[item]:[]
+  })
  },[feeds,disabled.list])
  const seen=new Set(read.list)
  const unread=(item:Item)=>!seen.has(key(item))
@@ -99,13 +99,14 @@ export function useNews(api:Lens,accounts:string){
   const phase=reminder(i,now)
   if(phase==='off')return false
   if(phase==='due')return !seen.has('due:'+key(i))
-  return unread(i)&&(following.list.includes(source(i.feed))||['resetNews','correction','incident'].includes(i.kind))
+  return unread(i)&&(following.list.includes(source(i.feed))||i.kind!=='featureNews')
  })
  function mark(items:Item[]){
   read.add(items.flatMap(i=>reminder(i,Date.now())==='due'?[key(i),'due:'+key(i)]:[key(i)]))
  }
  function open(item:Item){select(item.plan?.history[0].url??item.url);mark([item])}
- return {feeds,items,disabled,following,mark,alerts,open,focus,unread,failed}
+ const reports=failed?[]:feeds?.filter(f=>!f.author&&!f.failed&&!disabled.list.includes('*')&&!disabled.list.includes(f.id))
+ return {feeds:feeds?.filter(f=>f.author),reports,items,disabled,following,mark,alerts,open,focus,unread,failed}
 }
 export type News=ReturnType<typeof useNews>
 
@@ -133,7 +134,7 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
     const off=paused||n.disabled.list.includes(f.id)
     const state=off?'newsOff':f.failed?'newsStale':'connected'
     return <label className="intel-source" key={f.id}>
-     <b>{names(f)}</b><span>{source(f)}<small>{f.author?(f.mirror?'Bluesky':'X')+' · '+t('newsMirror'):t(channel(f))} {f.id.includes('with_replies')&&t('newsReplies')}</small></span>
+     <b>{names(f)}</b><span>{source(f)}<small>{(f.mirror?'Bluesky':'X')+' · '+t('newsMirror')} {f.id.includes('with_replies')&&t('newsReplies')}</small></span>
      <span data-sync={state}>
       {t(state)}<small>{f.at?stamp(f.at):'—'}</small>
      </span>
@@ -148,7 +149,7 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
       </select>
       <select aria-label={t('newsAll')} value={kind} onChange={e=>filter(e.target.value)}>
        <option value="">{t('newsAll')}</option>
-       {(['resetNews','incident','correction','releaseNews','priceNews','posts'] as const).map(k=><option key={k} value={k}>{t(k)}</option>)}
+       {(['resetNews','releaseNews','featureNews'] as const).map(k=><option key={k} value={k}>{t(k)}</option>)}
       </select>
       <input placeholder={t('newsFilter')} value={query} onChange={e=>search(e.target.value)}/>
       <label><input type="checkbox" checked={only} onChange={()=>limit(!only)}/> {t('newsUnread')}</label>
@@ -165,11 +166,10 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
     <article className="intel-detail">{!current||!feed?<div className="empty">{paused?t('newsOff'):t('newsEmpty')}</div>:<>
      <div className="page-title"><h2><NewsLabel item={current} ui={ui}/> {current.reply&&' · '+t('newsReply')}</h2>
       <button className="primary" onClick={async()=>{n.open(current);fail(await api.openBulletin(current.url).catch(()=>false)!==true)}}>{t('newsOriginal')} ↗</button></div>
-     <b>{source(feed)} · {t(channel(feed))}</b>
+     <b>{source(feed)} · {t('newsMirror')}</b>
      {feed.failed&&<em>{t('newsStale')} · {stamp(feed.at)}</em>}
      <small>{t('newsTime')} · {stamp(current.date)} · {new Date(current.date).toISOString().slice(0,16).replace('T',' ')} UTC</small>
      <p>{current.text}</p>
-     {current.kind==='incident'&&<small>{t('incidentNote')}</small>}
      <Schedule item={current} ui={ui}/>
      {current.plan?.at&&current.plan.at>Date.now()&&!feed.failed&&<small>{t('resetLead')}</small>}
      {current.plan&&current.plan.history.length>1&&<div className="news-history">
@@ -186,7 +186,7 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
        <div className="page-title" key={j}><span>{r.hours?r.hours+' '+t('hours'):t(r.period==='weekly'||r.period==='monthly'||r.period==='mcpQuota'?r.period:'subscription')} · {t('remaining')} {r.value}%</span><span>{t('reset')} {time(r.reset)}</span></div>)}
      </div>)}
      <small>{t('newsSafe')}</small>
-     <div className="page-title"><small>{t('newsNotify')}</small><button className="primary" onClick={()=>n.following.toggle(source(feed))}>{t(n.following.list.includes(source(feed))?'newsFollowing':'newsFollow')}</button></div>
+     {current.kind==='featureNews'&&<div className="page-title"><small>{t('newsNotify')}</small><button className="primary" onClick={()=>n.following.toggle(source(feed))}>{t(n.following.list.includes(source(feed))?'newsFollowing':'newsFollow')}</button></div>}
     </>}</article>
    </div>}
  </section>

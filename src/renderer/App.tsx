@@ -106,7 +106,7 @@ export function App({initial,api}:{initial:Language,api:Lens}){
      <button aria-label={t('close')} onClick={()=>notice(undefined)}>×</button>
    </div>}
    {page===0?<Tasks d={d} ui={ui} selection={selection} onChange={onChange}/>:
-    page===1?<Quota api={api} options={reminders.options} languages={languages} clear={()=>notice(undefined)} d={d} ui={ui} views={views} settings={settings} showSettings={showSettings} busy={busy} msg={msg} act={act}/>:
+    page===1?<Quota reports={news.reports} api={api} options={reminders.options} languages={languages} clear={()=>notice(undefined)} d={d} ui={ui} views={views} settings={settings} showSettings={showSettings} busy={busy} msg={msg} act={act}/>:
     page===2?<Records d={d} ui={ui}/>:<Intelligence key={visit} news={news} ui={ui} meters={d.meters||[]} api={api}/>}
  </main>
 }
