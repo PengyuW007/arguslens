@@ -274,7 +274,7 @@ export const messages = {
   cacheRead:['缓存读取 Token','Cache read tokens'],
   cacheWrite:['缓存写入 Token','Cache write tokens'],
   callsHelp:['所选轮次的实际调用','Calls in selected turns'],
-  inputHelp:['模型读取的提问和上下文','Prompts and context'],
+  inputHelp:['提问和上下文','Prompts and context'],
   outputHelp:['模型生成的回复和指令','Replies and tool calls'],
   reasoningHelp:['模型内部推理消耗','Internal reasoning'],
   cacheReadHelp:['从缓存复用的上下文','Reused context'],
