@@ -221,7 +221,9 @@ async function test(win,width,height,lang){
    const rect=element=>element.getBoundingClientRect()
    const cards=document.querySelectorAll('.token-summary article')
    const sidebar=rect(get('.task-sidebar')),detail=rect(get('.task-detail'))
-   const gridAligned=Math.abs(rect(cards[1]).right-sidebar.right)<1&&
+   const singleRow=cards.length===8&&[...cards].every(card=>
+     rect(card).top===rect(cards[0]).top&&card.scrollWidth<=card.clientWidth)
+   const gridAligned=singleRow&&Math.abs(rect(cards[1]).right-sidebar.right)<1&&
      Math.abs(rect(cards[2]).left-detail.left)<1&&sidebar.width<detail.width/2
    const pinned=[get('.all-sessions'),models.querySelector('th'),table.querySelector('th')]
    const tops=pinned.map(e=>rect(e).top)
@@ -304,7 +306,7 @@ async function test(win,width,height,lang){
  await delay(100)
  assert.equal(await query('.session-title','getBoundingClientRect().left'),pinnedLeft)
  assert.deepEqual(await run("Array.from(document.querySelectorAll('.token-summary b'),el=>el.textContent)"),
-   ['220','26.97M','2.17M','645.55K','1.38B','1M'])
+   ['220','1.41B','98.02%','26.97M','2.17M','645.55K','1.38B','1M'])
  assert.deepEqual(await run("Array.from(document.querySelectorAll('.timeline tbody tr:first-child .numeric button'),el=>el.textContent)"),
    ['12.35M','1M','500K','1B','500K','1.01B','1,234,567.98765'])
  await run("Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.copied=text}})")
@@ -317,7 +319,7 @@ async function test(win,width,height,lang){
  await until("window.copied==='1234567.98765'")
  await capture('copied')
  assert.ok(await query('.number-hint','textContent.startsWith("✓")'))
- const input='.token-summary article:nth-child(2) button'
+ const input='.token-summary article.input button'
  await query(input,'dispatchEvent(new FocusEvent("focusin",{bubbles:true}))')
  assert.equal(await query('.number-hint','textContent'),'26,970,827 · '+t('copy'))
  await query(input,'click()')
@@ -363,6 +365,7 @@ async function test(win,width,height,lang){
  assert.equal(await query('.token-summary b','textContent'),'16')
  assert.equal(await run("document.querySelectorAll('.timeline tbody tr:not(.call-detail)').length"),4)
  await load('empty')
+ assert.equal(await query('.cacheHitRate b','textContent'),'—')
  assert.equal(await query('.statusbar b','textContent'),t('routingOn'))
  assert.equal(await query('.bell b','textContent'),'1')
  await checkHeader()

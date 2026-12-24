@@ -5,7 +5,7 @@ import {displayValue,translate,type Language,type Message} from '../../shared/i1
 import {idleStatus,revealAncestors,savedBranches,sessionList,sessionStatus,taskUsage,timelineRows,tokenLabels,type TimelineEntry} from '../../shared/task'
 import type {Display} from '../display'
 
-const metricHelp=['callsHelp','inputHelp','outputHelp','reasoningHelp','cacheReadHelp','cacheWriteHelp'] as const
+const metricHelp=['inputHelp','outputHelp','reasoningHelp','cacheReadHelp','cacheWriteHelp'] as const
 const revealSession=(button:HTMLButtonElement|null)=>button?.scrollIntoView({block:'nearest'})
 
 const statusPaths={
@@ -174,11 +174,23 @@ export function Tasks({d,ui,selection,onChange}:{
    return <button className="small-button" disabled={!available} title={available?undefined:t('sessionUnavailable')} onClick={()=>select(target)}>{t(label)}</button>
  }
  const {root,hint}=useUsageNumbers(ui,(s?.id||'')+selectedTurn)
+ const inputVolume=totals[0]+totals[3]+totals[4]
+ const hitRate=inputVolume?(100*totals[3]/inputVolume).toFixed(2)+'%':'—'
+ const metrics=[
+   ['modelCalls',calls,all?'allCallsHelp':'callsHelp'],
+   ['totalTokens',totals.reduce((sum:number,n:number)=>sum+n,0),'totalHelp'],
+   ['cacheHitRate',hitRate,'cacheHitHelp'],
+   ...tokenLabels.map((key,i)=>[key,totals[i],metricHelp[i]] as const)
+ ] as const
  return <section className="task-page" ref={root}>
     <output ref={hint} className="number-hint" hidden/>
-    <div className="token-summary">{(['modelCalls',...tokenLabels] as const).map((key,i)=><article key={key}>
-      <span>{t(key)}</span><b>{all&&!d.overview?'—':<UsageNumber ui={ui} amount={i===0?calls:totals[i-1]}/>}</b><small>{t(all&&i===0?'allCallsHelp':metricHelp[i])}</small>
-    </article>)}</div>
+    <div className="token-summary">{metrics.map(([key,value,help])=>
+      <article key={key} className={key} title={t(key)+' · '+t(help)}>
+        <span>{key==='totalTokens'?t(key):t(key).replace(/ tokens$/i,'').replace(/ Token$/,'')}</span>
+        <b>{all&&!d.overview?'—':typeof value==='number'?<UsageNumber ui={ui} amount={value}/>:value}</b>
+        <small>{t(help)}</small>
+      </article>
+    )}</div>
     <div className="task-layout">
     <aside className="task-sidebar">
      <article className="session-panel">
