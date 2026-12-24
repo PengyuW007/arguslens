@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Anchor Intelligence filters and show related updates
+
+- Keep both menus below their controls, compact the feed and show topic and unread counts. Add source check times, account snapshots and links to recent posts for the same accounts. Cover picker placement and detail navigation in both languages with mock feeds. Rebuild and restart to see the changes.
+
 ### 2026-12-24 - Focus Intelligence on quota, models and major features
 
 - Group reset revisions with quota and plan news, alert on model launches and limit feature alerts to followed sources. Remove software release feeds and check official incidents on the quota page after repeated failed readings. Update both guides and exercise filtering, status recovery and bilingual layouts with synthetic data. Rebuild and restart to apply the changes.

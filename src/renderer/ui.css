@@ -531,14 +531,34 @@ input[role=switch]:checked:after{margin-left:auto}
 }
 main:has(.intel){padding-bottom:12px}
 .intel{display:grid;gap:12px;overflow-wrap:anywhere}
-.intel-grid{display:grid;grid-template-columns:minmax(320px,39fr) minmax(0,61fr);gap:14px}
-.intel-grid article{height:calc(100vh - 160px);display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin}
-.intel-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px;align-items:center}
-.intel-tools>*{min-width:0;padding:5px;font-size:12px}
+.intel-grid{display:grid;grid-template-columns:clamp(340px,34%,440px) minmax(0,1fr);gap:12px;align-items:start}
+.intel-grid article{max-height:calc(100vh - 155px);display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin}
+@media(max-height:720px){.intel-grid article{max-height:calc(100vh - 135px)}}
+.intel-tools{display:grid;grid-template-columns:1.06fr 1fr;gap:6px;padding:8px;align-items:center}
+.intel-tools>*{min-width:0;padding:4px 7px;font-size:12px}
+.intel-tools label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.intel-tools input[type=checkbox]{margin:0}
 .intel-tools>input{grid-column:1/-1}
+.intel-tools select,.intel-tools select::picker(select){appearance:base-select}
+.intel-tools select{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px;cursor:pointer;padding-inline:5px;white-space:nowrap;overflow:hidden}
+.intel-tools select:open{border-color:var(--accent)}
+.intel-tools select::picker-icon{color:#a8bed0}
+/* Keep both pickers below their own implicit anchor, even for the last option. */
+.intel-tools select::picker(select){
+ position-area:none;position-try-fallbacks:none;inset:anchor(bottom) auto auto anchor(left);
+ margin:4px 0 0;width:anchor-size(width);max-height:min(240px,40vh);
+ overflow:auto;scrollbar-width:thin;background:#172432;color:var(--text);
+ border:1px solid #385365;border-radius:6px;box-shadow:0 8px 20px #0007
+}
+.intel-tools option{padding:6px;white-space:normal;overflow-wrap:anywhere;gap:4px}
+.intel-tools option:checked{color:var(--accent);background:var(--accent-dim)}
+.intel-tools option:hover,.intel-tools option:focus-visible{background:#263d4c}
 .intel-list{overflow:auto;scrollbar-width:thin}
 .intel-list button,.news-link{display:block;width:100%;white-space:normal;text-align:left;background:none;padding:11px 14px;border-radius:0;border-top:1px solid var(--border);overflow-wrap:anywhere}
-.intel-list b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:5px 0}
+.intel-list button{padding:7px 11px}
+.intel-list b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:2px 0}
+.intel-list button>small:last-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.intel-list button:focus-visible,.intel-related button:focus-visible{outline-offset:-2px}
 .intel-list button[aria-pressed=true]{background:#132f30;box-shadow:inset 3px 0 var(--accent)}
 .intel-list b,.news-link{color:var(--text)}
 .intel small,.news-link small{font-size:12px;color:#a8bed0}
@@ -555,10 +575,22 @@ main:has(.intel){padding-bottom:12px}
 [data-sync=connected],.news-unread{color:var(--accent)}
 [data-sync=newsOff]{color:#a8bed0}
 .news-link time{white-space:nowrap}
-.intel-detail{padding:18px;gap:11px}
-.intel-detail p{font-size:15px;line-height:1.7;background:var(--panel2);border-left:2px solid #526879;padding:12px}
-.intel-detail h3,.intel-detail>.page-title:last-child{border-top:1px solid var(--border);padding-top:14px}
-.intel-detail>.page-title:last-child{margin-top:auto}
+.intel-detail{padding:16px;gap:9px}
+.intel-detail>*{flex:none}
+.intel-detail .page-title{padding:0}
+.intel-detail .primary{padding:6px 10px}
+.intel-byline{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+.intel-byline small:last-child{margin-left:auto}
+.intel-detail p{font-size:15px;line-height:1.65;background:var(--panel2);border-left:2px solid #526879;padding:12px}
+.intel-detail h3{border-top:1px solid var(--border);padding-top:12px;margin-top:4px}
+.intel-account{display:grid;gap:7px;border-radius:5px;background:var(--panel2);padding:10px 12px}
+.intel-window{display:grid;grid-template-columns:18% 1fr max(185px,32%);gap:10px;align-items:center}
+.intel-window small{text-align:right}
+.intel-related h3{margin-bottom:4px}
+.intel-related button{width:100%;text-align:left;background:none;padding:7px 8px}
+.intel-related button:hover{background:var(--panel2)}
+.intel-related button>span{display:block;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.intel-related button+button{border-top-color:var(--border)}
 .intel-source{display:grid;grid-template-columns:1.3fr 1fr 1fr auto;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--border)}
 .intel input{accent-color:var(--accent)}
 .intel em{color:#ffca79;font-style:normal}

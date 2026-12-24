@@ -1,8 +1,9 @@
-import React,{useEffect,useMemo,useState} from 'react'
-import {monitors} from '../../shared/connections'
+import React,{useEffect,useMemo,useRef,useState} from 'react'
+import {monitors,type Monitor} from '../../shared/connections'
 import type {Feed,Lens} from '../../shared/ipc'
 import {stories,countdown,reminder,type Article,type Story} from '../announcements'
 import type {Display} from '../display'
+import {quotaLevel} from '../quota-view'
 
 type Item=Story
 const names=(feed:Feed)=>monitors.filter(m=>feed.ids.includes(m.id)).map(m=>m.name).join(' · ')
@@ -110,17 +111,51 @@ export function useNews(api:Lens,accounts:string){
 }
 export type News=ReturnType<typeof useNews>
 
-export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters:any[],api:Lens}){
+function AccountReading({monitor,meter,ui}:{monitor:Monitor,meter:any,ui:Display}){
  const {t,time}=ui
+ const now=Date.now()
+ const fresh=Number.isSafeInteger(meter?.at)&&meter.at<=now&&now-meter.at<60000
+ return <div className="intel-account">
+  <div className="panel-heading">
+   <b>{monitor.name}</b><small>{t('lastCheck')} {time(meter?.at)}</small>
+  </div>
+  {meter?.error?<em>{t('checkFailed')}</em>:monitor.metric==='connectionOnly'?<small>{t('connectionOnly')}</small>:
+   !fresh||!meter.rows?.length?'—':meter.rows.map((row:any,index:number)=>{
+    if(monitor.metric!=='subscription')return <div className="panel-heading" key={index}>
+     <span>{t(monitor.metric)}{monitor.metric==='keyLimit'&&' · '+t('remaining')}</span>
+     <b>{row.value===null?t('noKeyLimit'):row.currency+' '+row.value}</b>
+    </div>
+    const period=row.hours?row.hours+' '+t(row.hours===1?'hour':'hours'):t(row.period==='weekly'||row.period==='monthly'||row.period==='mcpQuota'?row.period:'subscription')
+    return <div className="intel-window" key={index}>
+     <span>{period}</span>
+     {row.value===null?<span>{t('unlimitedWindow')}</span>:!Number.isFinite(row.value)?<span>—</span>:<span className={'quota-value '+(quotaLevel(row.value)||'')}>
+      <span className="progress-track"><span style={{width:row.value+'%'}}/></span>
+      <b>{ui.lang==='zh'?t('remaining')+' '+row.value+'%':row.value+'% '+t('remaining')}</b>
+     </span>}
+     <small>{row.reset?t('reset')+' '+time(row.reset):null}</small>
+    </div>
+   })}
+ </div>
+}
+
+export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters:any[],api:Lens}){
+ const {t}=ui
  const [manage,show]=useState(false),[query,search]=useState(''),[kind,filter]=useState(''),[only,limit]=useState(false)
  const [account,choose]=useState(''),[error,fail]=useState(false)
  const paused=n.disabled.list.includes('*')
  const accounts=monitors.filter(m=>n.feeds?.some(f=>f.ids.includes(m.id)))
- const list=n.items.filter(i=>(!account||i.feed.ids.includes(account))&&(!only||n.unread(i))&&(!kind||kind===i.kind||kind==='resetNews'&&i.plan)&&
-  (source(i.feed)+' '+(i.plan?.history.map(h=>h.text).join(' ')??i.text)).toLowerCase().includes(query.trim().toLowerCase()))
+ const term=query.trim().toLowerCase()
+ const matches=n.items.filter(i=>(!account||i.feed.ids.includes(account))&&(!only||n.unread(i))&&
+  (!term||(source(i.feed)+' '+(i.plan?.history.map(h=>h.text).join(' ')??i.text)).toLowerCase().includes(term)))
+ const list=matches.filter(i=>!kind||kind===i.kind)
  const current=list.find(i=>i.url===n.focus||i.plan?.history[0].url===n.focus)??list[0]
  const feed=current?.feed
+ const related=list.filter(i=>i!==current&&i.feed.ids.some(id=>feed.ids.includes(id))).slice(0,3)
+ const selected=useRef<HTMLButtonElement>(null)
+ useEffect(()=>{selected.current?.scrollIntoView({block:'nearest'})},[current?.url,manage,only,kind,account,term])
+ function open(item:Item){n.open(item);limit(false);fail(false)}
  const stamp=useMemo(()=>new Intl.DateTimeFormat(ui.lang==='zh'?'zh-CN':'en-US',{dateStyle:'medium',timeStyle:'short'}).format,[ui.lang])
+ const brief=useMemo(()=>new Intl.DateTimeFormat(ui.lang==='zh'?'zh-CN':'en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}).format,[ui.lang])
  const warning=n.feeds?.some(f=>f.failed&&!n.disabled.list.includes(f.id))
  return <section className="intel">
   <div className="page-title">
@@ -144,32 +179,35 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
    <div className="intel-grid">
     <article>
      <div className="intel-tools">
-      <select aria-label={t('allProviders')} value={account} onChange={e=>choose(e.target.value)}>
-       <option value="">{t('allProviders')}</option>{accounts.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
+      <select aria-label={t('accountLabel')} title={accounts.find(m=>m.id===account)?.name} value={account} onChange={e=>choose(e.target.value)}>
+       <option value="">{t('accountLabel')} · {t('allProviders')}</option>{accounts.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
       </select>
       <select aria-label={t('newsAll')} value={kind} onChange={e=>filter(e.target.value)}>
-       <option value="">{t('newsAll')}</option>
-       {(['resetNews','releaseNews','featureNews'] as const).map(k=><option key={k} value={k}>{t(k)}</option>)}
+       <option value="">{t('newsAll')} ({matches.length})</option>
+       {(['resetNews','releaseNews','featureNews'] as const).map(k=><option key={k} value={k}>{t(k)} ({matches.filter(i=>i.kind===k).length})</option>)}
       </select>
-      <input placeholder={t('newsFilter')} value={query} onChange={e=>search(e.target.value)}/>
-      <label><input type="checkbox" checked={only} onChange={()=>limit(!only)}/> {t('newsUnread')}</label>
-      <button onClick={()=>n.mark(list)}>{t('newsRead')} ({list.length})</button>
+      <input type="search" placeholder={t('newsFilter')} value={query} onChange={e=>search(e.target.value)}/>
+      <label><input type="checkbox" checked={only} onChange={()=>limit(!only)}/> {t('newsUnread')} ({list.filter(n.unread).length})</label>
+      <button disabled={!list.length} onClick={()=>n.mark(list)}>{t('newsRead')}</button>
      </div>
-     <div className="intel-list">{list.map(i=><button key={key(i)} aria-pressed={i===current} onClick={()=>{n.open(i);limit(false);fail(false)}}>
+     <div className="intel-list">{list.map(i=><button key={key(i)} ref={i===current?selected:null} aria-pressed={i===current} onClick={()=>open(i)}>
       <small className="news-meta">
        <NewsLabel item={i} ui={ui}/>{i.reply&&t('newsReply')}
-       <span>{stamp(i.date)} {n.unread(i)&&<span className="news-unread" role="img" aria-label={t('unreadItem')} title={t('unreadItem')}>●</span>}</span>
+       <span title={stamp(i.date)}>{brief(i.date)} {n.unread(i)&&<span className="news-unread" role="img" aria-label={t('unreadItem')} title={t('unreadItem')}>●</span>}</span>
       </small>
       <b>{i.text}</b><small>{source(i.feed)} · {names(i.feed)}</small>
      </button>)}</div>
     </article>
-    <article className="intel-detail">{!current||!feed?<div className="empty">{paused?t('newsOff'):t('newsEmpty')}</div>:<>
+    <article className="intel-detail" key={current?.url}>{!current||!feed?<div className="empty">{paused?t('newsOff'):t('newsEmpty')}</div>:<>
      <div className="page-title"><h2><NewsLabel item={current} ui={ui}/> {current.reply&&' · '+t('newsReply')}</h2>
       <button className="primary" onClick={async()=>{n.open(current);fail(await api.openBulletin(current.url).catch(()=>false)!==true)}}>{t('newsOriginal')} ↗</button></div>
-     <b>{source(feed)} · {t('newsMirror')}</b>
-     {feed.failed&&<em>{t('newsStale')} · {stamp(feed.at)}</em>}
+     <div className="intel-byline">
+      <b>{source(feed)}</b><small>{feed.mirror?'Bluesky':'X'} · {t('newsMirror')}</small>
+      <small>{feed.failed?<em>{t('newsStale')}</em>:t('lastCheck')} {feed.at?stamp(feed.at):'—'}</small>
+     </div>
      <small>{t('newsTime')} · {stamp(current.date)} · {new Date(current.date).toISOString().slice(0,16).replace('T',' ')} UTC</small>
      <p>{current.text}</p>
+     {current.kind==='featureNews'&&<div className="page-title intel-follow"><small>{t('newsNotify')}</small><button className="primary" onClick={()=>n.following.toggle(source(feed))}>{t(n.following.list.includes(source(feed))?'newsFollowing':'newsFollow')}</button></div>}
      <Schedule item={current} ui={ui}/>
      {current.plan?.at&&current.plan.at>Date.now()&&!feed.failed&&<small>{t('resetLead')}</small>}
      {current.plan&&current.plan.history.length>1&&<div className="news-history">
@@ -178,15 +216,19 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
        <small>{stamp(h.date)} ↗</small>{h.text}
       </button>)}
      </div>}
-     <small>{t('newsScope')}</small><b>{names(feed)}</b>
-     <h3>{t('newsChecks')}</h3>
-     {meters.filter(m=>feed.ids.includes(m.id)).map(m=><div key={m.id}>
-      <small>{monitors.find(mon=>mon.id===m.id)?.name} · {t('lastCheck')} {time(m.at)}</small>
-      {m.error||!m.at||Date.now()-m.at>=60000||m.at>Date.now()?'—':m.rows?.filter((r:any)=>r.period&&Number.isFinite(r.value)).map((r:any,j:number)=>
-       <div className="page-title" key={j}><span>{r.hours?r.hours+' '+t('hours'):t(r.period==='weekly'||r.period==='monthly'||r.period==='mcpQuota'?r.period:'subscription')} · {t('remaining')} {r.value}%</span><span>{t('reset')} {time(r.reset)}</span></div>)}
-     </div>)}
+     <h3>{t('newsScope')} · {t('quotaSnapshot')}</h3>
+     {accounts.filter(m=>feed.ids.includes(m.id)).map(m=>
+      <AccountReading key={m.id} monitor={m} meter={meters.find(x=>x.id===m.id)} ui={ui}/>)}
      <small>{t('newsSafe')}</small>
-     {current.kind==='featureNews'&&<div className="page-title"><small>{t('newsNotify')}</small><button className="primary" onClick={()=>n.following.toggle(source(feed))}>{t(n.following.list.includes(source(feed))?'newsFollowing':'newsFollow')}</button></div>}
+     {related.length>0&&<div className="intel-related">
+      <h3>{t('newsScope')} · {t('posts')}</h3>
+      {related.map(item=><button key={key(item)} onClick={()=>open(item)}>
+       <small className="news-meta">
+        <NewsLabel item={item} ui={ui}/>{source(item.feed)}<span>{brief(item.date)}</span>
+       </small>
+       <span>{item.text}</span>
+      </button>)}
+     </div>}
     </>}</article>
    </div>}
  </section>

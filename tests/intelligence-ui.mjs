@@ -22,12 +22,39 @@ const topics=[
 ].map(([kind,text],i)=>({
  kind,date:now-(i+5)*600000,text,url:'https://example.com/'+i
 }))
+const accounts=['go','deepseek','openrouter','moonshotai-cn','moonshotai','vercel','zen','openai-api','minimax-coding-plan']
+const features=[
+ 'Fast mode is rolling out to subscribers',
+ 'A larger context window is now available',
+ 'New controls for reasoning effort',
+ 'Agent mode now supports longer tasks',
+ 'Expanded context for document analysis',
+ 'New reasoning settings for developers',
+ 'Subagents can now work in parallel',
+ 'Fast mode is now available in the API',
+ 'Introducing a new reasoning mode'
+]
+const updates=[
+ ['releaseNews','New coding model available in the CLI'],
+ ['featureNews','Introducing fast mode for interactive sessions'],
+ ['resetNews','Weekly usage limits increased for subscribers'],
+ ['releaseNews','New reasoning model now available to all teams'],
+ ['featureNews','Expanded context window for longer coding tasks']
+].map(([kind,text],i)=>({kind,text,date:now-(i*2+1)*3600000,url:'https://example.com/posts/'+i}))
+const busyFeeds=[{...feed,items:updates},...accounts.map((id,i)=>({
+ ...feed,id:'https://example.com/'+id,author:'provider'+i,ids:[id],
+ items:[{...topics[5],text:features[i],date:now-(i*2+2)*3600000,url:'https://example.com/features/'+i}]
+}))]
 if(!args.has('long'))feed.items.push({...item,reference:item.url,url:item.url+'2',date:now-5000,text:'Correction: reset in 1 hour.'})
 if(args.has('cancel'))feed.items.push({...item,reference:item.url,url:item.url+'3',date:now,text:'Reset cancelled.'})
 contextBridge.exposeInMainWorld('lens',{
  language:async()=>args.get('lang'),
- dashboard:async()=>({rows:[],sessions:[],events:[],meters:[{id:'codex',at:now,left:null,error:args.has('reports')?'codexUnavailable':undefined,rows:[{period:'weekly',value:50}]}]}),
- intelligence:async()=>args.has('empty')?[]:args.has('topics')?[{...status,items:status.items.slice(0,1)},{...feed,items:topics}]:
+ dashboard:async()=>({rows:[],sessions:[],events:[],meters:[{id:'codex',at:now,left:null,error:args.has('reports')?'codexUnavailable':undefined,
+  rows:args.has('busy')?[{period:'hours',hours:5,value:82,reset:now+7200000},{period:'weekly',value:51,reset:now+172800000}]:[{period:'weekly',value:50}]},
+  {id:'deepseek',at:now,rows:[{currency:'CNY',value:'95.50'}]},
+  {id:'minimax-coding-plan',at:now-61000,rows:[{period:'weekly',value:73}]}
+ ]}),
+ intelligence:async()=>args.has('empty')?[]:args.has('busy')?busyFeeds:args.has('topics')?[{...status,items:status.items.slice(0,1)},{...feed,items:topics}]:
   args.has('reports')?[status,{...feed,items:topics}]:
   [feed,{...feed,id:feed.id+'/with_replies'},{...feed,id:'https://example.org/rss',items:[],failed:true}]
 })
@@ -53,10 +80,51 @@ async function capture(name){
  await delay(100)
  writeFileSync(join(process.env.ARGUS_NEWS_CAPTURE,name+'.png'),(await win.webContents.capturePage()).toPNG())
 }
+async function checkPicker(index,name,scrolled=false){
+ const selector='.intel-tools select:nth-child('+index+')'
+ await win.webContents.executeJavaScript(`document.querySelector('${selector}').showPicker()`,true)
+ await wait(`document.querySelector('${selector}').matches(':open')`)
+ const bounds=await run(`(()=>{
+  const select=document.querySelector('${selector}'),box=select.getBoundingClientRect()
+  const option=select.selectedOptions[0].getBoundingClientRect()
+  const first=select.options[0].getBoundingClientRect()
+  return {offset:first.top-box.bottom,selected:option.top-box.bottom,bottom:option.bottom-box.bottom,left:option.left-box.left,width:option.width-box.width}
+ })()`)
+ await capture(name)
+ assert.ok(Math.abs(bounds.left)<=2&&Math.abs(bounds.width)<=16,JSON.stringify(bounds))
+ assert.ok(bounds.selected>=0&&bounds.bottom<=244,JSON.stringify(bounds))
+ if(!scrolled)assert.ok(bounds.offset>=0&&bounds.offset<=6,JSON.stringify(bounds))
+ win.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'})
+ win.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'})
+ await wait("!document.querySelector('.intel-tools select:open')")
+}
 const color=selector=>run('getComputedStyle(document.querySelector("'+selector+'")).color')
 try{
  for(const [width,height] of [[940,650],[1250,820]])for(const lang of ['zh','en']){
   win.setContentSize(width,height)
+  await win.loadFile('../out/renderer/index.html',{query:{lang,busy:'1'}})
+  await click('nav button:last-child')
+  await wait("document.querySelectorAll('.intel-related button').length===3")
+  assert.equal(await run("document.querySelectorAll('.intel-window .progress-track').length"),2)
+  assert.ok(await run("document.querySelector('.intel-list').scrollHeight>document.querySelector('.intel-list').clientHeight"))
+  assert.ok(await run("document.body.scrollHeight<=innerHeight&&document.body.scrollWidth<=innerWidth"))
+  await capture('busy-'+lang+width)
+  await checkPicker(1,'accounts-'+lang+width)
+  await checkPicker(2,'types-'+lang+width)
+  await click('.intel-related button')
+  await wait("document.querySelector('.intel-detail p').textContent.includes('fast mode')")
+  assert.ok(await run("document.querySelector('.intel-list [aria-pressed=true] b').textContent.includes('fast mode')"))
+  await click('.intel-list button:nth-child(4)')
+  await wait("document.querySelector('.intel-account').textContent.includes('CNY 95.50')")
+  await run("const account=document.querySelector('.intel-tools select');account.selectedIndex=account.length-1;account.dispatchEvent(new Event('change',{bubbles:true}))")
+  await wait("document.querySelectorAll('.intel-list button').length===1")
+  assert.ok(await run("!document.querySelector('.intel-window')"))
+  await checkPicker(1,'last-account-'+lang+width,true)
+  await click('.intel-tools button')
+  await click('.intel-tools input[type=checkbox]')
+  await wait("!!document.querySelector('.intel-detail .empty')")
+  assert.ok(await run("!document.querySelector('.intel-related,.intel-account')&&document.querySelector('.intel-tools button').disabled"))
+  await run("localStorage.clear()")
   await win.loadFile('../out/renderer/index.html',{query:{lang,long:'1'}})
   await click('nav button:last-child')
   await wait("!!document.querySelector('.intel-detail p')")
@@ -112,7 +180,9 @@ try{
   assert.ok(await run("Array.from(document.querySelectorAll('.intel-grid article,.intel-list,.news-meta')).every(e=>e.scrollWidth<=e.clientWidth)"))
   await run("const types=document.querySelector('.intel-tools select:last-of-type');types.value='featureNews';types.dispatchEvent(new Event('change',{bubbles:true}))")
   await wait("document.querySelectorAll('.intel-list button').length===1")
-  await click('.intel-detail .page-title:last-child button')
+  await checkPicker(2,'selected-'+lang+width)
+  assert.ok(await run("!document.querySelector('.intel-related,.intel-window')&&!!document.querySelector('.intel-account em')"))
+  await click('.intel-follow button')
   await wait("!!document.querySelector('.news-link [data-kind=featureNews]')")
   await capture('topics-'+lang+width)
   console.log('Passed',lang,width)
