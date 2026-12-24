@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Reveal and copy saved API keys in account settings
+
+- Add a masked row for each saved API key. Show bilingual copy feedback beside the label without moving the form. Reveal the key temporarily or copy it directly from the main process. Clear an unchanged copy after 30 seconds or on normal exit. Cover existing files, replacements, removal, errors and both window sizes with synthetic data. Rebuild and restart ArgusLens. Existing encrypted keys need no migration.
+
 ### 2026-12-24 - Monitor local client accounts and sync Cursor plan usage
 
 - Show DeepSeek Harness balances, Kimi Code and Copilot limits, recent Claude Code status line readings and Cursor plan usage in both quota views. Keep client readings out of routing and separate Cursor dashboard authorization from the cached editor email. Cover account changes, expiration and quota layouts with synthetic data. Run `npm install`, rebuild and restart. Sign in to Cursor from the account card or settings and configure the optional Claude Code status line to enable those readings.

@@ -325,6 +325,12 @@ dialog.connections[open]{display:flex;flex-direction:column;width:min(820px,94vw
 .connection-detail{margin-top:14px;padding:14px 8px;overflow-wrap:anywhere}
 .connection-detail form{margin:12px 0}
 .connection-detail input{width:100%;margin:6px 0}
+.saved-key-block{margin-bottom:12px}
+.saved-key-heading{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
+.saved-key-heading small{line-height:18px}
+.saved-key{display:flex;align-items:center;gap:6px;padding:4px 5px 4px 12px;margin:6px 0;background:var(--panel2);border:1px solid var(--border);border-radius:5px}
+.saved-key code{flex:1;min-width:0;max-height:6em;overflow:auto;word-break:break-all;user-select:all}
+.saved-key button{display:grid;place-items:center;height:30px;padding:0 10px}
 .account-models{display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--accent);width:fit-content}
 .account-models input{width:auto}
 .model-summary .connected{display:block}

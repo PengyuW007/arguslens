@@ -57,6 +57,10 @@ writeFileSync(preload,`
    })}
  }
  contextBridge.exposeInMainWorld('lens',{
+   savedKey:async({id,action})=>{
+     if(id!=='zen')return 'failed'
+     return action==='copy'?'copied':{key:'synthetic-'+ 'A'.repeat(240)}
+   },
    language:async next=>next||'en',
    dashboard:async view=>typeof view==='string'?trend(view):({sessions:[],rows:[],meters,savedKeys:Object.fromEntries(more.map(m=>[m.id,true]))}),
    discover:async()=>({configuration:[{provider:'openai',model:'local-model'}],history:[],plugin:[],warnings:[]}),
@@ -353,10 +357,51 @@ async function test(win){
      await run("document.querySelector('.model-stats .usage-number').click()")
      await until("window.copied==='1048576' && document.querySelector('.settings .number-hint:not([hidden])')")
      await capture(prefix+'-detail')
+     const masked="document.querySelector('.saved-key code')?.textContent.startsWith('•')"
+     const visible="document.querySelector('.saved-key code')?.textContent.startsWith('synthetic-')"
+     assert.ok(await run(masked))
+     await run("document.querySelector('#monitor-key').value='unsaved-draft'")
+     const inputTop=()=>run("document.querySelector('#monitor-key').getBoundingClientRect().top")
+     const topBeforeCopy=await inputTop()
+     const eyeLabel=()=>run("document.querySelector('.saved-key button').title")
+     assert.equal(await eyeLabel(),translate(lang,'showSavedKey'))
+     await press('.saved-key button:last-child')
+     await until("document.querySelector('#account-key .connected')?.textContent.includes('30')")
+     assert.ok(await run(masked))
+     assert.equal(await inputTop(),topBeforeCopy)
+     assert.equal(await run("document.querySelector('.saved-key-heading [role=status]').textContent"),'✓ '+translate(lang,'keyCopied'))
+     await capture(prefix+'-key-copied')
+     await press('.saved-key button:first-of-type')
+     await until(visible)
+     assert.equal(await run("document.querySelector('#monitor-key').value"),'unsaved-draft')
+     assert.ok(await run("document.querySelector('.saved-key code').scrollWidth<=document.querySelector('.saved-key code').clientWidth"))
+     assert.equal(await eyeLabel(),translate(lang,'hideSavedKey'))
+     await capture(prefix+'-key-revealed')
+     await press('.saved-key button:first-of-type')
+     await until(masked)
+     assert.equal(await inputTop(),topBeforeCopy)
+     await press('.saved-key button:first-of-type')
+     await until(visible)
+     await run("window.dispatchEvent(new Event('blur'))")
+     await until(masked)
+     await press('.saved-key button:first-of-type')
+     await until(visible)
+     await press('.form-actions button:first-child')
+     await until("!document.querySelector('.saved-key')")
+     await press('.form-actions button:first-of-type')
+     await until(masked)
+     await press('.saved-key button:first-of-type')
+     await until(visible)
      await run("document.querySelector('.connection-tools button').click()")
      await until("document.querySelector('.provider-row')")
      await run(`[...document.querySelectorAll('.provider-row')].find(el=>el.innerText.includes('OpenAI API')).click()`)
      await until("document.querySelector('#monitor-key') && document.querySelector('.model-list')?.innerText.includes('local-model')")
+     assert.ok(await run(masked))
+     assert.equal(await run("document.querySelector('#monitor-key').value"),'')
+     await press('.saved-key button:first-of-type')
+     await until("document.querySelector('#account-key .quotaEmpty')?.textContent")
+     assert.equal(await run("document.querySelector('#account-key .quotaEmpty').textContent"),translate(lang,'keyAccessFailed'))
+     assert.ok(await run(masked))
      await run("document.querySelector('.account-models input').click()")
      await until("document.querySelector('.model-list p') && !document.querySelector('.model-list article')")
      await capture(prefix+'-empty')
@@ -365,6 +410,11 @@ async function test(win){
      await run(`[...document.querySelectorAll('.provider-row')].find(el=>el.innerText.includes('OpenRouter')).click()`)
      await until("document.querySelector('.connection-detail .quotaLow')")
      await capture(prefix+'-permission')
+     await press('dialog .connection-tools button')
+     await until("document.querySelector('.provider-row')")
+     await run(`[...document.querySelectorAll('.provider-row')].find(el=>el.innerText.includes('DeepSeek API')).click()`)
+     await until("document.querySelector('#monitor-key')?.required")
+     assert.equal(await run("!!document.querySelector('.saved-key')"),false)
      await run("document.querySelector('dialog').close()")
      await until("!document.querySelector('dialog')")
    }
