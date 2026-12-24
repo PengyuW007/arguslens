@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Cancel superseded macOS builds
+
+- Group eligible Mac builds by ref so a newer request cancels older work without affecting Windows. Document the local runner restart settings to preserve on reinstall. No app upgrade is required.
+
 ### 2026-12-24 - Anchor Intelligence filters and show related updates
 
 - Keep both menus below their controls, compact the feed and show topic and unread counts. Add source check times, account snapshots and links to recent posts for the same accounts. Cover picker placement and detail navigation in both languages with mock feeds. Rebuild and restart to see the changes.
