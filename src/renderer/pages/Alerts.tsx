@@ -20,7 +20,7 @@ function icon(id:keyof typeof paths,size=18){
     strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[id]}</svg>
 }
 
-import {Schedule,type News} from './Intelligence'
+import {NewsLabel,Schedule,type News} from './Intelligence'
 export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof useAlerts>,ui:Display,meters:any[],news:News,navigate:()=>void}){
   const {options,configure,alerts,dismiss,restore,hasMuted}=state
   const {t,time,number,lang}=ui
@@ -99,7 +99,9 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
         {resets.map(line)}
         {news.alerts.map(item=><button className="news-link" key={item.url} popoverTarget="notifications" popoverTargetAction="hide"
           onClick={()=>{news.open(item);navigate()}}>
-          <small>{t(item.kind)} · {item.feed.author||new URL(item.feed.id).hostname}</small>{item.text.slice(0,105)}
+          <small><NewsLabel item={item} ui={ui}/> {item.kind==='incident'&&<time>{time(item.date)}</time>}</small>
+          {item.text.slice(0,105)}
+          <small>{item.feed.author||new URL(item.feed.id).hostname}</small>
             <Schedule item={item} ui={ui}/>
         </button>)}
         {!count&&<div className="blank"><div className="silent">{icon('bell',32)}<b>{icon('ok',14)}</b></div>

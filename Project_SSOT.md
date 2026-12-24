@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Distinguish reported incident stages in Intelligence
+
+- Added bilingual incident labels and muted topic colors to the list, details and bell. Official status fields and report headers can identify a stage. Unclear reports stay neutral. Unread dots and source connection indicators remain independent.
+- Updated both guides and added offline parsing and Electron checks. Recompile to use the new labels. No account or settings migration is required.
+
 ### 2026-12-23 - Keep the dashboard aligned when switching pages
 
 - Unified the margins, maximum content width and compact header across all four pages. The document scrollbar now fits in the right margin so expanding accounts keeps the navigation, bell and content edges in place. No data migration is needed.

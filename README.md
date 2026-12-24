@@ -94,6 +94,10 @@ The feed includes unofficial X mirrors, selected service status feeds and GitHub
 
 The bell lists recent unread quota news, corrections and service updates. **Follow source** includes other unread updates from that source for 24 hours. Select a post to mark it read. Topics and associations are estimates.
 
+**Service status** groups incident reports. Each label describes the incident at the time of the report. **Investigating** and **Identified** share a soft red. **Monitoring** uses yellow, **Resolved** uses green and **Stage unknown** stays neutral. Check the original for the latest update. A dot beside the date marks an unread item. In **Sources**, green means the feed connected and red means its update failed. Neither indicates service availability.
+
+Quota news and corrections share a soft orange. Releases and pricing share a muted blue. Other posts use gray. Reading an item clears its dot and leaves its label in place.
+
 For a reset with a recognizable time, Intelligence shows the local time and a live countdown. For example, "tomorrow by 4pm PST" uses the calendar day of the post in PST and indicates a deadline. Ambiguous times have no countdown. While the app is running, the bell shows unread announcements within 24 hours of publication or the upcoming reset and reminds you again in the final 30 minutes. Opening that reminder clears it.
 
 Linked corrections replace the countdown and keep earlier posts under **Announcement history**. A postponement without a new time suspends the countdown. A withdrawal or reported completion stops the announcement reminder. Missing posts alone do not imply cancellation. Check the original and your account reading before relying on an update. Announcements never change quota or routing.

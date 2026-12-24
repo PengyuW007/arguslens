@@ -507,9 +507,22 @@ main:has(.intel){padding-bottom:12px}
 .intel-list{overflow:auto;scrollbar-width:thin}
 .intel-list button,.news-link{display:block;width:100%;white-space:normal;text-align:left;background:none;padding:11px 14px;border-radius:0;border-top:1px solid var(--border);overflow-wrap:anywhere}
 .intel-list b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:5px 0}
-.intel-list button[aria-pressed=true]{background:#132f30;box-shadow:inset 3px 0 var(--accent);color:#9af0db}
+.intel-list button[aria-pressed=true]{background:#132f30;box-shadow:inset 3px 0 var(--accent)}
+.intel-list b,.news-link{color:var(--text)}
 .intel small,.news-link small{font-size:12px;color:#a8bed0}
-.intel-list small:first-child,.news-link small,.intel-detail h2{color:var(--accent)}
+.news-meta,.news-label{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px}
+.news-meta>span:last-child{margin-left:auto}
+.news-label{display:inline-flex;color:#b5c3cf;font-weight:500}
+.news-label>span{border:1px solid currentColor;border-radius:4px;padding:0 5px;font-size:12px;font-weight:500}
+.news-label[data-kind=resetNews],.news-label[data-kind=correction]{color:#e8b582}
+.news-label[data-kind=releaseNews],.news-label[data-kind=priceNews]{color:#9cb4c8}
+.news-label[data-stage=investigating],.news-label[data-stage=identified]{color:#f39491}
+.news-label[data-stage=monitoring]{color:#dec17a}
+.news-label[data-stage=resolved]{color:#72cbb4}
+[data-sync=newsStale]{color:#ff9791}
+[data-sync=connected],.news-unread{color:var(--accent)}
+[data-sync=newsOff]{color:#a8bed0}
+.news-link time{white-space:nowrap}
 .intel-detail{padding:18px;gap:11px}
 .intel-detail p{font-size:15px;line-height:1.7;background:var(--panel2);border-left:2px solid #526879;padding:12px}
 .intel-detail h3,.intel-detail>.page-title:last-child{border-top:1px solid var(--border);padding-top:14px}

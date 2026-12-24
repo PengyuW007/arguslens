@@ -1,6 +1,6 @@
 import {XMLParser} from 'fast-xml-parser'
 import {monitors,type Monitor} from '../shared/connections.ts'
-import type {Bulletin,Feed} from '../shared/ipc.ts'
+import type {Bulletin,Feed,IncidentStage} from '../shared/ipc.ts'
 
 type Source={url:string,author?:string,mirror?:boolean,releases?:boolean,incidents?:boolean}
 const releases=(repo:string):Source=>({url:'https://github.com/'+repo+'/releases.atom',releases:true})
@@ -43,6 +43,27 @@ function plain(s:unknown){
  return typeof s==='string'?s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/<[^>]*>/g,' ')
   .replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/\s+/g,' ').trim().slice(0,1500):''
 }
+function incidentStage(value:unknown):IncidentStage|undefined{
+ if(typeof value!=='string')return
+ const stage=value.trim().toLowerCase()
+ if(stage==='investigating'||stage==='identified'||stage==='monitoring'||stage==='resolved')return stage
+}
+
+// Only read the leading update header. Later paragraphs can quote earlier stages.
+function reportedStage(entry:any){
+ if(entry.status!==undefined)return incidentStage(entry.status)
+ const content=entry.description??entry.content??entry.summary
+ const raw=content?.['#text']??content
+ if(typeof raw!=='string')return
+ const header=raw.slice(0,512).replace(/&lt;/g,'<').replace(/&gt;/g,'>').trim()
+  .replace(/^<p>\s*/i,'').replace(/^<small>[^<]*<\/small>\s*<br\s*\/?>\s*/i,'')
+ const label=/^<(strong|b)>\s*([a-z]+)\s*<\/\1>(?=\s*(?:[-–—]|<|$))/i.exec(header)
+ if(label)return incidentStage(label[2])
+ const line=header.split(/<\/p>|<br\s*\/?>|\n/i,1)[0].replace(/<\/?(?:strong|b)>/gi,'')
+ const status=/^Status:\s*([a-z]+)\s*$/i.exec(line)
+ return incidentStage(status?.[1])
+}
+
 export function parseFeed(source:Source,body:string,now:number):Bulletin[]{
  if(/<!DOCTYPE|<!ENTITY/i.test(body))throw Error('Unexpected document')
  const {author,mirror}=source
@@ -51,7 +72,7 @@ export function parseFeed(source:Source,body:string,now:number):Bulletin[]{
   if(!Array.isArray(doc.incidents))throw Error('Invalid incidents')
   return doc.incidents.filter((i:any)=>/^[a-z0-9]+$/.test(i?.id)&&plain(i.name)&&Date.parse(i.updated_at)<=now+60000)
    .slice(0,50).map((i:any)=>({date:Date.parse(i.updated_at),kind:'incident',text:plain(i.name)+' · '+plain(i.status),
-    reply:false,url:'https://status.moonshot.cn/incidents/'+i.id}))
+    stage:incidentStage(i.status),reply:false,url:'https://status.moonshot.cn/incidents/'+i.id}))
  }
  const entries=mirror?doc.feed:doc.rss?.channel?.item??doc.feed?.entry
  if(!entries)throw Error('Missing feed')
@@ -91,7 +112,9 @@ export function parseFeed(source:Source,body:string,now:number):Bulletin[]{
    url=target.href
   }
   if(!text)continue
-  result.push({url,date,text,reference,kind:author?classify(text):source.releases?'releaseNews':'incident',reply:/^R to @/i.test(title)})
+  const kind=author?classify(text):source.releases?'releaseNews':'incident'
+  const stage=kind==='incident'&&!author?reportedStage(entry):undefined
+  result.push({url,date,text,reference,kind,stage,reply:/^R to @/i.test(title)})
  }
  if(!result.length)throw Error('No valid entries')
  return result.sort((a,b)=>b.date-a.date)
