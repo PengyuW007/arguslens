@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Select installers with pull request labels
+
+- Updated the packaging workflow to build the requested platforms after a merge into main. The package:macos label selects the dedicated Mac and package:windows selects a GitHub-hosted Windows runner. Unlabeled merges skip both builds. Documented the labels and manual platform selection.
+
 ### 2026-12-23 - Show native Codex and DeepSeek Harness usage
 
 - Added read-only local history for Codex and DeepSeek Harness alongside OpenCode V2. Task totals, model discovery and spending trends include metered calls even when the OpenCode database is absent. OpenCode routing decisions stay scoped to OpenCode sessions.
