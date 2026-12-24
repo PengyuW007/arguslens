@@ -127,7 +127,7 @@ export function Tasks({d,ui,selection,onChange}:{
  const titles=new Map<string,string>(sessions.map((x:any)=>[x.id,x.title]))
  const first=shown[0]?.at
  const nextUser=rows.find((x:any)=>x.kind==='user'&&x.at>first)?.at||Infinity
- const events=(d.events||[]).filter((x:any)=>s&&x.session===s.id.slice(-8)&&(!selectedTurn||x.at>=first&&x.at<nextUser)).map((x:any)=>({...x,kind:'route'}))
+ const events=(d.events||[]).filter((x:any)=>s&&!s.source&&x.session===s.id.slice(-8)&&(!selectedTurn||x.at>=first&&x.at<nextUser)).map((x:any)=>({...x,kind:'route'}))
  function select(x:string,keepSearch=false){
    if(x&&collapsed.size){
      const next=revealAncestors(d.sessions,x,collapsed)
@@ -185,7 +185,7 @@ export function Tasks({d,ui,selection,onChange}:{
      </article>
     </aside>
      <article className="task-detail">
-       {s||all&&!d.error?<>{all?<div className="recent-calls"><h3>{t('allSessions')}</h3><small>{t('recentCalls')}</small></div>:<><div className="panel-heading detail-heading"><div><h3 title={s.title}>{s.title||t('untitled')}</h3><small title={s.directory} className="directory">{s.directory}</small></div>{s.parent_id&&sessionLink(s.parent_id,'parent')}</div>
+       {s||all&&(!d.error||sessions.length>0)?<>{all?<div className="recent-calls"><h3>{t('allSessions')}</h3><small>{t('recentCalls')}</small></div>:<><div className="panel-heading detail-heading"><div><h3 title={s.title}>{s.title||t('untitled')}</h3><small title={s.directory} className="directory">{s.directory}</small></div>{s.parent_id&&sessionLink(s.parent_id,'parent')}</div>
          <div className="task-controls">
            <label>{t('turn')}<select aria-label={t('turn')} value={selectedTurn} onChange={e=>{onChange({id:s.id,search,turn:e.target.value})}}>
              <option value="">{t('allTurns')} · {number(sessionCalls)} {t(sessionCalls===1?'call':'calls')}</option>

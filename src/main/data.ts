@@ -1,3 +1,5 @@
+import {existsSync} from 'node:fs'
+import type {LocalSession} from './local-history.ts'
 import {DatabaseSync} from 'node:sqlite'
 import {summarizeCalls} from '../shared/task.ts'
 
@@ -6,11 +8,29 @@ function usageFields(d:any){
  return {model:m.id,provider:m.providerID,variant:m.variant,tokens:[t.input,t.output,t.reasoning,t.cache?.read,t.cache?.write].map(x=>Number(x)||0)}
 }
 
-export function snapshot(file:string,includeAll=false){
+export function snapshot(file:string,includeAll=false,local:LocalSession[]=[]){
+ const extra=local.flatMap(item=>item.rows)
+ let data
+ let error
+ if(existsSync(file)){
+   try{data=openCodeSnapshot(file,includeAll,extra)}catch{error='dbError'}
+ }
+ if(!data){
+   const overview=includeAll?{count:local.length,...summarizeCalls(extra)}:undefined
+   data={sessions:[],rows:[],overview}
+ }else if(data.overview)data.overview.count+=local.length
+ const sessions=[...data.sessions,...local.map(item=>item.session)]
+   .sort((a,b)=>Number(b.time_updated)-Number(a.time_updated)).slice(0,200)
+ const visible=new Set(sessions.map(item=>item.id))
+ const rows=[...data.rows,...extra].filter(row=>visible.has(row.session))
+ return {sessions,rows,overview:data.overview,error}
+}
+
+function openCodeSnapshot(file:string,includeAll:boolean,extra:LocalSession['rows']){
  const db=new DatabaseSync(file,{readOnly:true})
  try{
  db.exec("BEGIN")
- const sessions=db.prepare("SELECT id,parent_id,title,directory,time_busy,time_idle,idle_outcome FROM session_v2 ORDER BY time_updated DESC LIMIT 200").all()
+ const sessions=db.prepare("SELECT id,parent_id,title,directory,time_updated,time_busy,time_idle,idle_outcome FROM session_v2 ORDER BY time_updated DESC LIMIT 200").all()
  const ids=sessions.map(()=>'?').join(',')
  const rows:any[]=[]
  const turns=new Map(),links=new Map()
@@ -30,6 +50,7 @@ export function snapshot(file:string,includeAll=false){
  const count=Number(db.prepare('SELECT COUNT(*) AS n FROM session_v2').get()!.n)
  // Reuse recent rows and stream only assistant records outside the detail window.
  function* history(){
+   yield* extra
    yield* rows
    if(count<=sessions.length)return
    const older=db.prepare("SELECT m.data FROM session_v2 s JOIN session_message m ON m.session_id=s.id WHERE s.id NOT IN ("+ids+") AND m.type='assistant'")

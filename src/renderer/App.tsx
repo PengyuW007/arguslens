@@ -100,6 +100,7 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  </header>
  if(!d)return <main>{header}<div className="loading"><h2>{t(msg||'loading')}</h2></div></main>
  return <main>{header}
+   {d.historyErrors?.length>0&&<div className="dashboard-error" role="alert">{d.historyErrors.join(' / ')} · {t('history')} · {t('failed')}</div>}
    {d.error&&<div className="dashboard-error" role="alert">{t(d.error)}</div>}
    {msg&&msg!=='synced'&&!settings&&<div className="notice" role="status">{t(msg)}
      <button aria-label={t('close')} onClick={()=>notice(undefined)}>×</button>

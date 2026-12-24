@@ -1,5 +1,6 @@
 import {DatabaseSync} from 'node:sqlite'
-import {readFileSync} from 'node:fs'
+import type {LocalSession} from './local-history.ts'
+import {existsSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {parseTree,findNodeAtLocation,type ParseError,type Node} from 'jsonc-parser'
 import type {Discovery,ModelRef} from '../shared/connections.ts'
@@ -25,7 +26,7 @@ export function declaredModels(text:string){
   return result
 }
 
-export function discover(database:string,configDir:string,plugin:unknown):Discovery{
+export function discover(database:string,configDir:string,plugin:unknown,local?:{sessions:LocalSession[],errors:string[]}):Discovery{
   const result:Discovery={history:[],configuration:[],plugin:[],warnings:[]}
   if(Array.isArray(plugin)){
     for(const ref of plugin){
@@ -40,7 +41,7 @@ export function discover(database:string,configDir:string,plugin:unknown):Discov
       if((error as NodeJS.ErrnoException).code!=='ENOENT')result.warnings.push(name)
     }
   }
-  try{
+  if(existsSync(database))try{
     const db=new DatabaseSync(database,{readOnly:true})
     try{
       result.history=db.prepare(`SELECT DISTINCT json_extract(m.data,'$.model.providerID') AS provider,
@@ -50,5 +51,18 @@ export function discover(database:string,configDir:string,plugin:unknown):Discov
         AND json_type(m.data,'$.model.id')='text'`).all() as ModelRef[]
     }finally{db.close()}
   }catch{result.warnings.push('history')}
+  if(local){
+    const seen=new Set(result.history.map(ref=>JSON.stringify([ref.provider,ref.model])))
+    for(const {rows} of local.sessions){
+      for(const row of rows){
+        if(row.kind!=='assistant'||!row.provider||!row.model)continue
+        const key=JSON.stringify([row.provider,row.model])
+        if(seen.has(key))continue
+        seen.add(key)
+        result.history.push({provider:row.provider,model:row.model})
+      }
+    }
+    result.warnings.push(...local.errors)
+  }
   return result
 }

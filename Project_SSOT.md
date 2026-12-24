@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Show native Codex and DeepSeek Harness usage
+
+- Added read-only local history for Codex and DeepSeek Harness alongside OpenCode V2. Task totals, model discovery and spending trends include metered calls even when the OpenCode database is absent. OpenCode routing decisions stay scoped to OpenCode sessions.
+- Documented local sources and added regression tests for incremental reads, duplicate records, compressed sessions, interrupted attempts and combined totals. Rebuild or install the updated app to read existing logs. No key or configuration migration is required.
+
 ### 2026-12-23 - Run manual Mac packaging on a dedicated runner
 
 - Routed owner-triggered packaging on the main branch to the local Apple Silicon runner and documented its prerequisites. Other Mac runs and all Windows builds continue on GitHub-hosted runners. Both installers remain available from the same workflow.
