@@ -258,14 +258,17 @@ dialog.card-details[open]{display:flex;flex-direction:column;max-height:80vh;pad
 .account-bulk button{padding:5px 8px;font-size:12px}
 .account-bulk .expand-all{margin-left:auto}
 html:has(.quota-drawer[open]){overflow:hidden}
-dialog.quota-drawer{margin:0 0 0 auto;padding:0;width:min(560px,52vw);height:100%;max-height:none;background:var(--panel);color:var(--text);border:0;border-left:1px solid var(--border)}
+dialog.quota-drawer{margin:0 0 0 auto;padding:0;width:clamp(440px,45vw,640px);height:100dvh;max-height:none;background:var(--panel);color:var(--text);border:0;border-left:1px solid var(--border)}
 .quota-drawer[open]{display:flex;flex-direction:column}
 .quota-drawer::backdrop{background:#03090f66}
 .quota-drawer>.panel-heading{padding:12px 16px;border-bottom:1px solid var(--border);justify-content:flex-start;gap:8px}
 .quota-drawer button[aria-pressed=true]{background:var(--accent-dim);color:var(--accent)}
 .drawer-close{margin-left:auto;font-size:20px;padding:1px 10px}
-.drawer-body{overflow:auto;overscroll-behavior:contain}
-.drawer-body .trend-total{gap:6px 14px}
+@media(prefers-reduced-motion:no-preference){
+ .quota-drawer[open]{animation:drawer-enter 180ms ease-out}
+ @keyframes drawer-enter{from{transform:translateX(100%)}}
+}
+.drawer-body{flex:1;overflow:auto;overscroll-behavior:contain}
 .drawer-body .trend-chart button{min-width:0;overflow-wrap:anywhere}
 .drawer-body .trend-chart small{font-size:11px}
 .drawer-body .trend-chart button>*{max-width:100%}
@@ -436,12 +439,11 @@ main:has(.records-page){height:100dvh;display:flex;flex-direction:column;padding
 }
 @media(max-width:740px){.list{position:static}}
 
-.monitor-tools,.trend-tools,.trend-caption,.trend-total{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.monitor-tools,.trend-tools,.trend-caption{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .trend-tools .languages,.trend-caption small{margin-left:auto}
 .monitor-tools button,.trend-tools select{padding:6px 10px;font-size:12px}
 .monitor-tools button[aria-expanded=true]{background:var(--accent-dim);color:var(--accent)}
-.trends{padding:12px 16px}
-.trends{display:flex;flex-direction:column;gap:8px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.trends{padding:16px;border:0;min-height:100%;display:flex;flex-direction:column;gap:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .trend-caption{color:var(--accent);font-size:12px}
 .trend-caption span+span,.trend-chart button>span:last-of-type{color:#8abdf7}
 .trend-caption span:before{content:'';display:inline-block;background:currentColor;height:8px;width:8px;border-radius:2px;margin-right:5px}
@@ -449,15 +451,21 @@ main:has(.records-page){height:100dvh;display:flex;flex-direction:column;padding
 .trend-chart button{background:var(--panel2);white-space:normal;padding:6px 3px;font-size:12px;display:flex;align-items:center;flex-direction:column;gap:3px}
 .trend-chart button[aria-pressed=true]{background:#16312f;border-color:#36796d}
 .trend-chart b,.trend-total b:last-child,.usage-group summary{color:var(--accent)}
-.trend-bars{display:flex;align-items:flex-end;justify-content:center;gap:4px;height:60px;width:100%;margin-top:auto;border-bottom:1px solid var(--border)}
+.trend-bars{display:flex;align-items:flex-end;justify-content:center;gap:4px;height:clamp(72px,14vh,150px);width:100%;margin-top:auto;border-bottom:1px solid var(--border)}
 .trend-bars i{width:18%;max-width:24px;border-radius:3px 3px 0 0;background:var(--accent)}
 .trend-bars i+i{background:#71a5e2}
-.trend-total{gap:22px;padding-top:4px}
+.trend-total{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px;padding:14px;background:var(--panel2);border-radius:7px}
+.trend-total>b:first-child{grid-column:1/-1;font-size:13px}
+.trend-total>:not(:first-child){font-size:18px;font-weight:700}
+.trend-total>:nth-child(n+3){padding-left:14px;border-left:1px solid var(--border)}
+.trend-total small{font-weight:400;margin-bottom:4px}
+.trend-notes{margin-top:auto;border-top:1px solid var(--border);padding-top:12px;line-height:1.6}
+.trend-notes small+small{margin-top:6px}
 .trend-empty{color:var(--muted);padding:8px 0}
 .usage-group{border:1px solid var(--border);border-radius:5px;background:var(--panel2);font-size:12px}
 .usage-group summary{cursor:pointer;padding:9px 12px}
 .usage-group summary span,.usage-group summary b+b,.usage-group summary span+b{margin-left:20px;color:var(--text)}
-.usage-group summary small{display:inline;margin-left:20px}
+.usage-group summary small{margin:5px 0 0 12px}
 .usage-line{display:grid;grid-template-columns:2fr repeat(3,1fr);gap:10px;padding:6px 14px;border-top:1px solid var(--border);align-items:center}
 .usage-line span+span{text-align:right}
 .usage-group>summary+.usage-line{color:var(--muted)}

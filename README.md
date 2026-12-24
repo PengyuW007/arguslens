@@ -94,7 +94,7 @@ Context and maximum output are token counts. Input and output prices are base es
 
 ArgusLens downloads the public catalog at first launch and refreshes it daily while open. The request sends no account, project or search data. **Update catalog** checks immediately. If an update fails, the dialog keeps the last successful snapshot and shows its timestamp. Without a snapshot, local discovery and built-in entries still work.
 
-**Spending trends** opens a right-hand drawer. Press Escape, click outside or use the close button to return to the same account position. Trend filters and the selected period stay in place while you remain on the quota page.
+**Spending trends** opens a full-height drawer on the right. Select a period to compare calls, tokens and estimated cost. Expand a provider to see models and recent calls. Press Escape, click outside or use the close button to return to the same account position. Trend filters and the selected period stay in place while you remain on the quota page.
 
 ### Review spending trends
 
