@@ -207,6 +207,8 @@ After moving from the previous layout, run `npm run compile` before launching El
 
 The [packaging workflow](.github/workflows/package.yml) runs manually or on pushes that change the workflow file. It builds both installers in parallel and keeps the `ArgusLens-windows` and `ArgusLens-macos-arm64` artifacts for seven days.
 
+When PengyuW007 manually runs **Package ArgusLens** on `main` in `PengyuW007/arguslens`, the Mac job uses the dedicated `arguslens-mac` runner. Sign in to the Mac and keep it awake and online. The local `package-arguslens` command checks the source revision, runs the build in a temporary sandbox and verifies the app signature and disk image. Other runs use GitHub-hosted Macs. Windows always uses a GitHub-hosted runner.
+
 ### Commit checks
 
 Run `npm run hooks:install` once in a new checkout to point Git at `.githooks`. If you already use custom hooks, integrate the tracked hooks into your existing setup instead. Git does not enable repository hooks when cloning.

@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Run manual Mac packaging on a dedicated runner
+
+- Routed owner-triggered packaging on the main branch to the local Apple Silicon runner and documented its prerequisites. Other Mac runs and all Windows builds continue on GitHub-hosted runners. Both installers remain available from the same workflow.
+
 ### 2026-12-23 - Package Windows and macOS previews from one repository
 
 - Updated the packaging workflow in the renamed ArgusLens repository to build Windows x64 and Apple Silicon installers in parallel, verify the macOS app signature and upload a separate artifact for each platform. Updated the installation instructions for both previews.
