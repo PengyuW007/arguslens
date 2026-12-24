@@ -44,6 +44,9 @@ for(const [offset,kind,fields] of [
  [1000,'idle',{status:'succeeded'}]
 ])rows.push({session,kind,at:now+offset,turn:'last',...fields})
 const events=[{session:session.slice(-8),at:now-4000,agent:'go-auto',reason:'go',tier:'low',model:'opencode-go/deepseek-v4.1-flash#low'}]
+Object.assign(rows[4],{missingWrite:true})
+Object.assign(rows[1],{priceSource:'subscription',cost:undefined})
+Object.assign(rows[2],{priceSource:'catalogPrice',cost:0.001})
 rows.sort((a,b)=>a.at-b.at)
 // Expanding the same two accounts should add a scrollbar even on a tall display.
 const meters=['go','codex'].map((id,i)=>({id,at:now,left:i?59:100,
@@ -194,8 +197,14 @@ async function test(win,width,height,lang){
  assert.equal(await query('td.timeline-usage','textContent'),'91.82K')
  assert.equal(await query('.with-sessions thead tr','cells.length'),11)
  assert.equal(await query('th.timeline-usage','getAttribute("aria-label")'),t('totalTokens'))
- assert.equal(await query('th.timeline-cost','textContent'),'USD')
- assert.equal(await query('th.timeline-cost','title'),t('cost'))
+ assert.equal(await query('.timeline tbody tr:nth-child(2) .timeline-cost','textContent'),lang==='en'?'Plan':t('subscription'))
+ assert.equal(await query('.timeline tbody tr:nth-child(5) .numeric:nth-last-child(4)','textContent'),'—')
+ const estimate='.timeline tbody tr:nth-child(3) .timeline-cost button'
+ assert.equal(await query(estimate,'textContent'),'0.001')
+ assert.equal(await query(estimate,'dataset.full'),t('catalogPrice')+' · 0.001')
+ assert.equal(await query(estimate,'dataset.raw'),'0.001')
+ assert.equal(await query('th.timeline-cost','textContent'),'USD ⓘ')
+ assert.equal(await query('th.timeline-cost','title'),t('estimateHelp'))
  assert.equal(await query('.timeline-status .stop','textContent'),displayValue(lang,'stop'))
  assert.equal(await query('.timeline-status .tool','textContent'),displayValue(lang,'tool-calls'))
  assert.equal(await query('.timeline-tier .tier-bars','textContent'),'')
@@ -313,7 +322,7 @@ async function test(win,width,height,lang){
  const point=await query(cost,'getBoundingClientRect().toJSON()')
  win.webContents.sendInputEvent({type:'mouseMove',x:Math.round(point.left+12),y:Math.round(point.top+12)})
  await until("!document.querySelector('.number-hint').hidden")
- assert.equal(await query('.number-hint','textContent'),'1,234,567.98765 · '+t('copy'))
+ assert.equal(await query('.number-hint','textContent'),t('recorded')+' · 1,234,567.98765 · '+t('copy'))
  await capture('precise')
  await query(cost,'click()')
  await until("window.copied==='1234567.98765'")

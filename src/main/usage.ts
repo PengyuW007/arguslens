@@ -24,15 +24,28 @@ function estimate(provider:string,model:string,cost:unknown,counts:number[],cata
     return {source:'recorded',usd:cost}
   }
   // Shared history may be subscription traffic. Never apply API rates to it.
-  if(source.shared||!model||!counts.every(validCount))return unknown
-  const prices=catalog[provider]?.models[model]?.cost
+  if(source.shared)return unknown
+  return catalogEstimate(provider,model,counts,catalog)
+}
+
+export function taskPrice(provider:string,model:string,cost:unknown,counts:number[],catalog:ProviderModels):Estimate{
+  if(sources.get(provider)?.plan)return {source:'subscription',usd:null}
+  if(typeof cost==='number'&&Number.isFinite(cost)&&cost>=0)return {source:'recorded',usd:cost}
+  // The timeline can show an API equivalent even when the billing account is unknown.
+  return catalogEstimate(provider,model,counts,catalog)
+}
+
+function catalogEstimate(provider:string,model:string,counts:number[],catalog:ProviderModels):Estimate{
+  const unknown={source:'unpriced',usd:null} as const
+  if(!provider||!model||counts.length!==5||!counts.every(validCount))return unknown
+  const prices=catalog[provider]?.models?.[model]?.cost
   if(!prices)return unknown
   const rates=[prices.input,prices.output,prices.output,prices.cache_read,prices.cache_write]
   let usd=0
   for(const [i,count] of counts.entries()){
     if(!count)continue
     const rate=rates[i]
-    if(rate==null)return unknown
+    if(rate==null||!Number.isFinite(rate)||rate<0)return unknown
     usd+=count*rate/1e6
   }
   return counts.some(Boolean)&&Number.isFinite(usd)?{source:'catalogPrice',usd}:unknown

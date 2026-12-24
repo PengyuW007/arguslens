@@ -10,6 +10,8 @@ type TaskRow={
   model?:string
   variant?:string
   cost?:number
+  missingWrite?:boolean
+  priceSource?:import('./usage.ts').Estimate['source']
   status?:string
   agent?:string
   text?:string
@@ -58,7 +60,10 @@ function timelineEntry(calls:TaskRow[]):TimelineEntry{
     else if(cost!==undefined)cost+=call.cost
   }
   // Only show a complete price. Remove floating-point noise from summed decimal costs.
-  return {...latest,calls,tokens,cost:cost===undefined?undefined:Number(cost.toPrecision(15))}
+  const missingWrite=calls.some(call=>call.missingWrite||call.tokens?.[4]==null)
+  const priceSource=calls.every(call=>call.priceSource==='subscription')?'subscription':
+    cost===undefined?'unpriced':calls.some(call=>call.priceSource==='catalogPrice')?'catalogPrice':'recorded'
+  return {...latest,calls,tokens,missingWrite,priceSource,cost:cost===undefined?undefined:Number(cost.toPrecision(15))}
 }
 
 export function timelineRows(rows:TaskRow[],overview:boolean){
