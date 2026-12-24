@@ -232,7 +232,7 @@ main:has(.quota-page) .sync-feedback{position:fixed;top:auto;bottom:18px;right:v
 .quota-switch{display:flex;gap:2px;margin-left:auto;padding:3px;background:var(--panel);border:1px solid var(--border);border-radius:7px}
 .quota-switch button{display:flex;align-items:center;gap:6px;font-size:12px;background:transparent;color:#afc0cf;padding:5px 9px}
 .quota-switch button[aria-pressed=true]{color:#80f4d2;background:#16413c;border-color:#235d53}
-.quota-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}
+.quota-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));align-items:start;gap:12px}
 .quota-cards .empty{grid-column:1/-1}
 .quota-card{display:flex;flex-direction:column;padding:16px;overflow-wrap:anywhere}
 .quota-card h3{font-size:15px}
