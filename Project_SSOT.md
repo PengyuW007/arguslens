@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Organize spending trends in a full-height drawer
+
+- Slide the quota drawer in from the right unless reduced motion is requested. Group calls, tokens and cost below the chart and move pricing notes to the bottom. Check drawer height with mock data and errors. No upgrade steps are required.
+
 ### 2026-12-24 - Align quota cards and open full account details
 
 - Match card heights within each grid row, preview up to three details and show the full set in a scrollable dialog. Cover the preview limit and dialog in bilingual Electron tests. No upgrade steps are required.

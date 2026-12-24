@@ -89,15 +89,15 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
             <i style={{height:(max?100*b.usd/max:0)+'%'}}/>
             <i style={{height:(mostCalls?100*b.calls/mostCalls:0)+'%'}}/>
           </span>
-          <span>{compactCount(b.calls)} {t(b.calls===1?'call':'calls')}</span>
+          <span aria-label={number(b.calls)+' '+t(b.calls===1?'call':'calls')}>{compactCount(b.calls)}</span>
           <small>{date.format(b.start)}</small>
         </button>)}
       </div>
       <div className="trend-total">
         <b>{period} · {t('periodTotal')}</b>
-        <span><UsageNumber ui={ui} amount={focus.calls}/> {t(focus.calls===1?'call':'calls')}</span>
-        <span><UsageNumber ui={ui} amount={focus.tokens}/> Tokens</span>
-        <b>{t('estimateUSD')} {estimate(focus)}</b>
+        <span><small>{t('modelCalls')}</small><UsageNumber ui={ui} amount={focus.calls}/></span>
+        <span><small>Tokens</small><UsageNumber ui={ui} amount={focus.tokens}/></span>
+        <b><small>{t('estimateUSD')}</small>{estimate(focus)}</b>
       </div>
       {focus.calls===0?<p className="trend-empty">{t('noUsage')}</p>:<small title={breakdown(focus,number)}>{breakdown(focus)}</small>}
       {focus.groups.map(group=><details key={group.provider} className="usage-group">
@@ -122,7 +122,9 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
         </details>
       </details>)}
     </>}
-    <small>{t('estimateHelp')} {t('sharedHelp')}</small>
-    {catalogAt>0&&<small>Models.dev · {t('catalogTime').replace('{time}',time(catalogAt))}</small>}
+    <div className="trend-notes">
+      <small>{t('estimateHelp')} {t('sharedHelp')}</small>
+      {catalogAt>0&&<small>Models.dev · {t('catalogTime').replace('{time}',time(catalogAt))}</small>}
+    </div>
   </article>
 }
