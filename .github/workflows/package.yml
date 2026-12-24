@@ -16,28 +16,38 @@ jobs:
             artifact: ArgusLens-windows
             installer: dist/*.exe
             builder_args: --win --x64
-          - runner: macos-15
+          - runner: >-
+              ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+                 && github.actor == 'PengyuW007' && github.repository == 'PengyuW007/arguslens'
+                 && 'arguslens-mac' || 'macos-15' }}
             artifact: ArgusLens-macos-arm64
             installer: dist/*.dmg
             builder_args: --mac --arm64 -c.mac.identity=-
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
+      - name: Build in the local Mac sandbox
+        if: matrix.runner == 'arguslens-mac'
+        run: package-arguslens
       - uses: actions/checkout@v4
+        if: matrix.runner != 'arguslens-mac'
       - uses: actions/setup-node@v4
+        if: matrix.runner != 'arguslens-mac'
         with:
           node-version: 24
       - run: npm install --no-audit --no-fund
+        if: matrix.runner != 'arguslens-mac'
       - run: npm run packapp -- ${{ matrix.builder_args }}
+        if: matrix.runner != 'arguslens-mac'
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Verify the macOS app signature
-        if: runner.os == 'macOS'
+        if: matrix.runner == 'macos-15'
         run: codesign --verify --deep --strict dist/mac-arm64/ArgusLens.app
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ${{ matrix.artifact }}
-          path: ${{ matrix.installer }}
+          path: ${{ matrix.runner == 'arguslens-mac' && format('{0}/output/*.dmg', runner.temp) || matrix.installer }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
