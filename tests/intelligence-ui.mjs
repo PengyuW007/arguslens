@@ -47,12 +47,17 @@ const busyFeeds=[{...feed,items:updates},...accounts.map((id,i)=>({
 }))]
 if(!args.has('long'))feed.items.push({...item,reference:item.url,url:item.url+'2',date:now-5000,text:'Correction: reset in 1 hour.'})
 if(args.has('cancel'))feed.items.push({...item,reference:item.url,url:item.url+'3',date:now,text:'Reset cancelled.'})
+const early=args.has('early')
+if(early){
+ item.text='Codex 5-hour reset in 2 hours.'
+ feed.items.push({...topics[5],date:now-1000})
+}
 contextBridge.exposeInMainWorld('lens',{
  language:async()=>args.get('lang'),
- dashboard:async()=>({rows:[],sessions:[],events:[],meters:[{id:'codex',at:now,left:null,error:args.has('reports')?'codexUnavailable':undefined,
-  rows:args.has('busy')?[{period:'hours',hours:5,value:82,reset:now+7200000},{period:'weekly',value:51,reset:now+172800000}]:[{period:'weekly',value:50}]},
-  {id:'deepseek',at:now,rows:[{currency:'CNY',value:'95.50'}]},
-  {id:'minimax-coding-plan',at:now-61000,rows:[{period:'weekly',value:73}]}
+ dashboard:async()=>({rows:[],sessions:[],events:[],meters:[{id:'codex',at:now,left:early?82:null,error:args.has('reports')?'codexUnavailable':undefined,
+  rows:args.has('busy')||early?[{period:'hours',hours:5,value:82,reset:now+7200000},{period:'weekly',value:early?91:51,reset:now+172800000}]:[{period:'weekly',value:50}]},
+  {id:'deepseek',at:now,left:true,rows:[{currency:'CNY',value:'95.50',paid:'95.50',bonus:'0'}]},
+  {id:'minimax-coding-plan',at:now-61000,left:73,rows:[{period:'weekly',value:73}]}
  ]}),
  intelligence:async()=>args.has('empty')?[]:args.has('busy')?busyFeeds:args.has('topics')?[{...status,items:status.items.slice(0,1)},{...feed,items:topics}]:
   args.has('reports')?[status,{...feed,items:topics}]:
@@ -160,6 +165,30 @@ try{
   await click('nav button:last-child')
   await wait("!!document.querySelector('.intel .empty')")
   await capture('empty-'+lang+width)
+  await run('localStorage.clear()')
+  await win.loadFile('../out/renderer/index.html',{query:{lang,early:'1'}})
+  await click('nav button:nth-child(2)')
+  await wait("document.querySelectorAll('.early-reset').length===2")
+  const times=await run(`[...document.querySelectorAll('.early-reset')].map(e=>
+   [e.querySelector('time').textContent,e.title.split(String.fromCharCode(10)).pop()])`)
+  assert.deepEqual(times[0],times[1])
+  assert.ok(times[0][1].includes(' · ')&&!times[0][1].includes(times[0][0]))
+  assert.ok(await run("!document.querySelector('.quota-detail:last-child .early-reset,.quota-summary button,.early-reset s')&&document.querySelectorAll('.early-reset .reset-dot[aria-label]').length===2"))
+  await capture('early-list-'+lang+width)
+  await click('.quota-detail .early-reset button')
+  await wait("document.querySelector('.intel-detail p').textContent.includes('Correction')")
+  await click('nav button:nth-child(2)')
+  await click('.quota-switch button:first-child')
+  await wait("document.querySelectorAll('.quota-card .early-reset').length===1")
+  assert.ok(await run("document.querySelector('.early-reset time').textContent.endsWith("+JSON.stringify(times[0][0])+") && !document.querySelector('.early-reset s')"))
+  assert.ok(await run("document.body.scrollWidth<=innerWidth&&[...document.querySelectorAll('.quota-card,.early-reset')].every(e=>e.scrollWidth<=e.clientWidth+1)"))
+  await capture('early-cards-'+lang+width)
+  await click('.early-reset button')
+  await wait("!!document.querySelector('.news-history button')")
+  await win.loadFile('../out/renderer/index.html',{query:{lang,early:'1',cancel:'1'}})
+  await click('nav button:nth-child(2)')
+  await wait("!!document.querySelector('.quota-card time')")
+  assert.ok(await run("!document.querySelector('.early-reset')"))
   await run('localStorage.clear()')
   await win.loadFile('../out/renderer/index.html',{query:{lang,reports:'1'}})
   await click('.bell')

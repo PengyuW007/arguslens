@@ -129,6 +129,10 @@ For a reset with a recognizable time, Intelligence shows the local time and a li
 
 Linked corrections replace the countdown and keep earlier posts under **Announcement history**. A postponement without a new time suspends the countdown. A withdrawal or reported completion stops the announcement reminder. Missing posts alone do not imply cancellation. Check the original and your account reading before relying on an update. Announcements never change quota or routing.
 
+When a matching announcement moves a subscription reset from noon to 11:00, **Subscription & quota** shows 11:00 with a purple dot. Hover over the time to see the provider reading. Select the dot in a card or expanded row to open the post in Intelligence. Reading it leaves the estimate visible. An announcement without a specific period or original time applies only to the next scheduled reset unless it explicitly covers all windows.
+
+The estimate follows linked corrections. The provider time returns when the announcement expires, is withdrawn, loses its time or no longer precedes the provider reading. Failed or paused sources and conflicting times cannot supply an estimate. The provider reading still controls quota alerts and routing.
+
 Run `npm install` and recompile when updating a checkout. To exercise the page offline after compilation, run `npx --no-install electron tests/intelligence-ui.mjs`.
 
 ### Manage alerts
