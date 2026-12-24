@@ -2,6 +2,12 @@
 
 ArgusLens combines a read-only view of OpenCode V2, Codex and DeepSeek Harness activity with an optional plugin that runs inside OpenCode. The two processes exchange files under Electron's `userData` directory. Monitoring works without installing the plugin.
 
+## macOS installer scheduling
+
+GitHub Actions groups Mac builds by ref. Owner dispatches and pushes share a group so the latest request supersedes older work. Other dispatches use unique run IDs so a skipped job cannot cancel a valid build.
+
+The dedicated Mac uses a user LaunchAgent with `KeepAlive` set to true and a 60-second `ThrottleInterval`. This restarts the listener after a clean exit or crash while limiting rapid retries. Preserve these settings when reinstalling the runner. The Mac must be awake with the user signed in.
+
 ## Usage values
 
 The renderer uses one English compact number formatter with up to two decimal places for task counts, spending trends, model limits and request counts in both interface languages. Calculations use the original numbers. Currency and percentage formatting stays separate. Numeric buttons expose the localized value in accessible labels and hints. Each modal has its own hint above the backdrop. Only a user action writes the raw number to the clipboard. The renderer never reads the clipboard.

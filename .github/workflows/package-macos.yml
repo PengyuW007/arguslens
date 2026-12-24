@@ -6,6 +6,11 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # Isolate skipped dispatches so they cannot cancel an eligible build.
+  group: package-macos-${{ github.ref }}-${{ (github.event_name == 'push' || github.actor == 'PengyuW007') && 'build' || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   macos:
     if: >-
