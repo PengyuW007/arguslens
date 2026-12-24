@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Show total tokens and cache hit rate in task summaries
+
+- Keep eight cards in one row for both languages and show descriptions on hover in narrow windows. Cover aggregate counts, empty input and layout in the mock task tests. No upgrade steps are required.
+
 ### 2026-12-24 - Group repeated model calls in the task timeline
 
 - Combined consecutive calls in each session until the provider, model or reasoning tier changes. Kept turn and event boundaries in session details. Added expandable call counts, time ranges, earlier issue indicators and grouped token and cost totals. Summary cards and model counts still use individual calls.
