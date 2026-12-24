@@ -232,7 +232,7 @@ main:has(.quota-page) .sync-feedback{position:fixed;top:auto;bottom:18px;right:v
 .quota-switch{display:flex;gap:2px;margin-left:auto;padding:3px;background:var(--panel);border:1px solid var(--border);border-radius:7px}
 .quota-switch button{display:flex;align-items:center;gap:6px;font-size:12px;background:transparent;color:#afc0cf;padding:5px 9px}
 .quota-switch button[aria-pressed=true]{color:#80f4d2;background:#16413c;border-color:#235d53}
-.quota-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));align-items:start;gap:12px}
+.quota-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px}
 .quota-cards .empty{grid-column:1/-1}
 .quota-card{display:flex;flex-direction:column;padding:16px;overflow-wrap:anywhere}
 .quota-card h3{font-size:15px}
@@ -245,6 +245,12 @@ main:has(.quota-page) .sync-feedback{position:fixed;top:auto;bottom:18px;right:v
 .card-period>b{text-align:right}
 .account-detail b{grid-column:2/-1}
 .card-percent{flex:none;min-width:36px;text-align:right;white-space:nowrap}
+.quota-card>.card-model{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-more{align-self:flex-start;margin:4px 0 10px;color:var(--accent);font-size:12px}
+dialog.card-details[open]{display:flex;flex-direction:column;max-height:80vh;padding:0;overflow:hidden}
+.card-details>.panel-heading{margin:0;padding:14px 20px}
+.card-detail-list{overflow:auto;padding:0 20px 10px;overscroll-behavior:contain}
+.card-detail-list .card-period:first-child{border-top:0}
 .card-check{margin-top:auto;padding-bottom:0;font-size:11px}
 .quota-list{overflow:clip}
 .account-header{position:sticky;top:0;z-index:1;background:var(--panel)}
@@ -317,8 +323,6 @@ dialog.connections[open]{display:flex;flex-direction:column;width:min(820px,94vw
 .account-models{display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--accent);width:fit-content}
 .account-models input{width:auto}
 .model-summary .connected{display:block}
-.card-models{display:block}
-.card-models b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-align:left;margin-top:5px}
 .catalog-status,.model-summary,.model-features{display:flex;align-items:center;gap:12px}
 .catalog-status{font-size:12px;color:var(--muted);margin-bottom:10px}
 .catalog-status button{margin-left:auto;padding:4px 9px}

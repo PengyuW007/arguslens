@@ -74,7 +74,7 @@ The timeline joins the last 200 log entries to sessions using the final eight ch
 
 ## Quota drawer
 
-The quota page filters account names and monitor IDs locally. Default expansion uses the full account count. Search leaves trend queries, alerts and routing unchanged. The summary uses the same subscription window for the percentage, period and reset time. The card grid uses auto-fill with a 270 px minimum column width, capped at the available width. Cards align at the top and size to their content. Cards and rows reuse the alert timestamp parser for countdowns.
+The quota page filters account names and monitor IDs locally. Default expansion uses the full account count. Search leaves trend queries, alerts and routing unchanged. The summary uses the same subscription window for the percentage, period and reset time. The card grid uses auto-fill with a 270 px minimum column width, capped at the available width. Cards stretch to the tallest card in their row and align their timestamps at the bottom. The preview shows the first three details in provider order. A native modal dialog shows the complete set from the same snapshot and scrolls independently. Cards and rows reuse the alert timestamp parser for countdowns.
 
 The quota page keeps the account view mounted behind a native modal dialog. The drawer scrolls independently and mounts only the active view. The page owns the provider, interval and selected period so closing the drawer stops trend polling without losing the selection. The sticky account header counts only expandable rows and sends bulk changes to the existing quota preference hook.
 

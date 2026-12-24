@@ -13,6 +13,30 @@ import type {Display} from '../display'
 
 const accounts=new Map<string,typeof monitors[number]>(monitors.map(m=>[m.id,m]))
 
+const previewLimit=3
+
+function CardDetails({name,items,ui}:{name:string,items:React.ReactNode[],ui:Display}){
+ const [open,setOpen]=useState(false)
+ const modal=useRef<HTMLDialogElement>(null)
+ useEffect(()=>{if(open)modal.current?.showModal()},[open])
+ const label=ui.lang==='zh'?ui.t('providerView')+ui.t('allProviders'):'View all'
+ return <>
+   {items.slice(0,previewLimit)}
+   {items.length>previewLimit&&<button className="card-more" aria-haspopup="dialog"
+     onClick={()=>setOpen(true)}>{label} ({ui.number(items.length)})</button>}
+   {open&&<dialog ref={modal} className="settings card-details" aria-label={name}
+     onClose={()=>setOpen(false)} onClick={event=>{
+       if(event.target===event.currentTarget)modal.current?.close()
+     }}>
+     <div className="panel-heading">
+       <h3>{name}</h3>
+       <button aria-label={ui.t('close')} onClick={()=>modal.current?.close()}>×</button>
+     </div>
+     <div className="card-detail-list">{items}</div>
+   </dialog>}
+ </>
+}
+
 export type Settings='accounts'|'routing'|null
 
 export function Quota({api,options,languages,clear,d,ui,views,settings,showSettings,busy,msg,act}:{
@@ -112,29 +136,45 @@ export function Quota({api,options,languages,clear,d,ui,views,settings,showSetti
    const modelCount=connection&&limiting?number(limiting.models.length)+(limiting.partial?'+':''):undefined
    const state=m.error?t(m.error):!limiting?t('checking'):level?t(level):connection||budget?t('connected'):quotaStatus(lang,limiting.state)
    const badge=<span className={'quota-state '+(m.error?'quotaEmpty':limiting?level||'good':'')}>{state}</span>
-   if(layout==='cards')return <article key={name} className="quota-card">
-     <div className="panel-heading"><h3>{name}</h3>{badge}</div>
-     <small>{t(metric)}</small>
-     {summary!==null?<>
-       <div className="card-total" title={modelCount}>{summary}</div>
-       {details.map(([label,value])=><div className={connection?'card-period card-models':'card-period'} key={label}>
+   if(layout==='cards'){
+     let total:React.ReactNode=summary
+     let items:React.ReactNode[]
+     if(connection&&limiting?.models.length){
+       items=limiting.models.map((id:string,index:number)=><div className="card-period card-model" key={index} title={id}>{id}</div>)
+     }else if(summary!==null){
+       items=details.map(([label,value])=><div className="card-period" key={label}>
          {label}<b title={typeof value==='string'?value:undefined}>{value}</b>
-       </div>)}
-     </>:balance?rows.map((r:any,j:number)=>
-       <div key={j}>
-         <div className="card-total"><small>{r.currency}</small>{typeof r.value==='number'?number(r.value):r.value}</div>
-         <div className="card-period">{paid}<b>{r.cash==null?r.paid:number(r.cash)}</b></div>
-         <div className="card-period">{bonus}<b>{r.voucher==null?r.bonus:number(r.voucher)}</b></div>
-       </div>):<>
-       <div className="card-total">{percent(m.left)}{m.left!==null&&<small>{t('remaining')}</small>}</div>
-       {rows.map((r:any,j:number)=><div key={j} className="card-period">
+       </div>)
+     }else if(balance){
+       const amount=(r:any)=>typeof r.value==='number'?number(r.value):r.value
+       if(rows.length===1){
+         total=<><small>{limiting.currency}</small>{amount(limiting)}</>
+         items=[
+           <div className="card-period" key="paid">{paid}<b>{limiting.cash==null?limiting.paid:number(limiting.cash)}</b></div>,
+           <div className="card-period" key="bonus">{bonus}<b>{limiting.voucher==null?limiting.bonus:number(limiting.voucher)}</b></div>
+         ]
+       }else{
+         total=null
+         items=rows.map((r:any)=><div className="card-period" key={r.currency}>
+           <span>{r.currency}<small>{paid} {r.paid} · {bonus} {r.bonus}</small></span><b>{amount(r)}</b>
+         </div>)
+       }
+     }else{
+       total=<>{percent(m.left)}{m.left!==null&&<small>{t('remaining')}</small>}</>
+       items=rows.map((r:any,j:number)=><div key={j} className="card-period">
          <span>{period(r)}<small>{rowStatus(r)}</small></span>
          {r.value===null?<b>{t('unlimitedWindow')}</b>:<b className={'card-percent '+(quotaLevel(r.value)||'')}>{number(r.value)}%</b>}
          <small>{resetTime(r.reset,true)}</small>
-       </div>)}
-     </>}
-     <small className="card-check">{t('lastCheck')}<span>{time(m.at)}</span></small>
-   </article>
+       </div>)
+     }
+     return <article key={name} className="quota-card">
+       <div className="panel-heading"><h3>{name}</h3>{badge}</div>
+       <small>{t(metric)}{connection&&limiting?.partial&&' · '+t('partialList')}</small>
+       {total!==null&&<div className="card-total" title={modelCount}>{total}</div>}
+       <CardDetails name={name} items={items} ui={ui}/>
+       <small className="card-check">{t('lastCheck')}<span>{time(m.at)}</span></small>
+     </article>
+   }
    return <Collapsible className="quota-group" key={name} disabled={!rows.length} open={open} onOpenChange={next=>expand([name],next)}>
      <CollapsibleTrigger className="quota-line quota-summary">
        <b>

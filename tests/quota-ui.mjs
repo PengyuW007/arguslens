@@ -25,7 +25,7 @@ writeFileSync(preload,`
  const error={id:'deepseek',error:'noKey',rows:[{currency:'USD',value:'12'}]}
  const more=[
    {id:'openrouter',creditError:'permissionDenied',rows:[{cap:10,value:0,spent:34.502,daily:0,weekly:3,monthly:5,window:'monthly',freeRequests:1}]},
-   {id:'zen',rows:[{models:['long-model-'.repeat(15),'other'],partial:true}]},
+   {id:'zen',rows:[{models:['long-model-'.repeat(15),'other',...Array.from({length:30},(_,i)=>'model-'+i)],partial:true}]},
    {id:'openai-api',rows:[{models:[]}]},
    {id:'gemini',error:'invalidKey'},
    {id:'moonshotai-cn',at:Date.now(),left:true,rows:[{currency:'CNY',value:25.12345,cash:20,voucher:5.12345}]},
@@ -303,7 +303,27 @@ async function test(win){
      assert.ok(await run("document.querySelectorAll('.quota-card')[3].textContent.includes('USD 34.502')"))
      assert.ok(await run("document.querySelectorAll('.quota-card')[7].textContent.includes('CNY')"))
      assert.ok(await run("!document.querySelector('.quota-cards').textContent.includes('NaN')"))
+     assert.ok(await run(`[...document.querySelectorAll('.quota-card')].every((card,_,cards)=>
+       cards.every(other=>other.offsetTop!==card.offsetTop||other.offsetHeight===card.offsetHeight))`))
+     assert.equal(await run("document.querySelectorAll('.quota-card:first-child .card-more').length"),0)
+     assert.equal(await run("document.querySelectorAll('.quota-card:nth-child(4)>.card-period').length"),3)
      await capture(prefix+'-cards')
+     await run("document.querySelector('.quota-card:nth-child(4) .card-more').focus();document.activeElement.click()")
+     await until("document.querySelector('.card-details[open]')")
+     assert.equal(await run("document.querySelectorAll('.card-details .card-period').length"),7)
+     await capture(prefix+'-details')
+     await press('.card-details button')
+     await until("!document.querySelector('.card-details')")
+     assert.ok(await run("document.activeElement.matches('.card-more')"))
+     await press('.quota-card:nth-child(5) .card-more')
+     await until("document.querySelector('.card-details[open]')")
+     assert.ok(await run(`(()=>{
+       const list=document.querySelector('.card-detail-list')
+       list.scrollTop=list.scrollHeight
+       return list.scrollTop>0 && list.lastElementChild.textContent==='model-29'
+     })()`))
+     await press('.card-details button')
+     await until("!document.querySelector('.card-details')")
      await run("scrollTo(0,document.body.scrollHeight)")
      await capture(prefix+'-last')
      await run("scrollTo(0,0);document.querySelector('.quota-switch button:last-child').click()")
@@ -314,7 +334,7 @@ async function test(win){
      await run(`[...document.querySelectorAll('.provider-row')].find(el=>el.innerText.includes('OpenCode Zen')).click()`)
      await until("document.querySelector('.account-models')")
      await run("document.querySelector('.account-models input').click()")
-     await until("document.querySelectorAll('.model-list article .connected').length===2")
+     await until("document.querySelectorAll('.model-list article .connected').length===32")
      assert.deepEqual(await run("Array.from(document.querySelectorAll('.model-stats .usage-number'),el=>el.textContent)"),['1.05M','128K'])
      await run("document.querySelector('.model-stats .usage-number').click()")
      await until("window.copied==='1048576' && document.querySelector('.settings .number-hint:not([hidden])')")
