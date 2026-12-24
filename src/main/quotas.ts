@@ -1,6 +1,6 @@
 import {monitors,keyChange,type Monitor} from '../shared/connections.ts'
-import * as fs from 'node:fs'
-import {join} from 'node:path'
+import fs from 'node:fs'
+import {join,isAbsolute,delimiter} from 'node:path'
 import {homedir} from 'node:os'
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
@@ -9,22 +9,63 @@ import {queryAccount} from './account-query.ts'
 import {cachedMeter} from './data.ts'
 import type {userFiles} from './storage.ts'
 
-const home=homedir(),env=process.env
-function codex(){
- const vendor=join(env.APPDATA||home,'npm/node_modules/@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe')
- const exe=(process.platform==='win32'?[vendor]:['/opt/homebrew/bin/codex','/usr/local/bin/codex',join(home,'.local/bin/codex')]).find(p=>fs.existsSync(p))||'codex'
+function executable(path:string){
+ try{
+   fs.accessSync(path,fs.constants.X_OK)
+   return fs.statSync(path).isFile()
+ }catch{return false}
+}
+
+export function codexCommand(home:string,env:NodeJS.ProcessEnv,platform=process.platform){
+ if(platform==='win32'){
+   const vendor=join(env.APPDATA||home,'npm/node_modules/@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe')
+   return {exe:fs.existsSync(vendor)?vendor:'codex',env}
+ }
+ const bins=['/opt/homebrew/bin','/usr/local/bin',join(home,'.local/bin'),...(env.PATH||'').split(delimiter)]
+ for(const bin of bins.filter(isAbsolute)){
+   const exe=join(bin,'codex')
+   if(executable(exe))return {exe,env}
+ }
+ const candidates=env.NVM_BIN?[env.NVM_BIN]:[]
+ for(const root of new Set([env.NVM_DIR,join(home,'.nvm')])) {
+   if(!root||!isAbsolute(root))continue
+   const versions=join(root,'versions/node')
+   let names:string[]
+   try{names=fs.readdirSync(versions)}catch{continue}
+   const sorted=names.filter(n=>/^v\d+\.\d+\.\d+$/.test(n)).sort((a,b)=>b.localeCompare(a,'en',{numeric:true}))
+   candidates.push(...sorted.map(name=>join(versions,name,'bin')))
+ }
+ for(const bin of candidates.filter(isAbsolute)){
+   const exe=join(bin,'codex')
+   // npm launchers use /usr/bin/env node, even when invoked by absolute path.
+   if(executable(exe)&&executable(join(bin,'node')))return {exe,env:{...env,PATH:bin+delimiter+(env.PATH||'/usr/bin:/bin')}}
+ }
+ throw new CodexError('codexMissing')
+}
+
+class CodexError extends Error{
+ readonly code:'codexMissing'|'codexSignedOut'
+ constructor(code:CodexError['code']){super(code);this.code=code}
+}
+
+export function codex(home=homedir(),environment=process.env){
+ const {exe,env}=codexCommand(home,environment)
  return new Promise((resolve,reject)=>{
-  const proc=spawn(exe,['app-server'],{windowsHide:true,stdio:['pipe','pipe','ignore'],cwd:home})
+  const proc=spawn(exe,['app-server'],{windowsHide:true,stdio:['pipe','pipe','ignore'],cwd:home,env})
   const timer=setTimeout(()=>{proc.kill();reject()},12000)
-  proc.on('error',reject);proc.stdin.on('error',reject)
+  proc.on('error',error=>reject((error as NodeJS.ErrnoException).code==='ENOENT'?new CodexError('codexMissing'):error));proc.stdin.on('error',reject)
   proc.on('close',()=>{clearTimeout(timer);reject()})
   const send=(o:any)=>proc.stdin.write(JSON.stringify(o)+'\n')
   createInterface({input:proc.stdout}).on('line',line=>{
    try{
     const v=JSON.parse(line)
     if(v.error){proc.kill();reject();return}
-    if(v.id===1){send({method:'initialized'});send({id:2,method:'account/rateLimits/read'})}
-    if(v.id===2){resolve(v.result);proc.kill()}
+    if(v.id===1){send({method:'initialized'});send({id:2,method:'account/read',params:{refreshToken:false}})}
+    if(v.id===2){
+      if(v.result?.account===null){reject(new CodexError('codexSignedOut'));proc.kill();return}
+      send({id:3,method:'account/rateLimits/read'})
+    }
+    if(v.id===3){resolve(v.result);proc.kill()}
    }catch{}
   })
   send({id:1,method:'initialize',params:{clientInfo:{name:'arguslens',version:'0.1.0'}}})
@@ -52,7 +93,7 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
        info=await queryAccount(monitor.id,key,request,checkCredits)
      }
    }catch(error){
-     info={left:null,error:monitor.auth==='cli'?'codexLogin':error instanceof AccountError?error.code:'checkKey'}
+     info={left:null,error:monitor.auth==='cli'?(error instanceof CodexError?error.code:'codexUnavailable'):error instanceof AccountError?error.code:'checkKey'}
    }
    put(n+'.meter',{at:Date.now(),...info})
  }
