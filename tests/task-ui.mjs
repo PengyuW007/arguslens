@@ -91,6 +91,7 @@ writeFileSync(preload,[
  '})'
 ].join('\n'))
 
+let chineseLayout
 async function test(win,width,height,lang){
  const t=key=>translate(lang,key)
  const run=code=>win.webContents.executeJavaScript(code)
@@ -267,7 +268,7 @@ async function test(win,width,height,lang){
  }
  if(width===940)assert.ok(positioning.horizontal>0)
  if(width>=1250)assert.equal(positioning.horizontal,0,JSON.stringify(positioning))
- assert.ok(positioning.modelWidth>=(lang==='en'?121:134)&&positioning.modelWidth<=192&&Math.abs(positioning.costWidth-62)<1,JSON.stringify(positioning))
+ assert.ok(positioning.modelWidth>=121&&positioning.modelWidth<=192&&Math.abs(positioning.costWidth-62)<1,JSON.stringify(positioning))
  await capture('usage')
  await query('.session-title','click()')
  await until("document.querySelector('.kind-idle')")
@@ -321,6 +322,12 @@ async function test(win,width,height,lang){
    cell.offsetWidth>=60&&cell.querySelector('button').scrollWidth<=cell.querySelector('button').clientWidth)`))
  assert.ok(await run(`[...document.querySelectorAll('.with-sessions .timeline-status')].every(cell=>
    getComputedStyle(cell).borderLeftWidth==='1px'&&parseFloat(getComputedStyle(cell).paddingLeft)>=8&&cell.scrollWidth<=cell.clientWidth)`))
+ const layout=await run(`[...document.querySelectorAll('.task-page th,.task-page tbody tr:first-child td')].map(cell=>{
+   const {x,y,width,height}=cell.getBoundingClientRect()
+   return [x,y,width,height]
+ })`)
+ if(lang==='zh')chineseLayout=layout
+ else assert.deepEqual(layout,chineseLayout,'Task tables moved at '+width)
  await capture('large')
  await query('.timeline','scrollLeft=10000')
  await delay(100)

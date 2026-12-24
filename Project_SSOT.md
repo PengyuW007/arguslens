@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Keep task overview tables aligned across languages
+
+- Share column widths and reserve space for wrapped headers and summary captions in All sessions. Compare table positions and cell sizes in English and Chinese with the same mock data. No upgrade steps are required.
+
 ### 2026-12-24 - Use consistent styling for task summary cards
 
 - Remove the fixed highlight from Total tokens and shorten the Chinese input caption. Let captions wrap naturally and check that the input caption fits on one line at tested desktop widths in both languages. No upgrade steps are required.
