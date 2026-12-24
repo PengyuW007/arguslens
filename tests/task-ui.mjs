@@ -226,6 +226,15 @@ async function test(win,width,height,lang){
    colors.add(await run(`getComputedStyle(document.querySelector("${selector} svg")).color`))
  }
  assert.equal(colors.size,8)
+ assert.equal(await run(`new Set(Array.from(document.querySelectorAll('.token-summary article'),card=>{
+   const style=getComputedStyle(card)
+   return style.backgroundColor+style.borderColor
+ })).size`),1)
+ assert.equal(await run(`(()=>{
+   const range=document.createRange()
+   range.selectNodeContents(document.querySelector('.token-summary .input small'))
+   return range.getClientRects().length
+ })()`),width>=1200?1:0)
  const positioning=await run("("+function(){
    const get=selector=>document.querySelector(selector)
    const tree=get('.session-list'),models=get('.distribution-list'),table=get('.timeline')

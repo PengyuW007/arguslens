@@ -128,8 +128,7 @@ main:has(.task-page){height:100vh;min-height:610px;display:flex;flex-direction:c
 .token-summary{display:grid;grid-template-columns:repeat(2,calc((var(--sidebar-width) - var(--task-gap))/2)) repeat(6,minmax(0,1fr));gap:var(--task-gap)}
 .token-summary article{padding:9px clamp(8px,1vw,16px);color:#b8cad9;font-size:12px}
 .token-summary b{display:block;font-size:clamp(17px,1.65vw,23px);color:var(--accent);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:2px 0}
-.token-summary small{color:#98adbf;display:block;line-height:14px;text-wrap:balance}
-.token-summary .totalTokens{background:#132d2b;border-color:#31665c}
+.token-summary small{color:#98adbf;display:block;line-height:14px}
 .token-summary .cacheHitRate b{color:#88caff}
 @media(max-width:1199px){.token-summary small{display:none}}
 @media(max-width:1050px){.token-summary b{font-size:16px}.token-summary article{font-size:11px}}
