@@ -174,6 +174,8 @@ Routing changes the global OpenCode configuration for your user. It requires a V
 
 The router classifies work into four difficulty levels. It tries Go first, then a verified Codex subscription, then the free model if allowed. When no eligible model is available, it stops the managed request. A DeepSeek model served through Go uses the Go account.
 
+OpenCode 2.4.4 reports an empty price list for models covered by ChatGPT. ArgusLens recognizes this format only for supported Codex models on the official subscription endpoint. Existing users should restore the configuration with OpenCode closed, install the updated ArgusLens build and enable routing again to replace the plugin.
+
 ### Read routing records
 
 **Routing records** shows up to 200 recent log entries, newest first. Search by model or session ID suffix, or select a session suffix to fill the search box. The count shows matches against the current log sample. Clear the search to see all entries again. The column headings stay visible as you scroll.

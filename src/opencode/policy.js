@@ -19,13 +19,21 @@ export function zero(m){
   return Array.isArray(c)&&c.length>0&&c.every(t=>t.input===0&&t.output===0&&
     (t.cache?.read??0)===0&&(t.cache?.write??0)===0&&(t.reasoning??0)===0)
 }
+// OpenCode 2.4.4 clears the price tiers for models covered by ChatGPT.
+export function codexPricing(m){
+  if(m.providerID!==CODEX)return false
+  if(zero(m))return true
+  return Array.isArray(m.cost)&&m.cost.length===0&&m.enabled===true&&m.type==='chat'&&
+    m.modelID===m.id&&m.package==='@opencode/ai/providers/openai/responses'&&
+    m.settings?.baseURL==='https://chatgpt.com/backend-api/codex'
+}
 function enough(n){return typeof n==='number'&&n>0&&n<=100}
 export function choose({tier,models,go,codex,oauth,allowFree,blocked=[]}){
   function match(providerID,id,variant){
     const m=models.find(x=>x.id===id&&x.providerID===providerID)
     if(!m||m.enabled===false||m.type&&m.type!=='chat'||blocked.includes(providerID))return
     if(providerID===FREE&&!zero(m))return
-    if(providerID===CODEX&&(!oauth||!zero(m)))return
+    if(providerID===CODEX&&(!oauth||!codexPricing(m)))return
     const out={providerID,id}
     if(variant){
       const choices=(m.variants||[]).map(x=>typeof x==='string'?x:x.id)

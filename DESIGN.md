@@ -157,7 +157,7 @@ The prompt hook handles `go-auto`, `go-dev`, `go-expert`, and `go-deep`, plus ch
 Selection filters the OpenCode model list for provider, availability, supported variants, and any explicit endpoint overrides. It skips providers in cooldown.
 
 1. With positive Go quota, prefer `deepseek-v4.1-flash` for low-tier work and `gpt-6-luna` for higher tiers. Try the other model if the preferred one is unavailable.
-2. With positive Codex quota, require an active OpenAI OAuth connection and zero reported model costs. Try `gpt-6-luna`, then `gpt-5.6-luna`.
+2. With positive Codex quota, require an active OpenAI OAuth connection and zero reported model costs. Try `gpt-6-luna`, then `gpt-5.6-luna`. At selection and request time, accept the [OpenCode 2.4.4 subscription marker](https://github.com/anomalyco/opencode/blob/v2.4.4/packages/core/src/plugin/provider/openai.ts#L292-L302) (an empty cost array) only for enabled chat models with matching model and API IDs, the built-in OpenAI Responses package and the exact ChatGPT Codex endpoint. Missing costs and nonzero rates remain ineligible. Free fallback still requires explicit zero rates.
 3. Only with explicit consent, consider `opencode/big-pickle` if its reported costs are zero. Otherwise return a stop decision.
 
 At 10% quota or less, the subscription's requested Luna tier drops by one level where possible. Go also prefers Flash for medium work at that threshold. The direct DeepSeek provider is never a candidate.

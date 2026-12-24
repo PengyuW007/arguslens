@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Recognize OpenCode subscription pricing for Codex
+
+- Updated model selection and request checks for the empty price list OpenCode 2.4.4 reports for eligible ChatGPT models. Preserved OAuth, quota and free fallback restrictions. Added policy and hook tests and documented how to reinstall the routing plugin after upgrading.
+
 ### 2026-12-23 - Read complete Harness frames before a partial append
 
 - Isolated each complete Zstandard frame before decoding Harness history so a pending write leaves earlier usage visible on Windows. Extended the incremental scan test to cover partial headers and payloads. Rebuild the app to use the updated reader.
