@@ -1,3 +1,5 @@
+import {cursorPlan} from './cursor-reading.ts'
+import Big from 'big.js'
 import type {Monitor} from '../shared/connections.ts'
 
 function left(used:number){
@@ -37,6 +39,7 @@ function kimi(response:any,currency:'CNY'|'USD'){
 
 type Remaining={
   subscription:number|null
+  accountLabel:null
   connectionOnly:null
   balance:boolean
   teamBalance:boolean
@@ -98,7 +101,21 @@ function list(data:any){
 
 type Adapter<M extends Monitor>={
   parse:(data:any)=>{rows:unknown[],left:Remaining[M['metric']]}
-} & (M['auth'] extends 'key'?{url:string,header?:'raw'|'anthropic'|'google'}:{command:'codex'})
+} & (M['auth'] extends 'key'?{url:string,header?:'raw'|'anthropic'|'google'}:
+  M['id'] extends 'kimi-code'?{cn:string,global:string}:
+  M['auth'] extends 'client'?{client:M['id']}:
+  M['auth'] extends 'desktop'?{profile:string,wallet:string}:{command:'codex'})
+
+function windows(rows:{period:string,value:number|null,reset?:number,hours?:number}[]){
+  if(!rows.length)throw new AccountError('invalidReading')
+  const values=rows.flatMap(r=>r.value===null?[]:[r.value])
+  return {rows,left:values.length?Math.min(...values):null}
+}
+function resetDate(value:unknown){
+  if(value==null)return
+  if(typeof value!=='string'||!Number.isFinite(Date.parse(value)))throw new AccountError('invalidReading')
+  return Date.parse(value)
+}
 
 // Each local monitor must supply a transport and a parser for its declared metric.
 export const adapters={
@@ -122,6 +139,72 @@ export const adapters={
         hours:v.windowDurationMins?v.windowDurationMins/60:undefined,
         value:c.rateLimitReachedType?0:left(v.usedPercent),reset:v.resetsAt,state:c.rateLimitReachedType
       })))
+    }
+  },
+  cursor:{client:'cursor',parse:cursorPlan},
+  'claude-code':{
+    client:'claude-code',
+    parse(data){
+      return windows(['five_hour','seven_day'].flatMap(key=>{
+        const row=data?.[key]
+        if(!row)return []
+        const reset=row.resets_at
+        if(reset!=null&&(!Number.isSafeInteger(reset)||reset<=0||reset>9999999999))throw Error()
+        return [{period:key==='five_hour'?'hours':'weekly',hours:key==='five_hour'?5:undefined,
+          value:left(row.used_percentage),reset:reset==null?undefined:reset*1000}]
+      }))
+    }
+  },
+  copilot:{
+    client:'copilot',
+    parse(data){
+      return windows(['premium_interactions','chat','completions'].flatMap(period=>{
+        const row=data?.quotaSnapshots?.[period]
+        if(!row)return []
+        if(typeof row.isUnlimitedEntitlement!=='boolean')throw Error()
+        const value=row.isUnlimitedEntitlement?null:amount(row.remainingPercentage)
+        if(value!==null&&value>100)throw Error()
+        return [{period,value,reset:resetDate(row.resetDate)}]
+      }))
+    }
+  },
+  'kimi-code':{
+    cn:'https://api.kimi.com/coding/v1',global:'https://api.kimi.ai/coding/v1',
+    parse(data){
+      const usage=data?.usages
+      return windows(['limit_5h','limit_7d','limit_month_total'].flatMap((key,i)=>{
+        const row=usage?.[key]
+        if(!row)return []
+        const ratio=row.used_ratio
+        if(typeof ratio!=='number'&&!(typeof ratio==='string'&&/^\d+(?:\.\d+)?$/.test(ratio)))throw Error()
+        return [{period:['hours','weekly','monthly'][i],hours:i===0?5:undefined,
+          value:Number(left(Number(ratio)*100).toFixed(6)),reset:resetDate(row.reset_time)}]
+      }))
+    }
+  },
+  harness:{
+    profile:'https://platform.deepseek.com/auth-api/v0/users/current',
+    wallet:'https://platform.deepseek.com/api/v0/users/get_user_summary',
+    parse(data){
+      const wallets=new Map<string,{paid:Big,bonus:Big}>()
+      function collect(items:unknown,kind:'paid'|'bonus'){
+        if(!Array.isArray(items))throw new AccountError('invalidReading')
+        for(const item of items){
+          const {currency,balance}=item??{}
+          if(!['USD','CNY'].includes(currency)||typeof balance!=='string'||balance.length>64||
+            !/^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d{1,2})?$/i.test(balance))throw new AccountError('invalidReading')
+          const wallet=wallets.get(currency)??{paid:new Big(0),bonus:new Big(0)}
+          wallet[kind]=wallet[kind].plus(balance)
+          wallets.set(currency,wallet)
+        }
+      }
+      collect(data?.normal_wallets,'paid')
+      collect(data?.bonus_wallets,'bonus')
+      if(!wallets.size)throw new AccountError('invalidReading')
+      const rows=Array.from(wallets,([currency,{paid,bonus}])=>({
+        currency,value:paid.plus(bonus).toFixed(),paid:paid.toFixed(),bonus:bonus.toFixed()
+      }))
+      return {rows,left:rows.some(row=>Number(row.value)>0)}
     }
   },
   deepseek:{

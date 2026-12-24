@@ -13,7 +13,12 @@ const accounts=[
  {id:'openrouter',...meter('openrouter',{data:{limit:10,limit_remaining:0,limit_reset:'monthly',usage:120.5}})},
  {id:'moonshotai-cn',...meter('moonshotai-cn',{code:0,status:true,data:{available_balance:2.25,cash_balance:-1,voucher_balance:2.25}})},
  {id:'moonshotai',error:'checkKey'},
- {id:'vercel',...meter('vercel',{balance:'9.50',total_used:'214.20'})}
+ {id:'vercel',...meter('vercel',{balance:'9.50',total_used:'214.20'})},
+ {id:'harness',identity:'a•••@very-long-account-domain-1234.example.org',...meter('harness',{normal_wallets:[{currency:'CNY',balance:'12.5'}],bonus_wallets:[{currency:'CNY',balance:'1.25'}]})},
+ {id:'copilot',identity:'us•••',...meter('copilot',{quotaSnapshots:{premium_interactions:{isUnlimitedEntitlement:false,remainingPercentage:42},chat:{isUnlimitedEntitlement:true}}})},
+ {id:'kimi-code',...meter('kimi-code',{usages:{limit_5h:{used_ratio:0.9},limit_7d:{used_ratio:0.25}}})},
+ {id:'cursor',identity:'c•••@long-account-name.example.org',notice:'cachedAccount',left:null},
+ {id:'claude-code',identity:'c•••@example.org',...meter('claude-code',{five_hour:{used_percentage:7},seven_day:{used_percentage:62}})}
 ].map(account=>({...account,at:1800000000000}))
 const uncapped=meter('openrouter',{data:{limit:null,limit_remaining:null,limit_reset:null,usage:0}})
 writeFileSync(preload,`
@@ -59,7 +64,10 @@ writeFileSync(preload,`
      other:{id:'other',limit:{context:1048576,output:128000},cost:{input:0.001,output:2}}
    }}},failed:false}),
    sync:async()=>{
-     if(extended)meters=meters.map(m=>m.id==='openrouter'?{...m,...${JSON.stringify(uncapped)}}:m)
+     if(extended)meters=meters.map(m=>m.id==='openrouter'?{...m,...${JSON.stringify(uncapped)}}:
+       m.id==='cursor'?{id:'cursor',cursorEnabled:true,identity:'c•••@example.org',left:68,rows:[{period:'monthly',value:68,reset:4070908800000}],
+         cursorPlan:{tier:'pro',used:640,limit:2000,extra:230}}:
+       m.id==='harness'?{id:'harness',error:'harnessSignedOut'}:m)
      else {
        count++
        meters=count>2?[go,codex,error,...more]:meters[0].error?[go,codex,error]:[{...error,id:'go'},{id:'codex',error:'codexMissing'},error]
@@ -233,6 +241,8 @@ async function test(win){
      await run("document.querySelectorAll('.usage-group summary').forEach(el=>el.click());document.querySelector('.trend-total').scrollIntoView()")
      assert.equal(await run("document.querySelector('.trend-total span:nth-child(3) button').textContent"),'257.1K')
      assert.equal(await run("document.querySelector('.usage-calls .usage-number').textContent"),'1.01K')
+     // Let the scroll event settle before testing the hint, which hides on scroll.
+     await run('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))')
      await run(`Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>window.copied=text}})
        document.querySelector('.trend-total span:nth-child(3) button').click()`)
      await until("window.copied==='257100' && document.querySelector('.quota-drawer .number-hint:not([hidden])')")
@@ -368,7 +378,7 @@ async function test(win){
    await win.loadFile('../out/renderer/index.html',{query:{accounts:String(width)}})
    await until(`innerWidth===${width} && innerHeight===${height} && document.querySelector('nav')`)
    await press('nav button:nth-child(2)')
-   await until("document.querySelectorAll('.quota-summary').length===6")
+   await until("document.querySelectorAll('.quota-summary').length===11")
    if(await run("!!document.querySelector('.quota-summary[aria-expanded=true]')"))await press('.collapse-all')
    await press('.expand-all')
    await until("document.querySelectorAll('.quota-group:nth-child(4) .quota-detail').length>=2")
@@ -378,16 +388,26 @@ async function test(win){
      await until(`document.documentElement.lang.startsWith('${lang}')`)
      for(const view of ['.quota-group','.quota-card']){
        if(view==='.quota-card')await press('.quota-switch button:first-child')
-       await until(`document.querySelectorAll('${view}').length===6`)
+       await until(`document.querySelectorAll('${view}').length===11`)
        const texts=await run(`[...document.querySelectorAll('${view}')].map(e=>e.textContent)`)
        for(const [index,fields] of [
          [2,['OpenRouter',t('keyLimit'),t('quotaEmpty'),t('monthly'),'120.5']],
          [3,['CNY',t('cash'),'-1',t('voucher'),'2.25']],
          [4,[t('checkKey')]],
-         [5,['USD',t('teamBalance'),'9.5',t('spent'),'214.2']]
+         [5,['USD',t('teamBalance'),'9.5',t('spent'),'214.2']],
+         [6,['DeepSeek Harness','a•••@very-long-account-domain-1234.example.org','13.75',t('paid'),t('bonus'),'1.25']]
        ]){
          for(const field of fields)assert.ok(texts[index].includes(field),texts[index])
          assert.doesNotMatch(texts[index],/%|undefined|NaN/)
+       }
+       for(const [i,fields] of [[7,['GitHub Copilot','42%',t('premium_interactions'),t('unlimitedWindow')]],
+         [8,['Kimi Code','10%','75%']],[9,['Cursor',t('cachedAccount'),'c•••@long-account-name.example.org',t('cursorUsage')]],
+         [10,['Claude Code','93%','38%']]]){
+         for(const field of fields)assert.ok(texts[i].includes(field),texts[i])
+       }
+       if(view==='.quota-card'){
+         assert.ok(texts[9].includes(t('cursorRemaining'))&&texts[9].includes(t('cursorUnavailable')))
+         assert.ok(await run("!document.querySelector('.cursor-card .card-total') && document.querySelector('.cursor-card .cursor-usage').offsetWidth < document.querySelector('.cursor-card').clientWidth * 0.8"))
        }
        await fits('body,.quota-line,.quota-card,.card-period,.panel-heading')
      }
@@ -395,6 +415,22 @@ async function test(win){
      await press('.quota-actions .primary')
      await until("document.querySelector('dialog[open] .provider-row')")
      await fits('dialog,.provider-row,.connection-scroll')
+     await run(`[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('DeepSeek Harness')).click()`)
+     await until("document.querySelector('.connection-detail')?.textContent.includes('1234')")
+     assert.equal(await run("!!document.querySelector('#monitor-key')"),false)
+     await fits('dialog,.connection-detail,.form-actions')
+     await press('dialog .connection-tools button')
+     for(const name of ['Claude Code','GitHub Copilot','Kimi Code','Cursor']){
+       await run(`[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('${name}')).click()`)
+       await until("document.querySelector('.connection-detail')")
+       assert.equal(await run("!!document.querySelector('#monitor-key')"),false)
+       if(name==='Claude Code'){
+         await press('.connection-detail details summary')
+         assert.ok(await run("document.querySelector('.connection-detail textarea').value.includes('statusLine')"))
+       }
+       await fits('dialog,.connection-detail,.form-actions')
+       await press('dialog .connection-tools button')
+     }
      for(const [name,help] of [['OpenRouter','openRouterHelp'],['Kimi API (China)','kimiChinaHelp'],
        ['Kimi API (Global)','kimiGlobalHelp'],['Vercel AI Gateway','gatewayHelp']]){
        await run(`[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('${name}')).click()`)
@@ -410,7 +446,13 @@ async function test(win){
    await press('.statusbar button')
    await until(`document.querySelector('.quota-list').textContent.includes('${translate('zh','noKeyLimit')}')`)
    await press('.quota-switch button:first-child')
-   await until("document.querySelectorAll('.quota-card').length===6")
+   await until("document.querySelectorAll('.quota-card').length===11")
+   const cursor=await run("document.querySelector('.cursor-card').textContent")
+   for(const field of ['68%','pro','USD 6.4','USD 20','USD 2.3'])assert.ok(cursor.includes(field),cursor)
+   assert.ok(!cursor.includes(translate('zh','cursorConnect')))
+   await fits('.cursor-card,.cursor-actions,.card-period')
+   const harness=await run("document.querySelector('.quota-card:nth-child(7)').textContent")
+   assert.ok(harness.includes(translate('zh','harnessSignedOut'))&&!harness.includes('1234')&&!harness.includes('13.75'))
    assert.ok((await run("document.querySelector('.quota-card:nth-child(3)').textContent")).includes(translate('zh','noKeyLimit')))
    await press('.quota-switch button:last-child')
  }

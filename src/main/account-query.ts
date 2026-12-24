@@ -4,7 +4,7 @@ import type {Monitor} from '../shared/connections.ts'
 type KeyID=Extract<Monitor,{auth:'key'}>['id']
 const maxBytes=8*1024*1024
 
-async function read(response:Response){
+export async function readAccountResponse(response:Response){
   if(!response.ok||!response.body){
     await response.body?.cancel()
     throw new AccountError(response.status===401?'invalidKey':response.status===403?'permissionDenied':
@@ -30,7 +30,7 @@ export async function queryAccount(id:KeyID,key:string,request:typeof fetch,chec
     {Authorization:header==='raw'?key:'Bearer '+key}
   const signal=AbortSignal.timeout(10000)
   async function get(url:string){
-    return read(await request(url,{method:'GET',redirect:'error',credentials:'omit',signal,headers}))
+    return readAccountResponse(await request(url,{method:'GET',redirect:'error',credentials:'omit',signal,headers}))
   }
   const data=await get(adapter.url)
   let result

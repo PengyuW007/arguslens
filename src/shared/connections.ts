@@ -2,6 +2,11 @@
 export const monitors = [
   {id:'go', provider:'opencode-go', name:'OpenCode Go', auth:'key', metric:'subscription'},
   {id:'codex', provider:'openai', name:'Codex', auth:'cli', metric:'subscription'},
+  {id:'claude-code',provider:'claude-code',name:'Claude Code',auth:'client',metric:'subscription',help:'claudeHelp'},
+  {id:'copilot',provider:'github-copilot',name:'GitHub Copilot',auth:'client',metric:'subscription',help:'copilotHelp'},
+  {id:'kimi-code',provider:'kimi-for-coding',name:'Kimi Code',auth:'client',metric:'subscription',help:'kimiCodeHelp'},
+  {id:'cursor',provider:'cursor',name:'Cursor',auth:'client',metric:'subscription',help:'cursorHelp'},
+  {id:'harness', provider:'deepseek-account', name:'DeepSeek Harness', auth:'desktop', metric:'balance'},
   {id:'deepseek', provider:'deepseek', name:'DeepSeek API', auth:'key', metric:'balance'},
   {id:'openrouter', provider:'openrouter', name:'OpenRouter', auth:'key', metric:'keyLimit', help:'openRouterHelp'},
   {id:'moonshotai-cn', provider:'moonshotai-cn', name:'Kimi API (China)', auth:'key', metric:'balance', help:'kimiChinaHelp'},
@@ -101,6 +106,8 @@ export function matchesProvider(entry:Entry & {name:string},query:string){
 
 export function connectionState(monitor:Monitor|undefined, saved:boolean, meter:any){
   if(!monitor)return 'detectedOnly'
+  if(monitor.auth==='client'&&!meter)return 'providerDirectory'
+  if(monitor.auth==='client'&&meter.notice)return 'detectedOnly'
   if(monitor.auth==='key'&&!saved)return 'canConnect'
   if(meter?.error&&meter.error!=='noKey')return 'checkFailed'
   if(!meter?.error&&meter?.rows?.length)return 'connected'

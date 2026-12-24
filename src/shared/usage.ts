@@ -7,7 +7,7 @@ export type Interval=typeof intervals[number]
 export const sources=new Map<string,{name:string,plan:boolean,shared:boolean}>()
 for(const m of monitors){
   const shared=sources.has(m.provider)
-  sources.set(m.provider,{name:shared?m.provider:m.name,plan:!shared&&m.metric==='subscription',shared})
+  sources.set(m.provider,{name:shared?m.provider:m.name,plan:!shared&&m.auth!=='client'&&m.metric==='subscription',shared})
 }
 
 export type Estimate={source:'recorded'|'catalogPrice',usd:number} |

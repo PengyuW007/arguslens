@@ -4,7 +4,7 @@ export const defaults={balance:true,reset:true,quota:true,percent:10,USD:5,CNY:3
 export type Options=typeof defaults
 export type Alert={key:string,name:string,value:number} & (
   {kind:'balance',currency:'USD'|'CNY'} |
-  {kind:'reset'|'quota',reset?:number,period:'hours'|'weekly'|'monthly'|'mcpQuota'|'subscription',hours?:number}
+  {kind:'reset'|'quota',reset?:number,period:'hours'|'weekly'|'monthly'|'mcpQuota'|'premium_interactions'|'chat'|'completions'|'subscription',hours?:number}
 )
 
 export function preferences(raw:string|null){
@@ -51,7 +51,7 @@ export function assess(meters:any[],options:Options,dismissed:Record<string,numb
       if(metric!=='subscription'||!Number.isFinite(row.value)||row.value<0||row.value>100)continue
       const reset=resetTimestamp(row.reset)
       if(reset<=now)continue
-      const period=['hours','weekly','monthly','mcpQuota'].includes(row.period)?row.period:'subscription'
+      const period=['hours','weekly','monthly','mcpQuota','premium_interactions','chat','completions'].includes(row.period)?row.period:'subscription'
       const hours=period==='hours'&&Number.isFinite(row.hours)?row.hours:undefined
       const key=[id,period,hours,reset].join(':')
       const quotaKey=[id,'quota',period,hours,Number.isFinite(reset)?reset:''].join(':')

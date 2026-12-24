@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Monitor local client accounts and sync Cursor plan usage
+
+- Show DeepSeek Harness balances, Kimi Code and Copilot limits, recent Claude Code status line readings and Cursor plan usage in both quota views. Keep client readings out of routing and separate Cursor dashboard authorization from the cached editor email. Cover account changes, expiration and quota layouts with synthetic data. Run `npm install`, rebuild and restart. Sign in to Cursor from the account card or settings and configure the optional Claude Code status line to enable those readings.
+
 ### 2026-12-24 - Show earlier announced resets on subscription windows
 
 - Mark earlier reset estimates with a purple dot in quota cards and lists. Keep provider times in tooltips and link to Intelligence. Follow corrections, withdrawals and expiry without changing meter alerts or routing. Update both guides and test matching and bilingual layouts. Rebuild and restart to see the change.
