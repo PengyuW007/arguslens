@@ -64,6 +64,8 @@ function TimelineRow({row,ui,session,child}:{
  const cost=typeof row.cost==='number'?<UsageNumber ui={ui} amount={row.cost} money/>:row.cost??'—'
  const description=!call&&(planned||row.text||child)
  const model=[row.provider,row.model].filter(Boolean).join('/')
+ const provider=(call||row.provider)&&<small>{session?row.provider||'—':[call&&t('actual'),row.provider].filter(Boolean).join(' · ')}</small>
+ const tier=call||row.variant?<Tier ui={ui} variant={row.variant}/>:'—'
  return <tr>
    <td className="timeline-time">
      <time>{time(row.at)}</time>
@@ -79,10 +81,11 @@ function TimelineRow({row,ui,session,child}:{
      </div>
    </td>:<>
      <td className="timeline-main" title={model}>
-       {(call||row.provider)&&<small>{[call&&t('actual'),row.provider].filter(Boolean).join(' · ')}</small>}
-       <span>{row.model||(call?'—':'')}</span>
+       {!session&&provider}
+       <span className="model-id">{row.model||(call?'—':'')}</span>
+       {session&&<div className="model-meta">{provider}<div className="timeline-tier">{tier}</div></div>}
      </td>
-     <td className="timeline-tier">{call||row.variant?<Tier ui={ui} variant={row.variant}/>:'—'}</td>
+     {!session&&<td className="timeline-tier">{tier}</td>}
      {call?<>{tokens.map((n,i)=><td className="numeric" key={tokenLabels[i]}><UsageNumber ui={ui} amount={n}/></td>)}
        <td className="numeric timeline-usage"><UsageNumber ui={ui} amount={tokens.reduce((sum,n)=>sum+n,0)}/></td>
        <td className="numeric timeline-cost">{cost}</td>
@@ -124,7 +127,9 @@ export function Tasks({d,ui,selection,onChange}:{
  const {sessionRows:rows,sessionCalls}=usage
  const {calls,totals,distribution}=all&&d.overview?d.overview:usage
  const shown=all?d.rows.filter((x:any)=>x.kind==='assistant').sort((a:any,b:any)=>b.at-a.at).slice(0,200):usage.shown
- const titles=new Map<string,string>(sessions.map((x:any)=>[x.id,x.title]))
+ const byId=new Map<string,{title:string,source?:string}>(sessions.map((x:any)=>[x.id,x]))
+ const modelHeader=all?(lang==='en'?'Model':t('models'))+' / '+t('variant'):t('modelEvents')
+ const tokenHeader=(key:typeof tokenLabels[number])=>all?t(key).replace(/ tokens?$/i,''):t(key)
  const first=shown[0]?.at
  const nextUser=rows.find((x:any)=>x.kind==='user'&&x.at>first)?.at||Infinity
  const events=(d.events||[]).filter((x:any)=>s&&!s.source&&x.session===s.id.slice(-8)&&(!selectedTurn||x.at>=first&&x.at<nextUser)).map((x:any)=>({...x,kind:'route'}))
@@ -198,15 +203,21 @@ export function Tasks({d,ui,selection,onChange}:{
            <table aria-label={t('modelEvents')}>
              <thead><tr>
                <th>{t('timeType')}</th>{all&&<th>{t('session')}</th>}
-               <th className="timeline-main">{t('modelEvents')}</th><th className="timeline-tier">{t('variant')}</th>
-               {tokenLabels.map(key=><th className="numeric" key={key}>{t(key)}</th>)}
-               <th className="numeric timeline-usage">{t('totalTokens')}</th><th className="numeric timeline-cost">{t('cost')}</th><th className="timeline-status">{t('status')}</th>
+               <th className="timeline-main">{modelHeader}</th>{!all&&<th className="timeline-tier">{t('variant')}</th>}
+               {tokenLabels.map(key=><th className="numeric" key={key} title={t(key)} aria-label={t(key)}>{tokenHeader(key)}</th>)}
+               <th className="numeric timeline-usage" title={t('totalTokens')} aria-label={t('totalTokens')}>{all&&lang==='en'?'Total':t('totalTokens')}</th>
+               <th className="numeric timeline-cost" title={t('cost')} aria-label={t('cost')}>{all?'USD':t('cost')}</th>
+               <th className="timeline-status">{t('status')}</th>
              </tr></thead>
              <tbody>{[...shown,...events].sort((a:any,b:any)=>b.at-a.at).map((x:any,i:number)=>{
-               const title=titles.get(x.session)||t('untitled')
+               const item=byId.get(x.session)
+               const title=item?.title||t('untitled')
+               // Local history adds the source to titles. The adjacent agent already identifies it.
+               const prefix=item?.source&&item.source===x.agent?item.source+' · ':''
+               const caption=prefix&&title.startsWith(prefix)?title.slice(prefix.length):title
                return <TimelineRow key={i} row={x} ui={ui}
                  session={all&&<button className="session-title" title={title} onClick={()=>select(x.session)}>
-                   <span>{title}</span><small>{x.session.slice(-8)}</small>
+                   <span>{caption||title}</span><small>{x.session.slice(-8)}</small>
                  </button>}
                  child={x.child&&sessionLink(x.child,'childTask')}/>
              })}</tbody>

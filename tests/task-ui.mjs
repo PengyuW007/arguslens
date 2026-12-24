@@ -14,6 +14,8 @@ const sessions=Array.from({length:24},(_,i)=>({
  title:titles[i]||'Test run '+i,directory:'C:/fixtures/'+'project/'.repeat(24),
  idle_outcome:['succeeded','succeeded','failed','interrupted',null][i%5]
 }))
+// Native session titles include a generated source prefix.
+Object.assign(sessions[3],{source:'Codex',title:'Codex · '+titles[3]})
 const models=[
  ['opencode-go','deepseek-v4.1-flash'],['opencode-go','gpt-6-luna'],['openai','gpt-5.6-luna'],
  ['deepseek','deepseek-chat'],['openrouter','example/large'],['provider-'.repeat(10),'model-'.repeat(18)]
@@ -26,7 +28,7 @@ const rows=Array.from({length:220},(_,i)=>{
  const index=i<24?i:frequent[i%frequent.length]
  const modelIndex=index<20?index%5:5
  const [provider,model]=models[modelIndex]
- return {session:sessions[i%24].id,kind:'assistant',agent:'go-auto',at:now-i*5000,turn:i?'first':'last',
+ return {session:sessions[i%24].id,kind:'assistant',agent:sessions[i%24].source||'go-auto',at:now-i*5000,turn:i?'first':'last',
    provider,model,variant:index===23?'extended-'.repeat(8):index===19?'':['low','medium','high','xhigh'][index%4],
    tokens:[325+i,242+i,121+i,91136-i*132,i*18],cost:modelIndex<3?0:0.01234,
    status:finishes[i]??(i===22?'custom-finish':i%3?'tool-calls':'stop')}
@@ -61,6 +63,7 @@ writeFileSync(preload,[
  'empty.meters[0].at=Date.now()',
  "const state=new URLSearchParams(location.search).get('state')",
  "if(state==='large')Object.assign(data.rows.find(row=>row.kind==='assistant'&&row.tokens[0]===325),{tokens:[12345678,1000000,500000,1000000000,500000],cost:1234567.98765})",
+ "if(state==='large')data.rows.find(row=>row.kind==='assistant'&&row.tokens[0]===326).tokens=[999990000,999990000,999990000,123456789,123456789]",
  "if(state==='large')data.overview.totals=[26970827,2165954,645550,1384020219,999999]",
  "contextBridge.exposeInMainWorld('lens',{",
  " language:async next=>next||new URLSearchParams(location.search).get('lang'),",
@@ -173,15 +176,20 @@ async function test(win,width,height,lang){
    assert.equal(await query(selector,`querySelectorAll('rect[opacity="1"]').length`),index+1)
    assert.ok((await query(selector,'getAttribute("aria-label")')).includes(displayValue(lang,tier)))
  }
- assert.equal(await query('.distribution .tier-bars','title'),await query('.timeline .tier-bars','title'))
  assert.equal(await query('td.timeline-usage','textContent'),'91.82K')
- assert.equal(await query('th.timeline-usage','textContent'),t('totalTokens'))
- assert.equal(await query('th.timeline-cost','textContent'),t('cost'))
+ assert.equal(await query('.with-sessions thead tr','cells.length'),11)
+ assert.equal(await query('th.timeline-usage','getAttribute("aria-label")'),t('totalTokens'))
+ assert.equal(await query('th.timeline-cost','textContent'),'USD')
+ assert.equal(await query('th.timeline-cost','title'),t('cost'))
  assert.equal(await query('.timeline-status .stop','textContent'),displayValue(lang,'stop'))
  assert.equal(await query('.timeline-status .tool','textContent'),displayValue(lang,'tool-calls'))
  assert.equal(await query('.timeline-tier .tier-bars','textContent'),'')
  assert.equal(await query('.timeline tr:nth-child(4) .timeline-usage+td','textContent'),'0.01234')
  assert.equal(await query('.session-title','title'),titles[0])
+ assert.equal(await query('.timeline tbody tr:nth-child(4) .session-title span','textContent'),titles[3])
+ assert.equal(await query('.timeline tbody tr:nth-child(4) .session-title','title'),sessions[3].title)
+ assert.equal(await query('.model-meta small','textContent'),models[0][0])
+ assert.equal(await query('.timeline-main .tier-bars','title'),await query('.distribution .tier-bars','title'))
  assert.equal(await query('.timeline-status .stop','title'),displayValue(lang,'stop'))
  assert.equal(await query('.timeline-status .tool','getAttribute("aria-label")'),displayValue(lang,'tool-calls'))
  assert.equal(await query('.timeline-status .event-value','textContent'),'custom-finish')
@@ -196,27 +204,33 @@ async function test(win,width,height,lang){
    const get=selector=>document.querySelector(selector)
    const tree=get('.session-list'),models=get('.distribution-list'),table=get('.timeline')
    const rect=element=>element.getBoundingClientRect()
+   const cards=document.querySelectorAll('.token-summary article')
+   const sidebar=rect(get('.task-sidebar')),detail=rect(get('.task-detail'))
+   const gridAligned=Math.abs(rect(cards[1]).right-sidebar.right)<1&&
+     Math.abs(rect(cards[2]).left-detail.left)<1&&sidebar.width<detail.width/2
    const pinned=[get('.all-sessions'),models.querySelector('th'),table.querySelector('th')]
    const tops=pinned.map(e=>rect(e).top)
    const fourthVisible=rect(models.querySelector('tbody tr:nth-child(4)')).bottom<=rect(models).bottom+1
    const time=get('.timeline-time'),left=rect(time).left
    const first=table.querySelector('tbody tr')
+   const stamp=time.querySelector('time')
+   const timeFits=stamp.scrollWidth<=stamp.clientWidth&&rect(time).right<=rect(first.cells[1]).left+1
    const modelWidth=rect(get('td.timeline-main')).width,costWidth=rect(get('td.timeline-cost')).width
    const aligned=[...table.querySelectorAll('th')].every((th,i)=>rect(th).left===rect(first.cells[i]).left)
    models.scrollTop=models.scrollHeight
    const independent=tree.scrollTop===0&&table.scrollTop===0
    table.scrollLeft=table.scrollWidth
    tree.scrollTop=table.scrollTop=100
-   return {aligned,fourthVisible,independent,modelWidth,costWidth,scrolled:[tree,models,table].every(e=>e.scrollTop>0),
+   return {aligned,gridAligned,timeFits,fourthVisible,independent,modelWidth,costWidth,scrolled:[tree,models,table].every(e=>e.scrollTop>0),
      horizontal:table.scrollLeft,pinned:left===rect(time).left&&pinned.every((e,i)=>tops[i]===rect(e).top),
      fits:models.scrollWidth===models.clientWidth&&tree.scrollWidth===tree.clientWidth}
  }+")()")
- for(const key of ['aligned','fourthVisible','independent','scrolled','pinned','fits']){
+ for(const key of ['aligned','gridAligned','timeFits','fourthVisible','independent','scrolled','pinned','fits']){
    assert.ok(positioning[key],key+' at '+width+' in '+lang)
  }
  if(width===940)assert.ok(positioning.horizontal>0)
  if(width>=1250)assert.equal(positioning.horizontal,0,JSON.stringify(positioning))
- assert.ok(positioning.modelWidth>=134&&positioning.modelWidth<=192&&positioning.costWidth>=74,JSON.stringify(positioning))
+ assert.ok(positioning.modelWidth>=(lang==='en'?121:134)&&positioning.modelWidth<=192&&Math.abs(positioning.costWidth-62)<1,JSON.stringify(positioning))
  await capture('usage')
  await query('.session-title','click()')
  await until("document.querySelector('.kind-idle')")
@@ -265,7 +279,11 @@ async function test(win,width,height,lang){
  await until("document.querySelector('td.timeline-cost button')")
  const cost='td.timeline-cost button'
  const pinnedLeft=await query('.session-title','getBoundingClientRect().left')
- if(width===1250&&lang==='zh')assert.equal(await query('.timeline','scrollWidth'),await query('.timeline','clientWidth'))
+ if(width>=1234)assert.equal(await query('.timeline','scrollWidth'),await query('.timeline','clientWidth'))
+ assert.ok(await run(`[...document.querySelectorAll('.timeline tbody tr:nth-child(2) .numeric:not(.timeline-cost)')].every(cell=>
+   cell.offsetWidth>=60&&cell.querySelector('button').scrollWidth<=cell.querySelector('button').clientWidth)`))
+ assert.ok(await run(`[...document.querySelectorAll('.with-sessions .timeline-status')].every(cell=>
+   getComputedStyle(cell).borderLeftWidth==='1px'&&parseFloat(getComputedStyle(cell).paddingLeft)>=8&&cell.scrollWidth<=cell.clientWidth)`))
  await capture('large')
  await query('.timeline','scrollLeft=10000')
  await delay(100)

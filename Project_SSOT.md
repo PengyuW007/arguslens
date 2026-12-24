@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Align task summaries and give the session timeline more space
+
+- Aligned the first two cards with a sidebar that uses 27% of the content width between its minimum and maximum sizes. Combined model and tier details in All sessions, shortened headers and separated the narrower USD column from visible status labels. Reserved space for large token counts. Preserved single-session details and added bilingual layout checks for alignment, pinned timestamps and large values. Recompile the app to see the layout.
+
 ### 2026-12-23 - Shorten usage counts and model limits across the dashboard
 
 - Applied K, M, B and T suffixes to task counts, spending trends, model limits and request counts. Kept monetary values and percentages separate and added exact value hints and copying to numeric buttons in quota dialogs. Updated both guides and bilingual UI tests. Recompile the app to see the change.
