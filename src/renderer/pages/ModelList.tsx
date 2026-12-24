@@ -1,3 +1,4 @@
+import {compactCount,UsageNumber} from './UsageNumber'
 import React,{useMemo,useState} from 'react'
 import {matchesModel,type ListedModel} from '../../shared/connections'
 import type {Message} from '../../shared/i18n'
@@ -17,10 +18,11 @@ export function ModelList({models,initial,t,number,access}:{
     (!filter||model.visible)&&matchesModel(model,query)),[models,query,filter])
   if(!models.size&&!access)return <p>{t('noModels')}</p>
   const value=(x?:number)=>x===undefined?'—':number(x)
+  const limitValue=(x?:number)=>x===undefined?'—':<UsageNumber ui={{t,number}} amount={x}/>
   const support=(x?:boolean)=>x===undefined?'—':t(x?'supported':'unsupported')
   return <section className="model-list">
     <div className="connection-tools">
-      <h3>{t('models')} ({number(results.length)})</h3>
+      <h3 title={number(results.length)}>{t('models')} ({compactCount(results.length)})</h3>
       <input type="search" aria-label={t('modelSearch')} placeholder={t('modelSearch')}
         value={search} onChange={e=>{
           setSearch(e.target.value)
@@ -28,9 +30,9 @@ export function ModelList({models,initial,t,number,access}:{
           e.target.closest('section')?.scrollIntoView({block:'start'})
         }}/>
     </div>
-    {access&&<label className="account-models">
+    {access&&<label className="account-models" title={number(access.models.length)}>
       <input type="checkbox" checked={visibleOnly} onChange={e=>{setVisibleOnly(e.target.checked);setLimit(pageSize)}}/>
-      {t('listedModels')} ({number(access.models.length)}) {access.partial&&t('partialList')}
+      {t('listedModels')} ({compactCount(access.models.length)}) {access.partial&&t('partialList')}
     </label>}
     <small>{!access&&t('unverifiedModels')+' · '}{t('modelUnits')}</small>
     {!results.length&&<p>{t('noModelMatches')}</p>}
@@ -45,8 +47,8 @@ export function ModelList({models,initial,t,number,access}:{
             {[...Array.from(sources,t),...(info?['Models.dev']:[])].join(' · ')}</small>
         </div>
         <div className="model-stats">
-          <span>{t('contextWindow')} <b>{value(info?.limit.context)}</b></span>
-          <span>{t('maxOutput')} <b>{value(info?.limit.output)}</b></span>
+          <span>{t('contextWindow')} <b>{limitValue(info?.limit.context)}</b></span>
+          <span>{t('maxOutput')} <b>{limitValue(info?.limit.output)}</b></span>
           <span>{t('inputPrice')} <b>{value(info?.cost.input)}</b></span>
           <span>{t('outputPrice')} <b>{value(info?.cost.output)}</b></span>
         </div>

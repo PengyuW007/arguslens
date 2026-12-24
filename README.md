@@ -4,9 +4,11 @@ ArgusLens is a desktop monitor for OpenCode V2, Codex and DeepSeek Harness. It s
 
 See [Project_SSOT.md](Project_SSOT.md) for the date and details of each project change.
 
-## Task usage values
+## Usage values
 
-The task table pins the time and session while you scroll horizontally. When full values overflow, numbers of 100,000 or more can use K, M, B or T. Hover over a value or focus it to see the full number. Click it or press Enter to copy the ungrouped value. Summary cards use the same controls.
+Task scheduling, spending trends and account settings shorten counts and token limits starting at 1,000. K means thousand, M million, B billion and T trillion. For example, 128,000 appears as 128K and 26,970,827 as 26.97M. Monetary values and percentages keep their precision.
+
+Hover over a numeric button or focus it to see the full value. Click it or press Enter to copy the ungrouped number. Chart bars and navigation controls keep their selection actions. The task table pins the time and session while you scroll horizontally.
 
 ## Start on Windows or macOS
 

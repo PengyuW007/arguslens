@@ -60,8 +60,8 @@ writeFileSync(preload,[
  'const empty='+JSON.stringify(empty),
  'empty.meters[0].at=Date.now()',
  "const state=new URLSearchParams(location.search).get('state')",
- "if(state==='large')Object.assign(data.rows.find(row=>row.kind==='assistant'&&row.tokens[0]===325),{tokens:[123456789,987654321,112345678,3123456789,76543210],cost:1234567.98765})",
- "if(state==='large')data.overview.totals=[123552054,987731409,112396267,3140235693,76976830]",
+ "if(state==='large')Object.assign(data.rows.find(row=>row.kind==='assistant'&&row.tokens[0]===325),{tokens:[12345678,1000000,500000,1000000000,500000],cost:1234567.98765})",
+ "if(state==='large')data.overview.totals=[26970827,2165954,645550,1384020219,999999]",
  "contextBridge.exposeInMainWorld('lens',{",
  " language:async next=>next||new URLSearchParams(location.search).get('lang'),",
  " intelligence:async()=>[],",
@@ -174,7 +174,7 @@ async function test(win,width,height,lang){
    assert.ok((await query(selector,'getAttribute("aria-label")')).includes(displayValue(lang,tier)))
  }
  assert.equal(await query('.distribution .tier-bars','title'),await query('.timeline .tier-bars','title'))
- assert.equal(await query('td.timeline-usage','textContent'),'91,824')
+ assert.equal(await query('td.timeline-usage','textContent'),'91.82K')
  assert.equal(await query('th.timeline-usage','textContent'),t('totalTokens'))
  assert.equal(await query('th.timeline-cost','textContent'),t('cost'))
  assert.equal(await query('.timeline-status .stop','textContent'),displayValue(lang,'stop'))
@@ -270,21 +270,25 @@ async function test(win,width,height,lang){
  await query('.timeline','scrollLeft=10000')
  await delay(100)
  assert.equal(await query('.session-title','getBoundingClientRect().left'),pinnedLeft)
- assert.equal(await query(cost,'textContent'),'1,234,567.98765')
- const short=await run("getComputedStyle(document.querySelector('td.timeline-cost button'),'::after').content")
- if(width<=1250)assert.equal(short,'"1.23M"')
- if(width===1920)assert.equal(short,'none')
+ assert.deepEqual(await run("Array.from(document.querySelectorAll('.token-summary b'),el=>el.textContent)"),
+   ['220','26.97M','2.17M','645.55K','1.38B','1M'])
+ assert.deepEqual(await run("Array.from(document.querySelectorAll('.timeline tbody tr:first-child .numeric button'),el=>el.textContent)"),
+   ['12.35M','1M','500K','1B','500K','1.01B','1,234,567.98765'])
  await run("Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.copied=text}})")
  const point=await query(cost,'getBoundingClientRect().toJSON()')
  win.webContents.sendInputEvent({type:'mouseMove',x:Math.round(point.left+12),y:Math.round(point.top+12)})
  await until("!document.querySelector('.number-hint').hidden")
+ assert.equal(await query('.number-hint','textContent'),'1,234,567.98765 · '+t('copy'))
  await capture('precise')
  await query(cost,'click()')
  await until("window.copied==='1234567.98765'")
  await capture('copied')
  assert.ok(await query('.number-hint','textContent.startsWith("✓")'))
- await query('.token-summary article:nth-child(2) button','click()')
- await until("window.copied==='123552054'")
+ const input='.token-summary article:nth-child(2) button'
+ await query(input,'dispatchEvent(new FocusEvent("focusin",{bubbles:true}))')
+ assert.equal(await query('.number-hint','textContent'),'26,970,827 · '+t('copy'))
+ await query(input,'click()')
+ await until("window.copied==='26970827'")
  await query('.timeline tbody tr:nth-child(4) .timeline-cost button','click()')
  await until("window.copied==='0.01234'")
  await load('empty')

@@ -1,4 +1,5 @@
 import type {Lens,Action} from '../../shared/ipc'
+import {compactCount} from './UsageNumber'
 import React,{useEffect,useMemo,useState} from 'react'
 import {ModelList} from './ModelList'
 import {accountModels,connectionState,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
@@ -144,8 +145,8 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
     </div>
     <div className="connection-scroll" key={filter+query}>
       {results.map(e=><button key={e.uid} className="provider-row" onClick={()=>open(e.uid)}>
-        <span className="provider-title" title={e.name+' · '+e.provider}><b>{e.name}</b><small>
-          {t(e.models.size===1?'oneModel':'modelCount').replace('{count}',number(e.models.size))}
+        <span className="provider-title" title={e.name+' · '+e.provider}><b>{e.name}</b><small title={number(e.models.size)}>
+          {t(e.models.size===1?'oneModel':'modelCount').replace('{count}',compactCount(e.models.size))}
           {e.sources.size>0&&' · '+t('localDetection')}{e.online&&' · Models.dev'}
         </small></span>
         <span className={e.state==='connected'?'connected':e.state==='checkFailed'?'quotaEmpty':''}>{t(e.state)}</span>

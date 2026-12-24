@@ -1,5 +1,5 @@
 import {Tier} from './Tier'
-import {UsageNumber,useUsageNumbers} from './UsageNumber'
+import {compactCount,UsageNumber,useUsageNumbers} from './UsageNumber'
 import React,{useState} from 'react'
 import {displayValue,translate,type Language,type Message} from '../../shared/i18n'
 import {idleStatus,revealAncestors,savedBranches,sessionList,sessionStatus,taskUsage,tokenLabels} from '../../shared/task'
@@ -61,7 +61,7 @@ function TimelineRow({row,ui,session,child}:{
  const {lang,t,value,time}=ui
  const call=row.kind==='assistant',planned=row.kind==='route'
  const tokens=call?tokenLabels.map((_,i)=>Number(row.tokens?.[i])||0):[]
- const cost=typeof row.cost==='number'?<UsageNumber ui={ui} amount={row.cost}/>:row.cost??'—'
+ const cost=typeof row.cost==='number'?<UsageNumber ui={ui} amount={row.cost} money/>:row.cost??'—'
  const description=!call&&(planned||row.text||child)
  const model=[row.provider,row.model].filter(Boolean).join('/')
  return <tr>
@@ -139,7 +139,7 @@ export function Tasks({d,ui,selection,onChange}:{
    const available=d.sessions.some((item:any)=>item.id===target)
    return <button className="small-button" disabled={!available} title={available?undefined:t('sessionUnavailable')} onClick={()=>select(target)}>{t(label)}</button>
  }
- const {root,hint}=useUsageNumbers(ui,(s?.id||'')+selectedTurn,d)
+ const {root,hint}=useUsageNumbers(ui,(s?.id||'')+selectedTurn)
  return <section className="task-page" ref={root}>
     <output ref={hint} className="number-hint" hidden/>
     <div className="token-summary">{(['modelCalls',...tokenLabels] as const).map((key,i)=><article key={key}>
@@ -156,7 +156,7 @@ export function Tasks({d,ui,selection,onChange}:{
        </div>
        <input className="search" placeholder={t('search')} aria-label={t('search')} value={search} onChange={e=>{onChange({id,search:e.target.value,turn:''});setSearchCollapsed(new Set())}}/>
        <button className="all-sessions" aria-pressed={all} onClick={()=>select('')}>
-         {t('allSessions')}{all&&d.overview&&<span className="count">{number(d.overview.count)}</span>}
+         {t('allSessions')}{all&&d.overview&&<span className="count" title={number(d.overview.count)}>{compactCount(d.overview.count)}</span>}
        </button>
        <div className="session-list">{list.rows.map(({session:x,depth,hasChildren})=>{
          const open=!folded.has(x.id),title=x.title||t('untitled')
@@ -179,7 +179,7 @@ export function Tasks({d,ui,selection,onChange}:{
          <tbody>{distribution.map(({provider,model,variant,count},i)=><tr key={i}>
            <td><div className="model-name" title={(provider||'—')+'/'+(model||'—')}>
              <small>{provider||'—'}/</small><span>{model||'—'}</span>
-           </div></td><td><Tier ui={ui} variant={variant}/></td><td>{number(count)}</td>
+           </div></td><td><Tier ui={ui} variant={variant}/></td><td><UsageNumber ui={ui} amount={count}/></td>
          </tr>)}</tbody></table>
        </div>:<div className="empty">{t('noCalls')}</div>}
      </article>
@@ -188,7 +188,7 @@ export function Tasks({d,ui,selection,onChange}:{
        {s||all&&(!d.error||sessions.length>0)?<>{all?<div className="recent-calls"><h3>{t('allSessions')}</h3><small>{t('recentCalls')}</small></div>:<><div className="panel-heading detail-heading"><div><h3 title={s.title}>{s.title||t('untitled')}</h3><small title={s.directory} className="directory">{s.directory}</small></div>{s.parent_id&&sessionLink(s.parent_id,'parent')}</div>
          <div className="task-controls">
            <label>{t('turn')}<select aria-label={t('turn')} value={selectedTurn} onChange={e=>{onChange({id:s.id,search,turn:e.target.value})}}>
-             <option value="">{t('allTurns')} · {number(sessionCalls)} {t(sessionCalls===1?'call':'calls')}</option>
+             <option value="" title={number(sessionCalls)}>{t('allTurns')} · {compactCount(sessionCalls)} {t(sessionCalls===1?'call':'calls')}</option>
              {rows.filter((x:any)=>x.kind==='user').map((x:any)=><option key={x.turn} value={x.turn}>{time(x.at)} {x.text}</option>)}
            </select></label>
            <div className="task-meta"><SessionStatus lang={lang} state={sessionStatus(s)} outcome={s.idle_outcome}/><span>{t('session')} <b>{s.id.slice(-8)}</b></span></div>
