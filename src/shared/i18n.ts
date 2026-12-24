@@ -93,7 +93,7 @@ export const messages = {
   routingRecords:['自动调度记录','Routing records'],
   allSessions:['全部会话','All sessions'],
   allCallsHelp:['含所有子会话','Includes subsessions'],
-  recentCalls:['最近 200 个会话中的最新 200 次调用 · 点击会话标题查看详情','Latest 200 calls across the 200 most recent sessions · Select a title for details'],
+  recentCalls:['最近 200 个会话 · 点击会话标题查看详情','Latest 200 groups by session, model and tier · Select a title for details'],
   noRecentCalls:['最近的会话中暂无模型调用','No model calls in recent sessions'],
   tasks:['任务与子会话','Tasks and subsessions'],
   expandChildren:['展开子会话','Expand subsessions'],

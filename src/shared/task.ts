@@ -9,6 +9,19 @@ type TaskRow={
   provider?:string
   model?:string
   variant?:string
+  cost?:number
+  status?:string
+  agent?:string
+  text?:string
+  child?:string
+  reason?:string
+  tier?:string
+}
+
+export type TimelineEntry=TaskRow & {calls?:TaskRow[]}
+
+function addTokens(totals:number[],row:Pick<TaskRow,'tokens'>){
+  tokenLabels.forEach((_,i)=>totals[i]+=Number(row.tokens?.[i])||0)
 }
 
 export function summarizeCalls(rows:Iterable<Pick<TaskRow,'kind'|'tokens'|'provider'|'model'|'variant'>>){
@@ -18,7 +31,7 @@ export function summarizeCalls(rows:Iterable<Pick<TaskRow,'kind'|'tokens'|'provi
   for(const row of rows){
     if(row.kind!=='assistant')continue
     calls++
-    tokenLabels.forEach((_,i)=>totals[i]+=Number(row.tokens?.[i])||0)
+    addTokens(totals,row)
     const provider=row.provider||'',model=row.model||'',variant=row.variant||''
     const key=JSON.stringify([provider,model,variant])
     const group=groups.get(key)
@@ -27,6 +40,45 @@ export function summarizeCalls(rows:Iterable<Pick<TaskRow,'kind'|'tokens'|'provi
   }
   const distribution=Array.from(groups.values()).sort((a,b)=>b.count-a.count)
   return {calls,totals,distribution}
+}
+
+function sameCallSettings(a:TaskRow,b:TaskRow){
+  return a.kind==='assistant'&&b.kind==='assistant'&&a.session===b.session&&
+    (a.provider||'')===(b.provider||'')&&(a.model||'')===(b.model||'')&&(a.variant||'')===(b.variant||'')
+}
+
+function timelineEntry(calls:TaskRow[]):TimelineEntry{
+  const latest=calls[0]
+  if(calls.length===1)return latest
+  const tokens=tokenLabels.map(()=>0)
+  let cost:number|undefined=0
+  for(const call of calls){
+    addTokens(tokens,call)
+    if(call.cost==null||!Number.isFinite(call.cost)||call.cost<0)cost=undefined
+    else if(cost!==undefined)cost+=call.cost
+  }
+  // Only show a complete price. Remove floating-point noise from summed decimal costs.
+  return {...latest,calls,tokens,cost:cost===undefined?undefined:Number(cost.toPrecision(15))}
+}
+
+export function timelineRows(rows:TaskRow[],overview:boolean){
+  const ordered=overview?rows.filter(row=>row.kind==='assistant'):[...rows]
+  ordered.sort((a,b)=>a.at-b.at).reverse()
+  const groups:TaskRow[][]=[]
+  const bySession=new Map<string,TaskRow[]>()
+  for(const row of ordered){
+    // Other sessions may interleave. In details, preserve turn boundaries and every intervening event.
+    const group=overview?bySession.get(row.session):groups.at(-1)
+    if(group&&sameCallSettings(group[0],row)&&(overview||group[0].turn===row.turn)){
+      group.push(row)
+    }else{
+      const next=[row]
+      groups.push(next)
+      if(overview)bySession.set(row.session,next)
+    }
+  }
+  // Limit complete groups so a long run never loses its earliest calls.
+  return (overview?groups.slice(0,200):groups).map(timelineEntry)
 }
 
 export function taskUsage(rows:TaskRow[],session:string|undefined,turn:string){

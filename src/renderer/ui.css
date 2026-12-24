@@ -138,6 +138,13 @@ main:has(.task-page){height:100vh;min-height:610px;display:flex;flex-direction:c
 .timeline th:first-child{z-index:2}
 .task-controls+.timeline tr>:last-child{position:sticky;right:0;border-left:1px solid var(--border)}
 .timeline-time time{display:block;font:11px/1.6 ui-monospace,Consolas,monospace;color:#b7ccdd}
+.event-meta{display:flex;align-items:center}
+.event-meta .call-group{display:inline-flex;align-items:center;padding-inline:1px 3px;border:0}
+.event-meta .call-group+.event-agent{margin-left:3px;font-size:10px}
+.call-group:hover,.call-group[aria-expanded=true]{background:#22574f;color:#a4ffe4}
+.call-group[aria-expanded=true] svg{transform:rotate(90deg)}
+.timeline .call-detail td{background:var(--panel2)}
+.call-detail .timeline-time{box-shadow:inset 2px 0 #347366}
 .event-agent{display:inline-block;vertical-align:middle;max-width:85px;margin-left:5px;font-size:11px;overflow:hidden;text-overflow:ellipsis}
 .timeline-main{min-width:134px;width:min(14cqi,190px)}
 .timeline-main small,.timeline-main .model-id{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
@@ -146,6 +153,7 @@ main:has(.task-page){height:100vh;min-height:610px;display:flex;flex-direction:c
 .timeline-tier,.timeline-status{width:1%;text-align:center;color:#b7ccdd}
 .timeline-status{min-width:clamp(82px,8.5cqi,112px);text-align:left}
 .timeline-status .session-status{gap:4px}
+.call-issues{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .timeline-tier .event-value{max-width:48px;margin:auto}
 .timeline-status .event-value{max-width:80px}
 .timeline .numeric{text-align:right;white-space:nowrap}
@@ -164,6 +172,7 @@ main:has(.task-page){height:100vh;min-height:610px;display:flex;flex-direction:c
 .with-sessions th:nth-child(2){z-index:2}
 .with-sessions td:nth-child(-n+2){z-index:1}
 .with-sessions .timeline-time{width:var(--time-width)}
+.with-sessions .event-meta{width:calc(var(--time-width) - 9px)}
 .with-sessions .event-agent{max-width:52px}
 .with-sessions:lang(en) .event-agent{max-width:64px}
 .with-sessions .model-meta{display:flex;align-items:center;justify-content:space-between;gap:4px}

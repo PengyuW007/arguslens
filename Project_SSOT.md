@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Group repeated model calls in the task timeline
+
+- Combined consecutive calls in each session until the provider, model or reasoning tier changes. Kept turn and event boundaries in session details. Added expandable call counts, time ranges, earlier issue indicators and grouped token and cost totals. Summary cards and model counts still use individual calls.
+- Updated both guides and added regression tests for interleaved sessions, model switches, the overview limit and bilingual expansion controls. Recompile the app to see the change. Existing history needs no migration.
+
 ### 2026-12-24 - Align task summaries and give the session timeline more space
 
 - Aligned the first two cards with a sidebar that uses 27% of the content width between its minimum and maximum sizes. Combined model and tier details in All sessions, shortened headers and separated the narrower USD column from visible status labels. Reserved space for large token counts. Preserved single-session details and added bilingual layout checks for alignment, pinned timestamps and large values. Recompile the app to see the layout.
