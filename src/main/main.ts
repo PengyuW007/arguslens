@@ -6,6 +6,7 @@ import * as fs from 'node:fs'
 import {join} from 'node:path'
 import {homedir} from 'node:os'
 import type {Channel} from '../shared/ipc'
+import {localHistory} from './local-history.ts'
 import {snapshot} from './data.ts'
 import {usageTrend} from './usage.ts'
 import {intervals} from '../shared/usage.ts'
@@ -16,6 +17,7 @@ import {createRouting} from './routing.ts'
 
 const home=homedir(),env=process.env
 const database=join(env.XDG_DATA_HOME||join(home,'.local/share'),'opencode/opencode.db')
+const history=localHistory(env.CODEX_HOME||join(home,'.codex'),env.DSH_HOME||join(home,'.dsh'))
 const files=userFiles(app.getPath('userData'))
 const {path,put,get}=files
 const {sync,syncRouting,save,status,refresh}=createQuotas(files,safeStorage)
@@ -48,13 +50,14 @@ function enable(free:boolean){
  if(dialog.showMessageBoxSync({type:'warning',title:'ArgusLens',message:t('warning'),detail:free?t('freeWarning'):'',buttons:[t('cancel'),t('confirm')],defaultId:0,cancelId:0})!==1)return 'cancelled'
  return routing.enable(free)
 }
-function dashboard(view:unknown,catalog:ReturnType<typeof createCatalog>){
+async function dashboard(view:unknown,catalog:ReturnType<typeof createCatalog>){
  const interval=intervals.find(value=>value===view)
- if(interval)return usageTrend(database,interval,catalog.read().providers)
- let data:any={sessions:[],rows:[]},events=[]
- try{data=snapshot(database,view===true)}catch{data.error='dbError'}
+ const local=await history()
+ if(interval)return usageTrend(database,interval,catalog.read().providers,Date.now(),local.sessions)
+ const data=snapshot(database,view===true,local.sessions)
+ let events=[]
  try{events=read(path('decisions.jsonl')).trim().split('\n').slice(-200).map(x=>JSON.parse(x))}catch{}
- return {...data,events,catalog:catalog.status(),...status(),installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}
+ return {...data,historyErrors:local.errors,events,catalog:catalog.status(),...status(),installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}
 }
 app.whenReady().then(async()=>{
  if(process.argv.includes('--refresh-quotas')){try{await syncRouting()}finally{app.quit()}return}
@@ -77,7 +80,7 @@ app.whenReady().then(async()=>{
      return true
    },
    language:setLanguage,dashboard:all=>dashboard(all,catalog),
-   discover:()=>discover(database,configDir,get('listed-models.json')),
+   discover:async()=>discover(database,configDir,get('listed-models.json'),await history()),
    catalog:async force=>{
      if(force===true)await catalog.refresh(true)
      return {...catalog.read(),failed:catalog.status().failed}

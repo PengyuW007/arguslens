@@ -1,6 +1,6 @@
 # ArgusLens
 
-ArgusLens is a desktop monitor for OpenCode V2. It shows which models handled a task, how many tokens they used, and how much subscription quota remains. Version 0.1.0 is a preview. New installations start in **Monitor only** mode.
+ArgusLens is a desktop monitor for OpenCode V2, Codex and DeepSeek Harness. It shows which models handled a task, how many tokens they used, and how much subscription quota remains. Version 0.1.0 is a preview. New installations start in **Monitor only** mode.
 
 See [Project_SSOT.md](Project_SSOT.md) for the date and details of each project change.
 
@@ -10,7 +10,7 @@ The task table pins the time and session while you scroll horizontally. When ful
 
 ## Start on Windows or macOS
 
-Run OpenCode V2 at least once to create its local database. Download the artifact for your platform from a successful **Package ArgusLens** run in GitHub Actions and extract the ZIP.
+Download the artifact for your platform from a successful **Package ArgusLens** run in GitHub Actions and extract the ZIP.
 
 - On Windows x64, run the included NSIS installer and open ArgusLens.
 - On an Apple Silicon Mac, open the DMG and drag ArgusLens into Applications.
@@ -24,7 +24,17 @@ npm install
 npm start
 ```
 
-The app reads local sessions without API keys. It checks the local Codex CLI and configured usage monitors at startup and once a minute. Connection-only monitors run at startup and on demand. These checks never run inference or send prompts or project files.
+The app reads local sessions without API keys. You can use each client independently. ArgusLens can read existing history even when the client is closed.
+
+| Client | Local history |
+| --- | --- |
+| OpenCode V2 | `~/.local/share/opencode/opencode.db` under the configured XDG data directory |
+| Codex desktop and CLI | `~/.codex/sessions`, `~/.codex/archived_sessions` and titles from `session_index.jsonl`. Set `CODEX_HOME` for a different root. |
+| DeepSeek Harness | Session logs under `~/.dsh/sessions`, including compressed v4 logs. Set `DSH_HOME` for a different root. |
+
+Search for `Codex` or `DeepSeek Harness` in **Task scheduling** to find those sessions. The app reads session titles, directories, activity and reported usage locally. A provider key enables account checks. Activity from other devices or clients needs a local record in one of these sources.
+
+ArgusLens checks the local Codex CLI and configured usage monitors at startup and once a minute. Connection-only monitors run at startup and on demand. These checks never run inference or send prompts or project files.
 
 Use the center navigation to switch pages. An underline marks the current page. The header and content edges stay aligned across all four pages, even when the account list needs a scrollbar.
 
@@ -36,9 +46,9 @@ Select **English** or **中文** in the upper-right corner. ArgusLens starts in 
 
 ## Inspect a task
 
-1. Open **Task scheduling**. The default **All sessions** view totals calls and tokens across the entire local database, including child sessions. The model breakdown covers the same history. The timeline previews up to 200 calls from the 200 most recently updated sessions. Select a title to open the session, or search the recent list by title or directory. The **All sessions** row stays below the search box as you scroll. Select it to clear the filters and return to the totals.
+1. Open **Task scheduling**. The default **All sessions** view totals calls and tokens across all three local sources, including child sessions. The model breakdown covers the same history. The timeline previews up to 200 calls from the 200 most recently updated sessions. Select a title to open the session, or search the recent list by title or directory. The **All sessions** row stays below the search box as you scroll. Select it to clear the filters and return to the totals.
 2. Select a session and choose a turn or **All turns**. The six cards, **Model call breakdown** and timeline follow that selection. Each child has its own totals. Follow a delegation to inspect the child or return to its parent. Links outside the latest 200 sessions are unavailable.
-3. Check **Model calls** for the number of assistant messages recorded by OpenCode. The breakdown groups those calls by provider, model and reasoning tier, with the most frequent combinations first. A dash means a field was missing. **Planned** timeline entries match routing decisions by session ID suffix and time, so the association is approximate. Only **Actual** calls contribute to the totals.
+3. Check **Model calls** for OpenCode assistant messages, Codex usage records and DeepSeek Harness responses or attempts with positive usage. Interrupted Harness attempts without usage appear only in session details. The breakdown groups those calls by provider, model and reasoning tier, with the most frequent combinations first. A dash means a field was missing. **Planned** timeline entries match routing decisions by session ID suffix and time, so the association is approximate. Only **Actual** calls contribute to the totals.
 
 The session tree, model breakdown and timeline scroll independently. Hover over a shortened title, model or tier to read it in full. **Total tokens** sums the five token columns for each call. **Cost (USD)** shows the cost recorded by OpenCode. Common statuses pair an icon with a short label. Scroll horizontally in smaller windows to see the remaining columns. The time and event type stay on the left, and a single session also keeps the status on the right.
 
@@ -53,6 +63,8 @@ In the model breakdown and timeline, one to four lit bars indicate the **Tier** 
 The detail header shows the current session status even when you select an earlier turn. Each **Idle** event shows the outcome at that point. **Assistant** rows show how individual model requests ended. A wrench means **Tool calls**. A square inside a circle means **Stop** and says nothing about the outcome of the whole task. Hover over an icon or shortened status to see its full label.
 
 Input tokens measure prompts and context. Output tokens cover replies and tool calls. Reasoning tokens track internal reasoning. Cache reads measure context reused from the cache, and cache writes measure context saved for later use. Missing counts appear as zero. Recorded costs are estimates from session data and may differ from your bill.
+
+Codex input excludes tokens shown under cache reads, and output excludes tokens shown under reasoning. This keeps the total consistent with the client. DeepSeek Harness reports cache usage separately. A missing usage record cannot establish how much a provider billed.
 
 If the database cannot be read, check that OpenCode uses the V2 schema and that both apps share the same home directory and `XDG_DATA_HOME`. The default database is `~/.local/share/opencode/opencode.db`.
 
@@ -78,7 +90,7 @@ ArgusLens downloads the public catalog at first launch and refreshes it daily wh
 
 In **Subscription & quota**, select **Spending trends** above either account view. Choose **Daily**, **Weekly** or **Monthly** to compare the current period with the previous seven. Periods use local calendar boundaries and weeks start on Monday. Each bar pair shows the local USD estimate and the call count on separate scales. The chart refreshes once a minute while open.
 
-Choose a supported provider or view all of them together. Select a period and expand a provider for model totals and the latest 20 calls. Counts include older sessions outside the task preview. Each call belongs to its recorded provider, even when the provider serves another company's model. A provider ID cannot verify a particular key. The shared `openai` group includes possible Codex and OpenAI API activity without assigning it to either account.
+Choose a supported provider or a provider ID found in local Codex or DeepSeek Harness usage. For example, `deepseek-account` and `deepseek` have separate totals. Select a period and expand a provider for model totals and the latest 20 calls. Counts include older sessions outside the task preview. Each call belongs to its recorded provider, even when the provider serves another company's model. A provider ID cannot verify a particular key. The shared `openai` group includes possible Codex and OpenAI API activity without assigning it to either account.
 
 The USD total includes only priced calls. The breakdown counts calls from each source.
 

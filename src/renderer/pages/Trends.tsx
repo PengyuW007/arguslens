@@ -49,6 +49,13 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
     return (['recorded','catalogPrice','subscription','unpriced'] as const)
       .filter(key=>sum[key]).map(key=>t(key)+' '+number(sum[key])).join(' · ')
   }
+  const providers=new Map(Array.from(sources,([id,source])=>[id,source.name]))
+  for(const bucket of result?.buckets??[]){
+    for(const group of bucket.groups){
+      if(!providers.has(group.provider))providers.set(group.provider,group.provider)
+    }
+  }
+  if(provider&&!providers.has(provider))providers.set(provider,provider)
   const buckets=(result?.buckets??[]).map(bucket=>{
     const groups=bucket.groups.filter(g=>!provider||g.provider===provider)
     return {start:bucket.start,groups,...combine(groups)}
@@ -66,7 +73,7 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
     <div className="trend-tools">
       <select aria-label={t('providerDirectory')} value={provider} onChange={e=>filter(e.target.value)}>
         <option value="">{t('monitoredProviders')}</option>
-        {Array.from(sources,([id,source])=><option key={id} value={id}>{source.name}</option>)}
+        {Array.from(providers,([id,name])=><option key={id} value={id}>{name}</option>)}
       </select>
       <div className="languages" role="group" aria-label={t('usage')}>
         {intervals.map(key=><button key={key} aria-pressed={interval===key} onClick={()=>{selectInterval(key);select(undefined)}}>{t(key)}</button>)}
@@ -94,7 +101,7 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
       {focus.calls===0?<p className="trend-empty">{t('noUsage')}</p>:<small>{breakdown(focus)}</small>}
       {focus.groups.map(group=><details key={group.provider} className="usage-group">
         <summary>
-          <b>{sources.get(group.provider)!.name}</b>
+          <b>{providers.get(group.provider)}</b>
           <span>{number(group.calls)} {t(group.calls===1?'call':'calls')}</span>
           <span>{number(group.tokens)} Tokens</span>
           <b>USD {estimate(group)}</b>

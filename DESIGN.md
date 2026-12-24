@@ -1,6 +1,6 @@
 # ArgusLens design
 
-ArgusLens combines a read-only view of OpenCode V2 activity with an optional plugin that runs inside OpenCode. The two processes exchange files under Electron's `userData` directory. Monitoring works without installing the plugin.
+ArgusLens combines a read-only view of OpenCode V2, Codex and DeepSeek Harness activity with an optional plugin that runs inside OpenCode. The two processes exchange files under Electron's `userData` directory. Monitoring works without installing the plugin.
 
 ## Task usage values
 
@@ -40,7 +40,13 @@ The main process saves the selected language in `language.json` under userData. 
 
 ## Session timeline
 
-Every two seconds the renderer requests a dashboard snapshot. The main process opens the OpenCode database read-only and starts a transaction. It selects up to 200 sessions by update time from `session_v2`. In `session_message` sequence order, each user message starts a turn. Tool records from `session_part` link delegations to turns by message ID. Prompt previews are limited to 220 characters and delegation descriptions to 180.
+Every two seconds the renderer requests a dashboard snapshot. The main process shares one in-flight scan of Codex and DeepSeek Harness session directories across the dashboard, trends and provider discovery. `local-history.ts` reads appended records from per-file byte offsets. Partial lines or frames are retried, replaced and truncated files are reindexed, and missing files leave the in-memory cache. The index stores normalized events and identifiers. Calls carry the recorded model and provider. The renderer receives session titles, directories, timestamps, outcomes and counts. Prompts, tool output, raw responses and response IDs from these clients stay out of IPC.
+
+Codex uses `token_usage_record` for each metered rollout and falls back to `event_msg.token_count` with last usage in older files. Repeated cumulative totals within legacy records and duplicate response IDs are ignored. Files with the same thread ID are merged. Cached input and reasoning output move into separate columns. DeepSeek Harness uses the settled usage or final stream usage from each assistant message or attempt. A zero-usage attempt appears as interrupted in details. Its compressed logs contain concatenated Zstandard frames.
+
+The combined list uses namespaced IDs for native clients and keeps detail for the latest 200 sessions by activity time. All local usage contributes to the overview. The OpenCode routing log is matched only to OpenCode sessions. Native sessions remain available if the OpenCode database is missing or unreadable.
+
+If the OpenCode database exists, the main process opens it read-only and starts a transaction. It selects up to 200 sessions by update time from `session_v2`. In `session_message` sequence order, each user message starts a turn. Tool records from `session_part` link delegations to turns by message ID. Prompt previews are limited to 220 characters and delegation descriptions to 180.
 
 The **All sessions** row sits between the search field and the scrollable tree so it remains available even when no sessions match. The renderer requests the full overview with `dashboard(true)` only while viewing **All sessions**. Within the same transaction, the main process counts sessions and combines the recent rows with assistant messages streamed from older sessions. The join excludes orphan messages. Only aggregate counts and token totals for older sessions reach the renderer. The overview timeline shows up to 200 recent calls from the detail window.
 
@@ -68,7 +74,7 @@ The quota page keeps the account view mounted behind a native modal dialog. The 
 
 The existing dashboard channel accepts the three fixed interval names in `shared/usage.ts` alongside the boolean task selector. Opening the trend panel, changing intervals, finishing a sync or receiving a new catalog timestamp triggers a separate query. While the panel is open, it repeats once a minute independently of the task timer. No new preload method, user-supplied SQL, account request or routing input is involved.
 
-`main/usage.ts` streams one read-only join of assistant messages with existing V2 sessions. The query spans eight local calendar periods through the current millisecond. Start times use calendar arithmetic across month lengths and daylight saving changes. Each call enters the latest period starting at or before its creation time. Only registered provider IDs participate. A single provider group covers all matching monitors and expands into exact model IDs. An absent model stays in its own group. Each provider and period retains at most 20 recent call summaries alongside the full totals. No prompts, session titles, credentials or routing decisions enter the trend response.
+`main/usage.ts` streams one read-only join of assistant messages with existing V2 sessions. The query spans eight local calendar periods through the current millisecond. Start times use calendar arithmetic across month lengths and daylight saving changes. Each call enters the latest period starting at or before its creation time. OpenCode contributes registered provider IDs. The same aggregation accepts native client usage by recorded provider ID. Additional provider IDs appear in the filter with unpriced totals. A single provider group covers all matching monitors and expands into exact model IDs. An absent model stays in its own group. Each provider and period retains at most 20 recent call summaries alongside the full totals. No prompts, session titles, credentials or routing decisions enter the trend response.
 
 Dedicated subscription providers bypass monetary estimates. For shared provider IDs such as `openai`, only a positive recorded cost contributes to the provider estimate. Neither a configured key nor model visibility identifies the historical account. Other recorded nonnegative costs, including zero, take precedence over the catalog. Malformed costs stay unpriced.
 
@@ -78,7 +84,7 @@ With no recorded cost, an unambiguous provider and model can use the cached base
 
 The dialog and dashboard share one language preference. The panel translates status codes and discovery sources at render time. Switching languages preserves the selected provider, filter, search and unsaved key. Provider and model identifiers retain their original spelling.
 
-`src/renderer/pages/AccountPanel.tsx` requests discovery on open and manual rescan. The main process uses `discovery.ts` to extract provider and model names under the global `provider` property in both JSON and JSONC files. It skips includes, environment expansion and project configuration. A separate read-only SQLite query selects distinct pairs from assistant messages across all sessions. Unreadable sources produce independent warnings. Discovery does not run on the two-second dashboard timer.
+`src/renderer/pages/AccountPanel.tsx` requests discovery on open and manual rescan. The main process uses `discovery.ts` to extract provider and model names under the global `provider` property in both JSON and JSONC files. It skips includes, environment expansion and project configuration. A separate read-only SQLite query selects distinct pairs from assistant messages across all OpenCode sessions. The main process merges distinct provider and model pairs from metered native calls. Unreadable sources produce independent warnings. Discovery does not run on the two-second dashboard timer.
 
 New plugin installations save provider and model IDs from the existing model list call during route selection in `listed-models.json`. This optional snapshot may be stale. Older installations continue without this source. Discovery never changes routing eligibility or requires plugin installation.
 

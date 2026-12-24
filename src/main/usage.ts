@@ -1,3 +1,5 @@
+import type {LocalSession} from './local-history.ts'
+import {existsSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
 import type {ProviderModels} from '../shared/connections.ts'
 import {sources,combine,totals,type Interval,type Trend,type Estimate,type ModelUsage,type Call} from '../shared/usage.ts'
@@ -49,38 +51,54 @@ function preview(recent:Call[],call:Call){
   if(recent.length>20)recent.pop()
 }
 
-export function usageTrend(file:string,interval:Interval,catalog:ProviderModels,now=Date.now()):Trend{
+export function usageTrend(file:string,interval:Interval,catalog:ProviderModels,now=Date.now(),local:LocalSession[]=[]):Trend{
   const starts=boundaries(interval,now)
   const periods=starts.map(()=>new Map<string,{models:Map<string,ModelUsage>,recent:Call[]}>())
-  const db=new DatabaseSync(file,{readOnly:true})
-  try{
-    const calls=db.prepare(`SELECT m.time_created AS at,m.data FROM session_message m
-      JOIN session_v2 s ON s.id=m.session_id
-      WHERE m.type='assistant' AND m.time_created BETWEEN ? AND ?`)
-    for(const row of calls.iterate(starts[0],now)){
-      const at=Number(row.at)
-      if(!Number.isSafeInteger(at))continue
-      let data
-      try{data=JSON.parse(String(row.data))}catch{continue}
-      const provider=data?.model?.providerID
-      if(!sources.has(provider))continue
-      const model=typeof data.model.id==='string'?data.model.id:''
-      const t=data.tokens??{}
-      const counts=[t.input,t.output,t.reasoning??0,t.cache?.read??0,t.cache?.write??0]
-      const tokens=counts.filter(validCount).reduce((sum,n)=>sum+n,0)
-      const price=estimate(provider,model,data.cost,counts,catalog)
-      const period=periods[starts.findLastIndex(start=>at>=start)]
-      if(!period.has(provider))period.set(provider,{models:new Map(),recent:[]})
-      const group=period.get(provider)!
-      preview(group.recent,{at,model,tokens,...price})
-      if(!group.models.has(model))group.models.set(model,{model,...totals()})
-      const item=group.models.get(model)!
-      item.calls++
-      item.tokens+=tokens
-      item[price.source]++
-      item.usd+=price.usd??0
+  function add(at:number,provider:string,model:string,counts:number[],cost?:unknown){
+    if(!provider||at<starts[0]||at>now)return
+    const tokens=counts.filter(validCount).reduce((sum,n)=>sum+n,0)
+    const price:Estimate=sources.has(provider)?estimate(provider,model,cost,counts,catalog):
+      {source:'unpriced',usd:null}
+    const period=periods[starts.findLastIndex(start=>at>=start)]
+    if(!period.has(provider))period.set(provider,{models:new Map(),recent:[]})
+    const group=period.get(provider)!
+    preview(group.recent,{at,model,tokens,...price})
+    if(!group.models.has(model))group.models.set(model,{model,...totals()})
+    const item=group.models.get(model)!
+    item.calls++
+    item.tokens+=tokens
+    item[price.source]++
+    item.usd+=price.usd??0
+  }
+  if(existsSync(file)){
+    try{
+      const db=new DatabaseSync(file,{readOnly:true})
+      try{
+        const calls=db.prepare(`SELECT m.time_created AS at,m.data FROM session_message m
+          JOIN session_v2 s ON s.id=m.session_id
+          WHERE m.type='assistant' AND m.time_created BETWEEN ? AND ?`)
+        for(const row of calls.iterate(starts[0],now)){
+          const at=Number(row.at)
+          if(!Number.isSafeInteger(at))continue
+          let data
+          try{data=JSON.parse(String(row.data))}catch{continue}
+          const provider=data?.model?.providerID
+          if(!sources.has(provider))continue
+          const model=typeof data.model.id==='string'?data.model.id:''
+          const t=data.tokens??{}
+          const counts=[t.input,t.output,t.reasoning??0,t.cache?.read??0,t.cache?.write??0]
+          add(at,provider,model,counts,data.cost)
+        }
+      }finally{db.close()}
+    }catch(error){
+      if(!local.length)throw error
     }
-  }finally{db.close()}
+  }
+  for(const {rows} of local){
+    for(const row of rows){
+      if(row.kind==='assistant')add(row.at,row.provider,row.model,row.tokens)
+    }
+  }
   const buckets=periods.map((period,i)=>({
     start:starts[i],
     groups:Array.from(period,([provider,group])=>{
