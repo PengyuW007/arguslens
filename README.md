@@ -143,7 +143,7 @@ Only successful readings less than a minute old qualify. Use **Sync now** to ref
 
 ### Manage monitors
 
-Choose **Cards** to compare accounts side by side. The grid fits as many columns as the window allows and keeps cards compact even when a search returns only one or two accounts. Choose **List** to expand individual accounts and inspect reset times or balances by currency. The list is the default. Up to three accounts expand by default. Larger lists start collapsed. ArgusLens remembers your view and expanded rows separately on this device.
+Choose **Cards** to compare accounts side by side. The grid fits as many columns as the window allows and keeps cards compact even when a search returns only one or two accounts. Cards in each row share a height and show up to three details. Select **View all** to see all available details for that account. Close the dialog with Escape or the close button. Choose **List** to expand individual accounts and inspect reset times or balances by currency. The list is the default. Up to three accounts expand by default. Larger lists start collapsed. ArgusLens remembers your view and expanded rows separately on this device.
 
 Search by account name or monitor ID in the **Account** field. Switching between cards and list keeps your search. Bulk actions apply only to matching accounts with details. Clear the field to see all accounts again.
 
