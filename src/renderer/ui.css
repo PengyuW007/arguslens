@@ -165,7 +165,8 @@ main:has(.task-page){height:100vh;min-height:610px;display:flex;flex-direction:c
 .timeline .timeline-cost{min-width:clamp(74px,8.5cqi,120px);padding-inline:10px;border-left:1px solid var(--border)}
 .usage-number{padding:0;border:0;background:transparent;border-radius:3px;cursor:copy;text-align:right;font:inherit;font-variant-numeric:tabular-nums}
 .timeline .usage-number{width:100%;min-height:28px}
-.timeline-cost .usage-number{white-space:normal;overflow-wrap:anywhere;max-width:120px}
+.timeline-cost .long-price{font-size:10px;letter-spacing:-0.55px}
+.timeline-cost .usage-number{white-space:nowrap;min-width:max-content}
 .usage-number:hover,.usage-number:focus-visible{background:#20413e;color:#9cf6da}
 .number-hint{position:fixed;z-index:10;pointer-events:none;background:#203342;border:1px solid #466578;padding:5px 10px;border-radius:5px;color:#eef8ff;box-shadow:0 3px 12px #0006;font-size:12px;font-variant-numeric:tabular-nums}
 .timeline.with-sessions{--time-width:104px;scroll-padding-left:calc(var(--time-width) + clamp(118px,10vw,220px) + 20px)}
@@ -194,8 +195,7 @@ main:has(.task-page){height:100vh;min-height:610px;display:flex;flex-direction:c
 .with-sessions .timeline-status{min-width:78px;border-left:1px solid #395061;padding-left:9px;text-align:left;white-space:nowrap}
 .with-sessions .timeline-status .event-value{max-width:72px}
 .with-sessions .numeric:not(.timeline-cost){min-width:60px;padding-inline:2px}
-.with-sessions .timeline-cost{width:62px;min-width:62px;max-width:62px;padding-inline:2px 6px}
-.with-sessions .timeline-cost button{max-width:55px}
+.with-sessions .timeline-cost{width:62px;min-width:62px;padding-inline:2px 3px}
 @container(max-width:940px){
  .with-sessions .session-title{width:105px}
  .with-sessions:lang(en) .session-title{width:80px}
