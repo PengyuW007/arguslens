@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Dispatch Mac and Windows packaging independently
+
+- Replaced label-based packaging after merges with two manual workflows on main. Documented explicit agent requests and the GitHub Actions controls. Mac packaging uses the dedicated runner and Windows packaging uses a GitHub-hosted runner.
+
 ### 2026-12-23 - Select installers with pull request labels
 
 - Updated the packaging workflow to build the requested platforms after a merge into main. The package:macos label selects the dedicated Mac and package:windows selects a GitHub-hosted Windows runner. Unlabeled merges skip both builds. Documented the labels and manual platform selection.

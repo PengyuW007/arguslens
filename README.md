@@ -217,13 +217,14 @@ Run all npm commands from the repository root. The desktop app and the optional 
 
 After moving from the previous layout, run `npm run compile` before launching Electron directly. The build no longer reads bundles from the repository root. Installed plugins, language preferences, quota views and account files need no migration.
 
-### Choose installers before merging
+### Request an installer
 
-Add `package:macos` or `package:windows` to a pull request before merging it into `main`. Use both labels to build both installers in parallel. The [packaging workflow](.github/workflows/package.yml) checks the merged pull request on each push to `main` and skips both builds if neither label is present. For a manual rebuild, select **Run workflow** on `main` and choose **macos**, **windows** or **both**.
+Packaging runs on explicit request. Merging a pull request or pushing code leaves both packaging workflows idle. Ask a repository-connected agent to package the Mac version, the Windows version or both. You can also choose **Run workflow** on `main` in GitHub Actions.
 
-Windows x64 builds run on GitHub-hosted Windows runners. Mac builds require PengyuW007 to merge the pull request or start the manual run. The dedicated `arguslens-mac` runner must be signed in, awake and online. Its local `package-arguslens` command checks out the triggering commit from the history of `main`, builds in a temporary sandbox and verifies the app signature and disk image.
+- [Package ArgusLens for macOS](.github/workflows/package-macos.yml) builds an Apple Silicon DMG on the dedicated `arguslens-mac` runner. PengyuW007 must start this workflow. Keep the Mac signed in, awake and online. The local `package-arguslens` command checks the requested revision, builds in a temporary sandbox and verifies the app signature and disk image.
+- [Package ArgusLens for Windows](.github/workflows/package-windows.yml) builds a Windows x64 installer on a GitHub-hosted runner.
 
-Each run keeps its `ArgusLens-windows` and/or `ArgusLens-macos-arm64` artifacts for seven days. The installers use the version in `package.json`.
+Each workflow uses the version in `package.json` and retains its installer artifact for seven days.
 
 ### Commit checks
 
