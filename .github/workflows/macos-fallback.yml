@@ -1,0 +1,87 @@
+name: Recover macOS installer
+on:
+  workflow_run:
+    workflows: [Package ArgusLens for macOS]
+    branches: [main]
+    types: [requested]
+permissions: {}
+
+# Keep the observer independent of the local runner and its concurrency group.
+concurrency:
+  group: macos-recovery-${{ (github.event.workflow_run.event == 'push' || github.event.workflow_run.actor.login == 'PengyuW007') && 'main' || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    if: >-
+      github.repository == 'PengyuW007/arguslens' &&
+      github.event.workflow_run.path == '.github/workflows/package-macos.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.event == 'push' ||
+       (github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.actor.login == 'PengyuW007'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: write
+    outputs:
+      recover: ${{ steps.monitor.outputs.recover }}
+    steps:
+      # This job can cancel the originating run. Never check out code here.
+      - id: monitor
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ github.event.workflow_run.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          run="repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN"
+          for attempt in {0..72}; do
+            state=$(gh api "$run" --jq '.conclusion // .status')
+            echo "Local run $SOURCE_RUN is $state"
+            case "$state" in
+              success|cancelled|skipped|neutral) exit 0 ;;
+              failure|timed_out|startup_failure|stale|action_required) break ;;
+            esac
+            if (( attempt >= 6 )); then
+              assigned=$(gh api "$run/jobs" --jq 'any(.jobs[]; .runner_id != null and .runner_id != 0)')
+              if [[ "$assigned" == false || "$attempt" == 72 ]]; then
+                # Release an unclaimed job or a worker that lost its lease.
+                if ! gh api --method POST "$run/cancel" --silent; then
+                  state=$(gh api "$run" --jq '.conclusion // .status')
+                  case "$state" in
+                    success|cancelled|skipped) exit 0 ;;
+                    failure|timed_out) break ;;
+                    *) exit 1 ;;
+                  esac
+                fi
+                break
+              fi
+            fi
+            sleep 15
+          done
+          echo 'recover=true' >> "$GITHUB_OUTPUT"
+
+  hosted:
+    needs: watch
+    if: needs.watch.outputs.recover == 'true'
+    runs-on: macos-15
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund
+      - run: bash scripts/package-hosted-macos.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ArgusLens-macos-arm64
+          path: dist/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
