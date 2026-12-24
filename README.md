@@ -274,7 +274,7 @@ For GitHub pull requests, prepare one logical change and one new entry relative 
 
 PR #12 combined three entries in `07b2111`. The range checker validates those three entries in sequence only for that exact commit. Later commits still require one new entry each.
 
-The `commit-msg` hook checks the first line of your message. The [commit checks workflow](.github/workflows/check-ssot.yml) verifies both the message and the change record for each new commit in branch pushes and pull requests, including commits made without hooks. It excludes `cb32933` and its ancestors so that a new branch can include history from before these rules.
+The `commit-msg` hook checks the first line of your message. The [commit checks workflow](.github/workflows/check-ssot.yml) verifies both the message and the change record for each new commit in branch pushes and pull requests, including commits made without hooks. For new topic branches and unavailable previous tips, it checks only commits outside `origin/main`. It excludes `cb32933` and its ancestors so that a new branch can include history from before these rules.
 
 ### Commit messages
 

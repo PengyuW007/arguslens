@@ -72,7 +72,12 @@ function checkIndex() {
 
 function checkRange(base, head) {
   if (![base, head].every(id => /^[a-f0-9]{40,64}$/i.test(id))) throw Error('Expected two full commit IDs.')
-  // New branches have an all-zero base. Exclude the fixed pre-policy history,
+  if (process.env.BRANCH_PUSH === 'true' &&
+      (/^0+$/.test(base) || !git('rev-parse', '--revs-only', base + '^{commit}'))) {
+    // Subtract everything already reachable from main, even on a diverged branch.
+    base = git('rev-parse', '--verify', 'refs/remotes/origin/main^{commit}')
+  }
+  // Exclude the fixed pre-policy history,
   // including the old PR #4 merge that reused its second parent's record.
   const baseline = 'cb329333899cb2f6b12ed129a65cd054d0b929ed'
   const exclude = git('rev-parse', '--revs-only', '^' + baseline + '^{commit}')
