@@ -7,7 +7,20 @@ permissions:
   contents: read
 jobs:
   desktop:
-    runs-on: windows-latest
+    name: Package ${{ matrix.artifact }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            artifact: ArgusLens-windows
+            installer: dist/*.exe
+            builder_args: --win --x64
+          - runner: macos-15
+            artifact: ArgusLens-macos-arm64
+            installer: dist/*.dmg
+            builder_args: --mac --arm64 -c.mac.identity=-
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -15,13 +28,16 @@ jobs:
         with:
           node-version: 24
       - run: npm install --no-audit --no-fund
-      - run: npm run packapp
+      - run: npm run packapp -- ${{ matrix.builder_args }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Verify the macOS app signature
+        if: runner.os == 'macOS'
+        run: codesign --verify --deep --strict dist/mac-arm64/ArgusLens.app
       - uses: actions/upload-artifact@v4
         with:
-          name: ArgusLens-windows
-          path: dist/*.exe
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.installer }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 7

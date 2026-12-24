@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-23 - Package Windows and macOS previews from one repository
+
+- Updated the packaging workflow in the renamed ArgusLens repository to build Windows x64 and Apple Silicon installers in parallel, verify the macOS app signature and upload a separate artifact for each platform. Updated the installation instructions for both previews.
+
 ### 2026-12-23 - Distinguish reported incident stages in Intelligence
 
 - Added bilingual incident labels and muted topic colors to the list, details and bell. Official status fields and report headers can identify a stage. Unclear reports stay neutral. Unread dots and source connection indicators remain independent.

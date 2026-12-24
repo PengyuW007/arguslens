@@ -8,9 +8,14 @@ See [Project_SSOT.md](Project_SSOT.md) for the date and details of each project 
 
 The task table pins the time and session while you scroll horizontally. When full values overflow, numbers of 100,000 or more can use K, M, B or T. Hover over a value or focus it to see the full number. Click it or press Enter to copy the ungrouped value. Summary cards use the same controls.
 
-## Start on Windows
+## Start on Windows or macOS
 
-Run OpenCode V2 at least once to create its local database. If you have a Windows preview installer, run it and open ArgusLens. Preview builds may be unsigned.
+Run OpenCode V2 at least once to create its local database. Download the artifact for your platform from a successful **Package ArgusLens** run in GitHub Actions and extract the ZIP.
+
+- On Windows x64, run the included NSIS installer and open ArgusLens.
+- On an Apple Silicon Mac, open the DMG and drag ArgusLens into Applications.
+
+The Windows preview installer is unsigned. The macOS preview uses an ad hoc signature and has no Apple notarization.
 
 To run from a checkout, use Node.js 24 and npm in the repository root.
 
@@ -200,7 +205,7 @@ Run all npm commands from the repository root. The desktop app and the optional 
 
 After moving from the previous layout, run `npm run compile` before launching Electron directly. The build no longer reads bundles from the repository root. Installed plugins, language preferences, quota views and account files need no migration.
 
-The [packaging workflow](.github/workflows/package.yml) runs manually or on pushes that change the workflow file. It uploads the Windows installer as `ArgusLens-windows` for seven days.
+The [packaging workflow](.github/workflows/package.yml) runs manually or on pushes that change the workflow file. It builds both installers in parallel and keeps the `ArgusLens-windows` and `ArgusLens-macos-arm64` artifacts for seven days.
 
 ### Commit checks
 
