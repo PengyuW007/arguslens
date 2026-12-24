@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Show task cost sources on hover
+
+- Move pricing guidance to the USD header and identify recorded and estimated amounts in timeline hints. Keep copied values numeric and check both languages. Rebuild and restart to see the change.
+
 ### 2026-12-24 - Distinguish missing cache writes and estimated task costs
 
 - Preserve explicit zero writes, show a dash for incomplete write counts, label dedicated plans and mark catalog estimates in both task timelines. Cover native history, grouped prices and bilingual layouts. Rebuild and restart to apply the change.

@@ -248,7 +248,7 @@ export function Tasks({d,ui,selection,onChange}:{
                <th className="timeline-main">{modelHeader}</th>{!all&&<th className="timeline-tier">{t('variant')}</th>}
                {tokenLabels.map(key=><th className="numeric" key={key} title={t(key)} aria-label={t(key)}>{tokenHeader(key)}</th>)}
                <th className="numeric timeline-usage" title={t('totalTokens')} aria-label={t('totalTokens')}>{all&&lang==='en'?'Total':t('totalTokens')}</th>
-               <th className="numeric timeline-cost" title={t('cost')} aria-label={t('cost')}>{all?'USD':t('cost')}</th>
+               <th className="numeric timeline-cost" title={t('estimateHelp')} aria-label={t('cost')} aria-description={t('estimateHelp')}>USD <span aria-hidden="true">ⓘ</span></th>
                <th className="timeline-status">{t('status')}</th>
              </tr></thead>
              <tbody>{shown.map((x,i)=>{

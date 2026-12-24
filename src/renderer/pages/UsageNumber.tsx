@@ -9,9 +9,9 @@ export function compactCount(amount:number){
 
 export function UsageNumber({amount,ui,money=false,estimated=false}:{amount:number,ui:Pick<Display,'number'|'t'>,money?:boolean,estimated?:boolean}){
  const full=amount!==0&&Math.abs(amount)<1e-20?String(amount):ui.number(amount)
- const label=estimated?ui.t('catalogPrice')+' · '+full:full
+ const label=money?ui.t(estimated?'catalogPrice':'recorded')+' · '+full:full
  return <button type="button" className="usage-number" data-full={label} data-raw={String(amount)}
-   aria-label={ui.t('copy')+' · '+label}>{estimated&&'≈'}{money?full:compactCount(amount)}</button>
+   aria-label={ui.t('copy')+' · '+label}>{money?full:compactCount(amount)}</button>
 }
 
 // Dialogs need their own hint above the modal backdrop.
