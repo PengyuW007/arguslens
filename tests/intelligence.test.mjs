@@ -36,6 +36,39 @@ test('check authors, canonical links, times, markup and service origins',()=>{
  // Recognize a Chinese quota reset announcement.
  assert.equal(classify('\u989d\u5ea6\u91cd\u7f6e'),'resetNews')
 })
+test('use explicit service report headers and ignore titles, older updates and social posts',()=>{
+ const src=sources.codex.find(s=>s.url.endsWith('/history.rss'))
+ const report=(description,extra='')=>parseFeed(src,'<rss><channel><item><title>Elevated errors</title>'+
+  '<link>https://status.openai.com/incidents/one</link><pubDate>'+date+'</pubDate>'+extra+
+  '<description>'+description+'</description></item></channel></rss>',now)[0]
+ assert.equal(report('&lt;p&gt;Status: Resolved&lt;/p&gt;').stage,'resolved')
+ assert.equal(report('<![CDATA[<p><b>Status:</b> Monitoring</p>]]>').stage,'monitoring')
+ assert.equal(report('<![CDATA[<p><b>Investigating</b> - Checking requests.</p>]]>').stage,'investigating')
+ assert.equal(report('','<status>Monitoring</status>').stage,'monitoring')
+ for(const body of ['','Not resolved','Status: Resolved yesterday','Earlier: &lt;strong&gt;Resolved&lt;/strong&gt;',
+  '<![CDATA[<p><strong>Resolved</strong> last time.</p>]]>',
+  '<![CDATA[<p><strong>Update</strong> - Checking.</p><strong>Resolved</strong>]]>']){
+  assert.equal(report(body).stage,undefined)
+ }
+ assert.equal(report('Status: Resolved','<status>unknown</status>').stage,undefined)
+ const atom='<feed><entry><title>Resolved outage</title><updated>'+date+'</updated>'+
+  '<link href="https://status.claude.com/incidents/test"/><content type="html"><![CDATA['+
+  '<p><small>Dec 22</small><br/><strong>Identified</strong> - Checking.</p>'+
+  '<p><strong>Investigating</strong> - Initial report.</p>]]></content></entry></feed>'
+ assert.equal(parseFeed(sources.anthropic[0],atom,now)[0].stage,'identified')
+ const [social]=parseFeed(sources.codex[0],rss.replace('Reset tomorrow','<strong>Resolved</strong> - outage'),now)
+ assert.equal(social.kind,'incident')
+ assert.equal(social.stage,undefined)
+})
+test('keep the reported incident stage separate from the age and name of a JSON report',()=>{
+ const src=sources['moonshotai-cn'].find(s=>s.incidents)
+ const incidents=['investigating','identified','monitoring','resolved','operational',undefined].map((status,i)=>({
+  id:'sample'+i,name:'Service unavailable',status,updated_at:new Date(now-86400000*10)
+ }))
+ const items=parseFeed(src,JSON.stringify({incidents}),now)
+ assert.deepEqual(items.map(i=>i.stage),['investigating','identified','monitoring','resolved',undefined,undefined])
+ assert.ok(items.every(i=>i.kind==='incident'&&i.date===now-86400000*10))
+})
 test('poll once, retain stale posts on failure and try the separate mirror',async()=>{
  let at=now
  const calls=[]

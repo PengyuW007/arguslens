@@ -10,6 +10,13 @@ const source=(f:Feed)=>f.author?'@'+f.author:f.id.endsWith('/releases.atom')?new
 const channel=(f:Feed)=>f.author?'newsMirror':f.id.endsWith('/releases.atom')?'releaseNews':'incident'
 const key=(item:Item)=>item.url+'|'+item.date+(item.plan?'|'+(item.plan.at??'')+'|'+item.plan.cancelled:'')
 
+export function NewsLabel({item,ui}:{item:Story,ui:Display}){
+ const stage=item.kind==='incident'?item.stage??'unknownStage':undefined
+ return <span className="news-label" data-kind={item.kind} data-stage={stage}>
+  {ui.t(item.kind)}{stage&&<span>{ui.t(stage)}</span>}
+ </span>
+}
+
 export function Schedule({item,ui}:{item:Story,ui:Display}){
  const [now,tick]=useState(Date.now)
  const plan=item.plan,at=plan?.at
@@ -123,11 +130,14 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
   {manage&&<label><input type="checkbox" checked={paused} onChange={()=>n.disabled.toggle('*')}/> {t('newsPause')}</label>}
   {!n.feeds?.length?<article className="empty">{n.feeds?t('newsConnect'):n.failed?t('newsStale'):t('busy')}</article>:
    manage?<article>{n.feeds.map(f=>{
-    const off=n.disabled.list.includes(f.id)
+    const off=paused||n.disabled.list.includes(f.id)
+    const state=off?'newsOff':f.failed?'newsStale':'connected'
     return <label className="intel-source" key={f.id}>
      <b>{names(f)}</b><span>{source(f)}<small>{f.author?(f.mirror?'Bluesky':'X')+' · '+t('newsMirror'):t(channel(f))} {f.id.includes('with_replies')&&t('newsReplies')}</small></span>
-     <span>{off||paused?t('newsOff'):f.failed?<em>{t('newsStale')}</em>:t('connected')}<small>{f.at?stamp(f.at):'—'}</small></span>
-     <input type="checkbox" disabled={paused} checked={!off&&!paused} onChange={()=>n.disabled.toggle(f.id)}/>
+     <span data-sync={state}>
+      {t(state)}<small>{f.at?stamp(f.at):'—'}</small>
+     </span>
+     <input type="checkbox" disabled={paused} checked={!off} onChange={()=>n.disabled.toggle(f.id)}/>
     </label>
    })}</article>:
    <div className="intel-grid">
@@ -145,17 +155,21 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
       <button onClick={()=>n.mark(list)}>{t('newsRead')} ({list.length})</button>
      </div>
      <div className="intel-list">{list.map(i=><button key={key(i)} aria-pressed={i===current} onClick={()=>{n.open(i);limit(false);fail(false)}}>
-      <small>{n.unread(i)&&'● '}{t(i.kind)} {i.reply&&' · '+t('newsReply')} · {stamp(i.date)}</small>
+      <small className="news-meta">
+       <NewsLabel item={i} ui={ui}/>{i.reply&&t('newsReply')}
+       <span>{stamp(i.date)} {n.unread(i)&&<span className="news-unread" role="img" aria-label={t('unreadItem')} title={t('unreadItem')}>●</span>}</span>
+      </small>
       <b>{i.text}</b><small>{source(i.feed)} · {names(i.feed)}</small>
      </button>)}</div>
     </article>
     <article className="intel-detail">{!current||!feed?<div className="empty">{paused?t('newsOff'):t('newsEmpty')}</div>:<>
-     <div className="page-title"><h2>{t(current.kind)} {current.reply&&' · '+t('newsReply')}</h2>
+     <div className="page-title"><h2><NewsLabel item={current} ui={ui}/> {current.reply&&' · '+t('newsReply')}</h2>
       <button className="primary" onClick={async()=>{n.open(current);fail(await api.openBulletin(current.url).catch(()=>false)!==true)}}>{t('newsOriginal')} ↗</button></div>
      <b>{source(feed)} · {t(channel(feed))}</b>
      {feed.failed&&<em>{t('newsStale')} · {stamp(feed.at)}</em>}
      <small>{t('newsTime')} · {stamp(current.date)} · {new Date(current.date).toISOString().slice(0,16).replace('T',' ')} UTC</small>
      <p>{current.text}</p>
+     {current.kind==='incident'&&<small>{t('incidentNote')}</small>}
      <Schedule item={current} ui={ui}/>
      {current.plan?.at&&current.plan.at>Date.now()&&!feed.failed&&<small>{t('resetLead')}</small>}
      {current.plan&&current.plan.history.length>1&&<div className="news-history">
