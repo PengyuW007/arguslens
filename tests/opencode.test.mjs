@@ -68,7 +68,7 @@ async function fake(type,wrongPrice=false){
  await router.setup(ctx)
  const prompt=text=>hooks.prompt({sessionID:'test',prompt:{text}})
  const resolve=()=>hooks['experimental.model.resolve']({sessionID:'test',agent:s.agent,model:s.model,kind:'primary'})
- return {s,hooks,prompt,resolve}
+ return {s,hooks,prompt,resolve,models}
 }
 setQuota(80,73,true)
 const {s,hooks,prompt,resolve}=await fake('oauth')
@@ -103,6 +103,23 @@ for(const [auth,billable] of [['api',false],['oauth',true]]){
  await assert.rejects(h.prompt('not for the logs'))
  assert.equal(h.s.model,undefined)
 }
+const subscription={cost:[],type:'chat',enabled:true,modelID:'gpt-6-luna',package:'@opencode/ai/providers/openai/responses'}
+const covered=await fake('oauth')
+Object.assign(covered.models[2],subscription)
+await covered.prompt('List files')
+assert.equal(covered.s.model.providerID,'openai')
+await covered.resolve()
+covered.models[2].cost=[{input:0,output:1}]
+await assert.rejects(covered.resolve())
+for(const change of [{cost:undefined},{settings:{}},{settings:{baseURL:'https://chatgpt.com/other'}},
+ {enabled:false},{type:'image'},{modelID:'other'},{package:'other'},{cost:[{input:1,output:0}]}]){
+ const rejected=await fake('oauth')
+ Object.assign(rejected.models[2],subscription,change)
+ await assert.rejects(rejected.prompt('List files'))
+}
+const keyOnly=await fake('api')
+Object.assign(keyOnly.models[2],subscription)
+await assert.rejects(keyOnly.prompt('List files'))
 const manual=await fake('oauth')
 manual.s.agent='build';await manual.prompt('manual')
 assert.equal(manual.s.model,undefined)

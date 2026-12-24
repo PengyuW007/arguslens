@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, appendFileSync, renameSync, statSync } fro
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
-import { choose, difficulty, fresh, quotaError, tiers, GO, CODEX, FREE, zero } from './policy.js'
+import { choose, codexPricing, difficulty, fresh, quotaError, tiers, GO, CODEX, FREE, zero } from './policy.js'
 
 const root=dirname(dirname(fileURLToPath(import.meta.url)))
 const routed=new Set(['go-auto','go-dev','go-expert','go-deep'])
@@ -170,7 +170,7 @@ export default {id:'monitor.quota-router',async setup(ctx){
     let ok=false
     if(listed&&trusted(listed)&&listed.enabled!==false){
       if(m.providerID===GO)ok=q.go>0&&['deepseek-v4.1-flash','gpt-6-luna'].includes(m.id)
-      if(m.providerID===CODEX)ok=q.codex>0&&zero(listed)&&['gpt-6-luna','gpt-5.6-luna'].includes(m.id)&&await isSubscription(ctx)
+      if(m.providerID===CODEX)ok=q.codex>0&&codexPricing(listed)&&['gpt-6-luna','gpt-5.6-luna'].includes(m.id)&&await isSubscription(ctx)
       if(m.providerID===FREE)ok=m.id==='big-pickle'&&zero(listed)&&read('routing.json').allowFree===true
     }
     if(ok&&(cooldown.get(m.providerID)||0)<=Date.now())return

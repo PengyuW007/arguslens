@@ -33,6 +33,7 @@ for(const id of ['openrouter','moonshotai-cn','moonshotai','vercel']){
 assert.equal(select({go:null,codex:null}),undefined)
 assert.equal(select({go:0,models:[model(CODEX,'gpt-6-luna',1)]}),undefined)
 assert.equal(select({go:0,codex:0,models:[model(FREE,'big-pickle',1)],allowFree:true}),undefined)
+assert.equal(select({go:0,codex:0,models:[{...model(FREE,'big-pickle'),cost:[]}],allowFree:true}),undefined)
 assert.equal(!!quotaError({status:429}),true)
 assert.equal(!!quotaError({status:500}),false)
 assert.equal(!!quotaError({status:403,message:'not allowed'}),false)
