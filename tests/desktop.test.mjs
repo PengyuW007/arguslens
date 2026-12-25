@@ -1,0 +1,112 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {project,summary} from '../src/shared/desktop.ts'
+import {desktop} from '../src/main/desktop.ts'
+import {usageTrend} from '../src/main/usage.ts'
+
+const now=Date.UTC(2026,11,24,3),day=now/86400000|0
+const group={hour:1,provider:'openai',calls:3,tokens:900,usd:0.2}
+const reading={id:'deepseek',at:now,account:'a'.repeat(64),rows:[{currency:'USD',value:'12.5'}]}
+test('rebuild snapshots without account names, paths, model lists, credentials or arbitrary strings',()=>{
+ const secret='private'
+ const payload=project([{...reading,identity:secret,key:secret,cookie:secret,rows:[
+   {...reading.rows[0],title:secret},{currency:'USD',value:secret},{period:secret,value:1}]},
+   {...reading,id:secret},{...reading,error:secret}],
+   [{...group,model:secret,recent:[secret],path:secret},{...group,provider:secret}],day)
+ assert.doesNotMatch(JSON.stringify(payload),/private/)
+ assert.deepEqual(payload,project([reading],[group],day))
+ assert.deepEqual(project(payload.meters,payload.usage,day),payload)
+})
+test('prefer latest valid balance, separate unknown identities and deduplicate provider hours across devices',()=>{
+ const data=['Mac','Windows'].map((device,i)=>({device,platform:device,payload:project([
+   {...reading,at:now-i},{...reading,account:undefined},{...reading,at:now+1,rows:[]}],
+   [group,{...group,hour:i+2}],day)}))
+ const result=summary(data,now)
+ assert.equal(result.meters.length,3)
+ assert.equal(result.meters[0].at,now)
+ assert.equal(result.meters[0].rows[0].value,12.5)
+ assert.equal(result.usage[0].calls,9)
+ assert.equal(summary(data,now+86400000).usage.length,0)
+})
+test('UTC usage excludes yesterday and future calls regardless of system time zone',()=>{
+ const rows=[now-4*3600000,now-1,now+1].map(at=>({at,kind:'assistant',provider:'openai',model:'test',tokens:[1]}))
+ const trend=usageTrend('','daily',{},now,[{rows}],true)
+ assert.equal(trend.buckets[0].start,day*86400000)
+ assert.equal(trend.buckets.flatMap(b=>b.groups).length,1)
+ assert.equal(trend.buckets[2].groups[0].calls,1)
+})
+test('local mode rejects missing configuration and privileged keys without accessing storage or network',async()=>{
+ for(const key of ['','sb_secret_test']){
+   let touched=false
+   const touch=()=>{touched=true}
+   const app=desktop({url:'https://local.supabase.co',key,request:touch,read:touch,write:touch,collect:touch})
+   assert.equal((await app.run({action:'start'})).configured,false)
+   assert.equal(app.tick(),undefined)
+   assert.equal(touched,false)
+ }
+})
+test('expired refresh grants clear the session and never expose credentials to IPC',async()=>{
+ let stored={access:'private',refresh:'private',expires:0,enabled:true,device:'test'}
+ const app=desktop({url:'https://local.supabase.co',key:'sb_publishable_local',
+   read:()=>stored,write:value=>stored=value,request:async()=>new Response('',{status:400})})
+ assert.doesNotMatch(JSON.stringify(await app.run({action:'status'})),/private/)
+ assert.match((await app.tick()).message,/expired/)
+ assert.equal(stored,undefined)
+})
+
+test('browser grants bind the exact loopback callback to a fresh S256 challenge and consume it once',async()=>{
+ const {createHash}=await import('node:crypto')
+ const challenges=new Set()
+ const callback='http://127.0.0.1:48929/auth/callback'
+ for(const provider of ['github','google']){
+   let saved,challenge,exchanges=0,valid=false
+   const app=desktop({
+     url:'https://local.supabase.co',key:'sb_publishable_local',installationDevice:()=> 'device',
+     read:()=>undefined,write:value=>saved=value,
+     async open(target){
+       const link=new URL(target)
+       const params=link.searchParams
+       assert.equal(link.origin+link.pathname,'https://local.supabase.co/auth/v1/authorize')
+       assert.equal(params.get('redirect_to'),callback)
+       assert.equal(params.get('provider'),provider)
+       assert.equal(params.get('code_challenge_method').toUpperCase(),'S256')
+       challenge=params.get('code_challenge')
+       challenges.add(challenge)
+       assert.equal((await fetch(callback+'/wrong?code=x')).status,404)
+       assert.equal((await fetch(callback+'?code=a&code=b')).status,400)
+       assert.equal((await fetch(callback+'?code=a',{method:'POST'})).status,404)
+       valid=true
+       await fetch(callback+'?code=synthetic')
+     },
+     async request(url,init){
+       assert.equal(url,'https://local.supabase.co/auth/v1/token?grant_type=pkce')
+       const {auth_code,code_verifier}=JSON.parse(init.body)
+       assert.equal(auth_code,'synthetic')
+       assert.equal(createHash('sha256').update(code_verifier).digest('base64url'),challenge)
+       exchanges++
+       return Response.json({user:{id:'one',email:'one@example.org'},access_token:'synthetic-access',
+         refresh_token:'synthetic-refresh',provider_token:'synthetic-provider',expires_in:3600})
+     }
+   })
+   const state=await app.run({action:provider})
+   assert.equal(state.email,'one@example.org',state.message)
+   assert.ok(valid)
+   assert.equal(exchanges,1)
+   assert.equal(state.enabled,false)
+   assert.doesNotMatch(JSON.stringify(state),/synthetic/)
+   assert.doesNotMatch(JSON.stringify(saved),/synthetic-provider/)
+   await assert.rejects(fetch(callback+'?code=second'))
+ }
+ assert.equal(challenges.size,2)
+})
+
+test('cancel browser sign-in without exchanging a grant or retaining a listener',async()=>{
+ const opened=Promise.withResolvers()
+ const app=desktop({url:'https://local.supabase.co',key:'sb_publishable_local',read:()=>undefined,
+   open:async()=>opened.resolve(),request:()=>assert.fail(),write:()=>assert.fail()})
+ const login=app.run({action:'github'})
+ await Promise.race([opened.promise,login])
+ await app.run({action:'cancel'})
+ assert.match((await login).message,/canceled/)
+ await assert.rejects(fetch('http://127.0.0.1:48929/auth/callback?code=late'))
+})

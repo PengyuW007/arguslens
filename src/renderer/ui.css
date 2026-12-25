@@ -631,3 +631,53 @@ main:has(.intel){padding-bottom:12px}
 
 .news-label[data-kind=featureNews]{color:#6cdbbb}
 .service-report{display:block;height:auto;white-space:normal;text-align:left;overflow-wrap:anywhere;padding:8px 12px}
+
+.brand-account{justify-self:start;background:none;padding:0;border:0}
+.brand-account::after{content:"Account \2304";display:block;font-size:10px;line-height:12px;color:var(--accent);text-align:right}
+.desktop{width:624px;max-height:92vh;border:1px solid var(--border);border-radius:16px;padding:0;background:var(--panel);color:var(--text);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.desktop[open]{display:flex;flex-direction:column;overflow:hidden}
+.desktop::backdrop{background:#05090ebe}
+.desktop :is(.desk-head,.desk-tabs,footer,.desk-social,button){display:flex;align-items:center;gap:9px;flex-shrink:0}
+.desktop .desk-head{padding:18px 24px}
+.desktop .desk-head small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.desktop h2{margin:0;font-size:20px;letter-spacing:-.5px}
+.desktop h3{display:flex;justify-content:space-between;margin:16px 0 6px;font-size:15px}
+.desktop h3 span{color:#a5b8cb;font-weight:500;font-size:12px}
+.desktop .desk-fill{flex:1;min-width:0}
+.desktop :is(small,p){display:block;font-size:12px;color:#a5b8cb;margin:2px 0 0}
+.desktop>p{margin:0 24px 18px}
+.desktop button{justify-content:center;border-radius:7px}
+.desktop button.desk-quiet{background:transparent;color:#b8c7d6}
+.desktop .desk-auth{padding:0 24px 24px;overflow:auto}
+.desktop .desk-auth p{margin:0 0 16px}
+.desktop :is(.desk-social,.desk-tabs) button{flex:1;gap:6px}
+.desktop form{display:grid;gap:10px;margin-top:18px;border-top:1px solid var(--border);padding-top:16px}
+.desktop form input{display:block;width:100%;margin-top:4px}
+.desktop .desk-tabs,.desktop select{margin:0 24px}
+.desktop .desk-tabs{padding:4px;border:1px solid var(--border);border-radius:11px;background:var(--panel2);gap:4px}
+.desktop .desk-tabs button{color:#a5b8cb;background:transparent;padding:6px 2px}
+.desktop .desk-tabs button[aria-pressed=true]{background:#1a2b36;border-color:#304452;color:var(--accent)}
+.desktop .desk-scroll{overflow:auto;min-height:0;padding:0 24px 15px;scrollbar-width:thin}
+.desktop summary{cursor:pointer}
+.desktop .desk-meter+.desk-meter{border-top:1px solid var(--border)}
+.desktop .desk-meter summary{display:flex;align-items:center;gap:12px;padding:10px 0;list-style:none}
+.desktop .desk-meter summary::after{content:"›";font-size:18px;color:#a5b8cb}
+.desktop .desk-meter[open] summary::after{transform:rotate(90deg)}
+.desktop .desk-meter b{font-size:14px;font-weight:600}
+.desktop .desk-value{text-align:right;max-width:46%;font-size:14px}
+.desktop .desk-track{display:block;background:var(--border);border-radius:4px;width:96px;height:4px;margin:5px 0 0 auto}
+.desktop .desk-track span{display:block;background:var(--accent);height:100%;border-radius:inherit}
+.desktop .desk-code,.desktop .desk-wallet{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:var(--accent-dim);color:var(--accent)}
+.desktop .desk-wallet{background:#1b2c43;color:#90bbff}
+.desktop .desk-more{padding:10px;background:var(--panel2);margin-bottom:10px;border-radius:8px}
+.desktop table{border-collapse:collapse;width:100%}
+.desktop :is(th,td){text-align:right;padding:6px 0 6px 8px}
+.desktop :is(th,td):first-child{text-align:left;padding-left:0}
+.desktop th{color:#a5b8cb;border-bottom:1px solid var(--border);font-weight:400;font-size:12px}
+.desktop tfoot td{font-weight:600;border-top:1px solid var(--border)}
+.desktop .desk-note,.desktop .desk-more{font-size:12px;color:#a5b8cb;line-height:1.7}
+.desktop .desk-note{margin-top:6px}
+.desktop footer{padding:15px 24px;background:var(--panel2);border-top:1px solid var(--border)}
+.desktop .desk-dot{display:inline-block;background:var(--accent);border-radius:50%;width:8px;height:8px;margin-right:8px}
+.desktop .desk-dot.issue{background:#f5ce89}
+.desktop em,.desktop [role=alert],.desktop .desk-dot.issue~small{color:#f5ce89;font-style:normal}

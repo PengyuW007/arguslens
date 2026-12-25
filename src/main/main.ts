@@ -1,3 +1,6 @@
+import {desktop} from './desktop.ts'
+import {project} from '../shared/desktop.ts'
+import {createHmac,randomUUID} from 'node:crypto'
 import {authorizeRouter,loginClient} from './account-login.ts'
 import {cursorAccount} from './cursor.ts'
 import {createCatalog} from './catalog.ts'
@@ -76,12 +79,52 @@ app.whenReady().then(async()=>{
  const catalog=createCatalog(files)
  void catalog.refresh()
  setInterval(()=>void catalog.refresh(),60*60*1000)
+ const url=env.ARGUSLENS_SUPABASE_URL||''
+ const cloud=desktop({
+   open:target=>shell.openExternal(target),
+   url,key:env.ARGUSLENS_SUPABASE_KEY||'',platform:process.platform==='win32'?'Windows':'Mac',request:fetch,
+   installationDevice(owner){
+     const name='desktop-'+owner+'.json'
+     const id=get(name).id??randomUUID()
+     put(name,{id})
+     return id
+   },
+   read(){
+     const saved=get('desktop.json')
+     if(saved.url===url)return JSON.parse(safeStorage.decryptString(Buffer.from(saved.data,'base64')))
+   },
+   write(session){
+     if(!session)return fs.rmSync(path('desktop.json'),{force:true})
+     if(!safeStorage.isEncryptionAvailable())throw Error()
+     put('desktop.json',{url,data:safeStorage.encryptString(JSON.stringify(session)).toString('base64')})
+   },
+   async collect(owner){
+     const local=await history()
+     const now=Date.now()
+     const groups=usageTrend(database,'daily',catalog.read().providers,now,local.sessions,true).buckets
+       .flatMap((bucket,hour)=>bucket.groups.map(({provider,calls,tokens,usd})=>({hour,provider,calls,tokens,usd})))
+     const {meters,savedKeys}=status()
+     return project(meters.map(m=>{
+       if(!savedKeys[m.id])return m
+       let secret
+       try{secret=safeStorage.decryptString(fs.readFileSync(path(m.id+'.key')))}
+       catch{return {...m,error:true}}
+       const account=createHmac('sha256',secret).update(owner+':'+m.id).digest('hex')
+       const rows=m.id==='openrouter'&&m.account&&m.rows?
+         [...m.rows,{currency:'USD',value:m.account.balance,credit:true}]:m.rows
+       return {...m,account,rows}
+     }),groups,Math.floor(now/86400000))
+   }
+ })
+ const timer=setInterval(()=>void cloud.tick(),60000)
+ w.once('closed',()=>{clearInterval(timer);void cloud.run({action:'cancel'})})
  const news=createIntelligence()
  const keys=savedKeyAccess(files,safeStorage,clipboard)
  app.once('will-quit',keys.clearCopy)
  let login:AbortController|undefined
  w.once('closed',()=>login?.abort())
  const handlers:Record<Channel,(arg:any)=>unknown>={
+   desktop:input=>cloud.run(input),
    savedKey:input=>w.isFocused()?keys.access(input):'failed',
    intelligence:disabled=>news.read(status(),disabled),
    openBulletin:async value=>{
@@ -129,6 +172,7 @@ app.whenReady().then(async()=>{
  }
  for(const [k,f] of Object.entries(handlers))ipcMain.handle(k,async(e,a)=>{if(e.senderFrame!==w.webContents.mainFrame)return;try{return await f(a)}catch{return 'failed'}})
  await w.loadFile(join(__dirname,'renderer','index.html'))
- sync().catch(()=>{});setInterval(()=>sync('timer').catch(()=>{}),60000)
+ sync().catch(()=>{}).then(()=>cloud.tick())
+ setInterval(()=>sync('timer').catch(()=>{}),60000)
 })
 app.on('window-all-closed',()=>app.quit())

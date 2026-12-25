@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Add opt-in desktop account sync
+
+- Add GitHub and Google browser sign-in, confirmed email and password accounts, encrypted session recovery and read-only device summaries for Mac and Windows. Keep routing and existing provider credentials local.
+- Configure Supabase Auth, apply the RLS migration and provide the publishable environment settings to enable sync. Keep sync controls in the dialog footer. Add isolated service, projection and desktop layout tests. Reserve mobile read types and document missing authorization and history support.
+
 ### 2026-12-24 - Preview mobile subscriptions and quotas
 
 - Add a standalone mobile shell, static offline cache and local build and preview commands. Show simulated device readings, reset countdowns and separate forecasts on the quota page. Cover sorting and freshness with regression tests. No desktop changes or upgrade steps are required.
