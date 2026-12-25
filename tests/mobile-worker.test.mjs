@@ -9,13 +9,17 @@ test('Mobile offline navigation avoids the Cloudflare Pages index.html redirect'
   const stored = new Set()
   const cache = {
     addAll(urls) {
-      for (const url of urls) stored.add(url)
+      for (const request of urls) {
+        assert.equal(request.credentials, 'omit')
+        assert.equal(request.cache, 'reload')
+        stored.add(request.url)
+      }
     },
     match: url => stored.has(url) ? url : undefined
   }
   const worker = await readFile('src/mobile/sw.js', 'utf8')
   runInNewContext(worker, {
-    URL, STATIC_FILES: ['app.js', 'index.html'],
+    URL, Request, STATIC_FILES: {'app.js':'', 'index.html':''},
     self: {registration: {scope}, addEventListener(name, handler) { handlers[name] = handler }},
     caches: {open: async () => cache}
   })
@@ -37,4 +41,24 @@ test('Mobile offline navigation avoids the Cloudflare Pages index.html redirect'
     new Request(scope, {headers: {Authorization: 'Bearer private'}}),
     new Request('https://example.test/auth/v1/token', {method: 'POST'})
   ]) handlers.fetch({request, respondWith() { assert.fail('Private request intercepted') }})
+})
+
+test('Only an explicit request for the installed build can skip waiting', async () => {
+  let activations = 0
+  const handlers = {}
+  runInNewContext(await readFile('src/mobile/sw.js','utf8'), {
+    URL, Request, STATIC_FILES:{},
+    self:{
+      registration:{scope:'https://example.test/'},
+      addEventListener(name, callback) { handlers[name] = callback },
+      async skipWaiting() { activations++ }
+    }
+  })
+  let running
+  handlers.message({data:'version', ports:[{postMessage(id) { running = id }}]})
+  assert.equal(running,'BUILD_ID')
+  handlers.message({data:{activate:'another build'}})
+  assert.equal(activations,0)
+  handlers.message({data:{activate:running},waitUntil() {}})
+  assert.equal(activations,1)
 })

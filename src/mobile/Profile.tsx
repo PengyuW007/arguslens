@@ -1,10 +1,11 @@
 import {AccountIcon} from './AccountIcon'
+import {running} from './release'
 import {useRef} from 'react'
 import {AuthText} from './auth'
 import {useLabels} from './language'
 import './profile.css'
 
-type ProfileProps = {owner:string, devices:{platform:string,device:string,status:string,received:number}[], email?:string, logout:()=>void}
+type ProfileProps = {update?:React.ReactNode, owner:string, devices:{platform:string,device:string,status:string,received:number}[], email?:string, logout:()=>void}
 
 function DeviceIllustration() {
   return <svg className="profile-devices" viewBox="0 0 180 96" aria-hidden="true">
@@ -23,12 +24,14 @@ function DeviceIllustration() {
   </svg>
 }
 
-export function Profile({owner, email, devices, logout}:ProfileProps) {
+export function Profile({update, owner, email, devices, logout}:ProfileProps) {
   const {t,local} = useLabels()
   const confirm = useRef<HTMLDialogElement>(null)
   return <main className="mobile-auth profile">
     <h1><AuthText label="Profile"/></h1>
     <p className="profile-status">{t('Signed in')}</p>
+    <div className="profile-version">{t('Running version')} · {running}</div>
+    {update}
     <section className="profile-card profile-identity">
       <AccountIcon name="account"/>
       <div>

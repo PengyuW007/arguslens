@@ -1,11 +1,19 @@
 const prefix = 'arguslens-mobile-' + self.registration.scope
-const cacheName = prefix + 'BUILD_ID'
+const release = 'BUILD_ID'
+const cacheName = prefix + release
 // Cloudflare Pages redirects index.html to the scope root. Cache the final URL directly.
 const home = self.registration.scope
 const index = new URL('index.html', home).href
-const files = STATIC_FILES.map(file => file === 'index.html' ? home : new URL(file, home).href)
+const assets = Object.entries(STATIC_FILES).map(([file, integrity]) =>
+  new Request(file === 'index.html' ? home : new URL(file, home).href,
+    {integrity, cache:'reload', credentials:'omit', redirect:'error'}))
+const files = assets.map(asset => asset.url)
+self.addEventListener('message', event => {
+  if (event.data === 'version') event.ports[0]?.postMessage(release)
+  if (event.data?.activate === release) event.waitUntil(self.skipWaiting())
+})
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files)))
+  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)))
 })
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys
