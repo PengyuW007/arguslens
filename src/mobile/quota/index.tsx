@@ -1,3 +1,4 @@
+import {compactCount} from '../../shared/count'
 import {subscriptions} from './aggregate'
 import {useLabels} from '../language'
 import {useState} from 'react'
@@ -22,6 +23,10 @@ function Meter({account, reading, now}: {account: Account, reading: WindowReadin
   const state = status(account, reading, now)
   const past = !reading.balance && reading.reset <= now
   const outdated = past || state === 'Stale'
+  const reviews = reading.amount?.match(/^(\d+) of (\d+) reviews$/)
+  const detail = reviews ? t('{remaining} of {limit} reviews', {
+    remaining:compactCount(reviews[1]), limit:compactCount(reviews[2])
+  }) : reading.amount && t(reading.amount)
   const caption = <span>{t(outdated ? 'last seen' : 'left')}</span>
   return <section data-state={state}>
     <div className="aq-row">
@@ -33,7 +38,7 @@ function Meter({account, reading, now}: {account: Account, reading: WindowReadin
     </div>
     {!reading.balance && <>
       <meter aria-label={t('{value} remaining', {value:t(reading.label)})} min="0" max="100" value={reading.remaining}/>
-      {reading.amount && <div>{t(outdated ? '{value} last seen' : '{value} remaining', {value:t(reading.amount)})}</div>}
+      {detail && <div>{t(outdated ? '{value} last seen' : '{value} remaining', {value:detail})}</div>}
       {reading.unknownReset ? <div>{t('Official reset unavailable')}</div> : <div className="aq-row">{t(past ? 'Reset passed' : 'Reset')} · {local.format(reading.reset)}
         {!past && <time>{t('in {time}', {time:countdown(reading.reset - now, t)})}</time>}
       </div>}

@@ -52,7 +52,7 @@ export const chinese: Record<string, string> = {
   'Shared · All models': '共享 · 全部模型',
   'Dedicated · Claude Sonnet': '专用 · Claude Sonnet',
   'Dedicated · Code review': '专用 · 代码审查',
-  '70 of 200 reviews': '70 / 200 次审查', '$14 of $50': '14 / 50 美元',
+  '{remaining} of {limit} reviews': '{remaining} / {limit} 次审查', '$14 of $50': '14 / 50 美元',
 
   'Task usage': '任务统计', 'Couldn’t load usage.': '用量加载失败。',
   Device: '设备', 'Time range': '时间范围', Today: '今天',

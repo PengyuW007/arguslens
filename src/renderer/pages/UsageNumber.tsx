@@ -1,12 +1,9 @@
+import {compactCount} from '../../shared/count'
+export {compactCount} from '../../shared/count'
 import React,{useLayoutEffect,useRef} from 'react'
 import type {Display} from '../display'
 
 const usd=new Intl.NumberFormat('en-US',{useGrouping:false,minimumFractionDigits:2,maximumFractionDigits:2})
-const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2})
-
-export function compactCount(amount:number){
- return compact.format(amount)
-}
 
 export function UsageNumber({amount,ui,money=false,estimated=false}:{amount:number,ui:Pick<Display,'number'|'t'>,money?:boolean,estimated?:boolean}){
  const full=amount!==0&&Math.abs(amount)<1e-20?String(amount):ui.number(amount)

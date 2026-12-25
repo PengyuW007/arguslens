@@ -25,9 +25,11 @@ const bundle = buildSync({
     import {readUsage} from './src/mobile/usage/data'
     import {readIntelligence} from './src/mobile/intelligence/mock'
     export {initialLanguage}
-    export function render(read, snapshot, now) {
+    export {compactCount} from "./src/renderer/pages/UsageNumber"
+    export function render(read, snapshot, now, reviewAmount) {
       let accounts=null, data=null
       try { accounts=readDemo(Date.now(),new URLSearchParams(location.search).get('demo')) } catch {}
+      if (reviewAmount) accounts[2].windows[0].amount = reviewAmount
       try { data=(read??readUsage)() } catch {}
       return renderToStaticMarkup(<LanguageProvider>
         <LanguageSwitch/><Quotas accounts={accounts} now={Date.now()}/><Usage data={data} now={now}/><Intelligence snapshot={snapshot??readIntelligence()}/>
@@ -92,5 +94,35 @@ test('Custom range labels follow the language while UTC input boundaries stay fi
   for (const start of ['', '2024-03-02', '2024-01-31', '2024-03-01']) {
     const error = dateError({start, end:'2024-02-29'}, dates)
     assert.ok(chinese[error], error)
+  }
+})
+
+test('Mobile counts match desktop across categories, model rows and suffix boundaries', () => {
+  const {compactCount} = preview('en')
+  for (const [amount, expected] of [
+    [0,'0'], [999,'999'], [1000,'1K'], [128000,'128K'], [26970827,'26.97M'],
+    [999994,'999.99K'], [999995,'1M'], [999995000,'1B'], [999995000000,'1T'],
+    ['10000004999999999','10,000T'], ['10000005000000000','10,000.01T']
+  ]) assert.equal(compactCount(amount), expected)
+
+  const row = {device:'PC', daysAgo:0, provider:'Provider', model:'Model 123456', tier:'Low',
+    calls:128000, input:26000000, output:900000, reasoning:60000, reads:10000, writes:827}
+  for (const language of ['en','zh']) {
+    const html = preview(language).render(() => [row])
+    for (const amount of [row.calls, 26970827]) {
+      assert.equal(html.split('>' + compactCount(amount) + '<').length - 1, 3)
+    }
+    for (const value of ['26M','900K','60K','10K','827']) assert.ok(html.includes('<dd>' + value + '</dd>'))
+    assert.match(html, /Model 123456/)
+    assert.doesNotMatch(html, /128,?000|26,?970,?827/)
+  }
+})
+
+test('Mobile review counts and caps preserve integer text precision and leave money alone', () => {
+  for (const language of ['en','zh']) {
+    const html = preview(language).render(undefined, undefined, undefined, '128000 of 10000004999999999 reviews')
+    assert.match(html, /128K (?:of|\/) 10,000T/)
+    assert.doesNotMatch(html, /128000|10000004999999999/)
+    assert.ok(html.includes(language === 'en' ? '$14 of $50' : chinese['$14 of $50']))
   }
 })
