@@ -65,12 +65,19 @@ export function readDemo(now: number, scenario = ''): Account[] {
 export function status(account: Account, reading: WindowReading, now: number) {
   if (!reading.balance && reading.reset <= now) return 'Awaiting confirmation'
   if ((reading.stale ?? account.stale) || now - (reading.at ?? account.synced) >= hour) return 'Stale'
-  return reading.remaining <= 10 ? 'Low' : 'Current'
+  return !reading.balance && reading.remaining <= 10 ? 'Low' : 'Current'
 }
 
-export function ordered(accounts: Account[], now: number) {
-  const next = (w: WindowReading) => !w.balance && w.reset > now ? w.reset : Infinity
-  return accounts.map(account => ({
-    ...account, windows: account.windows.toSorted((a,b) => next(a) - next(b))
-  })).sort((a,b) => next(a.windows[0]) - next(b.windows[0]))
+export const sorts = ['Soonest reset', 'Lowest % left'] as const
+
+export function ordered(accounts: Account[], now: number, sort: typeof sorts[number] = 'Soonest reset') {
+  return accounts.filter(account => account.windows.length).map(account => {
+    const rank = (w: WindowReading) => {
+      if (w.balance || w.reset <= now) return Infinity
+      if (sort === 'Soonest reset') return w.reset
+      return status(account, w, now) === 'Stale' ? Infinity : w.remaining
+    }
+    const windows = account.windows.toSorted((a, b) => rank(a) - rank(b))
+    return {account: {...account, windows}, rank: rank(windows[0])}
+  }).sort((a, b) => a.rank - b.rank).map(item => item.account)
 }

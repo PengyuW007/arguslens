@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Show quota status on each mobile reading
+
+- Label low, current, outdated and unconfirmed readings on the account cards. Add a native sort control for reset time or remaining percentage and a recovery link for missing sample data. Verify that sorting preserves all valid windows and keeps amount-only balances out of percentage comparisons. No migration is required.
+
 ### 2026-12-24 - Group mobile quotas and intelligence by account
 
 - Show the latest valid reading for each identified quota window and collapse duplicate intelligence events. Move device details to a read-only account panel with a sign-out callback for signed-in readers. Cover identity and freshness rules in tests. The demo still uses sample data and requires no migration.
