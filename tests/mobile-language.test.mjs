@@ -20,6 +20,13 @@ const bundle = buildSync({
     import {LanguageProvider, LanguageSwitch, initialLanguage} from './src/mobile/language'
     import Usage from './src/mobile/usage'
     import Intelligence from './src/mobile/intelligence'
+    import {FilterBar} from './src/mobile/intelligence/FilterPanel'
+    import {initialFilters} from './src/mobile/intelligence/filters'
+    export function shortcuts(types) {
+      return renderToStaticMarkup(<LanguageProvider>
+        <FilterBar now={0} filters={{...initialFilters(0), types}} apply={()=>{}}/>
+      </LanguageProvider>)
+    }
     import Quotas from './src/mobile/quota'
     import {readDemo} from './src/mobile/quota/mock'
     import {readUsage} from './src/mobile/usage/data'
@@ -68,6 +75,24 @@ test('Mobile views localize controls and preserve provider and source text', () 
     assert.ok(html.includes(value), value)
   }
   assert.match(preview('de').render(), /Task usage/)
+})
+
+test('Mobile intelligence marks a single shortcut or exposes a combination as removable chips', () => {
+  for (const language of ['en', 'zh']) {
+    const {shortcuts} = preview(language)
+    const label = key => language === 'zh' ? chinese[key] : key
+    for (const types of [[], ['model'], ['product']]) {
+      const html = shortcuts(types)
+      assert.equal(html.match(/aria-current="true"/g)?.length, 1)
+      assert.ok(!html.includes('intel-chips'))
+    }
+    const combined = shortcuts(['product', 'model'])
+    assert.ok(!combined.includes('aria-current'))
+    for (const type of ['Product updates', 'New models']) {
+      const action = label('Remove {label}').replace('{label}', label(type))
+      assert.ok(combined.includes('aria-label="' + action + '"'))
+    }
+  }
 })
 
 test('Mobile error and empty states follow the current language', () => {

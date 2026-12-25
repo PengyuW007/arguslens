@@ -61,7 +61,7 @@ export function readings(devices:Device[],now:number,offline:boolean,includeUsag
    for(const update of payload.updates??[]){
      const key=JSON.stringify([update.source,update.at,update.title])
      if(!items.has(key))items.set(key,{id:key,title:update.title,provider:update.source,source:update.source!,
-       topic:update.topic==='model'?'model':'product',description:'From '+update.source,
+       topic:update.topic==='model'?'model':'product',post:true,
        changes:[{at:update.at,note:'Published'}]})
    }
    payload.meters.forEach((meter,index)=>{

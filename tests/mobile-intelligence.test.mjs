@@ -94,3 +94,24 @@ test("Date filters use the latest revision and include both UTC boundaries", () 
     assert.ok(dateError({ ...filters, ...patch }, now));
   }
 });
+
+test("Synced posts stay published without a summary and retain their original text", async () => {
+  const { readings } = await import("../src/mobile/readings.ts");
+  const now = Date.UTC(2026, 11, 24);
+  const updates = ["model", "product"].map(topic => ({
+    topic, title: `Atlas ${topic}. A second sentence with details.`, source: "Atlas", at: now,
+  }));
+  const device = { device: "test", platform: "Mac", received: now, payload: { collected: now, meters: [], updates } };
+  const { snapshot } = readings([device], now, false);
+  const { active, news } = groupFeed(snapshot, "all");
+  assert.equal(active.length, 0);
+  assert.deepEqual(news.map(item => item.title), updates.map(update => update.title));
+  for (const item of news) {
+    assert.equal(item.post, true);
+    assert.equal(item.description, undefined);
+    assert.equal(item.source, "Atlas");
+    const filters = { ...initialFilters(now), providers: ["Atlas"], states: ["Published"], range: "Today" };
+    const matches = matchesFilters({ ...filters, types: [item.topic] }, now);
+    assert.deepEqual(news.filter(matches), [item]);
+  }
+});

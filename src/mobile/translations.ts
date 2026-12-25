@@ -86,7 +86,8 @@ export const chinese: Record<string, string> = {
 
   Now: '刚刚', '{n}m ago': '{n} 分钟前', '{n}h ago': '{n} 小时前',
   'Sample data': '示例数据', 'Filter by category': '按类别筛选',
-  All: '全部', Alerts: '提醒', Forecasts: '预测', Models: '模型', Products: '产品',
+  'Quota alerts': '额度预警', 'Reset forecasts': '重置预测', 'New models': '新模型', 'Product updates': '产品更新',
+  All: '全部', Alerts: '预警', Forecasts: '预测', Models: '模型', Products: '产品',
   Filters: '筛选', 'Close filters': '关闭筛选', 'Quick categories': '快捷分类', News: '资讯',
   'Multi-select': '可多选', 'Last updated': '更新时间', 'UTC · through {date}': 'UTC · 截至 {date}',
   'All time': '全部时间', 'Last 7 days': '近 7 天', 'Last 30 days': '近 30 天',

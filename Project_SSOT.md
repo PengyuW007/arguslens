@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Separate mobile intelligence types and post text
+
+- Use an underlined mobile intelligence shortcut for one type and removable chips for combinations. Keep other filters when switching types and test both selection states.
+- Keep active quota events in cards and show announcements and history in a list with expandable source rows.
+- Display synced posts as regular text with secondary attribution and test that posts without summaries remain published. No upgrade steps are required.
+
 ### 2026-12-25 - Group outdated mobile quota readings and fold account cards
 
 - Share desktop expansion defaults on mobile Quotas, keep account choices through sorting and refresh, and retain risk summaries when folded.
