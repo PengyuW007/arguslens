@@ -211,6 +211,16 @@ The dashboard resolves each reading by monitor ID. Codex and OpenAI API have sep
 
 Only normalized readings and fixed error codes reach the dashboard. HTTP 401, 403 and 429 have distinct messages. An invalid response clears the previous reading. A successful connection check has rows and a null `left`. A missing key never triggers an HTTP request. Removing a new monitor deletes its snapshot as well as the encrypted key.
 
+### OpenAI API credit visibility
+
+The [public API specification](https://github.com/openai/openai-openapi/blob/master/openapi.yaml) documents model listing and organization costs. It provides no equivalent to the DeepSeek remaining-balance fields or a grant ledger. Organization costs require an admin key and report charges. Neither charges nor model visibility establish a wallet balance. The monitor stays connection-only and uses its existing refresh schedule. Connection-only snapshot rows are discarded during projection and mobile quota aggregation, including stale or malformed currency rows.
+
+The user-activated, focused desktop window can request a one-time preview through a parameterless IPC call. Each attempt opens a new in-memory Electron session with a fixed destination, restricted HTTPS navigation, sandboxing, no preload, no Node integration and no popup, permission or download access. Blocked redirects and unrecognized rows offer recovery within the same private window. HTTP verification pages can finish loading. Closing the window clears the session. ArgusLens never imports browser cookies, reads tokens, intercepts login traffic or replays private API calls.
+
+On the Credit grants page, the isolated reader checks for one rendered table with recognized headers. After the user confirms the organization, the reader checks the origin and path again and reads the displayed cells. The parser accepts up to 200 rows, parses USD into integer cents and keeps calendar dates without inventing a cutoff time. Unknown formats, ambiguous duplicates or contradictory dates invalidate the reading. Expired and exhausted rows contribute nothing. A visible subtotal can omit other pages. Classification requires an explicit Type label. Neither grant duration nor the original amount identifies the source.
+
+Only sanitized grant amounts, category labels, dates and the observation time reach the requesting view. No organization identifier or raw page content is retained. Each preview replaces the previous one in component memory and clears after five minutes. The seven-day warning is local to this preview. No preview enters quota caches, background alerts, mobile snapshots or routing. Desktop also accepts two exact billing destinations through the external-link handler. Mobile renders a single pair of referrer-free links across devices.
+
 ### DeepSeek Harness Desktop
 
 The main process reads the version 1 default Platform grant from the Harness home on each account refresh. It accepts only the official Platform issuer and sends the grant in the `x-dsh-auth-token` header to two fixed HTTPS GET paths on `platform.deepseek.com`, `/auth-api/v0/users/current` and `/api/v0/users/get_user_summary`. The integration follows the Desktop 0.2.2-rc.5 account protocol and may require updates if Harness changes its local format or endpoints. Neither the device record nor a user-supplied URL can select a destination.

@@ -271,6 +271,19 @@ For OpenRouter, **No key limit** says nothing about available credit. The provid
 
 For **Connection only**, the number is a model count. A plus sign marks a partial list. Open the account and select **Models visible to this key** to search the IDs returned by the provider. A successful list request can return zero models. It does not verify inference access, spending limits or credit. Check the provider console for billing. An unsupported directory entry cannot accept a key.
 
+### Check OpenAI API credits
+
+In account settings, select **OpenAI API** and choose **Sign in to preview grants**. You can also start from the quota card or expanded row. The preview works without an API key. A saved key still checks model visibility on startup and **Sync now**.
+
+1. Sign in to OpenAI Platform in the private window. Select the API organization that received the funds. It may differ from the organization behind your API key. Ask its owner for help if billing is unavailable.
+2. On **Credit grants**, check the organization before choosing **Preview grants**. Choose **Keep browsing** to switch organizations. If a redirect is blocked after login, choose **Open Credit grants** to continue in the same session. Right-click a blank part of the page to reopen Credit grants or retry the preview.
+3. Review the subtotal for the displayed rows and expand **Grant details** to compare each remaining amount with the original grant. The preview highlights the earliest positive grant expiring within seven calendar days. Missing categories show a dash. Without an explicit type, the grant stays **Unclassified**.
+4. Choose **Clear** to dismiss the preview. The private session ends when its window closes or after ten minutes. The local preview clears within five minutes or when you leave the view. Sign in again for an updated reading.
+
+This experimental reader supports an English USD table with Received, State, Balance and Expires columns. It cannot establish a whole-wallet balance, read other pages, or tell purchased and promotional funds apart from dates or amounts. It does not run background checks or send alerts. Some sign-in providers may block embedded windows. If sign-in or recognition fails, check [Billing overview](https://platform.openai.com/settings/organization/billing/overview) and [Credit grants](https://platform.openai.com/settings/organization/billing/credit-grants) directly. Mobile shows these links without receiving the preview.
+
+For [subscription credits](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions), the first grant may be prorated. A renewal estimate cannot confirm a new grant or establish when existing credits expire. Signed-in Codex limits are separate.
+
 ## Optional global routing
 
 Routing changes the global OpenCode configuration for your user. It requires a V2 build with `session.hook` support. Manual agents and project settings can bypass the router, so charges are still possible.
@@ -333,6 +346,7 @@ Run all npm commands from the repository root. The desktop app and the optional 
 | `npm run test:records-ui` | Compiles the app and checks routing badges, filters and table layout in both languages using synthetic logs in an offscreen Electron window. |
 | `npm run test:task-ui` | Compiles the app and checks task tables, scrolling and alignment across all four pages in both languages with mock data in an offscreen Electron window. |
 | `npm run test:mobile-auth-ui` | Checks sign-in, error, registration, profile and sign-out layouts, focus and input retention when switching languages at four sizes in a hidden Electron window. Uses a temporary build and simulated Auth responses. |
+| `npx --no-install electron tests/openai-window-ui.mjs` | Tests private window isolation and grant previews using simulated HTTPS pages. |
 | `npm run test:quota-ui` | Compiles the app and tests quota row interactions and card layout in a hidden Electron window with mock accounts. |
 | `npm run compile` | Builds the Electron bundles and copies renderer and plugin resources into `out/`. |
 | `npm start` | Compiles and launches Electron with the current user's data. |

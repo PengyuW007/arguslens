@@ -1,3 +1,4 @@
+import {OpenAICredits} from '../../shared/OpenAICredits'
 import {claudeSettings} from '../../shared/claude-status'
 import type {Lens,Action} from '../../shared/ipc'
 import {compactCount} from './UsageNumber'
@@ -139,6 +140,7 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,number,clear}:{
             required={!saved} pattern=".*\S.*" placeholder={t(saved?'keepSavedKey':'enterKey')}/>
           <small>{t('keyPrivacy')}</small>
         </form>}
+        {monitor?.id==='openai-api'&&<OpenAICredits compact open={api.openBulletin} preview={api.previewGrants}/>}
         {!monitor&&<p>{t('noMonitor')}</p>}
         <small>{[...Array.from(sources,t),...(item.online?['Models.dev']:[])].join(' · ')}</small>
         <ModelList models={models} access={meter?.rows?.[0]?.models?meter.rows[0]:undefined}

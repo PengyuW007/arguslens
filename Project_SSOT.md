@@ -12,6 +12,13 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Preview visible OpenAI API grants in a private window
+
+- Add a private desktop sign-in window and a one-time preview of displayed grant balances and expiry dates after organization confirmation. Highlight upcoming expirations and keep unlabeled funds unclassified. Preserve model checks and Codex limits.
+- Preserve the private session on blocked redirects, verification pages and unreadable tables so users can retry without signing in again.
+- Test private sessions, page restrictions and grant parsing with synthetic data. Keep previews in local memory and provide official billing links on desktop and read-only mobile. No migration is required.
+- Exclude connection-only financial rows from snapshot projection and mobile quotas. Test fixed destinations, stale data, duplicate devices and quota layouts.
+
 ### 2026-12-25 - Unify mobile monitoring toolbars
 
 - Keep quota sorting and account expansion, usage device and date controls, and intelligence time and filter controls beside their page titles while scrolling.

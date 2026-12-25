@@ -59,6 +59,10 @@ writeFileSync(preload,`
    })}
  }
  contextBridge.exposeInMainWorld('lens',{
+   previewGrants:async()=>document.querySelector('.api-credits details')?'unsupported':{at:Date.now(),grants:[
+     {kind:'Unclassified',received:'2026-11-01',expires:new Date(Date.now()+86400000).toISOString().slice(0,10),remaining:1075,granted:1850},
+     {kind:'Purchased',received:'2026-11-02',expires:'2099-01-01',remaining:123400,granted:155000}
+   ]},
    accountLogin:id=>id==='openrouter'?new Promise(resolve=>{cancel=()=>resolve('cancelled')}):Promise.resolve('loginFailed'),
    cancelLogin:async()=>cancel(),
    savedKey:async({id,action})=>{
@@ -324,6 +328,20 @@ async function test(win){
      await capture(prefix+'-list')
      await run("scrollTo(0,0);document.querySelector('.quota-switch button:first-child').click()")
      await until("document.querySelectorAll('.quota-card').length===10")
+     assert.equal(await run("document.querySelectorAll('.quota-card .api-credits .card-period').length"),4)
+     await run("document.querySelector('.api-credits').scrollIntoView({block:'center'})")
+     assert.ok(await run("[...document.querySelectorAll('.api-credits b')].every(el=>el.innerText==='—')"))
+     await capture(prefix+'-billing')
+     await press('.grant-preview .primary')
+     await until("document.querySelector('.api-credits .quotaLow')")
+     await press('.api-credits summary')
+     assert.ok(await run("document.querySelector('.api-credits').innerText.includes('$1244.75')"))
+     await run("document.querySelector('.api-credits').scrollIntoView({block:'center'})")
+     await capture(prefix+'-preview')
+     await press('.grant-preview .primary')
+     await until("document.querySelector('.api-credits [role=status]')?.innerText.includes('could not be verified')")
+     assert.ok(await run("!document.querySelector('.api-credits details')"))
+     await capture(prefix+'-unsupported')
      assert.ok(await run("!document.querySelector('.account-bulk')"))
      assert.ok(await run("document.querySelectorAll('.quota-card')[3].textContent.includes('USD 34.502')"))
      assert.ok(await run("document.querySelectorAll('.quota-card')[7].textContent.includes('CNY')"))
@@ -470,6 +488,14 @@ async function test(win){
      await fits('dialog,.connection-detail,.form-actions')
      await press('dialog .connection-tools button')
    }
+   await until("document.querySelector('.provider-row')")
+   await run(`[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('OpenAI API')).click()`)
+   await until("document.querySelector('dialog .grant-preview .primary')")
+   assert.ok(await run("document.querySelector('#monitor-key').required"))
+   await press('dialog .grant-preview .primary')
+   await until("document.querySelector('dialog .api-credits details')")
+   await fits('dialog,.connection-detail,.api-credits,.grant-preview')
+   await capture('grants-without-key-'+width)
    await win.loadFile('../out/renderer/index.html',{query:{accounts:String(width)}})
    await until(`innerWidth===${width} && innerHeight===${height} && document.querySelector('nav')`)
    await press('nav button:nth-child(2)')

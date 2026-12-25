@@ -7,12 +7,13 @@ export type IncidentStage='investigating'|'identified'|'monitoring'|'resolved'
 export type Bulletin={url:string,date:number,text:string,reply:boolean,reference?:string,stage?:IncidentStage,
  kind:'resetNews'|'incident'|'correction'|'featureNews'|'releaseNews'|'posts'}
 export type Feed={id:string,ids:string[],author?:string,mirror?:boolean,at:number,failed:boolean,items:Bulletin[]}
-export const channels=['desktop','language','dashboard','discover','catalog','intelligence','openBulletin','sync','save','enable','restore','accountLogin','cancelLogin','cursorConnect','cursorDisconnect','savedKey'] as const
+export const channels=['previewGrants','desktop','language','dashboard','discover','catalog','intelligence','openBulletin','sync','save','enable','restore','accountLogin','cancelLogin','cursorConnect','cursorDisconnect','savedKey'] as const
 export type Channel=typeof channels[number]
-export type Action=Exclude<Channel,'desktop'|'language'|'dashboard'|'discover'|'catalog'|'intelligence'|'openBulletin'|'savedKey'>
+export type Action=Exclude<Channel,'previewGrants'|'desktop'|'language'|'dashboard'|'discover'|'catalog'|'intelligence'|'openBulletin'|'savedKey'>
 export type SavedKeyResult={key:string}|'copied'|'failed'
 
 export type Lens={
+ previewGrants:()=>Promise<import('./openai-billing').GrantResult>
  desktop:(command:Command)=>Promise<DesktopState|'failed'>
  savedKey:(input:{id:string,action:'reveal'|'copy'})=>Promise<SavedKeyResult>
  intelligence:(disabled:string[])=>Promise<Feed[]|'failed'>

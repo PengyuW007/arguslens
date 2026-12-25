@@ -23,7 +23,14 @@ async function checkLayout() {
   })
 
   await waitFor('.primary')
+  async function waitForMenuHistory() {
+    for(let i=0;history.state?.brandMenu;i++){
+      if(i===300)throw Error('Menu history did not close')
+      await new Promise(resolve=>setTimeout(resolve,10))
+    }
+  }
   async function expand() {
+    await waitForMenuHistory()
     find('.brand-trigger').click()
     await waitFor('.brand-trigger[aria-expanded=true]')
     const panel = find('#brand-menu:popover-open').getBoundingClientRect()
@@ -92,7 +99,7 @@ async function checkLayout() {
   const now = Date.now()
   const devices = [now, now-200000].map((received,index)=>({
     device:'test-'+index, platform:'Windows', received,
-    payload:{collected:received, tasks:[], updates:[], meters:[]}
+    payload:{collected:received, tasks:[], updates:[], meters:[{id:"openai-api",at:received,rows:[]}]}
   }))
   window.fetch = async () => Response.json({owner:'sample', now, devices})
   find(action).click()
@@ -102,6 +109,10 @@ async function checkLayout() {
     throw Error('Expected only the fresh device')
   find('.brand-trigger').click()
   await waitFor('.brand-trigger[aria-expanded=false]')
+  await waitFor('.api-credits')
+  const links=document.querySelectorAll('.api-credits a')
+  if(links.length!==2||!Array.from(links).every(a=>a.rel.includes('noreferrer')&&a.hostname==='platform.openai.com'))
+    throw Error('Expected one pair of private billing links across devices')
   window.fetch = success
   find(action).click()
   await waitFor(action + '[aria-label="Refresh"]:enabled')
@@ -214,6 +225,8 @@ async function checkLayout() {
       throw Error('Invalid icon button ' + selector)
   }
   for (const page of ['usage','intelligence','quota']) {
+    // Let the menu's asynchronous history.back() finish before changing routes.
+    await waitForMenuHistory()
     location.hash = page
     await waitFor('nav [aria-current][href="#' + page + '"]')
     for (const lang of ['en','zh','en']) {
@@ -224,7 +237,7 @@ async function checkLayout() {
       group.querySelector('[lang^=' + lang + ']').click()
       await waitFor('html[lang^=' + lang + '] header [aria-pressed=true][lang^=' + lang + ']')
       if (localStorage.getItem('arguslens.mobile.language') !== lang || location.hash !== '#' + page)
-        throw Error('Language preference or route lost')
+        throw Error('Language preference or route lost '+page+' '+location.hash+' '+lang)
       if (!find('.account-open small').textContent.includes('0')) throw Error('Expected no online devices')
       if (document.documentElement.scrollWidth > innerWidth || find('header').offsetHeight > 80)
         throw Error('Header overflow')

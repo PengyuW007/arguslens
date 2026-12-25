@@ -718,3 +718,15 @@ main:has(.intel){padding-bottom:12px}
 .desktop .desk-dot{display:inline-block;background:var(--accent);border-radius:50%;width:8px;height:8px;margin-right:8px}
 .desktop .desk-dot.issue{background:#f5ce89}
 .desktop em,.desktop [role=alert],.desktop .desk-dot.issue~small{color:#f5ce89;font-style:normal}
+
+.api-credits{border-top:1px solid var(--border);padding:12px 0;font-size:12px;line-height:1.45}
+.quota-group .api-credits{padding:12px 16px;max-width:480px}
+.api-credits p{color:var(--muted);margin:6px 0 10px}
+.api-credits .card-period{padding:5px 0}
+.billing-links{display:flex;flex-wrap:wrap;gap:8px 16px}
+.billing-links button{color:var(--accent);background:none;border:0;padding:4px 0;font:inherit}
+.billing-links button:hover{text-decoration:underline}
+.api-credits strong{font-size:14px;letter-spacing:normal}
+.grant-preview{margin-top:10px}
+.grant-preview button{padding:6px 8px;margin:0 6px 4px 0;font-size:12px}
+.api-credits summary{cursor:pointer;color:var(--accent);padding:6px 0}

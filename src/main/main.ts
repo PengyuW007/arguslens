@@ -1,3 +1,5 @@
+import {platformPreview} from './openai-window.ts'
+import {isBillingPage} from '../shared/openai-billing.ts'
 import {enclave,loadKey,macPublisher} from './mac-sync.ts'
 import {rollups,bulletins} from './monitor.ts'
 import type {Feed} from '../shared/ipc.ts'
@@ -143,12 +145,14 @@ app.whenReady().then(async()=>{
  app.once('will-quit',keys.clearCopy)
  let login:AbortController|undefined
  w.once('closed',()=>login?.abort())
+ const preview=platformPreview()
  const handlers:Record<Channel,(arg:any)=>unknown>={
+   previewGrants:()=>w.isFocused()?preview(w):'failed',
    desktop:input=>cloud.run(input),
    savedKey:input=>w.isFocused()?keys.access(input):'failed',
    intelligence:async disabled=>feeds=await news.read(status(),disabled),
    openBulletin:async value=>{
-     const url=value==='https://cursor.com/dashboard?tab=usage'?value:news.link(value)
+     const url=isBillingPage(value)||value==='https://cursor.com/dashboard?tab=usage'?value:news.link(value)
      if(!url)return false
      await shell.openExternal(url)
      return true

@@ -65,7 +65,7 @@ export function readings(devices:Device[],now:number,offline:boolean,includeUsag
        changes:[{at:update.at,note:'Published'}]})
    }
    payload.meters.forEach((meter,index)=>{
-     if(!meter.rows.length)return
+     if(!meter.rows.length||monitors.find(m=>m.id===meter.id)?.metric==='connectionOnly')return
      if(meter.at>now){
        warnings.add(device+' · Future reading withheld')
        return
