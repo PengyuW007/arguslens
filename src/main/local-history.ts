@@ -34,6 +34,12 @@ function counts(usage:any){
 // Keep response IDs private to the index, including when a thread spans multiple files.
 const responseIds=new WeakMap<LocalCall,string>()
 
+// Keep native identifiers out of serializable task rows and renderer IPC.
+const harnessIds = new WeakMap<LocalCall, string>()
+export function nativeCallId(call: LocalCall) {
+  return responseIds.get(call) || harnessIds.get(call)
+}
+
 class LogFile {
   offset=0
   size=0
@@ -168,11 +174,14 @@ class Harness extends LogFile {
     if(![input,output,read,write,reasoning].every(n=>Number.isSafeInteger(n)&&n>=0))return
     const included=usage.totalTokens===input+output+read+write?reasoning:0
     if(included>output||input+output+read+write+reasoning===0)return
-    rows.push({kind:'assistant',session:session.id,turn,at,agent:session.source,
+    const call:LocalCall={kind:'assistant',session:session.id,turn,at,agent:session.source,
       provider,model,variant:'',
       missingWrite:usage.cacheWriteTokens==null,
       tokens:[input,output-included,reasoning,read,write],
-      status:type==='assistant/message'?'completed':'interrupted'})
+      status:type==='assistant/message'?'completed':'interrupted'}
+    const id=label(record.id)||(type==='assistant/message'?label(data.message?.id):'')
+    if(id)harnessIds.set(call,JSON.stringify([type,id]))
+    rows.push(call)
   }
 }
 

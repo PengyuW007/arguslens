@@ -6,6 +6,7 @@ on:
       - 'src/mobile/**'
       - 'src/shared/connections.ts'
       - 'src/shared/count.ts'
+      - 'src/shared/task-sync.ts'
       - 'src/shared/desktop.ts'
       - 'src/shared/i18n.ts'
       - 'src/shared/usage.ts'

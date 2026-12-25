@@ -4,6 +4,9 @@ import assert from 'node:assert/strict'
 import {createHmac,randomUUID} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
 import {desktop} from '../src/main/desktop.ts'
+import {rollups} from '../src/main/monitor.ts'
+import {readings} from '../src/mobile/readings.ts'
+import {summarize} from '../src/mobile/usage/data.ts'
 import {project,summary} from '../src/shared/desktop.ts'
 
 import {macPublisher} from '../src/main/mac-sync.ts'
@@ -65,10 +68,13 @@ function client(platform,value,open,publishMac){
      assert.ok(path.startsWith('http://127.0.0.1:'))
      return fetch(path,init)
    },
-   collect:async()=>({...project(failed?[]:[{id:'go',account,at:day*86400000+value,rows:[{period:'weekly',value}]}],
+   collect:async owner=>({...project(failed?[]:[{id:'go',account,at:day*86400000+value,rows:[{period:'weekly',value}]}],
      [{hour:0,provider:'openai',calls:3,tokens:42,usd:1}],day),
      failed:failed?['go']:[],
-     tasks:[{day,provider:'openai',model:'model'.repeat(20),tier:'high',calls:3,input:20,output:5,reasoning:2,reads:15,writes:0}],
+     ...rollups('',[{rows:['shared',platform].map(session=>({
+       kind:'assistant',session:'codex:'+session,at:day*86400000,provider:'openai',model:'model'.repeat(20),
+       variant:'high',tokens:[20,5,2,15,0]
+     }))}],{openai:{models:{['model'.repeat(20)]:{}}}},Date.now(),owner),
      updates:[{topic:'model',at:Date.now(),title:'Model launch',source:'Test'}],forecasts:[]})
  }
  let app=desktop(options)
@@ -190,6 +196,12 @@ assert.equal((await edge({...begin,key:Buffer.alloc(32).toString('base64')},read
 assert.equal((await edge({...begin,device:randomUUID()},'bad')).status,401)
 const snapshot=await (await rest('rpc/read_monitor')).json()
 assert.equal(snapshot.devices.length,2)
+const mobile=readings(snapshot.devices,snapshot.now,false)
+const combined=summarize(mobile.usage,'',Infinity)
+assert.equal(combined.incomplete,false)
+assert.equal(combined.calls,3)
+assert.equal(combined.tokens,126)
+for(const {device} of snapshot.devices)assert.equal(summarize(mobile.usage,device,Infinity).calls,2)
 assert.equal(snapshot.owner,mac.saved().owner)
 assert.equal((await (await rest('rpc/read_monitor','GET',undefined,pc.saved().access)).json()).devices.length,1)
 const row={owner:snapshot.owner,device:mac.saved().device,platform:'Mac',payload:{collected:Date.now()}}
@@ -229,6 +241,17 @@ async function signedAttempt(payload){
 for(const collected of [Date.now()+300000,snapshot.devices.find(d=>d.device===row.device).payload.collected]){
  assert.notEqual(await signedAttempt({collected}),200)
 }
+// Exercise the new byte allowance through the signed path and PostgreSQL.
+const large=rollups('',[{rows:Array.from({length:20000},(_,i)=>({
+ kind:'assistant',session:'codex:large',at:day*86400000-i,tokens:[1000,20,1,3000,0]
+}))}],{},Date.now(),mac.saved().owner)
+assert.ok(large.taskCallsV1.length>524288)
+const macPayload=snapshot.devices.find(d=>d.device===row.device).payload
+assert.equal(await signedAttempt({...macPayload,...large,collected:Date.now()}),200)
+const stored=(await (await rest('rpc/read_monitor')).json()).devices.find(d=>d.device===row.device)
+assert.equal(readings([stored],Date.now(),false).usage.length,20000)
+assert.equal(await signedAttempt({collected:Date.now(),other:'a'.repeat(524289)}),403)
+assert.equal(await signedAttempt({collected:Date.now(),taskCallsV1:'a'.repeat(4194305)}),403)
 // Signing an otherwise valid upload does not extend a stale challenge.
 await fakeMac.publish(mac.saved(),async()=>({collected:Date.now()}),async data=>{
  if(data.action==='begin')return (await edge(data,mac.saved().access)).json()

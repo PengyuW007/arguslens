@@ -4,15 +4,44 @@ import type {Item} from './intelligence/feed.ts'
 import type {Account} from './quota/mock.ts'
 import type {Usage} from './usage/data.ts'
 import type {Snapshot} from '../shared/desktop.ts'
-import type {bulletins,rollups} from '../main/monitor.ts'
+import {decodeCalls,type Bucket,type TaskSnapshot} from '../shared/task-sync.ts'
+import type {bulletins} from '../main/monitor.ts'
 
-export type Device=Snapshot & {received:number,payload:Snapshot['payload'] & ReturnType<typeof bulletins> & {
- collected:number,failed:string[],tasks:ReturnType<typeof rollups>
+export type Device=Snapshot & {received:number,payload:Snapshot['payload'] & ReturnType<typeof bulletins> & TaskSnapshot & {
+ collected:number,failed:string[]
 }}
 const day=86400000
-export function readings(devices:Device[],now:number,offline:boolean){
- const accounts:Account[]=[]
+// The reader replaces the entire array on a poll. Reuse the expansion
+// between clock ticks, and recalculate UTC offsets when midnight passes.
+const cache = new WeakMap<Device[], {today:number, usage:Usage[], invalid:string[]}>()
+function taskUsage(devices:Device[],names:string[],today:number) {
+ const previous=cache.get(devices)
+ if(previous?.today===today)return previous
  const usage:Usage[]=[]
+ const invalid:string[]=[]
+ devices.forEach(({device,payload},index)=>{
+   if(!payload.tasks)return
+   // Only a reconciled V1 stream can supply record IDs.
+   let rows:(Bucket & {recordId?:string})[]=payload.tasks.map(row=>({...row,recordId:undefined}))
+   if(payload.taskCallsV1!==undefined){
+     try{
+       const from=payload.taskCallsFrom??0
+       const calls=decodeCalls(rows,payload.taskCallsV1,from)
+       rows=from?[...calls,...rows.filter(row=>row.day<from)]:calls
+     }
+     catch{invalid.push(names[index])}
+   }
+   for(const row of rows){
+     usage.push({...row,device,deviceLabel:names[index],daysAgo:today-row.day})
+   }
+ })
+ const result={today,usage,invalid}
+ cache.set(devices,result)
+ return result
+}
+
+export function readings(devices:Device[],now:number,offline:boolean,includeUsage=true){
+ const accounts:Account[]=[]
  const items=new Map<string,Item>()
  const warnings=new Set<string>()
  const names:string[]=[]
@@ -28,9 +57,6 @@ export function readings(devices:Device[],now:number,offline:boolean){
    if(payload.partial||!payload.updates)warnings.add(device+' · Some news sources unavailable')
    for(const failed of payload.failed??[]){
      warnings.add(device+' · '+(monitors.find(m=>m.id===failed)?.name??'Account')+' reading failed')
-   }
-   for(const row of payload.tasks??[]){
-     usage.push({...row,device,daysAgo:Math.floor(now/day)-row.day})
    }
    for(const update of payload.updates??[]){
      const key=JSON.stringify([update.source,update.at,update.title])
@@ -81,5 +107,7 @@ export function readings(devices:Device[],now:number,offline:boolean){
        ['go','codex','claude-code','minimax-coding-plan','minimax-cn-coding-plan'].includes(meter.id)?
          'Shared plan windows · Model list unavailable':'Subscription · Model scope unavailable':'Account funds',windows})
  }
+ const {usage,invalid}=includeUsage?taskUsage(devices,names,Math.floor(now/day)):{usage:[],invalid:[]}
+ for(const name of invalid)warnings.add(name+' · Invalid call details')
  return {names,accounts,usage,snapshot:{items:[...items.values()],now},warnings:[...warnings]}
 }

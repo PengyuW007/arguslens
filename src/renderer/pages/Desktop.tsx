@@ -194,7 +194,7 @@ export function Desktop({api,close}:{api:Lens,close:()=>void}){
        <h3>Local only</h3>
        {state.syncMode==='read-only'?
          <p>View your synced readings. Set up a device key to upload from this Mac.</p>:
-         <p>Share masked accounts, balances, quotas, resets, news, today’s cost estimates and all-time usage by provider, model and reasoning level with your desktops and mobile readers. Credentials and conversations stay here. {state.syncMode==='mac'?'This Mac signs each upload automatically. The first sync links its key to this account.':'Windows requires separate approval.'}</p>}
+         <p>Share masked accounts, balances, quotas, resets, news and today’s cost estimates. Your devices also receive full usage history by model, provider and reasoning level, with per-call token counts and account-specific fingerprints to remove duplicates. Credentials and conversations stay here. {state.syncMode==='mac'?'This Mac signs each upload automatically. The first sync links its key to this account.':'Windows requires separate approval.'}</p>}
        {!confirm&&<button disabled={!!busy} className="primary" onClick={()=>run('start')}>{state.syncMode==='read-only'?'View synced data':'Enable sync'}</button>}
      </div>:<>
        {devices.length>2?<select aria-label="Device" value={view} onChange={e=>select(e.target.value)}>

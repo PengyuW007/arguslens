@@ -4,7 +4,9 @@ import {summarizeCalls} from '../shared/task.ts'
 import {sources} from '../shared/usage.ts'
 import type {ProviderModels} from '../shared/connections.ts'
 import type {Feed} from '../shared/ipc.ts'
-import type {LocalSession} from './local-history.ts'
+import {createHash} from 'node:crypto'
+import {appendCall,maxCallBytes,type Bucket,type TaskSnapshot} from '../shared/task-sync.ts'
+import {nativeCallId,type LocalSession} from './local-history.ts'
 import {usageFields} from './data.ts'
 import {stories} from '../renderer/announcements.ts'
 import {earlyResets} from '../renderer/early-resets.ts'
@@ -14,20 +16,50 @@ const day=86400000
 const tiers=new Set(['none','minimal','low','medium','high','xhigh','max','auto','default','standard','extended','extra-high'])
 
 // Stream the full assistant history independently of the 200-session detail view.
-export function rollups(file:string,local:LocalSession[],catalog:ProviderModels,now:number){
+export function rollups(file:string,local:LocalSession[],catalog:ProviderModels,now:number,owner:string):TaskSnapshot{
  const today=Math.floor(now/day)
- const buckets=new Map<string,{day:number,provider:string,model:string,tier:string,calls:number,
-   input:number,output:number,reasoning:number,reads:number,writes:number}>()
- function add(row:any){
+ const buckets=new Map<string,number>()
+ const tasks:Bucket[]=[]
+ // Keep complete UTC days. If the stream fills up, preserve the newest
+ // days and leave the older aggregates available to single-device readers.
+ const streams=new Map<number,number[]>()
+ let size=0
+ let from=0
+ const seen=new Set<string>()
+ const occurrences=new Map<string,number>()
+ let complete=!!owner
+ function add(row:any,session:string,native?:string){
    if(row.kind!=='assistant'||!Number.isSafeInteger(row.at)||row.at<=0||row.at>now)return
+   // Older logs have no response ID. Locate the event within its original
+   // session and turn, breaking ties only between simultaneous settlements.
+   let identity
+   if(!session)complete=false
+   if(native)identity=[session,'native',native]
+   else{
+     const event=JSON.stringify([session,row.turn,row.at,row.status,row.tokens])
+     const ordinal=occurrences.get(event)??0
+     occurrences.set(event,ordinal+1)
+     identity=['event',event,ordinal]
+   }
+   const fingerprint=createHash('sha256').update(JSON.stringify(['arguslens.task.v1',owner,...identity])).digest().subarray(0,16)
+   const key=fingerprint.toString('base64')
+   if(seen.has(key))return
+   seen.add(key)
    const provider=typeof row.provider==='string'&&/^[\w.-]+$/.test(row.provider)&&
      (sources.has(row.provider)||Object.hasOwn(catalog,row.provider))?row.provider:'Unknown'
    const models=catalog[provider]?.models
    const model=models&&typeof row.model==='string'&&Object.hasOwn(models,row.model)&&/^[\w.-]+(?:\/[\w.-]+)?$/.test(row.model)?row.model:'Unknown'
    const tier=tiers.has(row.variant)?row.variant:'Unknown'
-   const date=Math.max(today-30,Math.floor(row.at/day))
+   // Zero marks collapsed history even if a fast desktop crosses midnight first.
+   const utcDay=Math.floor(row.at/day)
+   const date=utcDay<today-29?0:utcDay
    const id=JSON.stringify([date,provider,model,tier])
-   const group=buckets.get(id)??{day:date,provider,model,tier,calls:0,input:0,output:0,reasoning:0,reads:0,writes:0}
+   const index=buckets.get(id)??tasks.length
+   if(index===tasks.length){
+     buckets.set(id,index)
+     tasks.push({day:date,provider,model,tier,calls:0,input:0,output:0,reasoning:0,reads:0,writes:0})
+   }
+   const group=tasks[index]
    const {calls,totals}=summarizeCalls([row])
    if(totals.some(n=>!Number.isSafeInteger(n)||n<0))throw Error('Invalid usage')
    group.calls+=calls
@@ -36,22 +68,37 @@ export function rollups(file:string,local:LocalSession[],catalog:ProviderModels,
    group.reasoning+=totals[2]
    group.reads+=totals[3]
    group.writes+=totals[4]
-   buckets.set(id,group)
+   if(complete&&date>=from){
+     const stream=streams.get(date)??[]
+     streams.set(date,stream)
+     const before=stream.length
+     appendCall(stream,fingerprint,index,totals)
+     size+=stream.length-before
+     if(size>maxCallBytes){
+       const oldest=Math.min(...streams.keys())
+       size-=streams.get(oldest)!.length
+       streams.delete(oldest)
+       from=oldest+1
+     }
+   }
  }
  try{
-   if(!existsSync(file)&&!local.length)return null
-   for(const session of local)for(const row of session.rows)add(row)
+   if(!existsSync(file)&&!local.length)return {tasks:null}
+   for(const session of local)for(const row of session.rows)if(row.kind==='assistant')add(row,row.session,nativeCallId(row))
    if(existsSync(file)){
      const db=new DatabaseSync(file,{readOnly:true})
      try{
-       for(const row of db.prepare("select m.time_created,m.data from session_message m join session_v2 s on s.id=m.session_id where m.type='assistant'").iterate()){
-         add({kind:'assistant',at:row.time_created,...usageFields(JSON.parse(String(row.data)))})
+       for(const row of db.prepare("select m.id,m.session_id,m.time_created,m.data from session_message m join session_v2 s on s.id=m.session_id where m.type='assistant'").iterate()){
+         add({kind:'assistant',at:row.time_created,...usageFields(JSON.parse(String(row.data)))},
+           'opencode:'+row.session_id,row.id==null?undefined:String(row.id))
        }
      }finally{db.close()}
    }
-   const result=[...buckets.values()]
-   return Buffer.byteLength(JSON.stringify(result))<=280000?result:null
- }catch{return null}
+   if(Buffer.byteLength(JSON.stringify(tasks))>280000)return {tasks:null}
+   if(!complete)return {tasks}
+   const bytes=Buffer.concat(Array.from(streams.values(),stream=>Buffer.from(stream)))
+   return {tasks,taskCallsV1:bytes.toString('base64'),taskCallsFrom:from||undefined}
+ }catch{return {tasks:null}}
 }
 
 export function bulletins(feeds:Feed[],meters:Snapshot['payload']['meters'],now:number){
