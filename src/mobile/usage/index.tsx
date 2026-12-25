@@ -1,11 +1,11 @@
 import {compactCount} from '../../shared/count'
-import {LanguageSwitch, useLabels} from '../language'
-import React, {useEffect, useMemo, useRef, useState} from 'react'
+import {useLabels} from '../language'
+import {TimePicker} from '../TimePicker'
+import React, {useEffect, useMemo, useState} from 'react'
 import {modelPage, categories, dateError, usageDates, type Dates, keys, summarize, type Usage} from './data'
 import './usage.css'
 
-const ranges = [1, 7, 30]
-const shortcuts = ['yesterday', 3, 14, Infinity] as const
+const shortcuts = [1, 'yesterday', 3, 7, 14, 30, Infinity] as const
 type Metric = 'calls' | 'tokens'
 
 export default function UsagePage({data,now,missing}: {missing?: boolean, now?: number, data: Usage[] | null}) {
@@ -26,15 +26,11 @@ export default function UsagePage({data,now,missing}: {missing?: boolean, now?: 
     setDays(range)
   }
   const custom = typeof days === 'object'
-  const shortcut = shortcuts.find(range => range === days)
   function rangeLabel(range: number | 'yesterday') {
     if (range === 'yesterday') return t('Yesterday')
     if (range === Infinity) return t('All time')
     return range === 1 ? t('Today') : t('{n} days', {n:range})
   }
-  const dialog = useRef<HTMLDialogElement>(null)
-  const [draft, setDraft] = useState<Dates>({start: dates[6], end: dates[0]})
-  const error = dateError(draft, dates)
   const expired = custom && dateError(days, dates)
   const [sort, setSort] = useState<Metric>('calls')
   const [descending, setDescending] = useState(true)
@@ -70,63 +66,31 @@ export default function UsagePage({data,now,missing}: {missing?: boolean, now?: 
   }
 
   return <section className="al-usage" aria-label={t('Task usage')}>
-    <div className="au-toolbar">
+    <div className="monitor-toolbar">
       <h1>{t('Task usage')}</h1>
-      {devices.size > 1 && <label className="au-device" data-filtered={!!selected}>
-        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <rect x="2" y="4" width="20" height="14" rx="2"/>
-          <path d="M12 18v3m-4 0h8"/>
-        </svg>
-        <span aria-hidden="true">{devices.get(selected) ?? t('All devices')}</span>
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <path d="m4 6 4 4 4-4"/>
-        </svg>
-        <select aria-label={t('Device')} value={selected} onChange={event => { setPage(0); setDevice(event.target.value) }}>
-          <option value="">{t('All devices')}</option>
-          {[...devices].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-        </select>
-      </label>}
-      {data && <div className="au-ranges" role="group" aria-label={t('Time range')}>
-        {ranges.map(range => <button key={range} type="button" aria-pressed={days === range}
-          onClick={() => chooseRange(range)}>{rangeLabel(range)}</button>)}
-        <button type="button" aria-haspopup="dialog" aria-pressed={custom || shortcut !== undefined} onClick={() => {
-          setDraft(custom ? days : days === 'yesterday' ? {start: dates[1], end: dates[1]} : {start: dates[days - 1] ?? dates[29], end: dates[0]})
-          dialog.current?.showModal()
-        }}>{shortcut === undefined ? t('Custom') : rangeLabel(shortcut)}<span aria-hidden> ▾</span></button>
+      {data && <div className="monitor-tools">
+        {devices.size > 1 && <label className="au-device" data-filtered={!!selected}>
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <rect x="2" y="4" width="20" height="14" rx="2"/>
+            <path d="M12 18v3m-4 0h8"/>
+          </svg>
+          <span aria-hidden="true">{devices.get(selected) ?? t('All devices')}</span>
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="m4 6 4 4 4-4"/>
+          </svg>
+          <select aria-label={t('Device')} value={selected} onChange={event => { setPage(0); setDevice(event.target.value) }}>
+            <option value="">{t('All devices')}</option>
+            {[...devices].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>}
+        <TimePicker presets={shortcuts} value={days} label={rangeLabel} onChange={chooseRange}
+          initialDates={custom ? days : days === 'yesterday' ? {start: dates[1], end: dates[1]} :
+            {start: dates[days - 1] ?? dates[29], end: dates[0]}}
+          min={dates[29]} max={dates[0]} validate={draft => dateError(draft, dates)}
+          help={t('Both dates included (UTC). Available from {start} to {end}.',
+            {start:utcDay(dates[29]), end:utcDay(dates[0])})}/>
       </div>}
     </div>
-    <dialog ref={dialog} aria-labelledby="au-title" aria-describedby="au-help">
-      <form noValidate onSubmit={event => {
-        event.preventDefault()
-        if (error) return
-        chooseRange(draft)
-        dialog.current?.close()
-      }}>
-        <div className="au-dialog-title">
-          <h2 id="au-title">{t('Custom range')}</h2>
-          <LanguageSwitch/>
-        </div>
-        <div className="au-ranges" role="group" aria-label={t('Time range')}>
-          {shortcuts.map(range => <button key={range} type="button" aria-pressed={days === range}
-            onClick={() => {
-              chooseRange(range)
-              dialog.current?.close()
-            }}>{rangeLabel(range)}</button>)}
-        </div>
-        <p id="au-help">{t('Both dates included (UTC). Available from {start} to {end}.',
-          {start:utcDay(dates[29]), end:utcDay(dates[0])})}</p>
-        {(['start', 'end'] as const).map(key => <label key={key}>
-          {t(key === 'start' ? 'Start date' : 'End date')}
-          <input type="date" lang={locale} required min={dates[29]} max={dates[0]} value={draft[key]}
-            aria-describedby="au-error" onChange={event => setDraft({...draft, [key]: event.target.value})}/>
-        </label>)}
-        <div id="au-error" role="alert">{t(error)}</div>
-        <div className="au-actions">
-          <button type="button" onClick={() => dialog.current?.close()}>{t('Cancel')}</button>
-          <button type="submit" disabled={!!error}>{t('Apply')}</button>
-        </div>
-      </form>
-    </dialog>
     {data && custom && <div className="au-dates" role="status">{utcDay(days.start)}{days.start !== days.end && ' – ' + utcDay(days.end)} UTC</div>}
     {!data ? <article role="alert">{t('Couldn’t load usage.')}</article> :
       expired ? <article role="alert">{t(expired)}</article> :

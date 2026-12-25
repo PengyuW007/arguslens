@@ -107,23 +107,55 @@ export async function check(first,other,empty,email,password){
        await page.getByRole('link',{name:label}).click()
        await page.locator(selector).first().waitFor()
        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+' '+width)
+       const bar=page.locator('.monitor-toolbar')
+       assert.equal(await bar.evaluate(el=>getComputedStyle(el).position),'sticky')
+       assert.ok(await bar.evaluate(el=>{
+         const controls=Array.from(el.querySelectorAll('.monitor-tools > :is(label,button)'))
+         return controls.length===2 && controls.every(c=>c.offsetHeight>=44 &&
+           c.getBoundingClientRect().top===controls[0].getBoundingClientRect().top) &&
+           el.scrollWidth<=el.clientWidth
+       }),label+' '+width)
+       if(label==='Intelligence'){
+         const range=bar.locator('.time-trigger')
+         const options=page.locator('.time-ranges')
+         await range.click()
+         await options.getByText('Last 7 days').click()
+         await range.click()
+         await options.getByText('Custom').click()
+         await page.locator('.time-custom input').first().waitFor()
+         await page.keyboard.press('Escape')
+         assert.equal(await range.innerText(),'Last 7 days')
+         await bar.locator('.intel-open').click()
+         const filters=page.locator('.intel-dialog')
+         assert.equal(await filters.locator('fieldset').count(),3)
+         assert.equal(await filters.locator('input[type=date], .time-ranges').count(),0)
+         await filters.getByText('Reset filters').click()
+         await filters.locator('.intel-apply').click()
+         assert.equal(await range.innerText(),'Last 7 days')
+         await range.click()
+         await options.getByText('All time').click()
+       }
        console.log(width,label,'passed')
      }
    }
    await page.getByRole('link',{name:'Usage'}).click()
    await page.locator('.au-device select').first().waitFor()
    assert.equal(await page.locator('.au-device select').first().locator('option').count(),3)
-   const toolbar=page.locator('.au-toolbar .au-ranges button')
-   assert.equal(await toolbar.count(),4)
-   assert.equal(await toolbar.evaluateAll(buttons=>new Set(buttons.map(b=>b.offsetTop)).size),1)
-   for(const name of ['Yesterday','3 days','14 days','All time']){
-     await toolbar.last().click()
+   const time=page.locator('.al-usage .time-trigger')
+   assert.equal(await page.locator('.al-usage > .time-ranges').count(),0)
+   assert.equal(await time.innerText(),'Today')
+   for(const name of ['Yesterday','3 days','7 days','14 days','30 days','All time','Today']){
+     await time.click()
      await page.getByRole('dialog').getByRole('button',{name,exact:true}).click()
      assert.equal(await page.locator('dialog[open]').count(),0)
-     assert.ok((await toolbar.last().innerText()).startsWith(name))
+     assert.equal(await time.innerText(),name)
      assert.equal(await page.locator('tbody').count(),name==='Yesterday'?0:1)
    }
-   await toolbar.first().click()
+   await time.click()
+   await page.locator('.time-ranges [aria-expanded]').click()
+   await page.locator('.time-custom input').first().waitFor()
+   await page.keyboard.press('Escape')
+   assert.equal(await time.innerText(),'Today')
    const picker=page.locator('.au-device select')
    assert.equal(await picker.inputValue(),'')
    assert.deepEqual(await page.locator('tfoot td').allTextContents(),['3','126'])

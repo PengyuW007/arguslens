@@ -12,6 +12,13 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Unify mobile monitoring toolbars
+
+- Keep quota sorting and account expansion, usage device and date controls, and intelligence time and filter controls beside their page titles while scrolling.
+- Collapse intelligence providers after one rendered row, fade the third row when expanded, offer search with selected providers first, and highlight selected statuses in mint. Arrange English types in two columns and statuses in rows of three and two. Keep the Chinese layout unchanged. Test these layouts with 30 providers.
+- Test both quota sort options, partial expansion and keyboard focus when the bulk action changes.
+- Move all seven usage presets into the calendar dialog and show date inputs only for Custom. Reuse the dialog for intelligence and keep the selected range when resetting type, provider and status filters. Test alignment, date cancellation and filter resets. No upgrade steps are required.
+
 ### 2026-12-25 - Group mobile account and language controls under ArgusLens
 
 - Open the mobile brand menu to sign in or review device availability and access the existing profile. Switch languages or check the running version from the same menu.
