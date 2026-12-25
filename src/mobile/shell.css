@@ -71,7 +71,8 @@
   .reader-bar button[aria-busy=true] svg {animation:reader-refresh 900ms linear infinite}
 }
 @keyframes reader-refresh {to {transform:rotate(360deg)}}
-.reader-warnings {margin:0 16px; font-size:13px; color:#ffc59d}
+.reader-warnings {margin:0 16px; font-size:13px; color:#ffc59d; overflow-wrap:anywhere}
+.reader-warnings > div {margin-top:8px}
 .release {
   display:flex; align-items:center; flex-wrap:wrap; gap:8px;
   margin:12px; padding:14px; border:1px solid #34625e; border-radius:16px;

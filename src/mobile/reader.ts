@@ -34,6 +34,8 @@ export function useReader({session,refresh}:ReaderInput){
    const timer=setInterval(retry,30000)
    const expiry=expires-Date.now()
    const timeout=expiry>0?setTimeout(retry,expiry):undefined
+   const resume=()=>{if(document.visibilityState==='visible')retry()}
+   document.addEventListener('visibilitychange',resume)
    window.addEventListener('online',retry)
    window.addEventListener('offline',retry)
    window.addEventListener('pageshow',retry)
@@ -41,6 +43,7 @@ export function useReader({session,refresh}:ReaderInput){
      clearInterval(clock)
      clearInterval(timer)
      clearTimeout(timeout)
+     document.removeEventListener('visibilitychange',resume)
      window.removeEventListener('online',retry)
      window.removeEventListener('offline',retry)
      window.removeEventListener('pageshow',retry)

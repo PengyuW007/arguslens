@@ -7,6 +7,15 @@ const shared = '共享'
 export const chinese: Record<string, string> = {
   'Open this page over HTTPS to sign in.': '请通过 HTTPS 打开此页面以登录。',
   'Account & devices': '账户与设备', 'About ArgusLens': '关于 ArgusLens',
+  '1 sync notice': '1 条同步提示', '{count} sync notices': '{count} 条同步提示',
+  'Last successful reading': '上次成功读取',
+  'Stale snapshot. Open ArgusLens on this desktop and check sync and the system clock.':
+    '快照已过期。请在这台电脑上打开 ArgusLens，检查同步状态和系统时间。',
+  'Cursor reading failed. Update ArgusLens on this desktop, refresh Cursor and sign in if prompted.':
+    'Cursor 读取失败。请在这台电脑上更新 ArgusLens，刷新 Cursor 额度，并按提示登录。',
+  '{provider} reading failed. Refresh this account on the desktop.': '{provider} 读取失败。请在桌面端刷新该账户。',
+  'Task history unavailable': '无法获取任务历史', 'Some news sources unavailable': '部分资讯来源不可用',
+  'Future reading withheld': '已略过时间超前的读数', 'Invalid call details': '调用详情无效',
   Synced: '同步正常', 'Some devices offline': '部分设备离线',
   '1 device online': '1 台设备在线', '{count} devices online': '{count} 台设备在线',
   'Running version': '当前运行版本',
@@ -60,7 +69,7 @@ export const chinese: Record<string, string> = {
   'Forecast · Runs out {n}h before reset': '预计在重置前 {n} 小时耗尽',
   'Synced from {device}': '同步自 {device}',
   Shared: shared,
-  '5 hours': '5 小时', '5h': '5 小时', Weekly: '每周', Monthly: '每月',
+  '5 hours': '5 小时', '5h': '5 小时', Weekly: '每周', Monthly: '每月', monthly: '每月',
   'Opus only · Weekly': '仅限 Opus · 每周',
   'Shared · GPT-5 / GPT-5 Codex': shared + ' · GPT-5 / GPT-5 Codex',
   'Shared · Claude Sonnet / Opus': shared + ' · Claude Sonnet / Opus',

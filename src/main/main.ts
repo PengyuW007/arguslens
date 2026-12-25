@@ -5,7 +5,7 @@
 import {platformPreview} from './openai-window.ts'
 import {isBillingPage} from '../shared/openai-billing.ts'
 import {enclave,loadKey,macPublisher} from './mac-sync.ts'
-import {rollups,bulletins} from './monitor.ts'
+import {rollups,bulletins,failedReadings} from './monitor.ts'
 import type {Feed} from '../shared/ipc.ts'
 import {desktop,desktopConfig} from './desktop.ts'
 import {project} from '../shared/desktop.ts'
@@ -137,8 +137,7 @@ app.whenReady().then(async()=>{
        return {...m,account,rows}
      }),groups,Math.floor(now/86400000))
      const historyPayload=local.errors.length?{tasks:null}:rollups(database,local.sessions,catalog.read().providers,now,owner)
-     const failed=meters.filter(m=>m.notice||m.error&&m.error!=='noKey'||
-       m.at&&m.rows?.length&&!payload.meters.some(reading=>reading.id===m.id)).map(m=>m.id)
+     const failed=failedReadings(meters,payload.meters)
      return {...payload,...historyPayload,failed,...bulletins(feeds,payload.meters,now)}
    }
  })
