@@ -100,3 +100,8 @@ const mixedWindows=meter('codex',{rateLimits:{
 assert.equal(quotaLevel(mixedWindows.rows[0].value),null)
 assert.equal(quotaLevel(mixedWindows.left),'quotaLow')
 assert.equal(mixedWindows.rows.find(row=>row.value===mixedWindows.left).hours,168)
+
+// Both locales must have their own sign-in controls and feedback.
+for(const key of ['loginButton','loginWaiting','loginFailed','clientCheck','routerConsent','keyReason','clientConsent','geminiReason','copilotLogin','kimiLogin']){
+  assert.match(translate('zh',key),/\p{Script=Han}/u,key)
+}

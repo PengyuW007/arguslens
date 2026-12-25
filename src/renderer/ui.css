@@ -311,6 +311,8 @@ dialog.settings{width:min(540px,94vw);padding:20px;background:var(--panel);color
 .settings>.panel-heading .languages{margin-left:auto}
 .settings>.panel-heading>button{font-size:18px;padding:2px 9px}
 .dialog-message{margin-top:12px}
+.connections .dialog-message{margin:0 auto 0 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.connections .form-actions button{flex:none;white-space:nowrap}
 .settings .panel-heading{padding-bottom:11px;border-bottom:1px solid #202e39}
 dialog.connections[open]{display:flex;flex-direction:column;width:min(820px,94vw);height:min(680px,90vh);overflow:hidden}
 .connection-tools,.connection-filters{display:flex;align-items:center;gap:8px}
@@ -326,6 +328,7 @@ dialog.connections[open]{display:flex;flex-direction:column;width:min(820px,94vw
 .provider-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .provider-title small{margin-top:3px}
 .connection-detail{margin-top:14px;padding:14px 8px;overflow-wrap:anywhere}
+.connection-detail .account-login{margin-top:12px}
 .connection-detail form{margin:12px 0}
 .connection-detail input{width:100%;margin:6px 0}
 .saved-key-block{margin-bottom:12px}

@@ -14,7 +14,7 @@ const signedOut={left:null,error:'clientSignedOut'}
 const unavailable={left:null,error:'clientUnavailable'}
 const execute=promisify(execFile)
 
-function launcher(name:string,{home,env}:ClientPaths){
+export function launcher(name:string,{home,env}:ClientPaths){
   const bins=[join(home,'.local/bin'),...(process.platform==='win32'?
     [join(env.LOCALAPPDATA||home,'Microsoft/WinGet/Links')]:['/opt/homebrew/bin','/usr/local/bin']),
     ...(env.PATH||'').split(delimiter)]

@@ -10,8 +10,8 @@ import type {Message} from '../../shared/i18n'
 const empty:Discovery={configuration:[],history:[],plugin:[],warnings:[]}
 const filters=['allProviders','connected','canConnect','needsAttention','detectedOnly','localDetection','onlineCatalog'] as const
 
-export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
-  api:Lens,dashboard:any,busy:boolean,act:(action:Action,input?:unknown)=>Promise<void>,
+export function AccountPanel({api,dashboard,busy,msg,act,t,time,number,clear}:{
+  api:Lens,dashboard:any,busy:boolean,msg?:Message,act:(action:Action,input?:unknown)=>Promise<void>,
   t:(key:Message)=>string,time:(timestamp:number)=>string,number:(value:number)=>string,clear:()=>void
 }){
   const [data,setData]=useState(empty)
@@ -22,6 +22,10 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
   const [search,setSearch]=useState('')
   const [filter,setFilter]=useState<typeof filters[number]>('allProviders')
   const [selected,select]=useState<string>()
+  const [loggingIn,setLoggingIn]=useState(false)
+  useEffect(()=>{
+    if(loggingIn)return ()=>{void api.cancelLogin()}
+  },[loggingIn,api])
   const [remove,confirmRemoval]=useState(false)
   async function scan(){
     setLoading(true)
@@ -75,9 +79,14 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
     confirmRemoval(false)
     select(uid)
   }
+  const failedAction=msg==='loginFailed'||msg==='failed'||msg==='encryptionError'||msg==='languageError'
+  const feedback=msg&&<p className={'dialog-message'+(failedAction?' quotaEmpty':'')} role="status" title={t(msg)}>{t(msg)}</p>
   if(item){
     const {name,monitor,meter,saved,models,state,sources,provider}=item
     const key=monitor?.auth==='key'
+    const router=monitor?.id==='openrouter'
+    const cli=monitor?.id==='codex'||monitor?.id==='claude-code'
+    const canLogin=router?!saved:cli&&(!meter||meter.error||!meter.rows&&!meter.notice)
     return <>
       <div className="connection-tools">
         <button disabled={busy} onClick={()=>open()}>{t('back')}</button>
@@ -86,6 +95,22 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
       </div>
       <div className="connection-scroll connection-detail" key={item.uid}>
         <small>{provider} · {t(monitor?.metric||'noQuotaSupport')} {meter?.at?' · '+time(meter.at):''}</small>
+        {loggingIn?<div role="status">
+          <p>{t('loginWaiting')}</p>
+          <button onClick={()=>api.cancelLogin()}>{t('cancel')}</button>
+        </div>:canLogin&&monitor&&<>
+          <button className="primary account-login" disabled={busy||remove} onClick={async()=>{
+            clear()
+            setLoggingIn(true)
+            try{await act('accountLogin',monitor.id)}finally{setLoggingIn(false)}
+          }}>{t('loginButton').replace('{name}',name)}</button>
+          <p>{t(router?'routerConsent':'clientConsent')}</p>
+        </>}
+        {key&&!router&&<p>{t(monitor.id==='gemini'?'geminiReason':'keyReason')}</p>}
+        {router&&saved&&<p>{t('routerExisting')}</p>}
+        {monitor&&!key&&!meter&&monitor.id!=='cursor'&&<p>{t('clientMissing')}</p>}
+        {monitor?.id==='copilot'&&<p>{t('copilotLogin')}</p>}
+        {monitor?.id==='kimi-code'&&<p>{t('kimiLogin')}</p>}
         {monitor?.metric==='connectionOnly'&&<p>{t('connectionHelp')}</p>}
         {meter?.creditError&&<p className="quotaLow">{t('balance')} · {t(meter.creditError)}</p>}
         {monitor?.metric==='subscription'&&key&&monitor.id!=='go'&&<p>{t('planHelp')}</p>}
@@ -125,9 +150,10 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
           <button onClick={()=>confirmRemoval(false)}>{t('cancel')}</button>
           <button className="quotaEmpty" onClick={()=>{confirmRemoval(false);act('save',{id:monitor.id,remove:true})}}>{t('removeKey')}</button>
         </>:<>
-          {saved&&<button disabled={busy} onClick={()=>confirmRemoval(true)}>{t('remove')}</button>}
+          {feedback}
+          {saved&&<button disabled={busy} onClick={()=>{clear();confirmRemoval(true)}}>{t('remove')}</button>}
           {key?<button className="primary" disabled={busy} form="account-key">{t('save')}</button>:
-            <button className="primary" disabled={busy} onClick={()=>act('sync',monitor.id)}>{t('sync')}</button>}
+            <button className="primary" disabled={busy} onClick={()=>act('sync',monitor.id)}>{t(monitor.id==='cursor'?'sync':'clientCheck')}</button>}
         </>}
       </div>}
     </>
@@ -168,8 +194,8 @@ export function AccountPanel({api,dashboard,busy,act,t,time,number,clear}:{
       {!results.length&&<p>{loading?t('checking'):t(!query&&filter==='canConnect'?'noAvailableMonitors':!query&&filter==='detectedOnly'?'noDetectedProviders':'noProviderMatches')}</p>}
     </div>
     <div className="form-actions">
-      <span>{data.warnings.length?t('unavailableSources').replace('{sources}',data.warnings.map(w=>
-        w==='history'||w==='discovery'?t(w):w).join(' / ')):t(filter==='detectedOnly'?'detectedHint':'providerHint')}</span>
+      {feedback??<span>{data.warnings.length?t('unavailableSources').replace('{sources}',data.warnings.map(w=>
+        w==='history'||w==='discovery'?t(w):w).join(' / ')):t(filter==='detectedOnly'?'detectedHint':'providerHint')}</span>}
       <button disabled={loading} onClick={scan}>{loading?t('checking'):t('rescan')}</button>
     </div>
   </>
