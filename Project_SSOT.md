@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Bundle desktop sign-in settings
+
+- Include the public Supabase URL and publishable key in the desktop main process so Mac and Windows users can launch normally after installation. Sync remains opt-in. Existing users can stop using the launcher script.
+- Keep custom project overrides separate from bundled values. Document and test normal startup and incomplete overrides.
+
 ### 2026-12-24 - Add opt-in desktop account sync
 
 - Add GitHub and Google browser sign-in, confirmed email and password accounts, encrypted session recovery and read-only device summaries for Mac and Windows. Keep routing and existing provider credentials local.

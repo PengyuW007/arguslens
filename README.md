@@ -6,17 +6,19 @@ See [Project_SSOT.md](Project_SSOT.md) for the date and details of each project 
 
 ## Desktop account and sync
 
+The Mac and Windows installers include the public ArgusLens connection settings. Launch the app normally, even if you previously used a launcher script.
+
 Open **Account** under the ArgusLens logo on each desktop. Use **Continue with GitHub** or **Continue with Google** in your system browser, or enter your email and password. For a new email account, choose **Create account**, set a password of at least eight characters, follow the confirmation link once and return to sign in. Use the same account on both computers. Choose **Enable sync** separately on each desktop. A reader with no connected providers can see readings from the other device. Keep the source app open for new readings.
 
 Choose **All devices** or a specific Mac or Windows installation in the account dialog. Expand a provider for reset and identity details. In the bottom bar, **Refresh** exchanges the latest local readings immediately. Provider checks run separately. The app retries every minute while sync is enabled. The last successful exchange time is local to this run. Readings older than three minutes show **Stale**. Usage covers today in UTC and includes estimated costs. Identical hourly call and token totals for a provider count once. See [design limitations](DESIGN.md#desktop-sync) for overlapping histories.
 
 **Stop sync** stops transfers on this computer and clears the view. **Sign out** also removes its saved session. Both leave the last uploaded snapshot available to other devices. Reconnect and sign in with the same account to replace it. An administrator can delete rows by owner and device after stopping sync. Offline sign-out cannot guarantee server revocation.
 
-### Configure the service
+### Use a different Supabase project (optional)
 
 1. Use a dedicated Supabase project. Apply [the desktop migration](supabase/migrations/20261225020000_desktop.sql) once through the SQL editor or your migration pipeline. Enable the Data API for the public schema. Verify row security and the authenticated grants before distributing configuration.
 2. Enable email and password registration with email confirmation. Use the Confirm signup template with a link to `{{ .ConfirmationURL }}` and a trusted HTTPS Site URL. Allow simultaneous sessions. Enable GitHub and Google in Supabase Auth. Register the project's Auth callback (`https://PROJECT-REF.supabase.co/auth/v1/callback`) with each provider and keep provider secrets in Supabase. Add exactly `http://127.0.0.1:48929/auth/callback` to the Supabase redirect allowlist. Leave that port free on the desktop. No paid service is required by the client. Check sender restrictions and quota limits before inviting users.
-3. Set both process environment variables from [the configuration template](supabase/desktop.env.example) on each desktop before launch. Use the project's HTTPS URL without a trailing slash and its publishable key. Never distribute service-role keys or secret keys. The app does not load dotenv files. For a packaged app, set the environment in its launcher and fully restart the app. Missing configuration leaves desktop sign-in disabled.
+3. Set both process environment variables from [the configuration template](supabase/desktop.env.example) on each desktop before launch. Use the project's HTTPS URL without a trailing slash and its publishable key. Never distribute service-role keys or secret keys. The app does not load dotenv files. Fully restart the app after changing the environment. Setting either variable overrides both bundled values. An incomplete pair disables sign-in. Unset both to restore the built-in service.
 4. Verify with two test users. Sign in on two installations with one email and confirm both devices appear. Switch one to the second email and confirm the first user's devices disappear.
 
 Run `bash scripts/test-desktop-local.sh` from the repository root with Docker Desktop, Node 24 and OpenSSL for an isolated service test. It uses ports 48925–48927 and 48929, disposable Postgres, GoTrue, Mailpit and PostgREST, synthetic accounts and a local substitute for the Supabase gateway and external identity provider. Run `npm run compile` and `node_modules/.bin/electron tests/desktop-ui.mjs` for the mock dialog checks.

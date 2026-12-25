@@ -32,6 +32,8 @@ The renderer is sandboxed with context isolation and no Node integration. Its co
 
 ### Desktop sync
 
+The main process bundles the ArgusLens Supabase URL and publishable key for normal launches. Row-level security controls data access. If either desktop environment variable is present, the main process uses only the supplied pair and disables sign-in on missing or invalid values.
+
 The main process owns password sign-in, registration, browser OAuth, token rotation, device registration and network requests. A separate IPC command returns view state only. The sandbox requires a user gesture for commands that change state or initiate traffic. The default path performs no desktop service requests. Electron safeStorage encrypts the session and opt-in flag under userData. The project URL selects the saved session. A random per-user installation UUID survives sign-out. Operations run serially so pending responses cannot repopulate a signed-out view.
 
 The desktop clears the password field on submission and saves no password. Registration uses a confirmation link with a discarded PKCE verifier so the landing page cannot obtain a session. Sign in separately after confirmation. GitHub and Google sign-in open the configured Supabase authorization URL in the system browser. A fresh S256 challenge binds the grant to the main process. A single-use IPv4 loopback listener accepts only GET requests for the exact host and callback path on port 48929. Cancellation, timeout and completion close the listener. The main process exchanges the code and discards provider tokens.

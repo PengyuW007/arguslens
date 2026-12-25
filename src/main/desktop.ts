@@ -1,6 +1,16 @@
 import {browserGrant,pkce} from './desktop-auth.ts'
 import {project,type Command,type DesktopState,type Snapshot} from '../shared/desktop.ts'
 
+export function desktopConfig(env:NodeJS.ProcessEnv){
+ const {ARGUSLENS_SUPABASE_URL:url,ARGUSLENS_SUPABASE_KEY:key}=env
+ // Keep overrides together so credentials never cross projects.
+ if(url!==undefined||key!==undefined)return {url:url??'',key:key??''}
+ return {
+   url:'https://wtmpbepdnrxyyvspmkpu.supabase.co',
+   key:'sb_publishable_Te05c4n9LXxkPNFNfQhPxQ_gno_cCIx'
+ }
+}
+
 type Session={owner:string,email:string,access:string,refresh:string,expires:number,enabled:boolean,device:string}
 type Options={
  open:(url:string)=>Promise<void>,
