@@ -1,10 +1,60 @@
 # Mobile monitoring integration
 
-## Available in the desktop branch
+## Rollout and access
 
-The current migration creates one latest snapshot per Supabase user and installation in `public.desktop_snapshots`. The primary key is (owner, device). The desktop registers on opt-in and publishes Mac or Windows readings and hourly UTC usage for the current day. Matching credential pseudonyms identify readings for the same monitor. Unknown identities remain separate. A disconnected reader may display the last exchange in memory. Desktop freshness indicators use the original reading time.
+1. Keep the public preview separate during cutover. Apply `20261225020000_desktop.sql`, `20261225031244_mobile_reader.sql` and `20261225035216_mac_device_keys.sql` in order, skipping applied versions. Keep `argus_private` outside exposed schemas. The reader migration revokes direct table access and hides legacy snapshots until replaced. Older desktop versions lose sync and must upgrade. The last migration reserves the previous publication RPC for Windows.
+2. Deploy `supabase/functions/mac-sync` with the matching project URL. Use the [Edge Function environment](https://supabase.com/docs/guides/functions/secrets) for `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`. Keep service credentials off every client. Confirm gateway compatibility with the project JWT signing keys.
+3. Register the Mac public key as described below. Restart the upgraded app, sign in with the intended account and choose **Enable sync**. Review the expanded sharing scope. Verify signed writes and reader denials with synthetic accounts on staging before production.
+4. Connect the mobile account entry to the reader. Check concurrent sessions, sign-out, offline expiry and root navigation with the matching project and publishable key before changing the public site. To roll back, suspend publication and keep direct table access revoked.
 
-**Do not connect a mobile client directly to this table.** RLS separates users. An authenticated session for the same user currently has write access, including access to other devices' rows. No reader-only grants, device enrollment service or mobile endpoints have been deployed.
+## Mac device setup
+
+1. On the trusted Mac, run `npm run mac:bind` from the checkout with Node 24 and the Xcode command line tools. The same paired environment overrides as the desktop select the project. The command requires an unlocked Mac with a [Secure Enclave](https://developer.apple.com/documentation/security/protecting-keys-with-the-secure-enclave). It makes no service request and needs no Apple developer subscription.
+2. Keep `~/Library/Application Support/ArgusLens/Device Keys/<project-host>/device.json` private. It contains the local wrapped key handle. The command verifies the key in a separate process and prints the SHA-256 fingerprint and path to `pin.sql`. Running it again verifies the same key. Never commit either file.
+3. Check the target project and public key fingerprint directly on the trusted Mac. Apply only its verified `pin.sql` in the project's privileged SQL editor once. The script cannot overwrite an existing pin or clear revocation. Never register a key submitted through a browser or a user session. This independent setup is the source of device trust.
+4. The first successful signed upload permanently assigns this pin to the authenticated account. Subsequent logins need no new grant. A changed account cannot use the pin. The two-minute challenge is single-use and bound to the project, live session, installation and key. Only the server verifier may complete an upload through `mac_exchange`. Bearer credentials alone never authorize Mac writes.
+5. For loss or compromise, set `revoked = true` on the matching `argus_private.mac_keys` row and retain it. Replace the local files only after revocation and verify a fresh public pin independently. Sign-out ends a session and keeps the device key. Previously uploaded snapshots remain until separately removed. Local malware with access to the unlocked Mac account could request signatures. Device binding does not authenticate an application build.
+
+## Mobile session interface
+
+The account entry supplies `useMobileAuth()`. Pass its `session` and `refresh` to `useReader({session, refresh})` in `src/mobile/reader.ts`. A signed-in session supplies `owner`, `access` and `expires` in Unix milliseconds. Use null when signed out. Only the account layer holds the refresh token. The reader calls `refresh(): Promise<void>` when renewal is needed and waits for new session props. Pass the result to `<Monitor page={id} reader={reader}/>` for `quota`, `usage` or `intelligence`. The account panel can use `reader.data?.devices`. Keep the account entry responsible for sign-in, sign-out and language selection.
+
+## Windows approval
+
+Windows keeps the previous time-limited approval process. Verify the identity, installation and session directly on the Windows desktop through an independent channel. Never approve a self-reported request. Substitute the verified values in the administrative SQL editor and confirm exactly one inserted row.
+
+```sql
+insert into argus_private.writers(session_id, device, expires_at)
+select id, '<installation-uuid>'::uuid, now() + interval '7 days'
+from auth.sessions
+where id = '<session-uuid>'::uuid and user_id = '<verified-owner-uuid>'::uuid;
+```
+
+Revoke with `delete from argus_private.writers where session_id = '<session-uuid>'::uuid`. A new Windows login needs a new grant.
+
+## Diagnostics
+
+- On the Windows test machine run `powershell.exe -NoProfile -File scripts/attestation/windows.ps1`. Unknown results remain null. The script checks the build floor, VBS, memory integrity and TPM readiness. The current unsigned NSIS preview has no trusted enclave. [TPM key protection](https://learn.microsoft.com/en-us/windows/security/information-protection/tpm/tpm-fundamentals) alone cannot identify this app. The [VBS enclave candidate](https://learn.microsoft.com/en-us/windows/win32/trusted-execution/vbs-enclaves) requires Windows 11 build 26100.2314 or later on client systems, VBS/HVCI and suitable signing. Verify the [remote attestation chain](https://learn.microsoft.com/en-us/azure/attestation/virtualization-based-security-protocol) and expected production enclave identity on real hardware. Enclave identity alone does not identify the surrounding Electron process. The trusted component must prevent arbitrary hosts from using it as a signing service.
+
+## Current snapshot API
+
+The only business read is `GET /rest/v1/rpc/read_monitor`. The database verifies the JWT subject against a live Auth session, then returns that owner, server time and all of that owner's approved snapshots in one read. Times are Unix milliseconds except UTC day numbers and provider resets converted at display time. Each device carries its UUID, platform, receipt time and the desktop projection. The projection includes meters, hourly desktop totals, UTC task buckets, feed summaries, matched forecasts and availability flags. Treat approved desktops as trusted producers. No mobile command endpoint exists.
+
+Windows publishes through `POST /rest/v1/rpc/publish_desktop` with `p_device`, `p_platform` and `p_payload`. A private function derives the owner, verifies the session-specific writer grant, checks collection time within two minutes of database time and rejects older revisions. Neither an owner field nor an editable claim can authorize it. A live session is a bearer credential. Keep desktop refresh and access tokens inside the desktop. Treat a stolen approved Windows session as a compromised installation.
+
+The current protocol replaces the complete latest snapshot. It has no change cursor, durable episode history, model entitlement directory or cross-installation call provenance. Mobile usage therefore requires one device. Each subscription window appears once. Plan labels describe shared pools where the adapter reports a plan window. No individual model entitlement is inferred. Review aggregate export privacy, payload sizes, polling costs, desktop history scan time and grant operations before a broad rollout.
+
+## Isolated verification
+
+Run `npm test` and `bash scripts/test-desktop-local.sh`. The latter uses ephemeral P-256 keys, a disposable service token, Auth, PostgREST and the real handler with a loopback transport. For hardware coverage, run `npm run compile` followed by `ARGUS_TEST_ENCLAVE=1 bash scripts/test-desktop-local.sh`. It uses a fresh key in a temporary directory and never reads the registered device file. Run `deno check supabase/functions/mac-sync/index.ts` and `deno test tests/mac-binding.test.mjs` to verify runtime compatibility.
+
+Use Chrome, Node 24, Docker, and an isolated installation of Playwright Core. The optional browser test uses port 49371 and builds a test entry in memory with injected synthetic sessions. Only GET requests to the loopback monitoring RPC are accepted. Build the ordinary site again afterward.
+
+```sh
+ARGUSLENS_SUPABASE_URL=https://local.supabase.co ARGUSLENS_SUPABASE_KEY=sb_publishable_local npm run mobile:build
+MOBILE_BROWSER=/absolute/path/to/playwright-core/index.mjs bash scripts/test-desktop-local.sh
+npm run mobile:build
+```
 
 ## Reserved read contract
 
@@ -16,7 +66,3 @@ The current migration creates one latest snapshot per Supabase user and installa
 - **Accounts and quotas.** Project provider_accounts and quota_snapshots with the fields in the contract. Map shared windows to models through getQuotaModelMappings without duplicating amounts. Keep balances in their original currency. Compare validated collection times and monotonic source versions under server clock bounds. Quarantine future timestamps and reject older replayed revisions. Preserve the previous success and original timestamp through failures, reporting a sanitized error and stale status separately. Do not infer recovery when a countdown reaches zero. Keep official and predicted resets independent.
 - **Intelligence.** Reuse src/renderer/early-resets.ts and src/renderer/alerts.ts for matching, freshness and thresholds. Separate public release and product data from private matches and alerts. Update one alert per owner, quota and episode from low to exhausted to recovery. A fresh recovery closes the episode. Replace or cancel forecasts explicitly. No raw provider response or private URL parameters in summaries.
 - **Incremental reads.** Page in a deterministic order with an ID tie breaker. Bind opaque cursors to the verified owner, schema and filters. Return serverTime and lastSuccessfulSyncAt in UTC. A consistent initial snapshot and change watermark must share one database snapshot. Use a transactionally ordered change journal per owner. Bare timestamps and sequences allocated before commit can miss concurrent commits. Batch changed rows and tombstones, including invalidations for expiry and revocation. Apply by ID and version, then persist the cursor atomically with the local cache. Return cursor_expired for compacted history and rebuild from a consistent snapshot. Prefer changed aggregates, periodic freshness updates and batched upserts over per-call writes or repeated full reads.
-
-## Dependencies before rollout
-
-The current table lacks trusted write grants, server observation versions, a change journal, tombstones, durable history, model breakdowns, shared-window mappings and alert or forecast projections. These need separately authorized backend work and tests. No mobile UI, push notifications, read preferences or native client is included.

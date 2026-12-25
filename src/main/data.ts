@@ -5,7 +5,7 @@ import {summarizeCalls} from '../shared/task.ts'
 import type {ProviderModels} from '../shared/connections.ts'
 import {taskPrice} from './usage.ts'
 
-function usageFields(d:any){
+export function usageFields(d:any){
  const m=d.model||{},t=d.tokens||{}
  return {missingWrite:t.cache?.write==null,model:m.id,provider:m.providerID,variant:m.variant,tokens:[t.input,t.output,t.reasoning,t.cache?.read,t.cache?.write].map(x=>Number(x)||0)}
 }

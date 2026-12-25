@@ -16,6 +16,7 @@ run ${prefix}-mail -p 127.0.0.1:48925:8025 public.ecr.aws/supabase/mailpit:v1.22
 sleep 3
 docker exec -i ${prefix}-db psql -U postgres <<'SQL'
 create role anon;
+create role service_role;
 create role authenticated;
 create schema auth;
 create function auth.uid() returns uuid language sql stable as $$select (current_setting('request.jwt.claims',true)::json->>'sub')::uuid$$;
@@ -37,10 +38,10 @@ run ${prefix}-auth -p 127.0.0.1:48926:9999 \
   -e GOTRUE_SMTP_ADMIN_EMAIL=test@example.org \
   -e GOTRUE_MAILER_URLPATHS_CONFIRMATION=/verify public.ecr.aws/supabase/gotrue:v2.186.0
 sleep 3
-docker exec -i ${prefix}-db psql -v ON_ERROR_STOP=1 -U postgres < supabase/migrations/*desktop.sql
+cat supabase/migrations/*.sql | docker exec -i ${prefix}-db psql -v ON_ERROR_STOP=1 -U postgres
 run ${prefix}-rest -p 127.0.0.1:48927:3000 \
   -e PGRST_DB_URI=postgres://postgres@${prefix}-db/postgres \
   -e PGRST_DB_ANON_ROLE=anon \
   -e PGRST_JWT_SECRET=$jwt public.ecr.aws/supabase/postgrest:v14.3
 sleep 2
-node tests/desktop-local.mjs
+ARGUS_TEST_DB=${prefix}-db ARGUS_TEST_JWT=$jwt node tests/desktop-local.mjs

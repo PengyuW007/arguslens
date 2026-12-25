@@ -1,0 +1,153 @@
+import {build} from 'esbuild'
+import {createServer} from 'node:http'
+import {readFile} from 'node:fs/promises'
+// Run from desktop-local with a disposable service pair and the local preview.
+import assert from 'node:assert/strict'
+
+export async function check(first,other,empty,email,password){
+ const {chromium}=await import(process.env.MOBILE_BROWSER)
+ const origin='http://127.0.0.1:49371'
+ const bundle=await build({entryPoints:['tests/mobile-reader.tsx'],bundle:true,write:false,
+   outfile:'app.js',jsx:'automatic',define:{SERVICE:JSON.stringify(origin),PUBLIC_KEY:'"sb_publishable_local"'}})
+ let integrated=true
+ const requests=[]
+ const server=createServer(async(req,res)=>{
+   const path=req.url.split('?')[0]
+   if(integrated&&path.startsWith('/auth/v1/')&&req.method==='POST'){
+     const parts=[]
+     for await(const part of req)parts.push(part)
+     const result=await fetch('http://127.0.0.1:48926'+req.url.slice(8),{
+       method:'POST',headers:{'Content-Type':'application/json',authorization:req.headers.authorization??''},
+       body:Buffer.concat(parts)})
+     res.writeHead(result.status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(await result.text())
+     return
+   }
+   if(path.startsWith('/auth/')||path.startsWith('/rest/')||path.startsWith('/functions/')){
+     requests.push([req.method,req.url])
+     if(req.method!=='GET'||path!=='/rest/v1/rpc/read_monitor')return res.writeHead(405).end()
+     const result=await fetch('http://127.0.0.1:48927/rpc/read_monitor',{
+       headers:{authorization:req.headers.authorization??''}})
+     res.writeHead(result.status,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(await result.text())
+     return
+   }
+   const file=path==='/'?'index.html':path.slice(1)
+   const type=({'app.js':'text/javascript','sw.js':'text/javascript','index.html':'text/html','app.css':'text/css',
+     '192.png':'image/png','512.png':'image/png','manifest.webmanifest':'application/manifest+json'})[file]
+   if(!type)return res.writeHead(404).end()
+   const data=integrated?await readFile('out/mobile/'+file):bundle.outputFiles.find(f=>f.path.endsWith('/'+file))?.text??await readFile('out/mobile/'+file)
+   res.writeHead(200,{'Content-Type':type}).end(file.endsWith('png')?data:
+     data.toString().replaceAll('https://local.supabase.co',origin))
+ })
+ assert.ok((await readFile('out/mobile/index.html','utf8')).includes('connect-src https://local.supabase.co;'))
+ await new Promise(resolve=>server.listen(49371,'127.0.0.1',resolve))
+ const browser=await chromium.launch({channel:'chrome'})
+ try{
+   const live=await browser.newContext({viewport:{width:390,height:844}})
+   const ui=await live.newPage()
+   ui.setDefaultTimeout(7000)
+   await ui.goto(origin)
+   await ui.locator('#auth-email').fill(email)
+   await ui.locator('#auth-password').fill(password)
+   await ui.locator('button.primary').click()
+   await ui.locator('.aq-grid').waitFor()
+   await ui.reload()
+   await ui.locator('.aq-grid').waitFor()
+   for(const width of [320,390,940,1250]){
+     await ui.setViewportSize({width,height:820})
+     for(const [link,selector] of [['Usage','tbody'],['Intelligence','.intel-grid'],['Quotas','.aq-grid']]){
+       await ui.getByRole('link',{name:link}).click()
+       await ui.locator(selector).first().waitFor()
+       assert.ok(await ui.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),link+' '+width)
+     }
+   }
+   await ui.locator('.account-open').click()
+   await ui.locator('.profile-exit').click()
+   await ui.locator('.profile-actions button:last-child').click()
+   await ui.locator('#auth-email').waitFor()
+   assert.equal(await ui.evaluate(()=>sessionStorage.length),0)
+   await live.close()
+   console.log('Integrated sign-in, restore, three pages and logout passed')
+   integrated=false
+   requests.length=0
+   const context=await browser.newContext({viewport:{width:375,height:812}})
+   const page=await context.newPage()
+   page.setDefaultTimeout(6000)
+   const errors=[]
+   page.on('pageerror',e=>errors.push(e.message))
+   await page.goto('http://127.0.0.1:49371/')
+   await page.evaluate(async()=>{await navigator.serviceWorker.ready})
+   const inject=async session=>page.evaluate(value=>window.inject(value),session)
+   await page.getByText('Signed out').waitFor()
+   assert.deepEqual(requests,[])
+   await inject({...first,expires:0})
+   await page.waitForFunction(()=>window.refreshes===1)
+   assert.deepEqual(requests,[])
+   await inject(first)
+   await page.locator('.aq-grid h2').filter({hasText:'OpenCode Go'}).first().waitFor()
+   await page.reload()
+   await page.getByText('Signed out').waitFor()
+   await inject(first)
+   await page.locator('.aq-grid').waitFor()
+   for(const [width,height] of [[320,640],[390,844],[940,650],[1250,820]]){
+     await page.setViewportSize({width,height})
+     for(const [label,selector] of [['Usage','tbody'],['Intelligence','.intel-grid'],['Quotas','.aq-grid']]){
+       await page.getByRole('link',{name:label}).click()
+       await page.locator(selector).first().waitFor()
+       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+' '+width)
+       console.log(width,label,'passed')
+     }
+   }
+   await page.getByRole('link',{name:'Usage'}).click()
+   await page.locator('.au-device select').first().waitFor()
+   assert.equal(await page.locator('.au-device select').first().locator('option').count(),3)
+   await page.getByRole('link',{name:'Quotas'}).click()
+   await page.locator('.aq-grid').waitFor()
+   await page.clock.install()
+   await context.setOffline(true)
+   await page.getByText('Offline · stale').waitFor()
+   await page.clock.fastForward(3700000)
+   await page.getByText(/Session expired/).waitFor()
+   assert.equal(await page.locator('.aq-grid').count(),0)
+   await page.goto('http://127.0.0.1:49371/index.html')
+   await page.getByText('Signed out').waitFor()
+   await inject(first)
+   await page.getByText(/Session expired|Offline · stale/).first().waitFor()
+   assert.equal(await page.locator('.aq-grid').count(),0)
+   const expires=await page.evaluate(()=>Date.now()+3600000)
+   await inject({...first,expires})
+   await context.setOffline(false)
+   await page.locator('.aq-grid').waitFor()
+   const urls=await page.evaluate(async()=>Promise.all((await caches.keys()).map(async k=>(await (await caches.open(k)).keys()).map(r=>r.url))))
+   assert.ok(urls.flat().length>0&&urls.flat().every(u=>u.startsWith('http://127.0.0.1:49371/')&&!u.includes('?')))
+   assert.equal(await page.locator('.aq-grid').innerText().then(t=>t.includes('Windows')),true)
+   await context.setOffline(true)
+   await inject({...other,expires})
+   await page.locator('.aq-grid').waitFor({state:'detached'})
+   await page.getByText('Offline · stale').waitFor()
+   await context.setOffline(false)
+   await page.locator('.aq-grid').waitFor()
+   assert.equal(await page.locator('.aq-grid').innerText().then(t=>t.includes('10%')||t.includes('Mac')),false)
+   await page.getByRole('link',{name:'Usage'}).click()
+   await page.locator('tbody').waitFor()
+   assert.equal(await page.locator('.au-device select').count(),0)
+   await inject(null)
+   await page.getByText('Signed out').waitFor()
+   assert.equal(await page.locator('tbody').count(),0)
+   assert.equal(await page.evaluate(()=>sessionStorage.length+localStorage.length),0)
+   await inject({...empty,expires})
+   await page.getByText('Waiting for a desktop').waitFor()
+   await page.getByText('No calls in this time range.').waitFor()
+   await page.getByRole('link',{name:'Quotas'}).click()
+   await page.getByText('No subscriptions synced yet.').waitFor()
+   await page.getByRole('link',{name:'Intelligence'}).click()
+   await page.getByText('No matching updates').waitFor()
+   await inject({...first,owner:other.owner,expires})
+   await page.getByText('Invalid sync response').waitFor()
+   assert.equal(await page.locator('.intel-grid').count(),0)
+   await inject(null)
+   assert.ok(requests.length>0)
+   for(const request of requests)assert.deepEqual(request,['GET','/rest/v1/rpc/read_monitor'])
+   assert.deepEqual(errors,[])
+   console.log('Mobile browser integration passed')
+ }finally{server.close();await browser.close()}
+}

@@ -1,10 +1,35 @@
 // Run only against disposable loopback GoTrue, Mailpit and PostgREST instances.
+import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
+import {createHmac,randomUUID} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
 import {desktop} from '../src/main/desktop.ts'
 import {project,summary} from '../src/shared/desktop.ts'
 
+import {macPublisher} from '../src/main/mac-sync.ts'
+import {pinSql} from '../scripts/bind-mac.mjs'
+import {syntheticMac} from './mac-fixture.mjs'
+import {macSync} from '../supabase/functions/mac-sync/handler.ts'
+
+// Only the disposable PostgREST test instance accepts this short-lived role.
+const part=value=>Buffer.from(JSON.stringify(value)).toString('base64url')
+const unsigned=part({alg:'HS256',typ:'JWT'})+'.'+part({role:'service_role',exp:Math.floor(Date.now()/1000)+300})
+const service=unsigned+'.'+createHmac('sha256',process.env.ARGUS_TEST_JWT).update(unsigned).digest('base64url')
+delete process.env.ARGUS_TEST_JWT
+const fakeMac=process.env.ARGUS_TEST_ENCLAVE==='1'?
+ await (await import('./mac-native.mjs')).temporaryMac():syntheticMac()
+const endpoint='https://local.supabase.co'
+const handler=macSync({url:endpoint,anon:'local',service},(url,init)=>{
+ const target=url.replace(endpoint+'/auth/v1','http://127.0.0.1:48926')
+   .replace(endpoint+'/rest/v1','http://127.0.0.1:48927')
+ assert.ok(target.startsWith('http://127.0.0.1:'))
+ return fetch(target,init)
+})
+function edge(body,access){
+ return handler(new Request(endpoint+'/functions/v1/mac-sync',{method:'POST',
+   headers:{Authorization:'Bearer '+access},body:JSON.stringify(body)}))
+}
+let lastProof
 const password=randomUUID()
 const account='a'.repeat(64)
 const day=Math.floor(Date.now()/86400000)
@@ -21,25 +46,34 @@ async function confirm(email){
   assert.ok(code)
   return code
 }
-function client(platform,value,open){
- let saved,offline=false,writes=0
+function client(platform,value,open,publishMac){
+ let saved,offline=false,writes=0,failed=false
  const id=randomUUID()
  const options={
-   open,platform,url:'https://local.supabase.co',key:'sb_publishable_local',
+   open,publishMac,platform,macDevice:publishMac?fakeMac.record.device:undefined,url:'https://local.supabase.co',key:'sb_publishable_local',
    read:()=>saved,write:s=>saved=s,installationDevice:()=>id,
    request(url,init){
      if(offline)throw Error()
+     if(url===endpoint+'/functions/v1/mac-sync'){
+       const body=JSON.parse(init.body)
+       if(body.action==='publish'){lastProof=body;writes++}
+       return handler(new Request(url,init))
+     }
      if(init.body&&url.includes('/rest/'))writes++
      const path=url.replace('https://local.supabase.co/auth/v1','http://127.0.0.1:48926')
        .replace('https://local.supabase.co/rest/v1','http://127.0.0.1:48927')
      assert.ok(path.startsWith('http://127.0.0.1:'))
      return fetch(path,init)
    },
-   collect:async()=>project([{id:'go',account,at:day*86400000+value,rows:[{period:'weekly',value}]}],
-     [{hour:0,provider:'openai',calls:3,tokens:42,usd:1}],day)
+   collect:async()=>({...project(failed?[]:[{id:'go',account,at:day*86400000+value,rows:[{period:'weekly',value}]}],
+     [{hour:0,provider:'openai',calls:3,tokens:42,usd:1}],day),
+     failed:failed?['go']:[],
+     tasks:[{day,provider:'openai',model:'model'.repeat(20),tier:'high',calls:3,input:20,output:5,reasoning:2,reads:15,writes:0}],
+     updates:[{topic:'model',at:Date.now(),title:'Model launch',source:'Test'}],forecasts:[]})
  }
  let app=desktop(options)
  return {run:action=>app.run({action}),tick:()=>app.tick(),saved:()=>saved,writes:()=>writes,
+   fail(){failed=true},
    restore(){saved.expires=0;app=desktop(options)},offline:v=>offline=v,
    async login(email,register=true){
      if(register){
@@ -56,13 +90,50 @@ function client(platform,value,open){
      assert.equal(state.devices.length,0)
    }}
 }
-const mac=client('Mac',10),pc=client('Windows',20)
+const mac=client('Mac',10,undefined,fakeMac.publish),pc=client('Windows',20)
 const email=randomUUID()+'@example.org'
 await mac.login(email)
 assert.equal(mac.writes(),0)
-const first=await mac.run('start')
+function sql(statement){
+ const db=process.env.ARGUS_TEST_DB
+ assert.match(db,/^argus-desktop-\d+-db$/)
+ return execFileSync('docker',['exec',db,'psql','-U','postgres','-v','ON_ERROR_STOP=1','-Atc',statement],{stdio:'pipe'}).toString().trim()
+}
+function enroll(client){
+ const {device,access}=client.saved()
+ const {session_id}=JSON.parse(Buffer.from(access.split('.')[1],'base64url'))
+ sql(`insert into argus_private.writers values ('${session_id}','${device}',now()+interval '1 hour')`)
+}
+assert.match((await mac.run('start')).message,/Mac verification failed/)
+assert.equal(sql('select count(*) from argus_private.mac_keys'),'0')
+assert.equal(sql('select count(*) from public.desktop_snapshots'),'0')
+sql(pinSql(fakeMac.record))
+sql(pinSql(fakeMac.record))
+assert.equal(sql('select count(owner) from argus_private.mac_keys'),'0')
+// A phone with the exact public pin still cannot claim the first upload.
+const attacker=syntheticMac()
+const phone=client('Mac',0)
+await phone.login(email,false)
+const spoof=macPublisher({...fakeMac.record,handle:attacker.record.handle},attacker.signer)
+await spoof({...phone.saved(),device:fakeMac.record.device},async()=>({collected:Date.now()}),async data=>{
+ const response=await edge({...data,publicKey:attacker.record.publicKey},phone.saved().access)
+ if(data.action==='begin'){
+   assert.equal(response.status,200)
+   return response.json()
+ }
+ assert.equal(response.status,403)
+})
+assert.equal(sql('select count(owner) from argus_private.mac_keys'),'0')
+assert.equal(sql('select count(*) from public.desktop_snapshots'),'0')
+await phone.run('logout')
+const first=await mac.tick()
 assert.equal(first.devices.length,1,first.message)
+assert.equal(sql('select count(*) from argus_private.writers'),'0')
+assert.equal(sql('select owner from argus_private.mac_keys'),mac.saved().owner)
+assert.equal(sql('select count(*) from argus_private.mac_challenges'),'0')
+assert.equal((await edge(lastProof,mac.saved().access)).status,403)
 await pc.login(email,false)
+enroll(pc)
 const second=await pc.run('start')
 assert.equal(second.devices.length,2,second.message)
 mac.restore()
@@ -76,13 +147,118 @@ assert.match(cached.message,/Offline/)
 assert.equal(cached.last,both.last)
 mac.offline(false)
 assert.equal((await mac.tick()).message,undefined)
-assert.equal(mac.writes(),1)
+assert.equal(mac.writes(),3)
+const previousSession=mac.saved().access
+await mac.run('logout')
+await mac.login(email,false)
+assert.notEqual(previousSession,mac.saved().access)
+assert.equal((await mac.run('start')).devices.length,2)
+assert.equal(mac.writes(),4)
+assert.equal(sql('select count(*) from argus_private.mac_keys'),'1')
+console.log('One Mac pin accepted across refresh, logout and a new session')
 await pc.run('stop')
 assert.equal(pc.tick(),undefined)
 await pc.run('logout')
 assert.equal(pc.saved(),undefined)
 await pc.login(randomUUID()+'@example.org')
+enroll(pc)
 assert.equal((await pc.run('start')).devices.length,1)
+const reader=client('Mac',90)
+await reader.login(email,false)
+async function rest(path,method='GET',data,access=reader.saved().access){
+ return fetch('http://127.0.0.1:48927/'+path,{method,headers:{Authorization:'Bearer '+access,
+   'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},body:JSON.stringify(data)})
+}
+const metadata=await fetch('http://127.0.0.1:48926/user',{
+ method:'PUT',headers:{Authorization:'Bearer '+reader.saved().access,'Content-Type':'application/json'},
+ body:JSON.stringify({data:{device:mac.saved().device,role:'desktop',writer:true}})
+})
+assert.ok(metadata.ok)
+reader.restore()
+assert.equal((await reader.run('start')).syncMode,'read-only')
+assert.equal((await rest('rpc/mac_exchange','POST',{p:{action:'commit'}})).status,403)
+assert.equal((await edge(lastProof,reader.saved().access)).status,403)
+assert.equal((await edge({...lastProof,action:'commit'},reader.saved().access)).status,400)
+const begin={action:'begin',device:lastProof.device,key:lastProof.key}
+const issued=await (await edge(begin,reader.saved().access)).json()
+assert.deepEqual(Object.keys(issued),['nonce'])
+assert.equal((await edge(begin,pc.saved().access)).status,403)
+assert.equal((await edge({...begin,device:randomUUID(),publicKey:fakeMac.record.publicKey},reader.saved().access)).status,403)
+assert.equal((await edge({...lastProof,nonce:issued.nonce,publicKey:attacker.record.publicKey},reader.saved().access)).status,403)
+assert.equal((await edge({...lastProof,nonce:issued.nonce},reader.saved().access)).status,403)
+assert.equal((await edge({...begin,key:Buffer.alloc(32).toString('base64')},reader.saved().access)).status,403)
+assert.equal((await edge({...begin,device:randomUUID()},'bad')).status,401)
+const snapshot=await (await rest('rpc/read_monitor')).json()
+assert.equal(snapshot.devices.length,2)
+assert.equal(snapshot.owner,mac.saved().owner)
+assert.equal((await (await rest('rpc/read_monitor','GET',undefined,pc.saved().access)).json()).devices.length,1)
+const row={owner:snapshot.owner,device:mac.saved().device,platform:'Mac',payload:{collected:Date.now()}}
+for(const method of ['GET','POST','PATCH','DELETE','PUT']){
+ const path='desktop_snapshots'+(method==='PUT'?'?owner=eq.'+row.owner+'&device=eq.'+row.device:'')
+ assert.equal((await rest(path,method,['GET','DELETE'].includes(method)?undefined:row)).status,403,method)
+}
+for(const table of ['writers','mac_keys','mac_challenges']){
+ assert.equal((await rest(table,'POST',{})).status,404)
+ for(const privilege of ['SELECT','INSERT','UPDATE','DELETE']){
+   assert.equal(sql(`select has_table_privilege('authenticated','argus_private.${table}','${privilege}')`),'f')
+ }
+}
+const publish={p_device:row.device,p_platform:'Mac',p_payload:row.payload}
+for(const session of [reader,pc]){
+ assert.equal((await rest('rpc/publish_desktop','POST',publish,session.saved().access)).status,403)
+}
+// Local diagnostic output is never proof of application identity.
+for(const platform of ['Mac','Windows']){
+ const claim={...publish,p_platform:platform,p_payload:{...row.payload,supported:true,
+   teamIdentifierPresent:true,applicationIdentifierPresent:true,tpmReady:true,
+   vbsRunning:true,memoryIntegrityRunning:true,attestationVerified:true}}
+ assert.equal((await rest('rpc/publish_desktop','POST',claim)).status,403)
+}
+assert.equal(reader.writes(),0)
+const otherDevice=snapshot.devices.find(d=>d.device!==row.device).device
+assert.equal((await rest('rpc/publish_desktop','POST',{...publish,p_device:otherDevice},mac.saved().access)).status,403)
+async function signedAttempt(payload){
+ let status
+ await fakeMac.publish(mac.saved(),async()=>payload,async data=>{
+   const response=await edge(data,mac.saved().access)
+   status=response.status
+   return response.json()
+ })
+ return status
+}
+for(const collected of [Date.now()+300000,snapshot.devices.find(d=>d.device===row.device).payload.collected]){
+ assert.notEqual(await signedAttempt({collected}),200)
+}
+// Signing an otherwise valid upload does not extend a stale challenge.
+await fakeMac.publish(mac.saved(),async()=>({collected:Date.now()}),async data=>{
+ if(data.action==='begin')return (await edge(data,mac.saved().access)).json()
+ sql(`update argus_private.mac_challenges set expires_at=now()-interval '1 second' where nonce='${data.nonce}'`)
+ assert.equal((await edge(data,mac.saved().access)).status,403)
+})
+// A valid proof is single use even under concurrent requests.
+await fakeMac.publish(mac.saved(),async()=>({...snapshot.devices.find(d=>d.device===row.device).payload,
+ collected:Date.now()}),async data=>{
+ if(data.action==='begin')return (await edge(data,mac.saved().access)).json()
+ const attempts=await Promise.all([edge(data,mac.saved().access),edge(data,mac.saved().access)])
+ assert.deepEqual(attempts.map(r=>r.status).sort(),[200,403])
+})
+assert.equal((await rest('rpc/read_monitor','POST',{owner:pc.saved().owner})).status,404)
+mac.fail()
+await mac.tick()
+const retained=(await (await rest('rpc/read_monitor')).json()).devices.find(d=>d.device===row.device)
+assert.deepEqual(retained.payload.failed,['go'])
+assert.equal(retained.payload.meters[0].at,day*86400000+10)
+const old={collected:Date.now(),meters:[{id:'go',account,at:day*86400000}]}
+assert.notEqual(await signedAttempt(old),200)
+const revoked=reader.saved().access
+await reader.run('logout')
+assert.equal((await rest('rpc/read_monitor','GET',undefined,revoked)).status,403)
+console.log('Reader isolation passed')
+sql(`update argus_private.mac_keys set revoked=true where device='${row.device}'`)
+assert.match((await mac.tick()).message,/Mac verification failed/)
+assert.equal(sql('select revoked from argus_private.mac_keys'),'t')
+assert.throws(()=>sql(pinSql(fakeMac.record)),/Conflicting or revoked/)
+assert.equal(sql('select revoked from argus_private.mac_keys'),'t')
 const denied=await fetch('http://127.0.0.1:48927/desktop_snapshots',{
  method:'POST',headers:{Authorization:'Bearer '+pc.saved().access,'Content-Type':'application/json'},
  body:JSON.stringify({owner:mac.saved().owner,platform:'Mac',device:randomUUID(),payload:{}})
@@ -108,4 +284,14 @@ const signedIn=await browser.run('github')
 assert.equal(signedIn.email,browserEmail,signedIn.message)
 assert.equal(signedIn.enabled,false)
 await browser.run('logout')
+if(process.env.MOBILE_BROWSER){
+ const sessions=[]
+ for(const address of [email,pc.saved().email,browserEmail]){
+   const viewer=client('Mac',0)
+   await viewer.login(address,false)
+   const {owner,access,expires}=viewer.saved()
+   sessions.push({owner,access,expires})
+ }
+ await (await import('./mobile-browser.mjs')).check(...sessions,email,password)
+}
 console.log('Local desktop integration passed')

@@ -8,7 +8,7 @@ See [Project_SSOT.md](Project_SSOT.md) for the date and details of each project 
 
 The Mac and Windows installers include the public ArgusLens connection settings. Launch the app normally, even if you previously used a launcher script.
 
-Open **Account** under the ArgusLens logo on each desktop. Use **Continue with GitHub** or **Continue with Google** in your system browser, or choose **Continue with email** and enter your email and password. For a new email account, choose **Create account** and then **Continue with email**, set a password of at least eight characters, follow the confirmation link once and return to sign in. After signing in, choose **Manage account**. To keep working without signing in, choose **Use locally without an account** on the sign-in screen. Use the same account on both computers. Choose **Enable sync** separately on each desktop. A reader with no connected providers can see readings from the other device. Keep the source app open for new readings.
+Open **Account** under the ArgusLens logo on each desktop. Use **Continue with GitHub** or **Continue with Google** in your system browser, or choose **Continue with email** and enter your email and password. For a new email account, choose **Create account** and then **Continue with email**, set a password of at least eight characters, follow the confirmation link once and return to sign in. After signing in, choose **Manage account**. To keep working without signing in, choose **Use locally without an account** on the sign-in screen. Use the same account on both computers. Review the expanded sharing scope and choose **Enable sync** separately on each desktop. On a Mac with a [registered device key](supabase/mobile-read.md#mac-device-setup), the first successful upload links the key to this account. After signing out, use the same account and choose **Enable sync** again. No repeat approval or paid Apple developer membership is required. A Mac without a local key offers **View synced data** only. Windows still requires [installation and session approval](supabase/mobile-read.md#windows-approval). Upgrading from the old sharing scope or read-only mode requires fresh consent. A reader with no connected providers can see readings from the other device. Keep the source app open for new readings.
 
 Choose **All devices** or a specific Mac or Windows installation in the account dialog. Expand a provider for reset and identity details. In the bottom bar, **Refresh** exchanges the latest local readings immediately. Provider checks run separately. The app retries every minute while sync is enabled. The last successful exchange time is local to this run. Readings older than three minutes show **Stale**. Usage covers today in UTC and includes estimated costs. Identical hourly call and token totals for a provider count once. See [design limitations](DESIGN.md#desktop-sync) for overlapping histories.
 
@@ -16,14 +16,14 @@ Choose **All devices** or a specific Mac or Windows installation in the account 
 
 ### Use a different Supabase project (optional)
 
-1. Use a dedicated Supabase project. Apply [the desktop migration](supabase/migrations/20261225020000_desktop.sql) once through the SQL editor or your migration pipeline. Enable the Data API for the public schema. Verify row security and the authenticated grants before distributing configuration.
+1. Use a dedicated Supabase project. Apply [the desktop migration](supabase/migrations/20261225020000_desktop.sql), [the reader migration](supabase/migrations/20261225031244_mobile_reader.sql) and [the Mac migration](supabase/migrations/20261225035216_mac_device_keys.sql) in that order, skipping migrations already applied. [Configure the Mac verifier](supabase/mobile-read.md#mac-device-setup) before enabling uploads. The second migration disables old desktop builds. Enable the Data API for the public schema. Verify row security and the authenticated grants before distributing configuration.
 2. Enable email and password registration with email confirmation. Use the Confirm signup template with a link to `{{ .ConfirmationURL }}` and a trusted HTTPS Site URL. Allow simultaneous sessions. Enable GitHub and Google in Supabase Auth. Register the project's Auth callback (`https://PROJECT-REF.supabase.co/auth/v1/callback`) with each provider and keep provider secrets in Supabase. Add exactly `http://127.0.0.1:48929/auth/callback` to the Supabase redirect allowlist. Leave that port free on the desktop. No paid service is required by the client. Check sender restrictions and quota limits before inviting users.
 3. Set both process environment variables from [the configuration template](supabase/desktop.env.example) on each desktop before launch. Use the project's HTTPS URL without a trailing slash and its publishable key. Never distribute service-role keys or secret keys. The app does not load dotenv files. Fully restart the app after changing the environment. Setting either variable overrides both bundled values. An incomplete pair disables sign-in. Unset both to restore the built-in service.
 4. Verify with two test users. Sign in on two installations with one email and confirm both devices appear. Switch one to the second email and confirm the first user's devices disappear.
 
 Run `bash scripts/test-desktop-local.sh` from the repository root with Docker Desktop, Node 24 and OpenSSL for an isolated service test. It uses ports 48925–48927 and 48929, disposable Postgres, GoTrue, Mailpit and PostgREST, synthetic accounts and a local substitute for the Supabase gateway and external identity provider. Run `npm run compile` and `node_modules/.bin/electron tests/desktop-ui.mjs` for the mock dialog checks.
 
-See the [mobile read contract](supabase/mobile-read.md) for reserved operations and server authorization prerequisites.
+See the [mobile read contract](supabase/mobile-read.md) for rollout, enrollment, verification and limitations. The [platform diagnostics](supabase/mobile-read.md#diagnostics) check local prerequisites only.
 
 ## Usage values
 
@@ -40,7 +40,7 @@ Download the artifact for your platform from a successful **Package ArgusLens** 
 
 The Windows preview installer is unsigned. The macOS preview uses an ad hoc signature and has no Apple notarization.
 
-To run from a checkout, use Node.js 24 and npm in the repository root.
+To run from a checkout, use Node.js 24 and npm in the repository root. Mac builds also use Swift and CryptoKit from the Xcode command line tools.
 
 ```sh
 npm install
@@ -69,31 +69,33 @@ On the right, the circular arrows beside the routing mode run **Sync now**. Hove
 
 Select **English** or **中文** in the upper-right corner. ArgusLens starts in Chinese and remembers your choice. Switching keeps the current page, filters and unsaved form values. Session content and model identifiers remain unchanged.
 
-## Mobile preview
+## Mobile monitoring
 
-Run `npm run mobile:preview` and open [ArgusLens Mobile](http://127.0.0.1:4173/). Set `PORT` to use a different local port. Restart the command after editing. Use `npm run mobile:build` to generate only the static files in `out/mobile/`.
+Run `npm run mobile:preview` and open [ArgusLens Mobile](http://127.0.0.1:4173/). Set `PORT` to change the port. The build uses the desktop project and publishable key, including paired environment overrides. Run `npm run mobile:build` to generate the static site in `out/mobile/`. Deploy only after completing the [reader migration and desktop upgrade](supabase/mobile-read.md).
+
+Open [ArgusLens Mobile](https://arguslens-mobile.pages.dev/) and sign in with the same Google, GitHub or email account as the desktop. The account panel lists connected devices and lets you sign out. Reloading restores the session in the same browser tab. **Retry** reads the server snapshot and cannot trigger desktop activity.
+
+- **Quotas** shows the most recent reading per known account, shared windows, original currencies and local reset times. A passed reset needs a fresh reading. Unknown identities remain separate.
+- **Usage** shows one installation at a time. Pick today, seven days, thirty days or all available history in UTC. Sort the provider, model and reasoning breakdown by calls or total tokens. The eight metrics include child calls. Unknown labels and missing history are explicit.
+- **Intelligence** shows low or exhausted quota and balance alerts, matched early reset forecasts, model launches and feature updates. Times use UTC. An estimate never confirms recovery.
+
+The app checks every 30 seconds. A desktop snapshot older than three minutes is stale. Private readings stay in memory while the session is valid. An offline reload opens only the static shell. Close old tabs after an upgrade to activate the new worker.
 
 Use **中文** or **English** in the mobile header to switch languages without losing the current page, filters, sort order or expanded history. The **Custom range** and account dialogs also have language switches. Changing languages preserves both the applied dates and any edits in the open dialog. The native date picker may follow your browser or system locale. The first visit uses Simplified Chinese for Chinese browser locales and English otherwise. Your choice stays in this browser and works offline after the preview is cached. If browser storage is blocked, the choice lasts until reload. Account names, model IDs and source material stay in their original language.
 
-The read-only demo opens **Quotas**. Use **Sort by** to put the **Soonest reset** or **Lowest % left** first. Both orders keep every valid window visible. Each window shows its last update and a status badge. **Low quota** means 10% or less remains. **Outdated** flags old readings and **Awaiting update** means the reset time has passed without a new reading. Other current readings show **Up to date**. Unidentified subscriptions stay separate. Open **Demo · Account** to inspect sample devices and last sync times. Unknown connectivity means no device status was reported. The demo has no active session or sign-out action. Reset times use the browser's local time zone. Forecasts estimate when usage will exhaust a window. Stale values and windows awaiting confirmation show the last reading. Reloading starts a fresh simulation. Try `?demo=empty`, `?demo=error` or `?demo=long` to inspect alternate states. After the service worker finishes installing, reload offline to use the cached preview. On Cloudflare Pages, open the site root (`/`) for the first visit. No account setup is required.
+The app opens **Quotas**. Use **Sort by** to order every window by reset time or remaining percentage. Reset times use local time. Missing resets, outdated readings and windows awaiting confirmation remain distinct. Open **Account** for device status, last sync and sign-out.
 
-### Test mobile sign-in separately
+### Mobile sign-in
 
-The default build stays in demo mode. For isolated testing only, set these build variables before running `npm run mobile:preview` or `npm run mobile:build`.
-
-- Set `MOBILE_AUTH_ENABLED=1`, `MOBILE_AUTH_URL` to a dedicated test project's HTTPS origin without a trailing slash and `MOBILE_AUTH_KEY` to its publishable key. These values are public in the bundle. Never supply a privileged key.
-- Optionally set `MOBILE_AUTH_PROVIDERS=google,github` or specify only the provider enabled in the test project. Omit it for email only.
-- Require email confirmation with the standard confirmation link. Allow the exact mobile home URL and the same URL ending in `?confirm=1` as redirects. Use HTTPS or the loopback preview. Rebuild after configuration changes and close older preview tabs before testing.
+Allow the exact mobile home URL and the same URL ending in `?confirm=1` for verification. Enable confirmation using the standard confirmation template. For an isolated test project, set `MOBILE_AUTH_ENABLED=1`, `MOBILE_AUTH_URL`, `MOBILE_AUTH_KEY` and optionally `MOBILE_AUTH_PROVIDERS=google,github`. Both the login and the reader use the selected project. Use only publishable keys.
 
 Select English or Simplified Chinese in the header at any time. Changing the language keeps your entries and the current sign-in or registration step. Use the eye button to check or hide your password.
 
 Choose **Create account** and use at least eight password characters. Follow the email link and sign in separately. To request a replacement link, enter the email on **Sign in** and choose **Resend verification email**. Complete provider sign-in in the original tab. After signing in, **Profile** shows your email or account ID and the availability of desktop sync. Select **Sign out** and confirm to switch accounts. Other sessions stay signed in. Sessions require tab storage. Reloading contacts Auth to restore the session.
 
-This build shows account identity only. It hides demo pages and has no device or reading connection. **Keep production disabled.** The existing desktop grants allow authenticated writes. Follow the [mobile read contract](supabase/mobile-read.md) before using a shared project.
+### Usage filters
 
-## Mobile usage preview
-
-The standalone **Task usage** page uses sample data for MacBook Pro and Windows PC. Tap **Today**, **7 days** or **30 days** to update the overview and model table together. For a different interval, tap **Custom**, select both dates and tap **Apply**. Both dates count, including when they are the same. The available window covers today and the previous 29 days in UTC. Tap **Custom** again to edit the interval or **Cancel** to discard edits. The default combines independent records across devices. When several devices contribute, records without reliable IDs are excluded with a notice. When more than one device is available, tap **All devices** beside the title to choose one. Tap its name to switch back without changing the time range. Tap **Calls** or **Total tokens** to sort the model breakdown. Tap again to reverse the order. Counts include subsessions. The preview has no session details or device controls.
+Tap **Today**, **7 days** or **30 days** to update the overview and model table together. For a different interval, tap **Custom**, select both dates and tap **Apply**. Both dates count, including when they are the same. The available window covers today and the previous 29 days in UTC. Tap **Custom** again to edit the interval or **Cancel** to discard edits. The default selects one device. When several devices contribute, records without reliable IDs are excluded with a notice. When more than one device is available, tap **All devices** beside the title to choose one. Tap its name to switch back without changing the time range. Tap **Calls** or **Total tokens** to sort the model breakdown. Tap again to reverse the order. Counts include subsessions. The mobile reader cannot control desktops.
 
 ## Inspect a task
 
@@ -278,9 +280,9 @@ Closing ArgusLens leaves the plugin installed. It can start a background quota r
 
 ArgusLens refuses to overwrite a configuration that changed after setup. If this happens, preserve your edits and compare the current file with `installed.txt` and `original.json` before reconciling changes manually. Keep the Electron user data directory private. It contains account data, configuration copies, quota snapshots, and routing logs.
 
-### Mobile Intelligence preview
+### Mobile intelligence
 
-The standalone mobile page uses a fixed sample snapshot. The feed combines duplicate announcements and identified quota events across devices. Tap **All**, **Alerts**, **Forecasts** or **News** to change just the type selection. News covers models and products.
+The feed combines duplicate announcements and identified quota events across devices. Tap **All**, **Alerts**, **Forecasts** or **News** to change just the type selection. News covers models and products.
 
 Open **Filters** to combine types, providers and statuses. Leave a group empty to include every value. Select **Custom** to include updates from the start date through the end date in UTC. Dates apply to the latest revision of each thread. **Today** refers to the snapshot date. Check the result count and tap **Show results** to apply. Closing the panel discards edits. Remove individual chips or tap **Clear all** to restore the full feed.
 

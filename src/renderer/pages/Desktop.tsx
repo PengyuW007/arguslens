@@ -192,8 +192,10 @@ export function Desktop({api,close}:{api:Lens,close:()=>void}){
    {state&&(!state.configured?<p>Local only. Configure the Supabase URL and publishable key to enable sign-in.</p>:
      !state.enabled?<div className="desk-auth">
        <h3>Local only</h3>
-       <p>Share pseudonymous monitor IDs, balances, quotas, resets and today’s usage across your desktops. Credentials and conversations stay here.</p>
-       {!confirm&&<button disabled={!!busy} className="primary" onClick={()=>run('start')}>Enable sync</button>}
+       {state.syncMode==='read-only'?
+         <p>View your synced readings. Set up a device key to upload from this Mac.</p>:
+         <p>Share masked accounts, balances, quotas, resets, news, today’s cost estimates and all-time usage by provider, model and reasoning level with your desktops and mobile readers. Credentials and conversations stay here. {state.syncMode==='mac'?'This Mac signs each upload automatically. The first sync links its key to this account.':'Windows requires separate approval.'}</p>}
+       {!confirm&&<button disabled={!!busy} className="primary" onClick={()=>run('start')}>{state.syncMode==='read-only'?'View synced data':'Enable sync'}</button>}
      </div>:<>
        {devices.length>2?<select aria-label="Device" value={view} onChange={e=>select(e.target.value)}>
          {options.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}
@@ -209,7 +211,7 @@ export function Desktop({api,close}:{api:Lens,close:()=>void}){
    </footer>:state?.enabled&&<footer>
      <div className="desk-fill" role="status"><span className={'desk-dot'+(state.message?' issue':'')}/>
        {busy?'Syncing…':'Last sync · '+(state.last?date(state.last):'Pending')}
-       <small>{state.message||'Automatically every minute'}</small>
+       <small>{state.message||(state.syncMode==='read-only'?'Read only · Refreshes every minute':'Automatically every minute')}</small>
      </div>
      <button disabled={!!busy} className="primary" onClick={()=>run('refresh')}>{icon('refresh')}{state.message?'Retry':'Refresh'}</button>
      <button disabled={!!busy} onClick={()=>ask('stop')}>Stop sync</button>

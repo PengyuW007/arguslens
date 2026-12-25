@@ -1,3 +1,6 @@
+import {enclave,loadKey,macPublisher} from './mac-sync.ts'
+import {rollups,bulletins} from './monitor.ts'
+import type {Feed} from '../shared/ipc.ts'
 import {desktop,desktopConfig} from './desktop.ts'
 import {project} from '../shared/desktop.ts'
 import {createHmac,randomUUID} from 'node:crypto'
@@ -80,9 +83,22 @@ app.whenReady().then(async()=>{
  void catalog.refresh()
  setInterval(()=>void catalog.refresh(),60*60*1000)
  const {url,key}=desktopConfig(env)
+ let publishMac,macDevice
+ if(process.platform==='darwin'){
+   try{
+     const helper=join(app.isPackaged?process.resourcesPath:__dirname,'mac-key')
+     fs.accessSync(helper,fs.constants.X_OK)
+     const record=loadKey(home,url)
+     publishMac=macPublisher(record,enclave(helper).sign)
+     macDevice=record.device
+   }catch{
+     // Unprovisioned installations can still read their account.
+   }
+ }
+ let feeds:Feed[]=[]
  const cloud=desktop({
    open:target=>shell.openExternal(target),
-   url,key,platform:process.platform==='win32'?'Windows':'Mac',request:fetch,
+   url,key,publishMac,macDevice,platform:process.platform==='win32'?'Windows':'Mac',request:fetch,
    installationDevice(owner){
      const name='desktop-'+owner+'.json'
      const id=get(name).id??randomUUID()
@@ -104,7 +120,7 @@ app.whenReady().then(async()=>{
      const groups=usageTrend(database,'daily',catalog.read().providers,now,local.sessions,true).buckets
        .flatMap((bucket,hour)=>bucket.groups.map(({provider,calls,tokens,usd})=>({hour,provider,calls,tokens,usd})))
      const {meters,savedKeys}=status()
-     return project(meters.map(m=>{
+     const payload=project(meters.map(m=>{
        if(!savedKeys[m.id])return m
        let secret
        try{secret=safeStorage.decryptString(fs.readFileSync(path(m.id+'.key')))}
@@ -114,6 +130,10 @@ app.whenReady().then(async()=>{
          [...m.rows,{currency:'USD',value:m.account.balance,credit:true}]:m.rows
        return {...m,account,rows}
      }),groups,Math.floor(now/86400000))
+     const tasks=local.errors.length?null:rollups(database,local.sessions,catalog.read().providers,now)
+     const failed=meters.filter(m=>m.notice||m.error&&m.error!=='noKey'||
+       m.at&&m.rows?.length&&!payload.meters.some(reading=>reading.id===m.id)).map(m=>m.id)
+     return {...payload,tasks,failed,...bulletins(feeds,payload.meters,now)}
    }
  })
  const timer=setInterval(()=>void cloud.tick(),60000)
@@ -126,7 +146,7 @@ app.whenReady().then(async()=>{
  const handlers:Record<Channel,(arg:any)=>unknown>={
    desktop:input=>cloud.run(input),
    savedKey:input=>w.isFocused()?keys.access(input):'failed',
-   intelligence:disabled=>news.read(status(),disabled),
+   intelligence:async disabled=>feeds=await news.read(status(),disabled),
    openBulletin:async value=>{
      const url=value==='https://cursor.com/dashboard?tab=usage'?value:news.link(value)
      if(!url)return false

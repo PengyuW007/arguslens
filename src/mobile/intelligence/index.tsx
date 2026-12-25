@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { groupFeed, status, type Item, type Snapshot } from "./feed";
 import { initialFilters, matchesFilters } from "./filters";
 import { FilterBar, FilterPanel } from "./FilterPanel";
-import { readIntelligence } from "./mock";
+
 import "./style.css";
 
 const paths = {
@@ -19,7 +19,7 @@ function Card({ item, now, past }: { item: Item; now: number; past: boolean }) {
   const minutes = Math.floor((now - item.changes[0].at) / 60000);
   const age = minutes < 1 ? t("Now") : minutes < 60 ? t("{n}m ago", {n:minutes}) :
     minutes < 1440 ? t("{n}h ago", {n:Math.floor(minutes / 60)}) : stamp(item.changes[0].at);
-  const resets = "official" in item && <>
+  const resets = "official" in item && Number.isFinite(item.official) && <>
     {item.topic === "forecast" && <p className="intel-estimate">{t("Estimated reset")} <b>{stamp(item.estimate)}</b></p>}
     <p>{t("Official reset")} <b>{stamp(item.official)}</b></p>
   </>;
@@ -30,12 +30,12 @@ function Card({ item, now, past }: { item: Item; now: number; past: boolean }) {
     </header>
     <div className="intel-heading">
       <h3>{item.title}{"period" in item && <span> · {t(item.period)}</span>}</h3>
-      {!past && "remaining" in item && <strong>{language === "zh" && <span>{t("left")} </span>}{number(item.remaining)}%{language === "en" && <span> left</span>}</strong>}
+      {!past && "remaining" in item && <strong>{language === "zh" && <span>{t("left")} </span>}{item.topic==="alert" && item.currency ? item.currency+" "+number(item.remaining) : number(item.remaining)+"%"}{language === "en" && <span> left</span>}</strong>}
     </div>
     {!past && "remaining" in item && <>
-      <meter aria-label={t("Quota remaining")} value={item.remaining} max={100} />
+      {!(item.topic==="alert" && item.currency) && <meter aria-label={t("Quota remaining")} value={item.remaining} max={100} />}
       {resets}
-      {item.topic === "alert" && <p>{item.official > now ?
+      {item.topic === "alert" && Number.isFinite(item.official) && <p>{item.official > now ?
         t("Reset in {n}h", {n:Math.ceil((item.official - now) / 3600000)}) :
         t("Reset time passed. Recovery is unconfirmed.")}</p>}
       {item.topic === "forecast" && <p>
@@ -58,9 +58,9 @@ function Card({ item, now, past }: { item: Item; now: number; past: boolean }) {
   </article>;
 }
 
-export default function Intelligence({ snapshot: supplied }: { snapshot?: Snapshot } = {}) {
+export default function Intelligence({ snapshot }: { snapshot: Snapshot }) {
   const {t, stamp, number} = useLabels();
-  const snapshot = supplied ?? readIntelligence();
+
   const [filters, apply] = useState(() => initialFilters(snapshot.now));
   const feed = groupFeed(snapshot, "all");
   const matches = matchesFilters(filters, snapshot.now);
@@ -76,7 +76,7 @@ export default function Intelligence({ snapshot: supplied }: { snapshot?: Snapsh
     </div>
     {!snapshot.error && <div className="intel-summary">
       <small aria-live="polite">{t(count === 1 ? "{n} update" : "{n} updates", {n:number(count)})}</small>
-      <small>{supplied ? t("As of") : t("Sample data") + " · "} <time dateTime={new Date(snapshot.now).toISOString()}>
+      <small>{t("As of")} <time dateTime={new Date(snapshot.now).toISOString()}>
         {stamp(snapshot.now)}
       </time></small>
     </div>}

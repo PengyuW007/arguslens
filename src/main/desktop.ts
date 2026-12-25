@@ -11,25 +11,38 @@ export function desktopConfig(env:NodeJS.ProcessEnv){
  }
 }
 
-type Session={owner:string,email:string,access:string,refresh:string,expires:number,enabled:boolean,device:string}
+type Session={readerConsent?:boolean,monitorConsent?:boolean,owner:string,email:string,access:string,refresh:string,expires:number,enabled:boolean,device:string}
 type Options={
+ macDevice?:string,
+ publishMac?:ReturnType<typeof import('./mac-sync.ts').macPublisher>,
  open:(url:string)=>Promise<void>,
  installationDevice:(owner:string)=>string,url:string,key:string,platform:string,request:typeof fetch,
  read:()=>Session|undefined,write:(session?:Session)=>void,
- collect:(owner:string)=>Promise<Snapshot['payload']>
+ collect:(owner:string)=>Promise<Snapshot['payload'] & {failed?:string[]}>
 }
 export function desktop(options:Options){
  const {url,key,request,platform,read,write,collect}=options
  const configured=/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)&&/^sb_publishable_[\w-]+$/.test(key)
+ const syncMode=platform==='Windows'?'windows':platform==='Mac'&&options.publishMac?'mac':'read-only'
  let session:Session|undefined
  let devices:Snapshot[]=[],last:number|undefined,message:string|undefined
  let busy=false
  let browser:AbortController|undefined
  if(configured){
-   try{session=read()}catch{message='Could not unlock the saved session.'}
+   try{
+     session=read()
+     if(session&&syncMode==='mac'&&options.macDevice&&session.device!==options.macDevice){
+       session={...session,enabled:false,device:options.macDevice,monitorConsent:false,readerConsent:false}
+       message='Enable sync to share readings with this Mac key.'
+     }
+     if(session?.enabled&&!session.monitorConsent&&!(session.readerConsent&&syncMode==='read-only')){
+       session.enabled=false
+       message='Review the expanded sharing details and enable sync again.'
+     }
+   }catch{message='Could not unlock the saved session.'}
  }
  function state():DesktopState{
-   return {configured,email:session?.email,device:session?.device??'',enabled:!!session?.enabled,devices,last,message}
+   return {configured,syncMode,email:session?.email,device:session?.device??'',enabled:!!session?.enabled,devices,last,message}
  }
  function clear(){
    write()
@@ -39,7 +52,7 @@ export function desktop(options:Options){
  }
  async function call(path:string,body?:unknown,access?:string,signal?:AbortSignal){
    const response=await request(url+path,{
-     method:body?'POST':'GET',redirect:'error',signal:AbortSignal.any([AbortSignal.timeout(12000),...(signal?[signal]:[])]),
+     method:body?'POST':'GET',redirect:'error',cache:'no-store',signal:AbortSignal.any([AbortSignal.timeout(12000),...(signal?[signal]:[])]),
      headers:{apikey:key,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates',
        ...(access?{Authorization:'Bearer '+access}:{})},
      body:JSON.stringify(body)
@@ -50,8 +63,8 @@ export function desktop(options:Options){
  }
  function save(data:any,previous?:Session){
    if(!data?.user?.id||!data.user.email||!data.access_token||!data.refresh_token||previous&&previous.owner!==data.user.id)throw Error()
-   const next={owner:data.user.id,email:data.user.email,access:data.access_token,refresh:data.refresh_token,
-     expires:Date.now()+data.expires_in*1000,enabled:previous?.enabled??false,device:previous?.device??options.installationDevice(data.user.id)}
+   const next={readerConsent:previous?.readerConsent,monitorConsent:previous?.monitorConsent,owner:data.user.id,email:data.user.email,access:data.access_token,refresh:data.refresh_token,
+     expires:Date.now()+data.expires_in*1000,enabled:previous?.enabled??false,device:previous?.device??options.macDevice??options.installationDevice(data.user.id)}
    write(next)
    session=next
  }
@@ -65,17 +78,36 @@ export function desktop(options:Options){
      }
    }
    const {owner,device,access}=session
-   const path='/rest/v1/desktop_snapshots'
-   const payload=await collect(owner)
-   const rows=await call(path+'?select=device,platform,payload',undefined,access)
+   const {devices:rows}=await call('/rest/v1/rpc/read_monitor',undefined,access)
    const snapshots:Snapshot[]=rows.map(({device,platform,payload}:Snapshot)=>({
      device,platform,payload:project(payload.meters,payload.usage,payload.day)
    }))
-   const previous=snapshots.find(row=>row.device===device)
-   if(JSON.stringify(previous?.payload)!==JSON.stringify(payload)){
-     await call(path,{owner,device,platform,payload},access)
+   if(syncMode==='read-only'){
+     devices=snapshots
+     last=Date.now()
+     return
    }
-   devices=[{device,platform,payload},...snapshots.filter(row=>row.device!==device)]
+   const prepare=async()=>{
+     const payload=await collect(owner)
+     // Keep the last successful observation on a failed poll. Append only so
+     // forecast indices still address this collection's successful meters.
+     const previous=snapshots.find(row=>row.device===device)
+     for(const meter of previous?.payload.meters??[]){
+       if(payload.failed?.includes(meter.id)&&!payload.meters.some(m=>m.id===meter.id)){
+         payload.meters.push(meter)
+       }
+     }
+     return {...payload,collected:Date.now()}
+   }
+   // Check the Mac registration before reading local history for export.
+   let payload
+   if(platform==='Mac'&&options.publishMac){
+     payload=await options.publishMac({owner,device,access},prepare,body=>call('/functions/v1/mac-sync',body,access))
+   }else if(platform==='Windows'){
+     payload=await prepare()
+     await call('/rest/v1/rpc/publish_desktop',{p_device:device,p_platform:platform,p_payload:payload},access)
+   }else throw 'unsupported-mac'
+   devices=[{device,platform,payload:project(payload.meters,payload.usage,payload.day)},...snapshots.filter(row=>row.device!==device)]
    last=Date.now()
  }
  async function run(input:Command){
@@ -111,7 +143,9 @@ export function desktop(options:Options){
        try{await call('/auth/v1/logout?scope=local',{},access)}
        catch{message='Signed out locally. Server revocation could not be confirmed.'}
      }else if(action==='stop'||action==='start'){
-       const next={...session,enabled:action==='start'}
+       const enabled=action==='start'
+       const next={...session,enabled,readerConsent:enabled&&syncMode==='read-only',
+         monitorConsent:enabled&&syncMode!=='read-only'}
        write(next)
        session=next
        devices=[]
@@ -121,6 +155,10 @@ export function desktop(options:Options){
    }catch(error){
      if(error===401&&session)session.expires=0
      message=browser?.signal.aborted?'Sign-in canceled.':
+       error==='unsupported-mac'?'Read only. Set up a device key to upload from this Mac.':
+       error==='invalid-key'?'Mac verification key unavailable. Uploads paused.':
+       error===403&&session&&platform==='Mac'?'Mac verification failed. Check the registered key and account. Upload blocked.':
+       error===403&&session?'Windows approval required. Device '+session.device+' · Session '+sessionId(session.access):
        browser?'Browser sign-in failed or timed out. Check that port 48929 is available and try again.':
        error===429?'Too many requests. Try again later.':
        !session&&[400,401,403,422].includes(Number(error))?'Check your email, password and email confirmation.':
@@ -138,4 +176,10 @@ export function desktop(options:Options){
    return pending=pending.then(()=>run(input))
  }
  return {run:enqueue,tick:()=>session?.enabled&&!busy?enqueue({action:'refresh'}):undefined}
+}
+
+// The operator verifies these non-secret identifiers on the physical desktop.
+function sessionId(token:string){
+ try{return JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString()).session_id}
+ catch{return 'unavailable'}
 }

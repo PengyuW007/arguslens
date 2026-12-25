@@ -11,7 +11,7 @@ writeFileSync(preload,`
  meters:[{id:'go',at:Date.now()-600000,rows:[{period:'weekly',value:25,reset:Date.now()+60000}]}]}
  const devices=['Mac','Windows'].map((platform,i)=>({platform,device:i?'2ed43a':'91c7fa',payload}))
  let cancel,firstBrowser=true,firstLogin=true
- let state={configured:true,enabled:false,devices:[],device:'91c7fa'}
+ let state={syncMode:'mac',configured:true,enabled:false,devices:[],device:'91c7fa'}
  require('electron').contextBridge.exposeInMainWorld('lens',{
  language:async()=>'en',dashboard:async()=>({rows:[],sessions:[],events:[],meters:[]}),intelligence:async()=>[],
  desktop:async({action})=>{
@@ -23,6 +23,7 @@ writeFileSync(preload,`
    if(action==='login'&&firstLogin){firstLogin=false;return {...state,message:'Check your password.'}}
    if(action==='signup')return {...state,confirmationSent:true,message:'Check your email for a confirmation link, then sign in.'}
    if(['login','github','google'].includes(action))Object.assign(state,{email:'abc'.repeat(65)+'@example.org',message:''})
+   if(action==='google')state.syncMode='read-only'
    if(action==='start')state.enabled=true
    if(action==='refresh')Object.assign(state,{devices,message:'Offline. Retry later.',last:Date.now()})
    if(action==='stop')Object.assign(state,{enabled:false,devices:[],message:''})
@@ -77,6 +78,7 @@ try{
    await credentials()
    await click('Sign in','You’re signed in')
    await click('Manage account','Enable sync')
+   assert.ok(await run("document.querySelector('.desktop').innerText.includes('This Mac signs each upload automatically. The first sync links its key to this account.')"))
    await click('Enable sync','No readings')
    await click('Refresh','Stale')
    assert.equal(await run("document.querySelectorAll('.desk-meter').length"),2)
@@ -101,8 +103,9 @@ try{
      await click('Sign out','Confirm sign out')
      await click('Confirm sign out','Continue with '+method)
      await click('Continue with '+method,'Local only')
-     await click('Manage account','Enable sync')
+     await click('Manage account',method==='Google'?'View synced data':'Enable sync')
    }
+   await click('View synced data','Read only · Refreshes every minute')
    console.log('Desktop layout passed',width,height)
  }
 }finally{win.destroy();rmSync(dir,{recursive:true,force:true})}

@@ -67,7 +67,7 @@ test('local mode rejects missing configuration and privileged keys without acces
  }
 })
 test('expired refresh grants clear the session and never expose credentials to IPC',async()=>{
- let stored={access:'private',refresh:'private',expires:0,enabled:true,device:'test'}
+ let stored={access:'private',refresh:'private',expires:0,monitorConsent:true,enabled:true,device:'test'}
  const app=desktop({url:'https://local.supabase.co',key:'sb_publishable_local',
    read:()=>stored,write:value=>stored=value,request:async()=>new Response('',{status:400})})
  assert.doesNotMatch(JSON.stringify(await app.run({action:'status'})),/private/)
@@ -130,4 +130,46 @@ test('cancel browser sign-in without exchanging a grant or retaining a listener'
  await app.run({action:'cancel'})
  assert.match((await login).message,/canceled/)
  await assert.rejects(fetch('http://127.0.0.1:48929/auth/callback?code=late'))
+})
+
+test('Do not expand an older desktop sharing consent automatically',async()=>{
+ const app=desktop({...desktopConfig({}),read:()=>({enabled:true,device:'test'}),request:()=>assert.fail()})
+ assert.equal(app.tick(),undefined)
+ assert.equal((await app.run({action:'status'})).enabled,false)
+})
+
+test('Viewing synced data on an unsupported Mac cannot opt into uploads after an upgrade',async()=>{
+ let stored={owner:'test',email:'test@example.org',device:'device',expires:Date.now()+3600000,enabled:false}
+ const options={...desktopConfig({}),platform:'Mac',read:()=>stored,write:value=>stored=value,
+   collect:()=>assert.fail('Read-only mode collected private data'),request:async url=>{
+     assert.ok(url.endsWith('/rpc/read_monitor'))
+     return Response.json({devices:[]})
+   }}
+ const view=desktop(options)
+ assert.equal((await view.run({action:'start'})).syncMode,'read-only')
+ assert.equal(stored.monitorConsent,false)
+ assert.equal((await desktop(options).tick()).enabled,true)
+ const release=desktop({...options,publishMac:()=>assert.fail()})
+ assert.equal(release.tick(),undefined)
+ assert.equal((await release.run({action:'status'})).enabled,false)
+})
+
+test('A newly configured Mac key requires consent and a challenge before local collection',async()=>{
+ const {macPublisher}=await import('../src/main/mac-sync.ts')
+ const {syntheticMac}=await import('./mac-fixture.mjs')
+ const {record}=syntheticMac()
+ const {randomUUID}=await import('node:crypto')
+ const access='test.'+Buffer.from(JSON.stringify({session_id:randomUUID()})).toString('base64url')+'.test'
+ let stored={owner:randomUUID(),device:randomUUID(),enabled:true,monitorConsent:true,
+   access,expires:Date.now()+3600000}
+ const app=desktop({...desktopConfig({}),platform:'Mac',macDevice:record.device,
+   read:()=>stored,write:next=>stored=next,
+   publishMac:macPublisher(record,()=>assert.fail('Unregistered key signed')),
+   collect:()=>assert.fail('Unregistered key started collection'),
+   request:async url=>url.endsWith('/rpc/read_monitor')?Response.json({devices:[]}):
+     new Response(null,{status:403})})
+ assert.equal(app.tick(),undefined)
+ assert.equal((await app.run({action:'status'})).device,record.device)
+ assert.match((await app.run({action:'start'})).message,/Upload blocked/)
+ assert.equal(stored.device,record.device)
 })

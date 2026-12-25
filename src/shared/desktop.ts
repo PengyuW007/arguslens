@@ -30,7 +30,7 @@ export function project(meters:any[],groups:any[],day:number){
    [{hour:g.hour,provider:g.provider,calls:g.calls,tokens:g.tokens,usd:g.usd}]:[])}
 }
 export type Snapshot={device:string,platform:string,payload:ReturnType<typeof project>}
-export type DesktopState={configured:boolean,email?:string,enabled:boolean,device:string,devices:Snapshot[],last?:number,message?:string,confirmationSent?:boolean}
+export type DesktopState={syncMode?:'mac'|'windows'|'read-only',configured:boolean,email?:string,enabled:boolean,device:string,devices:Snapshot[],last?:number,message?:string,confirmationSent?:boolean}
 export type Command={action:'status'|'login'|'signup'|'github'|'google'|'cancel'|'start'|'stop'|'refresh'|'logout',email?:string,password?:string}
 
 export function summary(devices:Snapshot[],now:number){
