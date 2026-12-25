@@ -72,6 +72,7 @@ export async function check(first,other,empty,email,password){
        assert.ok(await ui.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),link+' '+width)
      }
    }
+   await ui.locator('.brand-trigger').click()
    await ui.locator('.account-open').click()
    await ui.locator('.profile-exit').click()
    await ui.locator('.profile-actions button:last-child').click()

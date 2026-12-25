@@ -1,3 +1,4 @@
+import {BrandMenu} from './BrandMenu'
 import {AccountIcon} from './AccountIcon'
 import {useState, useEffect, useRef} from 'react'
 import {useRelease} from './release'
@@ -5,7 +6,7 @@ import {createRoot} from 'react-dom/client'
 import {Monitor} from './Monitor'
 import {useReader} from './reader'
 import {Profile} from './Profile'
-import {LanguageProvider,LanguageSwitch,useLabels} from './language'
+import {LanguageProvider,useLabels} from './language'
 import {useMobileAuth} from './auth'
 import {AuthOrbit} from './AuthOrbit'
 import './shell.css'
@@ -20,7 +21,7 @@ function current() {
 }
 
 function Shell() {
-  const {session,refresh,form,logout,ready,busy}=useMobileAuth()
+  const {session,refresh,form,signIn,logout,ready,busy}=useMobileAuth()
   const [profile,openProfile]=useState(false)
   const restoreFocus = useRef(false)
   const update=useRelease(ready && !busy && !!session && !location.search, profile)
@@ -36,13 +37,12 @@ function Shell() {
     return () => window.removeEventListener('hashchange', change)
   }, [])
   if(!session)return <div className="al-shell auth-shell">
-    <header><span className="auth-brand" lang="en"><img width="36" height="36" src="./192.png" alt=""/>ArgusLens</span>
-      <LanguageSwitch segmented/></header>
+    <BrandMenu key="login" enter={signIn}/>
     <AuthOrbit/>{form}
   </div>
   const devices=(reader.data?.devices??[]).map(({platform,device,received})=>({
     platform,device:device.slice(0,8),received,
-    status:!reader.message&&reader.now-received<180000?'Online' as const:'Offline' as const
+    status:!reader.offline&&!reader.message&&reader.now-received<180000?'Online' as const:'Offline' as const
   }))
   if(profile)return <div className="al-shell auth-shell">
     <header>
@@ -53,17 +53,16 @@ function Shell() {
     </header>
     <Profile update={update} owner={session.owner} email={session.email} devices={devices} logout={()=>{openProfile(false);logout()}}/>
   </div>
+  const online = devices.filter(device=>device.status==='Online').length
+  const status = reader.offline ? 'Offline' : reader.message || (!reader.data ? 'Connecting…'
+    : !devices.length ? 'Waiting for a desktop' : !online ? 'Stale'
+    : online < devices.length ? 'Some devices offline' : 'Synced')
+  const summary = t(status) + (reader.data ? ' · ' + t(online===1?'1 device online':'{count} devices online',{count:online}) : '')
   return <div className="al-shell">
-    <header><img width="33" height="33" src="./192.png" alt=""/>ArgusLens
-      <LanguageSwitch segmented/>
-      <button className="account-open" aria-label={t('Account')} onClick={()=>openProfile(true)}
-        ref={button=>{
-          if (button && restoreFocus.current) {
-            restoreFocus.current = false
-            button.focus()
-          }
-        }}><AccountIcon name="account"/></button>
-    </header>
+    <BrandMenu summary={summary} restore={restoreFocus.current} enter={()=>{
+      restoreFocus.current = false
+      openProfile(true)
+    }}/>
     {update}
     <Monitor key={session.owner} page={id} reader={reader}/>
     <nav aria-label={t('Mobile pages')}>{pages.map(page =>

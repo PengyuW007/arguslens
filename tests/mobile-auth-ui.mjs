@@ -17,12 +17,23 @@ async function checkLayout() {
   }
   const geometry = () => Array.from(document.querySelectorAll(
     'header, .auth-languages, main, h1, h2, main p, section, bdi, dialog, fieldset, button, input, .auth-divider, [role=status]'
-  ), node => {
+  )).filter(node=>!node.closest('#brand-menu')).map(node => {
     const {x, y, width, height} = node.getBoundingClientRect()
     return [node.tagName, x, y, width, height]
   })
 
   await waitFor('.primary')
+  async function expand() {
+    find('.brand-trigger').click()
+    await waitFor('.brand-trigger[aria-expanded=true]')
+    const panel = find('#brand-menu:popover-open').getBoundingClientRect()
+    const anchor = find('.brand-trigger').getBoundingClientRect()
+    if (panel.left !== anchor.left || panel.top < anchor.bottom || panel.right > innerWidth ||
+        panel.bottom > innerHeight) throw Error('Menu outside viewport')
+  }
+  await expand()
+  find('.account-open').click()
+  if (document.activeElement !== find('[name=email]')) throw Error('Missing sign-in focus')
   const checks = []
   for (const state of ['login', 'error', 'register']) {
     if (state === 'error') {
@@ -39,6 +50,8 @@ async function checkLayout() {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, value)
       input.dispatchEvent(new Event('input', {bubbles:true}))
     }
+    window.scrollTo(0,0)
+    await expand()
     password.focus()
     for (const language of ['en', 'zh', 'en']) {
       find('.auth-languages [lang^=' + language + ']').click()
@@ -46,9 +59,11 @@ async function checkLayout() {
       if (!document.documentElement.lang.startsWith(language) || !find('h1').innerText.trim()) throw Error('Missing heading')
       if (document.documentElement.scrollWidth > innerWidth) throw Error('Horizontal overflow')
       if (email.value !== 'sample@example.test' || password.value !== 'test-password' ||
-          document.activeElement !== password) throw Error('Language change interrupted input')
+          document.activeElement !== password) throw Error('Language change interrupted input '+state+' '+document.activeElement.tagName)
       checks.push(geometry())
     }
+    find('.brand-trigger').click()
+    await waitFor('.brand-trigger[aria-expanded=false]')
   }
   find('.auth-mode').click()
   await waitFor('input[autocomplete=current-password]')
@@ -58,7 +73,7 @@ async function checkLayout() {
   })
   find('[name=password]').value = 'test-password'
   find('.primary').click()
-  await waitFor('.account-open')
+  await waitFor('nav')
   const action = '.reader-bar button'
   await waitFor(action + '[aria-label="Refresh"]:enabled')
   if (find(action).textContent || !find(action + ' svg')) throw Error('Expected icon-only refresh')
@@ -70,6 +85,23 @@ async function checkLayout() {
   finish(new Response(null,{status:503}))
   await waitFor(action + '[aria-label="Retry"]:enabled')
   if (find(action).textContent !== 'Retry') throw Error('Missing retry text')
+  await expand()
+  if (!find('.account-open small').textContent.includes('Sync unavailable')) throw Error('Missing sync error')
+  history.back()
+  await waitFor('.brand-trigger[aria-expanded=false]')
+  const now = Date.now()
+  const devices = [now, now-200000].map((received,index)=>({
+    device:'test-'+index, platform:'Windows', received,
+    payload:{collected:received, tasks:[], updates:[], meters:[]}
+  }))
+  window.fetch = async () => Response.json({owner:'sample', now, devices})
+  find(action).click()
+  await waitFor(action + '[aria-label="Refresh"]:enabled')
+  await expand()
+  if (find('.account-open small').textContent !== 'Some devices offline · 1 device online')
+    throw Error('Expected only the fresh device')
+  find('.brand-trigger').click()
+  await waitFor('.brand-trigger[aria-expanded=false]')
   window.fetch = success
   find(action).click()
   await waitFor(action + '[aria-label="Refresh"]:enabled')
@@ -83,17 +115,25 @@ async function checkLayout() {
     location.hash = page
     await waitFor('nav [aria-current][href="#' + page + '"]')
     for (const lang of ['en','zh','en']) {
+      window.scrollTo(0,0)
+      await expand()
       const group = find('header .auth-languages')
       if (group.textContent !== '\u4e2d\u6587English') throw Error('Unexpected language options')
       group.querySelector('[lang^=' + lang + ']').click()
       await waitFor('html[lang^=' + lang + '] header [aria-pressed=true][lang^=' + lang + ']')
       if (localStorage.getItem('arguslens.mobile.language') !== lang || location.hash !== '#' + page)
         throw Error('Language preference or route lost')
-      // Check the localized accessible names in both languages.
-      checkIcon('.account-open', lang === 'zh' ? '\u8d26\u6237' : 'Account')
+      if (!find('.account-open small').textContent.includes('0')) throw Error('Expected no online devices')
       if (document.documentElement.scrollWidth > innerWidth || find('header').offsetHeight > 80)
         throw Error('Header overflow')
-      if (page !== 'quota') continue
+      if (page !== 'quota') {
+        find('#brand-menu button[aria-haspopup]').click()
+        await waitFor('dialog[open]')
+        if (!find('dialog bdi').textContent) throw Error('Missing running version')
+        find('dialog button').click()
+        await waitFor('.brand-trigger[aria-expanded=false]')
+        continue
+      }
       find('.account-open').click()
       await waitFor('.profile-exit')
       checkIcon('.account-close', lang === 'zh' ? '\u5173\u95ed' : 'Close')
@@ -107,10 +147,11 @@ async function checkLayout() {
       find('.profile-actions button:first-child').click()
       await waitFor('dialog:not([open])')
       find('.account-close').click()
-      await waitFor('.account-open')
-      if (document.activeElement !== find('.account-open')) throw Error('Lost account focus')
+      await waitFor('nav')
+      if (document.activeElement !== find('.brand-trigger')) throw Error('Lost account focus')
     }
   }
+  await expand()
   find('.account-open').click()
   await waitFor('.profile-exit')
   find('.profile-exit').click()

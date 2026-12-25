@@ -2,6 +2,9 @@
 const shared = '共享'
 export const chinese: Record<string, string> = {
   'Open this page over HTTPS to sign in.': '请通过 HTTPS 打开此页面以登录。',
+  'Account & devices': '账户与设备', 'About ArgusLens': '关于 ArgusLens',
+  Synced: '同步正常', 'Some devices offline': '部分设备离线',
+  '1 device online': '1 台设备在线', '{count} devices online': '{count} 台设备在线',
   'Running version': '当前运行版本',
   'New version available': '发现新版本',
   'Later': '稍后更新',

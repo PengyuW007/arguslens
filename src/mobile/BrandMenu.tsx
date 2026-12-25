@@ -1,0 +1,84 @@
+import {useEffect, useRef, useState} from 'react'
+import {AccountIcon} from './AccountIcon'
+import {LanguageSwitch, useLabels} from './language'
+import {running} from './release'
+
+type Props = {summary?:string, enter:()=>void, restore?:boolean}
+
+export function BrandMenu({summary, enter, restore}:Props) {
+  const {t} = useLabels()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const about = useRef<HTMLDialogElement>(null)
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    const panel = menu.current!
+    function position() {
+      const bounds = trigger.current!.getBoundingClientRect()
+      panel.style.left = bounds.left + scrollX + 'px'
+      panel.style.top = bounds.bottom + scrollY + 6 + 'px'
+      panel.style.setProperty('--anchor', bounds.left + 'px')
+    }
+    // Keep browser Back on the active monitoring page while the menu is open.
+    let returning = false
+    function toggle(event:ToggleEvent) {
+      if (event.newState === 'open') {
+        position()
+        if (!history.state?.brandMenu) history.pushState({brandMenu:true}, '')
+      } else if (history.state?.brandMenu && !returning) {
+        returning = true
+        history.back()
+      }
+    }
+    function back() {
+      // A rapid second tap can reopen the panel before history.back() finishes.
+      if (returning) {
+        returning = false
+        if (panel.matches(':popover-open')) history.pushState({brandMenu:true}, '')
+      } else if (panel.matches(':popover-open')) {
+        panel.hidePopover()
+        trigger.current?.focus()
+      }
+    }
+    panel.addEventListener('beforetoggle', toggle)
+    window.addEventListener('resize', position)
+    window.addEventListener('popstate', back)
+    return () => {
+      panel.removeEventListener('beforetoggle', toggle)
+      window.removeEventListener('resize', position)
+      window.removeEventListener('popstate', back)
+    }
+  }, [])
+
+  function dismiss() {
+    menu.current?.hidePopover()
+    trigger.current?.focus()
+  }
+
+  return <header>
+    <button className="brand-trigger" ref={trigger} autoFocus={restore}
+      popoverTarget="brand-menu" aria-expanded={open} aria-controls="brand-menu">
+      <img width="32" height="32" src="./192.png" alt=""/>ArgusLens
+      <AccountIcon name={open?'up':'down'}/>
+    </button>
+    <div id="brand-menu" popover="auto" ref={menu} onToggle={event=>setOpen(event.newState==='open')}>
+      <button className="account-open" onClick={()=>{dismiss(); enter()}}>
+        <span className="brand-avatar"><AccountIcon name="account"/></span>
+        <span>{t(summary?'Account & devices':'Sign in to ArgusLens')}
+          <small>{summary ?? t('Use your desktop account.')}</small></span>
+        <AccountIcon name="right"/>
+      </button>
+      <div className="brand-language"><AccountIcon name="globe"/>{t('Language')}<LanguageSwitch segmented/></div>
+      <button aria-haspopup="dialog" onClick={()=>{dismiss(); about.current?.showModal()}}>
+        <AccountIcon name="info"/>{t('About ArgusLens')}
+      </button>
+    </div>
+    <dialog className="account-panel" ref={about} aria-labelledby="about-title"
+      onClick={event=>{if(event.target===event.currentTarget) about.current?.close()}}>
+      <h2 id="about-title">{t('About ArgusLens')}</h2>
+      <p>{t('Running version')} <bdi>{running}</bdi></p>
+      <form method="dialog"><button>{t('Close')}</button></form>
+    </dialog>
+  </header>
+}
