@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Control desktop monitoring by connection source
+
+- Pair localized status labels with distinct icons and colors in connection rows and details. Show model visibility and distinguish unknown capabilities from unsupported ones.
+- Add reversible ignore and pause controls to both desktop languages. Keep preferences local across rescans and restarts, with independent Codex and OpenAI API controls and no upgrade steps.
+- Exclude disabled sources from checks, alerts, routing quota and local reading uploads. Preserve credentials, history, sync consent and other devices' readings. Reject stale results and test restoration, sync races and bilingual layouts with synthetic data.
+
 ### 2026-12-25 - Show mobile forecast leads in hours and minutes
 
 - Replace fractional hours on mobile Intelligence cards across providers in English and Chinese. Cover sub-minute leads, hour rollover and nonpositive differences in tests. No data migration is required.

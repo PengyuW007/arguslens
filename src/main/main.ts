@@ -36,7 +36,7 @@ const history=localHistory(env.CODEX_HOME||join(home,'.codex'),env.DSH_HOME||joi
 const files=userFiles(app.getPath('userData'))
 const {path,put,get}=files
 const cursor=cursorAccount(files)
-const {sync,syncRouting,save,status,refresh}=createQuotas(files,safeStorage,fetch,{
+const {monitoring,blocked,sync,syncRouting,save,status,refresh}=createQuotas(files,safeStorage,fetch,{
  codex,cursor:cursor.read,harnessRoot:env.DSH_HOME||join(home,'.dsh'),clients:{home,env,appData:app.getPath('appData')}
 })
 const configDir=join(env.XDG_CONFIG_HOME||join(home,'.config'),'opencode')
@@ -102,7 +102,9 @@ app.whenReady().then(async()=>{
    }
  }
  let feeds:Feed[]=[]
+ let revision=0
  const cloud=desktop({
+   revision:()=>revision,
    open:target=>shell.openExternal(target),
    url,key,publishMac,macDevice,platform:process.platform==='win32'?'Windows':'Mac',request:fetch,
    installationDevice(owner){
@@ -149,10 +151,26 @@ app.whenReady().then(async()=>{
  w.once('closed',()=>login?.abort())
  const preview=platformPreview()
  const handlers:Record<Channel,(arg:any)=>unknown>={
+   monitoring:input=>{
+     if(!w.isFocused()||login)return 'failed'
+     const result=monitoring(input)
+     if(result==='monitorUpdated'){
+       revision++
+       feeds=[]
+       void cloud.republish()
+     }
+     return result
+   },
    previewGrants:()=>w.isFocused()?preview(w):'failed',
    desktop:input=>cloud.run(input),
    savedKey:input=>w.isFocused()?keys.access(input):'failed',
-   intelligence:async disabled=>feeds=await news.read(status(),disabled),
+   intelligence:async disabled=>{
+     const started=revision
+     const result=await news.read(status(),disabled)
+     if(started!==revision)return []
+     feeds=result
+     return result
+   },
    openBulletin:async value=>{
      const url=isBillingPage(value)||value==='https://cursor.com/dashboard?tab=usage'?value:news.link(value)
      if(!url)return false
@@ -167,7 +185,7 @@ app.whenReady().then(async()=>{
    },
    cancelLogin:()=>{login?.abort();return 'cancelled'},
    accountLogin:async id=>{
-     if(!w.isFocused()||login||!['openrouter','codex','claude-code'].includes(id))return 'failed'
+     if(!w.isFocused()||login||!['openrouter','codex','claude-code'].includes(id)||blocked(id))return 'failed'
      const controller=login=new AbortController()
      const timeout=setTimeout(()=>controller.abort('timeout'),180000)
      try{
@@ -188,7 +206,7 @@ app.whenReady().then(async()=>{
        login=undefined
      }
    },
-   cursorConnect:()=>cursor.connect(w,()=>refresh('cursor')),
+   cursorConnect:()=>blocked('cursor')?'failed':cursor.connect(w,()=>refresh('cursor')),
    cursorDisconnect:async()=>{
      await cursor.disconnect()
      await refresh('cursor')

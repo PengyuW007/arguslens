@@ -45,10 +45,10 @@ export function cursorAccount(files:ReturnType<typeof userFiles>){
   let login:BrowserWindow|undefined
   let generation=0
   const enabled=()=>files.get('cursor-sync.json').enabled===true
-  async function read(){
+  async function read(current=()=>true){
     if(!enabled())return
     const version=generation
-    const result=await cursorReading(query)
+    const result=await cursorReading(path=>current()&&version===generation?query(path):Promise.reject('expired'))
     if(version!==generation)return
     return {...result,cursorEnabled:true}
   }

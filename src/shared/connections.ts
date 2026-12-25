@@ -51,13 +51,14 @@ type Entry={
   online:boolean,onlineName?:string
 }
 
-export function directory(data:Discovery,providers:ProviderModels={}){
+export function directory(data:Discovery,providers:ProviderModels={},retained:string[]=[]){
   const entries=new Map<string,Entry>()
   function entry(provider:string){
     if(!entries.has(provider))entries.set(provider,{provider,models:new Map(),sources:new Set(),online:false})
     return entries.get(provider)!
   }
   for(const monitor of monitors)entry(monitor.provider)
+  for(const provider of retained)entry(provider)
   for(const source of ['configuration','plugin','history'] as const){
     for(const item of data[source]){
       const provider=item?.provider

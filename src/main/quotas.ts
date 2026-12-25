@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {monitors,keyChange,type Monitor} from '../shared/connections.ts'
+import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import {join,isAbsolute,delimiter} from 'node:path'
 import {homedir} from 'node:os'
@@ -54,7 +55,7 @@ class CodexError extends Error{
  constructor(code:CodexError['code']){super(code);this.code=code}
 }
 
-export function codex(home=homedir(),environment=process.env){
+export function codex(home=homedir(),environment=process.env,current=()=>true){
  const {exe,env}=codexCommand(home,environment)
  return new Promise((resolve,reject)=>{
   const proc=spawn(exe,['app-server'],{windowsHide:true,stdio:['pipe','pipe','ignore'],cwd:home,env})
@@ -65,6 +66,7 @@ export function codex(home=homedir(),environment=process.env){
   createInterface({input:proc.stdout}).on('line',line=>{
    try{
     const v=JSON.parse(line)
+    if(!current()){proc.kill();reject();return}
     if(v.error){proc.kill();reject();return}
     if(v.id===1){send({method:'initialized'});send({id:2,method:'account/read',params:{refreshToken:false}})}
     if(v.id===2){
@@ -88,11 +90,45 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
  const {path,put,get}=files
  const saved=(id:string)=>fs.existsSync(path(id+'.key'))
  const legacy=(id:string)=>id==='go'||id==='codex'
+ const preferences='monitoring.json'
+ type Preferences={excluded?:Record<string,'monitorPaused'|'monitorIgnored'>,versions?:Record<string,string>}
+ const readPreferences=():Preferences=>get(preferences)??{}
+ const blocked=(id:string)=>!!readPreferences().excluded?.['monitor:'+id]
+ function monitoring(input:unknown){
+   if(!input||typeof input!=='object')return 'failed'
+   const {uid,state}=input as Record<string,unknown>
+   if(typeof uid!=='string'||(state!=='monitorPaused'&&state!=='monitorIgnored'&&state!=='restore'))return 'failed'
+   const monitor=monitors.find(m=>'monitor:'+m.id===uid)
+   if(!monitor&&(!/^provider:[^\x00-\x1f]{1,512}$/u.test(uid)||state==='monitorPaused'))return 'failed'
+   const {excluded={},versions={}}=readPreferences()
+   if(state==='restore')delete excluded[uid]
+   else excluded[uid]=state
+   if(monitor){
+     const id=monitor.id
+     // Invalidate the routing cache before changing visibility, including on resume.
+     if(monitor.auth==='cli'||monitor.auth==='key')put(id+'.meter',{at:0,left:null})
+     if(monitor.auth==='client')clients.delete(id)
+     if(monitor.auth==='desktop')harness=undefined
+     versions[id]=randomUUID()
+   }
+   put(preferences,{excluded,versions})
+   return 'monitorUpdated'
+ }
  async function update(monitor:Monitor,timer:boolean){
+   const prefs=readPreferences()
+   if(prefs.excluded?.['monitor:'+monitor.id])return
+   const version=prefs.versions?.[monitor.id]
+   const current=()=>readPreferences().versions?.[monitor.id]===version
+   const guarded:typeof fetch=(url,options)=>{
+     if(!current())return Promise.reject(Error('Monitoring changed'))
+     return request(url,options)
+   }
    if(monitor.auth==='client'){
      if(!commands.clients)return
-     const remote=monitor.id==='cursor'?await commands.cursor?.():undefined
-     const reading=remote??await clientUsage(monitor.id,commands.clients,request)
+     const remote=monitor.id==='cursor'?await commands.cursor?.(current):undefined
+     if(!current())return
+     const reading=remote??await clientUsage(monitor.id,commands.clients,guarded)
+     if(!current())return
      if(reading)clients.set(monitor.id,{id:monitor.id,at:Date.now(),...reading,
        ...(monitor.id==='cursor'?{cursorEnabled:!!remote}:{})})
      else clients.delete(monitor.id)
@@ -100,27 +136,28 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    }
    if(monitor.auth==='desktop'){
      const root=commands.harnessRoot
-     harness=root&&fs.existsSync(root)?{...await harnessBalance(root,request),at:Date.now()}:undefined
+     const balance=root&&fs.existsSync(root)?{...await harnessBalance(root,guarded),at:Date.now()}:undefined
+     if(current())harness=balance
      return
    }
    const n=monitor.id
    if(monitor.auth==='key'&&!saved(n)){
      // Go's explicit failure also suppresses repeated router helper launches.
-     if(legacy(n))put(n+'.meter',{at:Date.now(),left:null,error:'noKey'})
+     if(legacy(n))put(n+'.meter',{at:Date.now(),left:null,error:'noKey',version})
      return
    }
    let info
    try{
-     if(monitor.auth==='cli')info=meter(n,await commands.codex())
+     if(monitor.auth==='cli')info=meter(n,await commands.codex(undefined,undefined,current))
      else{
        const key=safeStorage.decryptString(fs.readFileSync(path(n+'.key')))
        const checkCredits=!timer||n!=='openrouter'||get(n+'.meter').creditError!=='permissionDenied'
-       info=await queryAccount(monitor.id,key,request,checkCredits)
+       info=await queryAccount(monitor.id,key,guarded,checkCredits)
      }
    }catch(error){
      info={left:null,error:monitor.auth==='cli'?(error instanceof CodexError?error.code:'codexUnavailable'):error instanceof AccountError?error.code:'checkKey'}
    }
-   put(n+'.meter',{at:Date.now(),...info})
+   if(current())put(n+'.meter',{at:Date.now(),...info,version})
  }
  let pending:Promise<void>|undefined
  function sync(mode:'startup'|'timer'|'routing'|'manual'='startup',id?:Monitor['id']){
@@ -135,7 +172,7 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
  }
  async function refresh(id?:unknown){
    const target=monitors.find(m=>m.id===id)
-   if(id!==undefined&&!target)return 'failed'
+   if(id!==undefined&&(!target||blocked(target.id)))return 'failed'
    while(pending)await pending
    await sync('manual',target?.id)
    return 'synced'
@@ -145,6 +182,7 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    if(!change)return 'failed'
    while(pending)await pending
    const n=change.id
+   if(blocked(n))return 'failed'
    if(change.key&&!safeStorage.isEncryptionAvailable())return 'encryptionError'
    put(n+'.meter',{left:null,at:0})
    if(change.key)fs.writeFileSync(path(n+'.key'),safeStorage.encryptString(change.key),{mode:0o600})
@@ -154,9 +192,14 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    return 'saved'
  }
  function status(){
-  const savedKeys=Object.fromEntries(monitors.filter(m=>m.auth==='key').map(m=>[m.id,saved(m.id)]))
-  const visible=monitors.filter(m=>legacy(m.id)||savedKeys[m.id])
-  const meters=visible.map(({id})=>({...cachedMeter(id,get(id+'.meter')),id}))
+  const {excluded={},versions={}}=readPreferences()
+  const active=(id:string)=>!excluded['monitor:'+id]
+  const savedKeys=Object.fromEntries(monitors.filter(m=>m.auth==='key').map(m=>[m.id,active(m.id)&&saved(m.id)]))
+  const visible=monitors.filter(m=>active(m.id)&&(legacy(m.id)||savedKeys[m.id]))
+  const meters=visible.map(({id})=>{
+    const cached=get(id+'.meter')
+    return {...cachedMeter(id,cached?.version===versions[id]?cached:{}),id}
+  })
   if(harness)meters.push({...harness,id:'harness'})
   for(const m of monitors){
     if(m.auth!=='client')continue
@@ -166,9 +209,9 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
       meters.push({id:m.id,at:reading.at,identity:reading.identity,left:null,notice:'statusLineWaiting'})
     }else meters.push(reading)
   }
-  return {savedKeys,meters}
+  return {savedKeys,meters:meters.filter(m=>active(m.id)),excluded}
  }
- return {sync,syncRouting:()=>sync('routing'),save,status,refresh}
+ return {monitoring,blocked,sync,syncRouting:()=>sync('routing'),save,status,refresh}
 }
 
 // Take the snapshot after this round settles. Cursor can take two 10-second

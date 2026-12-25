@@ -7,13 +7,13 @@ import {claudeSettings} from '../../shared/claude-status'
 import type {Lens,Action} from '../../shared/ipc'
 import {compactCount} from './UsageNumber'
 import React,{useEffect,useMemo,useState} from 'react'
-import {ModelList} from './ModelList'
+import {ModelList,StatusBadge} from './ModelList'
 import {SavedKey} from './SavedKey'
 import {accountModels,connectionState,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
 import type {Message} from '../../shared/i18n'
 
 const empty:Discovery={configuration:[],history:[],plugin:[],warnings:[]}
-const filters=['allProviders','connected','canConnect','needsAttention','detectedOnly','localDetection','onlineCatalog'] as const
+const filters=['allProviders','connected','canConnect','needsAttention','detectedOnly','localDetection','excludedMonitors','onlineCatalog'] as const
 
 export function AccountPanel({api,dashboard,busy,msg,act,t,time,number,clear}:{
   api:Lens,dashboard:any,busy:boolean,msg?:Message,act:(action:Action,input?:unknown)=>Promise<void>,
@@ -66,15 +66,20 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,number,clear}:{
     finally{setUpdating(false)}
   }
   const syncing=updating||status?.updating
-  const providers:ReturnType<typeof directory>=useMemo(()=>directory(data,catalog.providers),[data,catalog.providers])
-  const entries=providers.map(entry=>{
+  const excluded:Record<string,'monitorPaused'|'monitorIgnored'>=dashboard.excluded??{}
+  // Keep ignored providers recoverable without inventing local discovery evidence.
+  const providers=useMemo(()=>directory(data,catalog.providers),[data,catalog.providers])
+  const missing=Object.keys(excluded).filter(uid=>uid.startsWith('provider:')&&!providers.some(p=>p.uid===uid))
+  const retained=missing.length?directory(empty,{},missing.map(uid=>uid.slice(9))).filter(p=>missing.includes(p.uid)):[]
+  const entries=[...providers,...retained].map(entry=>{
     const {monitor}=entry
     const meter=monitor&&dashboard.meters.find((m:any)=>m.id===monitor.id)
     const saved=!!monitor&&dashboard.savedKeys?.[monitor.id]===true
-    const state=!monitor&&!entry.sources.size?'providerDirectory':connectionState(monitor,saved,meter)
+    const hidden=excluded[entry.uid]
+    const state=hidden??(!monitor&&!entry.sources.size?'providerDirectory':connectionState(monitor,saved,meter))
     const category=state==='pendingCheck'||state==='checkFailed'?'needsAttention':state
     const models=accountModels(entry.models,meter?.rows?.[0]?.models)
-    return {...entry,models,meter,saved,state,category} as const
+    return {...entry,hidden,models,meter,saved,state,category} as const
   }).sort((a,b)=>Number(b.state==='connected')-Number(a.state==='connected')||
     Number(!!b.monitor)-Number(!!a.monitor)||a.name.localeCompare(b.name))
   const query=search.trim().toLowerCase()
@@ -88,6 +93,13 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,number,clear}:{
   const feedback=msg&&<p className={'dialog-message'+(failedAction?' quotaEmpty':'')} role="status" title={t(msg)}>{t(msg)}</p>
   if(item){
     const {name,monitor,meter,saved,models,state,sources,provider}=item
+    const pause=item.hidden?item.hidden==='monitorPaused':saved||meter?.cursorEnabled||state==='connected'
+    const controls=(monitor||sources.size>0||item.hidden)&&<div className="monitor-control">
+      <small>{t(pause?'monitorScope':'ignoreScope')}</small>
+      <button disabled={busy||remove} onClick={()=>act('monitoring',{
+        uid:item.uid,state:item.hidden?'restore':pause?'monitorPaused':'monitorIgnored'
+      })}>{t(item.hidden?(pause?'resumeSource':'restoreSource'):(pause?'pauseSource':'ignoreSource'))}</button>
+    </div>
     const key=monitor?.auth==='key'
     const router=monitor?.id==='openrouter'
     const cli=monitor?.id==='codex'||monitor?.id==='claude-code'
@@ -96,10 +108,13 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,number,clear}:{
       <div className="connection-tools">
         <button disabled={busy} onClick={()=>open()}>{t('back')}</button>
         <b className="provider-title" title={name}>{name}</b>
-        <span className="tag">{t(state)}</span>
+        <StatusBadge state={state} t={t}/>
       </div>
       <div className="connection-scroll connection-detail" key={item.uid}>
         <small>{provider} · {t(monitor?.metric||'noQuotaSupport')} {meter?.at?' · '+time(meter.at):''}</small>
+        {controls}
+        {item.hidden?feedback:<>
+        {!monitor&&feedback}
         {loggingIn?<div role="status">
           <p>{t('loginWaiting')}</p>
           <button onClick={()=>api.cancelLogin()}>{t('cancel')}</button>
@@ -146,11 +161,12 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,number,clear}:{
         </form>}
         {monitor?.id==='openai-api'&&<OpenAICredits compact open={api.openBulletin} preview={api.previewGrants}/>}
         {!monitor&&<p>{t('noMonitor')}</p>}
+        </>}
         <small>{[...Array.from(sources,t),...(item.online?['Models.dev']:[])].join(' · ')}</small>
         <ModelList models={models} access={meter?.rows?.[0]?.models?meter.rows[0]:undefined}
           initial={matchesProvider(item,query)?'':search} t={t} number={number}/>
       </div>
-      {monitor&&<div className="form-actions">
+      {!item.hidden&&monitor&&<div className="form-actions">
         {remove?<>
           <span>{t('confirmKeyRemoval').replace('{name}',name)}</span>
           <button onClick={()=>confirmRemoval(false)}>{t('cancel')}</button>
@@ -165,6 +181,8 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,number,clear}:{
     </>
   }
   function inFilter(e:typeof entries[number],f:typeof filter){
+    if(f==='excludedMonitors')return !!e.hidden
+    if(e.hidden)return false
     if(f==='localDetection')return e.sources.size>0||!!e.meter&&e.monitor?.auth==='client'
     if(f==='onlineCatalog')return e.online
     return f==='allProviders'||f===e.category
@@ -178,7 +196,7 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,number,clear}:{
       <button className="primary" onClick={()=>{setSearch('');setFilter('canConnect')}}>+ {t('addConnection')}</button>
     </div>
     <div className="connection-filters">{filters.map(f=>
-      <button key={f} aria-pressed={filter===f} className={filter===f?'on':''} onClick={()=>setFilter(f)}>{t(f)} {number(entries.filter(e=>inFilter(e,f)).length)}</button>)}</div>
+      <button key={f} aria-pressed={filter===f} className={filter===f?'on':''} onClick={()=>{if(f==='excludedMonitors')setSearch('');setFilter(f)}}>{t(f)} {number(entries.filter(e=>inFilter(e,f)).length)}</button>)}</div>
     <div className="catalog-status">
       <b>Models.dev</b>
       <span role="status" className={failed&&!syncing?'quotaLow':''}>
@@ -193,11 +211,11 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,number,clear}:{
           {t(e.models.size===1?'oneModel':'modelCount').replace('{count}',compactCount(e.models.size))}
           {e.sources.size>0&&' · '+t('localDetection')}{e.online&&' · Models.dev'}
         </small></span>
-        <span className={e.state==='connected'?'connected':e.state==='checkFailed'?'quotaEmpty':''}>{t(e.state)}</span>
+        <StatusBadge state={e.state} t={t}/>
         <span>{t(e.monitor?.metric||'noQuotaSupport')}</span>
         <b>{t(!e.monitor?'providerView':e.state==='canConnect'?'connect':'manage')} ›</b>
       </button>)}
-      {!results.length&&<p>{loading?t('checking'):t(!query&&filter==='canConnect'?'noAvailableMonitors':!query&&filter==='detectedOnly'?'noDetectedProviders':'noProviderMatches')}</p>}
+      {!results.length&&<p>{loading?t('checking'):t(!query&&filter==='excludedMonitors'?'noExcluded':!query&&filter==='canConnect'?'noAvailableMonitors':!query&&filter==='detectedOnly'?'noDetectedProviders':'noProviderMatches')}</p>}
     </div>
     <div className="form-actions">
       {feedback??<span>{data.warnings.length?t('unavailableSources').replace('{sources}',data.warnings.map(w=>
