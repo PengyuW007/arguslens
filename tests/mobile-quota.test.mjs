@@ -1,7 +1,7 @@
 import {subscriptions} from '../src/mobile/quota/aggregate.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {hour, ordered, readDemo, status} from '../src/mobile/quota/mock.ts'
+import {hour, ordered, readDemo, sorts, status} from '../src/mobile/quota/mock.ts'
 
 const now = Date.UTC(2026, 11, 24)
 const accounts = readDemo(now)
@@ -39,4 +39,26 @@ test('Quota pools choose valid readings per window without guessing identity', (
     assert.equal(subscriptions([unknown, unknown], now).length, 2)
   }
   assert.equal(subscriptions([base, {...latest, windows: [first]}], now)[0].windows.length, 3)
+})
+
+test('Both quota orders retain every window and its individual status', () => {
+  for (const sort of sorts) {
+    const sorted = ordered(accounts, now, sort)
+    const states = sorted.flatMap(a => a.windows.map(w => status(a, w, now)))
+    assert.deepEqual(states, ['Low', 'Current', 'Current', 'Current', 'Current', 'Stale', 'Awaiting confirmation'])
+    assert.equal(ordered(accounts, now + hour, sort).flatMap(a => a.windows).length, 7)
+  }
+})
+
+test('Sorting by remaining percentage ranks current readings before historical readings and cash balances', () => {
+  const balance = {...accounts[0], name: 'Cash', windows: [
+    {label: 'Credits', balance: true, amount: '$12', reset: 0, remaining: 0}
+  ]}
+  const mixed = {...accounts[0], windows: accounts[0].windows.toReversed()}
+  const input = [balance, mixed, ...accounts.slice(1)]
+  const sorted = ordered(input, now, 'Lowest % left')
+  assert.deepEqual(sorted.map(a => a.name), ['Personal', 'Team', 'Max', 'Cash', 'API budget', 'Pro'])
+  assert.equal(sorted[0].windows[0].remaining, 8)
+  assert.equal(mixed.windows[0].remaining, 64)
+  assert.equal(status(balance, balance.windows[0], now), 'Current')
 })

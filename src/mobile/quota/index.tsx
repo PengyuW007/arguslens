@@ -1,6 +1,6 @@
 import {subscriptions} from './aggregate'
 import {useEffect, useState} from 'react'
-import {ordered, readDemo, status, type Account, type WindowReading} from './mock'
+import {ordered, readDemo, sorts, status, type Account, type WindowReading} from './mock'
 import './quota.css'
 
 const local = new Intl.DateTimeFormat('en-US', {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'})
@@ -10,27 +10,34 @@ function countdown(ms: number) {
     .filter(part => !part.startsWith('0')).join(' ')
 }
 
+const statusLabels = {
+  Current: 'Up to date',
+  Low: 'Low quota',
+  Stale: 'Outdated',
+  'Awaiting confirmation': 'Awaiting update'
+}
+
 function Meter({account, reading, now}: {account: Account, reading: WindowReading, now: number}) {
   const state = status(account, reading, now)
-  if (reading.balance) return <section>
-    <strong>{reading.label}</strong>
-    <div>{reading.amount}</div>
-    <div>{state === 'Stale' ? 'Stale · ' : ''}Updated · {local.format(reading.at ?? account.synced)}</div>
-  </section>
-  const past = reading.reset <= now
+  const past = !reading.balance && reading.reset <= now
   const outdated = past || state === 'Stale'
   return <section data-state={state}>
-    <div className="aq-row"><strong>{reading.label}</strong>
-      {state !== 'Current' && <small>{state}</small>}
-      <b>{reading.remaining}% <span>{outdated ? 'last seen' : 'left'}</span></b>
+    <div className="aq-row">
+      <div className="aq-label">
+        <strong>{reading.label}</strong>
+        <small>{statusLabels[state]}</small>
+      </div>
+      <b>{reading.balance ? reading.amount : <>{reading.remaining}% <span>{outdated ? 'last seen' : 'left'}</span></>}</b>
     </div>
-    <meter aria-label={reading.label + ' remaining'} min="0" max="100" value={reading.remaining}/>
-    {reading.amount && <div>{reading.amount} remaining</div>}
-    <div className="aq-row">Official reset · {local.format(reading.reset)}
-      {!past && <time>in {countdown(reading.reset - now)}</time>}
-    </div>
-    <div>Updated · {local.format(reading.at ?? account.synced)}</div>
-    {!outdated && reading.earlyHours && <aside>Forecast · Runs out {reading.earlyHours}h before reset</aside>}
+    {!reading.balance && <>
+      <meter aria-label={reading.label + ' remaining'} min="0" max="100" value={reading.remaining}/>
+      {reading.amount && <div>{reading.amount} {outdated ? 'last seen' : 'remaining'}</div>}
+      <div className="aq-row">{past ? 'Reset passed' : 'Reset'} · {local.format(reading.reset)}
+        {!past && <time>in {countdown(reading.reset - now)}</time>}
+      </div>
+    </>}
+    <div className="aq-updated">Updated · {local.format(reading.at ?? account.synced)}</div>
+    {!reading.balance && !outdated && !!reading.earlyHours && <aside>Forecast · Runs out {reading.earlyHours}h before reset</aside>}
   </section>
 }
 
@@ -52,14 +59,26 @@ export default function Quotas({accounts: supplied, now: clock}: {accounts?: Acc
     return () => clearInterval(timer)
   }, [clock !== undefined])
   const now = clock ?? localNow
-  const visible = ordered(subscriptions(accounts ?? [], now), now)
+  const [sort, setSort] = useState<typeof sorts[number]>(sorts[0])
+  const visible = ordered(subscriptions(accounts ?? [], now), now, sort)
   return <main className="aq">
-    <h1>Subscriptions &amp; quotas</h1>
-    {!accounts ? <p role="alert">Could not load quotas. {supplied === undefined && <a href="./#quota">Reload sample data</a>}</p>
-      : accounts.length > 0 && !visible.length ? <p role="alert">No valid readings available.</p> : !accounts.length ? <p>No subscriptions synced yet.</p> : <>
-      <div className="aq-row">
-        <span>↑ Nearest reset · Local time</span>
-      </div>
+    <div className="aq-toolbar">
+      <h1>Quotas</h1>
+      {visible.length > 0 && <label className="aq-sort">
+        <span>Sort by</span>
+        {sort}
+        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="m2 4 4 4 4-4"/>
+        </svg>
+        <select aria-label="Sort quotas by" value={sort} onChange={e => setSort(sorts[e.target.selectedIndex])}>
+          {sorts.map(option => <option key={option}>{option}</option>)}
+        </select>
+      </label>}
+    </div>
+    {!visible.length ? <article role={accounts?.length === 0 ? 'status' : 'alert'}>
+      {!accounts ? 'Could not load quotas.' : accounts.length ? 'No valid readings available.' : 'No subscriptions synced yet.'}
+      {supplied === undefined && <a href="./#quota">Reload sample data</a>}
+    </article> : (
       <div className="aq-grid">{visible.map((account, index) =>
         <article data-provider={account.provider} key={index}>
           <header>
@@ -68,6 +87,6 @@ export default function Quotas({accounts: supplied, now: clock}: {accounts?: Acc
           </header>
           {account.windows.map((reading, i) => <Meter key={i} {...{reading, account, now}}/>)}
         </article>)}</div>
-    </>}
+    )}
   </main>
 }
