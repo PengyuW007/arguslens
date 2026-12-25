@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 const root='https://platform.openai.com/settings/organization/billing/'
 export const billingPages=[
   {label:'Billing overview',url:root+'overview'},

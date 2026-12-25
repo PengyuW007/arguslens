@@ -2,6 +2,7 @@
   "name": "arguslens",
   "version": "0.1.0",
   "description": "Monitor OpenCode V2 sessions and quotas with optional model routing.",
+  "license": "MPL-2.0",
   "author": "PengyuW007",
   "main": "out/main.cjs",
   "type": "module",
@@ -13,6 +14,7 @@
     "test": "node --test \"tests/*.test.mjs\"",
     "check:ssot": "node scripts/check-ssot.mjs",
     "hooks:install": "git config --worktree core.hooksPath .githooks",
+    "icons": "node scripts/icons.mjs",
     "compile": "node scripts/build.mjs",
     "mac:bind": "npm run compile && node scripts/bind-mac.mjs",
     "start": "npm run compile && electron .",
@@ -22,23 +24,38 @@
   },
   "devDependencies": {
     "@radix-ui/react-collapsible": "1.2.6",
+    "@resvg/resvg-js": "2.6.2",
     "@types/big.js": "7.0.0",
     "big.js": "7.0.1",
     "electron": "^41.0.0",
     "electron-builder": "^26.0.12",
+    "esbuild": "^0.25.10",
     "fast-xml-parser": "5.12.1",
+    "jsonc-parser": "3.3.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "typescript": "5.9.3",
-    "esbuild": "^0.25.10",
-    "jsonc-parser": "3.3.1",
     "vscode-jsonrpc": "10.0.0",
     "yaml": "2.9.1"
   },
   "build": {
     "productName": "ArgusLens",
     "appId": "io.github.pengyuw007.arguslens",
+    "extraResources": [
+      {
+        "from": "node_modules/electron/dist/LICENSE",
+        "to": "licenses/Electron.txt"
+      },
+      {
+        "from": "node_modules/electron/dist/LICENSES.chromium.html",
+        "to": "licenses/LICENSES.chromium.html"
+      }
+    ],
     "files": [
+      "LICENSE",
+      "NOTICE",
+      "TRADEMARK.md",
+      "THIRD_PARTY_NOTICES.md",
       "out/main.cjs",
       "out/preload.cjs",
       "out/renderer/index.html",
@@ -50,14 +67,23 @@
       "out/opencode/template.json"
     ],
     "win": {
+      "icon": "out/icons/app.ico",
       "target": "nsis"
     },
     "mac": {
+      "icon": "out/icons/mac.png",
       "target": "dmg",
-      "extraResources": [{"from": "out/mac-key", "to": "mac-key"}],
+      "extraResources": [
+        {
+          "from": "out/mac-key",
+          "to": "mac-key"
+        }
+      ],
       "category": "public.app-category.developer-tools"
     },
     "nsis": {
+      "installerIcon": "out/icons/app.ico",
+      "uninstallerIcon": "out/icons/app.ico",
       "oneClick": false,
       "createDesktopShortcut": true
     }

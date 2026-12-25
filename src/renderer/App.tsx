@@ -1,3 +1,8 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
+import {Legal} from '../shared/Legal'
 import {Desktop} from './pages/Desktop'
 import React,{useState,useEffect,useMemo} from 'react'
 import {translate,type Language,type Message} from '../shared/i18n'
@@ -48,7 +53,7 @@ function AppMenu({api,t,languages,open}:{api:Lens,t:(key:Message)=>string,langua
  }
  return <>
    <button className="app-trigger" ref={trigger} popoverTarget="app-menu" aria-expanded={visible}>
-     <strong title={t('subtitle')}><img src="assets/logo.svg" width="34" height="28" alt=""/>ArgusLens</strong>
+     <strong title={t('subtitle')}><img src="assets/logo.svg" width="28" height="28" alt=""/>ArgusLens</strong>
      {glyph(visible?'M7 14l5-5 5 5':'M7 10l5 5 5-5')}
    </button>
    <div id="app-menu" popover="auto" ref={menu} onToggle={e=>{show(e.newState==='open');setStatus(undefined)}}>
@@ -65,6 +70,7 @@ function AppMenu({api,t,languages,open}:{api:Lens,t:(key:Message)=>string,langua
    {about&&<dialog className="app-about" aria-label={t('aboutApp')} ref={el=>{if(el&&!el.open)el.showModal()}} onClose={()=>info(false)}>
      <img src="assets/logo.svg" width="54" alt=""/><h2>ArgusLens</h2>
      <p>{t('aboutSummary')}</p>
+     <Legal/>
      <form method="dialog"><button>{t('close')}</button></form>
    </dialog>}
  </>

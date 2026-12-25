@@ -1,3 +1,9 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
+import {desktopIcons} from './icons.mjs'
+import {legalDefines} from './legal.mjs'
 import {execFileSync} from 'node:child_process'
 import {build} from 'esbuild'
 import {copyFile, mkdir} from 'node:fs/promises'
@@ -6,6 +12,7 @@ import {dirname, join} from 'node:path'
 const root = join(import.meta.dirname, '..')
 const out = join(root, 'out')
 
+desktopIcons()
 await build({
   absWorkingDir: root,
   entryPoints: ['src/main/main.ts', 'src/preload/preload.ts'],
@@ -19,6 +26,7 @@ await build({
 })
 await build({
   absWorkingDir: root,
+  define: legalDefines(process.env.ARGUS_RELEASE),
   entryPoints: ['src/renderer/index.tsx'],
   bundle: true,
   minify: true,

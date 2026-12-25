@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {OpenAICredits} from '../../shared/OpenAICredits'
 import {Collapsible,CollapsibleContent,CollapsibleTrigger} from '../collapsible'
 import {monitors} from '../../shared/connections'

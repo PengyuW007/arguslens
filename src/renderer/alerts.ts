@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {monitors} from '../shared/connections.ts'
 
 export const defaults={balance:true,reset:true,quota:true,percent:10,USD:5,CNY:30}

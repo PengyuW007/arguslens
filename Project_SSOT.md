@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - License ArgusLens under MPL 2.0
+
+- Add original author and source notices, brand guidance and third-party license texts. List the verified backend and reader files in NOTICE to preserve their approved revision. Document commercial use and the source obligations for distributed covered files.
+- Embed notices and revision-specific source access in desktop and mobile About dialogs. Include runtime notices in desktop packages and check bundled dependencies, release revisions and dialog layouts. Rebuild both clients to pick up the changes. No data migration is required.
+- Replace the orbit artwork with the approved lens-shaped A across the desktop app, PWA and installer builds. Generate icons from one SVG, verify mobile and Windows sizes and update brand guidance. Existing shortcuts may need to be added again.
+
 ### 2026-12-25 - Separate mobile presentation from backend approval
 
 - Move synced post presentation and quota labels out of the checked reader. Test that UI edits preserve approval while authentication, reader and backend edits invalidate it.

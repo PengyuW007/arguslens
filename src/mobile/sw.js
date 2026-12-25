@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 const prefix = 'arguslens-mobile-' + self.registration.scope
 const release = 'BUILD_ID'
 const cacheName = prefix + release

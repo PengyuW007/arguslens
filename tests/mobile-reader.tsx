@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 // Built in memory by the loopback test. Never part of the mobile entry point.
 import {useState} from 'react'
 import {createRoot} from 'react-dom/client'

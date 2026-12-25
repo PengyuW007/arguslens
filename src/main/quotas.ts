@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {monitors,keyChange,type Monitor} from '../shared/connections.ts'
 import fs from 'node:fs'
 import {join,isAbsolute,delimiter} from 'node:path'

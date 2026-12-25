@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {createHash} from 'node:crypto'
 import {build} from 'esbuild'
 import {createServer} from 'node:http'
@@ -46,7 +50,7 @@ export async function check(first,other,empty,email,password){
    }
    const file=path==='/'?'index.html':path.slice(1)
    const type=({'version.json':'application/json','app.js':'text/javascript','sw.js':'text/javascript','index.html':'text/html','app.css':'text/css',
-     '192.png':'image/png','512.png':'image/png','manifest.webmanifest':'application/manifest+json'})[file]
+     '192.png':'image/png','512.png':'image/png','maskable.png':'image/png','manifest.webmanifest':'application/manifest+json'})[file]
    if(!type)return res.writeHead(404).end()
    res.writeHead(200,{'Content-Type':type}).end(await asset(file))
  })

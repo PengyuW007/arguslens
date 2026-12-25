@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 // English UI strings are the keys. Only pass application labels to the translator.
 const shared = '共享'
 export const chinese: Record<string, string> = {

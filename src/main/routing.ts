@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import * as fs from 'node:fs'
 import {join} from 'node:path'
 import {parse,modify,applyEdits} from 'jsonc-parser'

@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 const paths = {
   up:'M7 14l5-5 5 5',
   down:'M7 10l5 5 5-5',

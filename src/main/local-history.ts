@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {createReadStream} from 'node:fs'
 import {readdir,readFile,stat} from 'node:fs/promises'
 import {zstdDecompressSync} from 'node:zlib'

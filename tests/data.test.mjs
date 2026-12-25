@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {snapshot,meter} from '../src/main/data.ts'
 import {revealAncestors,savedBranches,sessionList,sessionStatus,sessionTree,taskUsage} from '../src/shared/task.ts'
 import assert from 'node:assert/strict'

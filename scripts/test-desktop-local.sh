@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Copyright 2026 PengyuW007
+# https://github.com/PengyuW007/arguslens
+# SPDX-License-Identifier: MPL-2.0
+
 # Disposable Docker Desktop services. Only synthetic identities reach these ports.
 set -eu
 prefix=argus-desktop-$$

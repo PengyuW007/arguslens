@@ -1,3 +1,7 @@
+# Copyright 2026 PengyuW007
+# https://github.com/PengyuW007/arguslens
+# SPDX-License-Identifier: MPL-2.0
+
 name: Mobile Pages
 on:
   push:
@@ -19,6 +23,13 @@ on:
       - 'tsconfig*.json'
       - '.github/workflows/mobile-pages.yml'
       - '!**/*.md'
+      - 'LICENSE'
+      - 'NOTICE'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'scripts/legal.mjs'
+      - 'scripts/icons.mjs'
+      - 'src/renderer/assets/logo.svg'
+      - 'src/shared/Legal.tsx'
   pull_request:
     branches: [main]
     paths: *mobile

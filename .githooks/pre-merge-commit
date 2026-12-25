@@ -1,4 +1,8 @@
 #!/bin/sh
+# Copyright 2026 PengyuW007
+# https://github.com/PengyuW007/arguslens
+# SPDX-License-Identifier: MPL-2.0
+
 # Automatic merges have no opportunity to add a record for the merge itself.
 echo "Add a dated merge entry to Project_SSOT.md, stage it and finish with git commit." >&2
 exit 1

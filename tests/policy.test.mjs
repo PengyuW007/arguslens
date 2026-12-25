@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 // Pure policy tests do not query services or credentials.
 import assert from 'node:assert/strict'
 import { choose, difficulty, fresh, quotaError, GO, CODEX, FREE } from '../src/opencode/policy.js'

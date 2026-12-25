@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {createContext, useContext, useLayoutEffect, useState, type ReactNode} from 'react'
 import {formatters, displayValue, type Language} from '../shared/i18n'
 import {chinese} from './translations'

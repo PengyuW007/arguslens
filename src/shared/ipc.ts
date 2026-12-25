@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import type {Command,DesktopState} from './desktop'
 import type {Catalog,Discovery} from './connections'
 import type {Language,Message} from './i18n'

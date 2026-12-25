@@ -1,3 +1,7 @@
+/* Copyright 2026 PengyuW007 */
+/* https://github.com/PengyuW007/arguslens */
+/* SPDX-License-Identifier: MPL-2.0 */
+
 .al-shell {
   max-width: 1080px;
   margin: auto;
@@ -88,6 +92,7 @@
   display:flex; align-items:center; gap:9px; color:#edf5fc; background:transparent;
   border:0; font:inherit; text-align:left; box-sizing:border-box;
 }
+.brand-trigger img, .account-panel > img {border-radius:23%}
 .brand-trigger {
   min-height:44px; border-radius:9px; padding:4px 7px; -webkit-tap-highlight-color:transparent;
   font:750 21px system-ui,sans-serif; letter-spacing:-.65px; cursor:pointer;
@@ -112,3 +117,9 @@
 .account-open > svg {margin-left:auto}
 #brand-menu .brand-language {border-block:1px solid #293a4a; flex-wrap:wrap}
 .brand-language .auth-languages {border-radius:9px}
+
+.legal{margin:14px 0;text-align:left;font:14px/1.5 system-ui;color:#c6d6e5;overflow-wrap:anywhere}
+.legal strong{display:block;margin-bottom:8px}
+.legal summary,.legal a{cursor:pointer;color:#88dafa;padding:5px 0}
+.legal pre,.legal input{display:block;width:100%;box-sizing:border-box;background:#09131d;color:#e0ebf4;padding:10px;border:1px solid #334c60;border-radius:6px}
+.legal pre{white-space:pre-wrap;max-height:26vh;overflow:auto;font:13px/1.5 monospace;margin:4px 0}

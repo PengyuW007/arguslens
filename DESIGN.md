@@ -100,7 +100,7 @@ Each read replaces all devices from one database snapshot. Server time drives fr
 
 The desktop streams OpenCode assistant rows joined to sessions and uses normalized Codex and Harness calls. Daily UTC groups retain the last 30 calendar days and combine older records for all-time totals. The catalog and monitor registry constrain provider names. Only catalog model IDs and allowlisted tiers leave the desktop. Other labels collapse to Unknown. A failed source or a serialized rollup over 280,000 bytes yields unavailable history. The mobile reader reconciles the V1 detail stream against these aggregates before combining histories. The eight cards and distribution use the same filtered buckets. Cache hit rate divides reads by input plus reads plus writes and stays undefined for zero denominator.
 
-The authentication shell uses a single column on phones and gives the static orbital illustration its own column at 850 CSS pixels and above. The sign-in and monitoring headers share a brand menu containing a language selector with one sliding highlight. Each option exposes its pressed state. The highlight moves instantly when reduced motion is enabled. `AuthText` stacks translations of application labels in one grid cell so either language can define the row height. The inactive translation is invisible and excluded from assistive technology. Keep credentials and user content out of this component. Changing language preserves the password input, while changing the authentication mode clears it.
+The authentication shell uses a single column on phones and gives the ArgusLens icon its own column at 850 CSS pixels and above. The sign-in and monitoring headers share a brand menu containing a language selector with one sliding highlight. Each option exposes its pressed state. The highlight moves instantly when reduced motion is enabled. `AuthText` stacks translations of application labels in one grid cell so either language can define the row height. The inactive translation is invisible and excluded from assistive technology. Keep credentials and user content out of this component. Changing language preserves the password input, while changing the authentication mode clears it.
 
 Email registration discards its PKCE verifier as on desktop. Confirmation and resend links lead back to separate password sign-in. Never accept credentials from URL fragments. OAuth keeps a single short-lived S256 verifier in tab storage. The Auth client persists only the owner and refresh token for session restoration in that tab. It checks owner continuity on rotation, coalesces refresh calls, hides expired sessions and invalidates pending rotations before local sign-out. Server sign-out targets the current session. Browser storage is accessible to same-origin scripts.
 
@@ -333,3 +333,15 @@ Setup parses the global JSONC file, checks for conflicts, and edits individual k
 Setup checks the original file again before replacing it. Restore compares the current configuration with the installed copy. On a match it restores the previous contents or removes the file created by setup, then removes the installation marker. Other local files remain. Configuration copies and logs can contain sensitive information and should stay private.
 
 Keep future project text in English. Preserve user content, provider identifiers, and multilingual prompt recognition across changes.
+
+## Application icons
+
+The SVG master supplies the desktop interface. At compile time, resvg renders the rounded Windows icon at ten sizes and the inset macOS PNG for electron-builder to convert to ICNS. NSIS uses the same ICO for installation and removal. The DMG uses the application icon.
+
+Mobile PNGs use a full background so the device can apply its own shape. The maskable version reduces the mark to fit the safe circle. The service worker verifies all three PNGs with the rest of the release.
+
+## License and source delivery
+
+Both About dialogs render plain text embedded by esbuild. The PWA caches the notices with the integrity-checked application script. Desktop provides a selectable address while navigation and new windows stay blocked. No renderer filesystem access or new IPC channel is needed.
+
+The build uses the full Git revision of a clean source checkout or a commit expanded by Git archive. MOBILE_COMMIT and ARGUS_RELEASE pin expected mobile and desktop revisions respectively. A mismatch or dirty release fails the build. An unpinned build without a verified revision displays a local source message. The desktop archive includes the legal documents, and Electron and Chromium notices are copied into the resources directory.

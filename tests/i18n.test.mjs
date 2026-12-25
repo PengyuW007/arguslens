@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {expandedQuota,quotaLevel,quotaView} from '../src/renderer/quota-view.ts'
 import {join} from 'node:path'
 import {readdirSync,readFileSync} from 'node:fs'

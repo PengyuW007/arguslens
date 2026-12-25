@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {useLabels} from './language'
 export default function Placeholder({title}: {title: string}) {
   const {t} = useLabels()

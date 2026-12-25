@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 // Reserved wire types only. The current desktop snapshot is not this API.
 // Instants are UTC ISO 8601 strings. Decimal strings preserve integer and money precision.
 type Instant=string

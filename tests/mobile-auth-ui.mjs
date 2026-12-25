@@ -1,3 +1,8 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
+import {legalDefines, sourceURL} from '../scripts/legal.mjs'
 import {app, BrowserWindow} from 'electron'
 import {build} from 'esbuild'
 import assert from 'node:assert/strict'
@@ -23,6 +28,10 @@ async function checkLayout() {
   })
 
   await waitFor('.primary')
+  await Promise.all([...document.images].map(image => image.decode()))
+  if (find('.brand-trigger img').naturalWidth !== 192 || find('.auth-logo').naturalWidth !== 512)
+    throw Error('Missing mobile brand artwork')
+  if (Boolean(find('.auth-logo').offsetWidth) !== (innerWidth >= 850)) throw Error('Unexpected artwork layout')
   async function waitForMenuHistory() {
     for(let i=0;history.state?.brandMenu;i++){
       if(i===300)throw Error('Menu history did not close')
@@ -41,6 +50,7 @@ async function checkLayout() {
   await expand()
   find('.account-open').click()
   if (document.activeElement !== find('[name=email]')) throw Error('Missing sign-in focus')
+  await waitFor('.brand-trigger[aria-expanded=false]')
   const checks = []
   for (const state of ['login', 'error', 'register']) {
     if (state === 'error') {
@@ -245,7 +255,19 @@ async function checkLayout() {
         find('#brand-menu button[aria-haspopup]').click()
         await waitFor('dialog[open]')
         if (!find('dialog bdi').textContent) throw Error('Missing running version')
+        const dialog = find('dialog[open]')
+        const sections = dialog.querySelectorAll('.legal details')
+        if (sections.length !== 3 || !dialog.textContent.includes('Copyright 2026 PengyuW007'))
+          throw Error('Missing legal notices')
+        if (dialog.querySelector('.legal a')?.href !== 'https://github.com/PengyuW007/arguslens/tree/' + 'a'.repeat(40))
+          throw Error('Missing release source link')
+        for (const section of sections) {
+          section.open = true
+          if (dialog.scrollWidth > dialog.clientWidth) throw Error('Legal notice overflow')
+          section.open = false
+        }
         find('dialog button').click()
+        await waitFor('dialog:not([open])')
         await waitFor('.brand-trigger[aria-expanded=false]')
         continue
       }
@@ -282,14 +304,16 @@ app.whenReady().then(async () => {
   try {
     // Build only the local test shell. Never read deployment variables or replace a preview.
     const placeholder = './src/mobile/Placeholder.tsx'
+    const legal = JSON.parse(legalDefines().ARGUS_LEGAL)
+    legal.url = sourceURL('a'.repeat(40), false)
     await build({
       entryPoints:['src/mobile/index.tsx'], bundle:true, jsx:'automatic', outfile:join(directory, 'app.js'),
       alias:{'mobile-usage':placeholder, 'mobile-intelligence':placeholder},
-      define:{SERVICE:'"https://auth.example.test"',PUBLIC_KEY:'"sb_publishable_mock"',MOBILE_AUTH:JSON.stringify({url:'https://auth.example.test', key:'sb_publishable_mock',
+      define:{ARGUS_LEGAL:JSON.stringify(legal),SERVICE:'"https://auth.example.test"',PUBLIC_KEY:'"sb_publishable_mock"',MOBILE_AUTH:JSON.stringify({url:'https://auth.example.test', key:'sb_publishable_mock',
         providers:['google','github']})},
       banner:{js:"window.fetch = async () => Response.json({}, {status:400});"}
     })
-    for (const file of ['index.html', '192.png']) copyFileSync('src/mobile/' + file, join(directory, file))
+    for (const file of ['index.html', '192.png', '512.png']) copyFileSync('src/mobile/' + file, join(directory, file))
     for (const [width,height] of [[320,640],[390,844],[940,650],[1250,820]]) {
       win.setContentSize(width,height)
       await win.loadFile(join(directory, 'index.html'))

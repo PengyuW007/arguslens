@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 // Opt-in hardware test. Never access the real ArgusLens device directory.
 import assert from 'node:assert/strict'
 import {chmodSync,existsSync,mkdtempSync,rmSync,statSync,unlinkSync} from 'node:fs'

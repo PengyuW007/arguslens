@@ -1,3 +1,8 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
+import {Legal} from '../shared/Legal'
 import {useEffect, useRef, useState} from 'react'
 import {AccountIcon} from './AccountIcon'
 import {LanguageSwitch, useLabels} from './language'
@@ -76,8 +81,10 @@ export function BrandMenu({summary, enter, restore}:Props) {
     </div>
     <dialog className="account-panel" ref={about} aria-labelledby="about-title"
       onClick={event=>{if(event.target===event.currentTarget) about.current?.close()}}>
+      <img width="54" height="54" src="./192.png" alt=""/>
       <h2 id="about-title">{t('About ArgusLens')}</h2>
       <p>{t('Running version')} <bdi>{running}</bdi></p>
+      <Legal mobile/>
       <form method="dialog"><button>{t('Close')}</button></form>
     </dialog>
   </header>

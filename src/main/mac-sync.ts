@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {execFile} from 'node:child_process'
 import {createHash,createPublicKey,verify} from 'node:crypto'
 import {closeSync,constants,fstatSync,openSync,readFileSync} from 'node:fs'
