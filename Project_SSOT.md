@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Group mobile quotas and intelligence by account
+
+- Show the latest valid reading for each identified quota window and collapse duplicate intelligence events. Move device details to a read-only account panel with a sign-out callback for signed-in readers. Cover identity and freshness rules in tests. The demo still uses sample data and requires no migration.
+
 ### 2026-12-24 - Select inclusive UTC dates in mobile Task usage
 
 - Place the device picker beside the heading, consolidate the metrics and add a custom range dialog alongside the presets. Deduplicate identified calls across devices and flag incomplete coverage. Validate both dates against the latest 30 daily buckets and apply the same filter to the overview and model rows. Cover leap day, empty ranges and invalid boundaries in tests. No migration is required.

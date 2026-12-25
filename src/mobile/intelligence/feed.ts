@@ -1,3 +1,4 @@
+import {identity} from "../identity.ts";
 export const topics = {
   alert: "Alerts",
   forecast: "Forecasts",
@@ -9,12 +10,17 @@ export type Topic = keyof typeof topics;
 type Revision = { at: number; note: string };
 type Base = {
   id: string;
+  eventId?: string;
   title: string;
   source: string;
   changes: [Revision, ...Revision[]];
 };
 type Window = {
-  device: string;
+  device?: string;
+  provider?: string;
+  accountId?: string;
+  poolId?: string;
+  windowId?: string;
   period: string;
   remaining: number;
   official: number;
@@ -41,7 +47,16 @@ export function status(item: Item, now: number) {
 
 export function groupFeed(snapshot: Snapshot, filter: Topic | "all") {
   const groups = { active: [] as Item[], news: [] as Item[], history: [] as Item[] };
+  const latest = new Map<string | symbol, Item>();
   for (const item of snapshot.items) {
+    const key = ("official" in item
+      ? identity(item.topic, item.provider, item.accountId, item.poolId, item.windowId, String(item.official), item.eventId)
+      : identity(item.topic, item.eventId) ??
+        identity(item.topic, item.source, String(item.changes[0].at), item.title)) ?? Symbol();
+    const previous = latest.get(key);
+    if (!previous || previous.changes[0].at < item.changes[0].at) latest.set(key, item);
+  }
+  for (const item of latest.values()) {
     if (filter !== "all" && item.topic !== filter) continue;
     const state = status(item, snapshot.now);
     if (["Recovered", "Cancelled", "Expired"].includes(state)) groups.history.push(item);

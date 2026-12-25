@@ -73,7 +73,7 @@ Select **English** or **中文** in the upper-right corner. ArgusLens starts in 
 
 Run `npm run mobile:preview` and open [ArgusLens Mobile](http://127.0.0.1:4173/). Set `PORT` to use a different local port. Restart the command after editing. Use `npm run mobile:build` to generate only the static files in `out/mobile/`.
 
-The read-only demo opens **Quotas**. Filter by device to compare subscriptions. Reset times use the browser's local time zone. Forecasts estimate when usage will exhaust a window. Stale values and windows awaiting confirmation show the last reading. Reloading starts a fresh simulation. Try `?demo=empty`, `?demo=error` or `?demo=long` to inspect alternate states. After the service worker finishes installing, reload offline to use the cached preview. On Cloudflare Pages, open the site root (`/`) for the first visit. No account setup is required.
+The read-only demo opens **Quotas**. Each quota window shows its latest valid reading and update time. Unidentified subscriptions stay separate. Open **Demo · Account** to inspect sample devices and last sync times. Unknown connectivity means no device status was reported. The demo has no active session or sign-out action. Reset times use the browser's local time zone. Forecasts estimate when usage will exhaust a window. Stale values and windows awaiting confirmation show the last reading. Reloading starts a fresh simulation. Try `?demo=empty`, `?demo=error` or `?demo=long` to inspect alternate states. After the service worker finishes installing, reload offline to use the cached preview. On Cloudflare Pages, open the site root (`/`) for the first visit. No account setup is required.
 
 ## Mobile usage preview
 
@@ -264,7 +264,7 @@ ArgusLens refuses to overwrite a configuration that changed after setup. If this
 
 ### Mobile Intelligence preview
 
-The standalone mobile page uses a fixed sample snapshot. Filter by alerts, reset forecasts, model releases or product updates. Expand **Source & history** for the evidence behind each item. Compare estimated and official times in UTC. An elapsed estimate does not confirm recovery. This preview is separate from the desktop app.
+The standalone mobile page uses a fixed sample snapshot. The feed combines duplicate announcements and identified quota events across devices. Filter by alerts, reset forecasts, model releases or product updates. Expand **Source & history** for the evidence behind each item. Compare estimated and official times in UTC. An elapsed estimate does not confirm recovery. This preview is separate from the desktop app.
 
 ## Development
 

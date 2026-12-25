@@ -7,10 +7,6 @@
 .aq h2 {font-size:17px}
 .aq h2 span {font-weight:500; color:#afc5d8}
 .aq a,.aq time {color:#84caff}
-.aq select {
-  font:inherit; color:#edf5fc; background:#111b25; border:1px solid #334c60;
-  border-radius:10px; padding:0 10px; height:40px; color-scheme:dark;
-}
 .aq-row,.aq article header {display:flex; gap:6px; align-items:center}
 .aq-row {justify-content:space-between; flex-wrap:wrap; font-size:12px}
 .aq-grid {
@@ -24,8 +20,7 @@
   font:700 14px system-ui; border-radius:11px; flex:0 0 40px; height:40px;
 }
 .aq article[data-provider="Anthropic"] i {background:#342c29; color:#ffc59d}
-.aq section,.aq footer {border-top:1px solid #263747; padding:12px 0; --tone:#60e6c2}
-.aq footer {font-size:12px}
+.aq section {border-top:1px solid #263747; padding:12px 0; --tone:#60e6c2}
 .aq section[data-state="Low"] {--tone:#ffab87}
 .aq section:is([data-state="Stale"],[data-state="Awaiting confirmation"]) {--tone:#b2bdcd}
 .aq strong {font-size:14px}

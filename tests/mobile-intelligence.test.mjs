@@ -26,3 +26,23 @@ test("Neither reset time confirms recovery and withdrawal overrides expiry", () 
   assert.equal(status({ ...forecast, cancelled: true }, sample.now), "Cancelled");
   assert.equal(status({ ...alert, recovered: true }, alert.official), "Recovered");
 });
+
+test("Intelligence collapses public posts and only identified private events", () => {
+  const {now, items} = readIntelligence();
+  for (const item of items.slice(0, 4)) {
+    const event = {...item, provider: "p", accountId: "a", poolId: "pool", windowId: "w", eventId: "e"};
+    const copy = {...event, id: "copy", device: "Other"};
+    const feed = rows => groupFeed({now, items: rows}, "all");
+    if ("official" in item) {
+      copy.changes = [{at: now, note: "New reading"}];
+      assert.deepEqual(feed([copy, event]).active, [copy]);
+      for (const key of ["accountId", "poolId", "windowId", "eventId"]) {
+        assert.equal(feed([event, {...copy, [key]: "different"}]).active.length, 2);
+      }
+      assert.equal(feed([item, item]).active.length, 2);
+    } else {
+      assert.equal(feed([item, {...item, id: "another"}]).news.length, 1);
+      assert.equal(feed([event, {...copy, title: "Revised"}]).news.length, 1);
+    }
+  }
+});
