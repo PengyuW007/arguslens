@@ -27,7 +27,7 @@ import {usageTrend} from './usage.ts'
 import {intervals} from '../shared/usage.ts'
 import {languageOf,translate,type Language,type Message} from '../shared/i18n.ts'
 import {read,userFiles} from './storage.ts'
-import {codex,createQuotas} from './quotas.ts'
+import {codex,createQuotas,startQuotaPolling} from './quotas.ts'
 import {createRouting} from './routing.ts'
 
 const home=homedir(),env=process.env
@@ -141,8 +141,7 @@ app.whenReady().then(async()=>{
      return {...payload,...historyPayload,failed,...bulletins(feeds,payload.meters,now)}
    }
  })
- const timer=setInterval(()=>void cloud.tick(),60000)
- w.once('closed',()=>{clearInterval(timer);void cloud.run({action:'cancel'})})
+ w.once('closed',()=>void cloud.run({action:'cancel'}))
  const news=createIntelligence()
  const keys=savedKeyAccess(files,safeStorage,clipboard)
  app.once('will-quit',keys.clearCopy)
@@ -199,7 +198,7 @@ app.whenReady().then(async()=>{
  }
  for(const [k,f] of Object.entries(handlers))ipcMain.handle(k,async(e,a)=>{if(e.senderFrame!==w.webContents.mainFrame)return;try{return await f(a)}catch{return 'failed'}})
  await w.loadFile(join(__dirname,'renderer','index.html'))
- sync().catch(()=>{}).then(()=>cloud.tick())
- setInterval(()=>sync('timer').catch(()=>{}),60000)
+ const stopPolling=startQuotaPolling(sync,()=>void cloud.tick())
+ w.once('closed',stopPolling)
 })
 app.on('window-all-closed',()=>app.quit())

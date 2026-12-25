@@ -16,7 +16,7 @@ writeFileSync(preload,`
  const devices=['Mac','Windows'].map((platform,i)=>({platform,device:i?'2ed43a':'91c7fa',payload}))
  devices[0].payload={...payload,usage:[...payload.usage,{hour:1,provider:'openai',calls:1,tokens:100,usd:0.5}]}
  let cancel,firstBrowser=true,firstLogin=true
- let state={syncMode:'mac',configured:true,enabled:false,devices:[],device:'91c7fa'}
+ let state={reviewRequired:location.search.includes('review'),syncMode:'mac',configured:true,enabled:false,devices:[],device:'91c7fa'}
  require('electron').contextBridge.exposeInMainWorld('lens',{
  language:async next=>next||'en',dashboard:async()=>({installed:innerWidth===1101,rows:[],sessions:[],events:[],meters:[],accounts:[],models:[],providers:[]}),intelligence:async()=>[],
  desktop:async({action})=>{
@@ -29,7 +29,7 @@ writeFileSync(preload,`
    if(action==='signup')return {...state,confirmationSent:true,message:'Check your email for a confirmation link, then sign in.'}
    if(['login','github','google'].includes(action))Object.assign(state,{email:'abc'.repeat(65)+'@example.org',message:''})
    if(action==='google')state.syncMode='read-only'
-   if(action==='start')state.enabled=true
+   if(action==='start')Object.assign(state,{enabled:true,reviewRequired:false})
    if(action==='refresh')Object.assign(state,{devices:state.devices.length===2?devices.slice(0,1):devices,message:'Offline. Retry later.',last:Date.now()})
    if(action==='stop')Object.assign(state,{enabled:false,devices:[],message:''})
    if(action==='logout')state.email=''
@@ -186,6 +186,15 @@ try{
      await click('Manage account',method==='Google'?'View synced data':'Enable sync')
    }
    await click('View synced data','Read only · Refreshes every minute')
+   await win.loadFile(join(process.cwd(),'out/renderer/index.html'),{query:{review:'1'}})
+   await delay(300)
+   assert.ok(await run("document.querySelector('.sync-review').textContent.includes('Sync paused')"))
+   await run("document.querySelector('.app-trigger').click()")
+   await delay(100)
+   await run("document.querySelector('.languages [lang=zh]').click()")
+   await delay(100)
+   assert.ok(await run("document.querySelector('.sync-review').textContent.includes('\\u540c\\u6b65')"))
+   assert.ok(await run("document.documentElement.scrollWidth<=innerWidth"))
    console.log('Desktop layout passed',width,height)
  }
 }finally{win.destroy();rmSync(dir,{recursive:true,force:true})}

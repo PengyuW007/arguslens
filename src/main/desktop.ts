@@ -26,6 +26,8 @@ export function desktop(options:Options){
  const syncMode=platform==='Windows'?'windows':platform==='Mac'&&options.publishMac?'mac':'read-only'
  let session:Session|undefined
  let devices:Snapshot[]=[],last:number|undefined,message:string|undefined
+ let reviewRequired=false
+ let stage=''
  let busy=false
  let browser:AbortController|undefined
  if(configured){
@@ -37,15 +39,17 @@ export function desktop(options:Options){
      }
      if(session?.enabled&&(syncMode==='read-only'?!(session.readerConsent||session.monitorConsent):!session.callConsent)){
        session.enabled=false
+       reviewRequired=true
        message='Review the expanded sharing details and enable sync again.'
      }
    }catch{message='Could not unlock the saved session.'}
  }
  function state():DesktopState{
-   return {configured,syncMode,email:session?.email,device:session?.device??'',enabled:!!session?.enabled,devices,last,message}
+   return {reviewRequired,configured,syncMode,email:session?.email,device:session?.device??'',enabled:!!session?.enabled,devices,last,message}
  }
  function clear(){
    write()
+   reviewRequired=false
    session=undefined
    devices=[]
    last=undefined
@@ -70,6 +74,7 @@ export function desktop(options:Options){
  }
  async function exchange(){
    if(!session?.enabled)return
+   stage='Session renewal'
    if(session.expires<Date.now()+60000){
      try{save(await call('/auth/v1/token?grant_type=refresh_token',{refresh_token:session.refresh}),session)}
      catch(error){
@@ -78,6 +83,7 @@ export function desktop(options:Options){
      }
    }
    const {owner,device,access}=session
+   stage='Snapshot download'
    const {devices:rows}=await call('/rest/v1/rpc/read_monitor',undefined,access)
    const snapshots:Snapshot[]=rows.map(({device,platform,payload}:Snapshot)=>({
      device,platform,payload:project(payload.meters,payload.usage,payload.day)
@@ -88,6 +94,7 @@ export function desktop(options:Options){
      return
    }
    const prepare=async()=>{
+     stage='Local collection'
      const payload=await collect(owner)
      // Keep the last successful observation on a failed poll. Append only so
      // forecast indices still address this collection's successful meters.
@@ -97,14 +104,20 @@ export function desktop(options:Options){
          payload.meters.push(meter)
        }
      }
+     if(platform==='Mac')stage='Mac signing'
      return {...payload,collected:Date.now()}
    }
    // Check the Mac registration before reading local history for export.
    let payload
    if(platform==='Mac'&&options.publishMac){
-     payload=await options.publishMac({owner,device,access},prepare,body=>call('/functions/v1/mac-sync',body,access))
+     stage='Mac authorization'
+     payload=await options.publishMac({owner,device,access},prepare,body=>{
+       if(stage==='Mac signing')stage='Snapshot upload'
+       return call('/functions/v1/mac-sync',body,access)
+     })
    }else if(platform==='Windows'){
      payload=await prepare()
+     stage='Snapshot upload'
      await call('/rest/v1/rpc/publish_desktop',{p_device:device,p_platform:platform,p_payload:payload},access)
    }else throw 'unsupported-mac'
    devices=[{device,platform,payload:project(payload.meters,payload.usage,payload.day)},...snapshots.filter(row=>row.device!==device)]
@@ -113,6 +126,7 @@ export function desktop(options:Options){
  async function run(input:Command){
    if(!configured||busy||input?.action==='status')return state()
    busy=true
+   stage=''
    message=undefined
    try{
      const {action,email,password}=input
@@ -148,6 +162,7 @@ export function desktop(options:Options){
          callConsent:enabled&&syncMode!=='read-only',monitorConsent:enabled&&syncMode!=='read-only'}
        write(next)
        session=next
+       reviewRequired=false
        devices=[]
        last=undefined
        await exchange()
@@ -157,12 +172,14 @@ export function desktop(options:Options){
      message=browser?.signal.aborted?'Sign-in canceled.':
        error==='unsupported-mac'?'Read only. Set up a device key to upload from this Mac.':
        error==='invalid-key'?'Mac verification key unavailable. Uploads paused.':
+       error===403&&stage==='Snapshot download'?'Session unavailable. Sign in again.':
        error===403&&session&&platform==='Mac'?'Mac verification failed. Check the registered key and account. Upload blocked.':
        error===403&&session?'Windows approval required. Device '+session.device+' · Session '+sessionId(session.access):
        browser?'Browser sign-in failed or timed out. Check that port 48929 is available and try again.':
        error===429?'Too many requests. Try again later.':
        !session&&[400,401,403,422].includes(Number(error))?'Check your email, password and email confirmation.':
        typeof error==='number'?'Sync service unavailable. Retry later.':'Offline or local storage unavailable. Check your connection and retry.'
+     if(stage)message=stage+' · '+message
    }finally{busy=false;browser=undefined}
    return state()
  }

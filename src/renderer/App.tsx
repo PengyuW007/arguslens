@@ -78,6 +78,15 @@ function AppMenu({api,t,languages,open}:{api:Lens,t:(key:Message)=>string,langua
 
 export function App({initial,api}:{initial:Language,api:Lens}){
  const [desktop,open]=useState(false)
+ const [review,setReview]=useState(false)
+ useEffect(()=>{
+   if(desktop||!api.desktop)return
+   let active=true
+   void api.desktop({action:'status'}).then(state=>{
+     if(active&&state!=='failed')setReview(!!state?.reviewRequired)
+   }).catch(()=>{})
+   return ()=>{active=false}
+ },[desktop,api])
  const views=useQuotaPreferences()
  const [settings,setSettings]=useState<Settings>(null)
  const [selection,onChange]=useState({id:'',turn:'',search:''})
@@ -166,6 +175,9 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  </header>
  if(!d)return <main>{header}<div className="loading"><h2>{t(msg||'loading')}</h2></div></main>
  return <main>{header}
+   {review&&!desktop&&<div className="dashboard-error sync-review" role="status">
+     {t('syncReview')}<button onClick={()=>open(true)}>{t('reviewSharing')}</button>
+   </div>}
    {d.historyErrors?.length>0&&<div className="dashboard-error" role="alert">{d.historyErrors.join(' / ')} · {t('history')} · {t('failed')}</div>}
    {d.error&&<div className="dashboard-error" role="alert">{t(d.error)}</div>}
    {msg&&msg!=='synced'&&!settings&&<div className="notice" role="status">{t(msg)}

@@ -140,6 +140,8 @@ export async function clientUsage(id:ClientID,paths:ClientPaths,request:typeof f
     for(const key of ['GH_TOKEN','GITHUB_TOKEN','COPILOT_GITHUB_TOKEN','ANTHROPIC_API_KEY','ANTHROPIC_AUTH_TOKEN','CLAUDE_CODE_OAUTH_TOKEN'])delete env[key]
     return id==='copilot'?await copilot(file,{...paths,env}):await claude(file,{...paths,env})
   }catch(error){
+    // The local database only supplies a hint. Dashboard failures come from cursorReading.
+    if(id==='cursor')return {left:null,notice:'cursorCacheUnavailable'}
     if(error instanceof AccountError&&error.code==='invalidKey')return signedOut
     return unavailable
   }
