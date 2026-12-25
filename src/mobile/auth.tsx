@@ -161,5 +161,11 @@ export function useMobileAuth() {
       </form>
     </>}
   </main>
-  return {session, ready, busy, form, logout:client.logout, refresh:client.refresh}
+  function signIn() {
+    if (busy) return
+    if (register) setMessage('')
+    setRegister(false)
+    document.querySelector<HTMLInputElement>('.mobile-auth [name=email]')?.focus()
+  }
+  return {session, ready, busy, form, signIn, logout:client.logout, refresh:client.refresh}
 }

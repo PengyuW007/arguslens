@@ -85,7 +85,7 @@ try {
     await page.locator('#auth-email').fill('mock@example.test')
     await page.locator('#auth-password').fill('mock-password')
     await page.locator('button.primary').click()
-    await page.locator('.account-open').waitFor()
+    await page.locator('nav').waitFor()
     await page.waitForFunction(() => !!navigator.serviceWorker.controller)
     return page
   }
@@ -100,7 +100,9 @@ try {
   for (const [width,height] of [[320,640],[940,650],[1250,820]]) {
     await page.setViewportSize({width,height})
     for (const lang of ['zh','en']) {
+      await page.locator('.brand-trigger').click()
       await page.locator('header [lang^='+lang+']').click()
+      await page.locator('.brand-trigger').click()
       await page.getByText(lang === 'en' ? 'Later' : '\u7a0d\u540e\u66f4\u65b0',{exact:true}).waitFor()
       for (const route of ['usage','intelligence','quota']) {
         await page.locator('nav a[href="#'+route+'"]').click()
@@ -112,12 +114,14 @@ try {
   }
   await page.getByText('Later',{exact:true}).click()
   await page.locator('.release').waitFor({state:'hidden'})
+  await page.locator('.brand-trigger').click()
   await page.locator('.account-open').click()
   await page.getByText(/Running version.*aaaaaaaaaaaa/).waitFor()
   for (const [width,height] of [[320,640],[390,844],[940,650],[1250,820]]) {
     await page.setViewportSize({width,height})
     for (const lang of ['zh','en']) {
       await page.locator('.account-close').click()
+      await page.locator('.brand-trigger').click()
       await page.locator('header [lang^='+lang+']').click()
       await page.locator('.account-open').click()
       await page.getByText(lang === 'en' ? 'Update now' : '\u7acb\u5373\u66f4\u65b0').waitFor()
@@ -129,8 +133,10 @@ try {
   await page.getByText(/Update failed/).waitFor({timeout:20000})
   site = second
   await Promise.all([page.waitForEvent('load'), page.getByText('Update now').click()])
+  await page.locator('.brand-trigger').click()
   await page.locator('.account-open').click()
   await page.getByText(/Running version.*bbbbbbbbbbbb/).waitFor()
+  await other.locator('.brand-trigger').click()
   await other.locator('.account-open').click()
   await other.getByText(/Running version.*aaaaaaaaaaaa/).waitFor()
   await context.unroute('https://mock.example.test/**')

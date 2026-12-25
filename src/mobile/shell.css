@@ -9,14 +9,13 @@
   display:flex; align-items:center; gap:6px; font-size:18px; font-weight:680;
   padding:12px 16px; border-bottom:1px solid #263747;
 }
-.account-open, .account-close, .account-panel button {
+.account-close, .account-panel button {
   display:inline-flex; align-items:center; justify-content:center; gap:6px;
   background:#172838; color:#60e6c2; border:1px solid #334c60;
   border-radius:12px; min-height:44px; padding:0 12px; cursor:pointer;
 }
-.al-shell .account-open, .al-shell .account-close {width:44px; padding:0; margin-left:auto}
+.al-shell .account-close {width:44px; padding:0; margin-left:auto}
 .al-shell > header .auth-languages {margin-left:auto}
-.auth-languages + .account-open {margin-left:0}
 .al-shell > header button:focus-visible, .account-panel button:focus-visible {
   outline:2px solid #6bedcf; outline-offset:2px;
 }
@@ -81,3 +80,35 @@
   background:transparent; color:#edf5fc; font-weight:600; cursor:pointer;
 }
 .release button:last-child {background:#6bedcf; color:#10222b}
+
+.al-shell > header:has(.brand-trigger) {
+  padding-inline:max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+}
+.brand-trigger, #brand-menu > * {
+  display:flex; align-items:center; gap:9px; color:#edf5fc; background:transparent;
+  border:0; font:inherit; text-align:left; box-sizing:border-box;
+}
+.brand-trigger {
+  min-height:44px; border-radius:9px; padding:4px 7px; -webkit-tap-highlight-color:transparent;
+  font:750 21px system-ui,sans-serif; letter-spacing:-.65px; cursor:pointer;
+}
+.brand-trigger:hover, .brand-trigger[aria-expanded=true], #brand-menu > button:hover {background:#1c2a39}
+.brand-trigger svg, #brand-menu svg {color:#a4b8cc; flex:none}
+#brand-menu {
+  position:absolute; margin:0; padding:0; box-sizing:border-box;
+  width:min(316px, calc(100vw - var(--anchor) - max(12px, env(safe-area-inset-right))));
+  max-height:calc(100dvh - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow:auto; overscroll-behavior:contain;
+  background:#131f2b; border:1px solid #334659; border-radius:14px;
+  box-shadow:0 14px 38px #0007; font:500 15px/1.45 system-ui,sans-serif;
+}
+#brand-menu > * {width:100%; padding:10px 14px; min-height:54px}
+#brand-menu > button {cursor:pointer}
+#brand-menu > button:focus-visible {outline-offset:-3px}
+#brand-menu .account-open {padding-block:16px; font-weight:680}
+.brand-avatar {display:grid; place-items:center; width:40px; height:40px; flex:none; background:#173c3c; border-radius:50%}
+#brand-menu .brand-avatar svg {color:#65e7cb}
+.account-open small {display:block; margin-top:3px; font:500 13px/1.45 system-ui,sans-serif; color:#abc0d1}
+.account-open > svg {margin-left:auto}
+#brand-menu .brand-language {border-block:1px solid #293a4a; flex-wrap:wrap}
+.brand-language .auth-languages {border-radius:9px}

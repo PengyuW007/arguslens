@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Group mobile account and language controls under ArgusLens
+
+- Open the mobile brand menu to sign in or review device availability and access the existing profile. Switch languages or check the running version from the same menu.
+- Cover menu placement, navigation, sync errors and profile focus in mobile UI tests. No account migration or desktop update is required.
+
 ### 2026-12-25 - Separate mobile intelligence types and post text
 
 - Use an underlined mobile intelligence shortcut for one type and removable chips for combinations. Keep other filters when switching types and test both selection states.
