@@ -140,8 +140,11 @@ async function test(win){
    win.webContents.sendInputEvent({type:'keyUp',keyCode})
    await checkRows(...expected)
  }
+ await click('.app-trigger')
+ await until("document.querySelector('#app-menu:popover-open')")
  await click('.languages [lang=zh]')
  await until("document.documentElement.lang==='zh-CN'")
+ await click('.app-trigger')
  await click('.quota-switch button:first-child')
  await until("document.querySelectorAll('.quota-card').length===3")
  for(const [width,height] of [[940,650],[1250,820]]){

@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Group desktop account and language controls in the ArgusLens menu
+
+- Open the application menu from the brand at the top left. Show sign-in or account access with the current sync status, language controls and About. Keep the notification bell at the right edge. Open the combined account summary by default. Show an optional source filter only for multiple devices and reset it when the selection disappears. Cover toolbar layout and source changes with mock desktop tests. Sync and device approval are unchanged. No upgrade steps are required.
+
 ### 2026-12-25 - Reconcile mobile task usage across desktops
 
 - Add owner-scoped call fingerprints and compact token details to desktop snapshots. Apply the task calls migration and update the Mac verifier before upgrading clients. Enable sync again on each desktop to replace aggregate-only snapshots.
