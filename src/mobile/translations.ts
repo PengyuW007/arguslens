@@ -1,4 +1,5 @@
 // English UI strings are the keys. Only pass application labels to the translator.
+const shared = '共享'
 export const chinese: Record<string, string> = {
   'Open this page over HTTPS to sign in.': '请通过 HTTPS 打开此页面以登录。',
   'Running version': '当前运行版本',
@@ -51,11 +52,12 @@ export const chinese: Record<string, string> = {
   '{n}d': '{n}天', '{n}h': '{n}小时', '{n}m': '{n}分钟',
   'Forecast · Runs out {n}h before reset': '预计在重置前 {n} 小时耗尽',
   'Synced from {device}': '同步自 {device}',
+  Shared: shared,
   '5 hours': '5 小时', '5h': '5 小时', Weekly: '每周', Monthly: '每月',
   'Opus only · Weekly': '仅限 Opus · 每周',
-  'Shared · GPT-5 / GPT-5 Codex': '共享 · GPT-5 / GPT-5 Codex',
-  'Shared · Claude Sonnet / Opus': '共享 · Claude Sonnet / Opus',
-  'Shared · All models': '共享 · 全部模型',
+  'Shared · GPT-5 / GPT-5 Codex': shared + ' · GPT-5 / GPT-5 Codex',
+  'Shared · Claude Sonnet / Opus': shared + ' · Claude Sonnet / Opus',
+  'Shared · All models': shared + ' · 全部模型',
   'Dedicated · Claude Sonnet': '专用 · Claude Sonnet',
   'Dedicated · Code review': '专用 · 代码审查',
   '{remaining} of {limit} reviews': '{remaining} / {limit} 次审查', '$14 of $50': '14 / 50 美元',

@@ -26,6 +26,9 @@ const bundle = buildSync({
     import {readIntelligence} from './src/mobile/intelligence/mock'
     export {initialLanguage}
     export {compactCount} from "./src/renderer/pages/UsageNumber"
+    export function quotas(accounts,now) {
+      return renderToStaticMarkup(<LanguageProvider><Quotas accounts={accounts} now={now}/></LanguageProvider>)
+    }
     export function render(read, snapshot, now, reviewAmount) {
       let accounts=null, data=null
       try { accounts=readDemo(Date.now(),new URLSearchParams(location.search).get('demo')) } catch {}
@@ -124,5 +127,42 @@ test('Mobile review counts and caps preserve integer text precision and leave mo
     assert.match(html, /128K (?:of|\/) 10,000T/)
     assert.doesNotMatch(html, /128000|10000004999999999/)
     assert.ok(html.includes(language === 'en' ? '$14 of $50' : chinese['$14 of $50']))
+  }
+})
+
+test('Quota history groups by page, account or window and preserves reset risk', () => {
+  const now = Date.now()
+  const {quotas} = preview('en')
+  const accounts = Array.from({length:4}, (_,i) => ({
+    provider:'Provider', accountId:String(i), poolId:'pool', name:'Account', scope:'Subscription',
+    synced:now-90000, stale:true, windows:[
+      {label:'Weekly',remaining:45,reset:now+60000},
+      {label:'Monthly',remaining:8,reset:i ? now+120000 : now-1}
+    ]
+  }))
+  const all = quotas(accounts,now)
+  assert.equal(all.match(/Outdated/g).length,1)
+  assert.equal(all.match(/aria-expanded="false"/g).length,4)
+  assert.match(all,/Awaiting update/)
+  assert.doesNotMatch(all,/Low quota|<span>left<|Up to date/)
+  accounts[1].stale = false
+  const mixed = quotas(accounts.slice(0,3),now)
+  assert.equal(mixed.match(/aria-expanded="true"/g).length,3)
+  assert.equal(mixed.match(/Outdated/g).length,2)
+  assert.match(mixed,/Low quota/)
+  accounts[1].windows[1].stale = true
+  const single = quotas([accounts[1]],now)
+  assert.match(single,/data-state="Stale".*Outdated.*last seen/)
+  assert.doesNotMatch(single,/Low quota/)
+})
+
+test('Outdated mobile balances retain currency without implying current funds', () => {
+  const now = Date.now()
+  const account = {provider:'Provider',name:'Wallet',scope:'Account funds',synced:now-90000,stale:true,
+    windows:[{label:'Balance',balance:true,amount:'USD 12 remaining',reset:NaN,remaining:12}]}
+  for (const language of ['en','zh']) {
+    const html = preview(language).quotas([account],now)
+    assert.ok(html.includes(language === 'en' ? 'USD 12 last seen' : chinese['{value} last seen'].replace('{value}','USD 12')))
+    assert.doesNotMatch(html,/USD 12 remaining|<meter/)
   }
 })

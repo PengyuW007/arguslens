@@ -63,9 +63,13 @@ export function readDemo(now: number, scenario = ''): Account[] {
   ]
 }
 
+export function expired(account: Account, reading: WindowReading, now: number) {
+  return !!(reading.stale ?? account.stale) || now - (reading.at ?? account.synced) >= hour
+}
+
 export function status(account: Account, reading: WindowReading, now: number) {
   if (!reading.balance && reading.reset <= now) return 'Awaiting confirmation'
-  if ((reading.stale ?? account.stale) || now - (reading.at ?? account.synced) >= hour) return 'Stale'
+  if (expired(account, reading, now)) return 'Stale'
   return !reading.balance && reading.remaining <= 10 ? 'Low' : 'Current'
 }
 
