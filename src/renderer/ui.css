@@ -637,7 +637,7 @@ main:has(.intel){padding-bottom:12px}
 .desktop{width:624px;max-height:92vh;border:1px solid var(--border);border-radius:16px;padding:0;background:var(--panel);color:var(--text);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .desktop[open]{display:flex;flex-direction:column;overflow:hidden}
 .desktop::backdrop{background:#05090ebe}
-.desktop :is(.desk-head,.desk-tabs,footer,.desk-social,button){display:flex;align-items:center;gap:9px;flex-shrink:0}
+.desktop :is(.desk-head,.desk-tabs,footer,button){display:flex;align-items:center;gap:9px;flex-shrink:0}
 .desktop .desk-head{padding:18px 24px}
 .desktop .desk-head small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .desktop h2{margin:0;font-size:20px;letter-spacing:-.5px}
@@ -650,9 +650,40 @@ main:has(.intel){padding-bottom:12px}
 .desktop button.desk-quiet{background:transparent;color:#b8c7d6}
 .desktop .desk-auth{padding:0 24px 24px;overflow:auto}
 .desktop .desk-auth p{margin:0 0 16px}
-.desktop :is(.desk-social,.desk-tabs) button{flex:1;gap:6px}
-.desktop form{display:grid;gap:10px;margin-top:18px;border-top:1px solid var(--border);padding-top:16px}
-.desktop form input{display:block;width:100%;margin-top:4px}
+.desktop .desk-tabs button{flex:1;gap:6px}
+.desktop.access{
+ width:520px;min-height:min(540px,92vh);text-align:center;justify-content:center;position:fixed;
+ background:radial-gradient(ellipse at 50% 0%,#163637,transparent 54%),linear-gradient(150deg,#0d171e,#090e15 65%,#101923)
+}
+.access::before,.access::after{content:"";position:absolute;pointer-events:none}
+.access::before{inset:0;background:radial-gradient(#93fadc30 .75px,transparent 1px) 50% 0/18px 18px;mask-image:linear-gradient(#000,transparent 70%)}
+.access::after{inset:0;background:radial-gradient(ellipse 390px 295px at 50% -95px,transparent 99.5%,#8bffe51c 100%,#78ffde0a 100.5% 110%,#78ffde04 110% 122%,transparent 122%)}
+.access .access-close{position:absolute;right:12px;top:10px;font-size:20px;z-index:2;padding:3px 10px}
+.access-body{position:relative;z-index:1;overflow:auto;padding:36px 20px 24px;scrollbar-width:thin}
+.access-body img{display:block;margin:0 auto 22px;border-radius:50%;box-shadow:0 0 0 1px #7bffde4a,0 0 0 7px #77f9d509,0 0 58px #4af2c031}
+.access-step{max-width:332px;margin:auto}
+.access-step h2{font-size:27px;font-weight:620;letter-spacing:-1px;line-height:1.22}
+.access-step p{margin:9px 0 24px;font-size:13px}
+.access-step [role=alert]{margin:10px 0 0}
+.access-step button,.access-step input:not([type=checkbox]){
+ width:100%;min-height:45px;padding:10px 12px;border:1px solid #35414c;border-radius:11px;
+ background:linear-gradient(#212d38,#1a242e);font-size:14px;font-weight:550;margin:10px 0
+}
+.access-step button.access-main{color:#062c24;background:linear-gradient(115deg,#96f6d9,#61ddbf);border-color:#96f6da}
+.access-step button:hover{filter:brightness(1.15)}
+.access-step button:is(.desk-quiet,.access-link){margin:0;min-height:38px;background:transparent;border:0;font-size:13px}
+.access-step button.access-link{display:inline-flex;width:auto;padding:0 4px;color:var(--accent)}
+.access-step .access-switch{margin-top:21px;color:#a5b8cb}
+.access-step label{display:block;text-align:left;margin-top:12px}
+.access-step input:not([type=checkbox]){background:#0a121a;display:block;font-weight:400;margin:6px 0}
+.access-password{position:relative}
+.access-password input:not([type=checkbox]){padding-right:62px}
+.access-password button{position:absolute;bottom:3px;right:8px}
+.access-detail{background:#132029;border:1px solid #32434a;border-radius:13px;padding:15px;margin-bottom:20px}
+@media(prefers-reduced-motion:no-preference){
+ .access-step{animation:access-rise .24s ease-out}
+ @keyframes access-rise{from{opacity:0;transform:translateY(7px)}}
+}
 .desktop .desk-tabs,.desktop select{margin:0 24px}
 .desktop .desk-tabs{padding:4px;border:1px solid var(--border);border-radius:11px;background:var(--panel2);gap:4px}
 .desktop .desk-tabs button{color:#a5b8cb;background:transparent;padding:6px 2px}

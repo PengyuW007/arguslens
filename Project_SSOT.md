@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Redesign desktop sign-in and registration
+
+- Show browser providers and local access first, reveal email forms on demand and guide users from confirmation to sign-in. Keep sync opt-in after authentication. No configuration changes are required.
+- Document the new account flow and test cancellation, password clearing, error recovery and layout at both desktop sizes with synthetic accounts.
+
 ### 2026-12-24 - Bundle desktop sign-in settings
 
 - Include the public Supabase URL and publishable key in the desktop main process so Mac and Windows users can launch normally after installation. Sync remains opt-in. Existing users can stop using the launcher script.

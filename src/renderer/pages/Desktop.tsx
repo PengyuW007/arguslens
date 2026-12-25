@@ -66,18 +66,35 @@ function Readings({state,view}:{state:DesktopState,view:string}){
  </div>
 }
 
+const providers={
+ github:{name:'GitHub',icon:<svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 0 0-2.5 15.6c.4.1.5-.2.5-.4v-1.5c-2.2.5-2.7-1-2.7-1-.4-.9-1-1.1-1-1.1-.7-.5.1-.5.1-.5.8 0 1.3.9 1.3.9.7 1.3 2 1 2.4.8.1-.5.3-.9.6-1.1-1.8-.2-3.7-.9-3.7-4 0-.9.3-1.6.8-2.2-.1-.2-.4-1 .1-2.2 0 0 .7-.2 2.2.8a8 8 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.5 1.2.2 2 .1 2.2.5.6.8 1.3.8 2.2 0 3.1-1.9 3.8-3.7 4 .4.3.6.8.6 1.6v1.9c0 .2.1.5.5.4A8 8 0 0 0 8 0"/></svg>},
+ google:{name:'Google',icon:<svg width="18" height="18" viewBox="0 0 20 20" fill="none" strokeWidth="3.6"><path stroke="#ea4335" d="M3 6A8 8 0 0 1 15.5 4"/><path stroke="#fbbc05" d="M3 6Q1 10 3 14"/><path stroke="#34a853" d="M3 14A8 8 0 0 0 15.5 16"/><path stroke="#4285f4" d="M15.5 16Q18 14 18 10H10"/></svg>}
+}
+type AuthPage='methods'|'email'|'inbox'|'success'
+
 export function Desktop({api,close}:{api:Lens,close:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),password=useRef<HTMLInputElement>(null)
  const [state,set]=useState<DesktopState>(),[busy,wait]=useState<Action>(),[failed,error]=useState(false)
  const [email,address]=useState(''),[view,select]=useState(''),[signup,register]=useState(false)
+ const [page,setPage]=useState<AuthPage>('methods')
+ const [visible,reveal]=useState(false)
  const [confirm,ask]=useState<'stop'|'logout'>()
  const browser=busy==='github'||busy==='google'
+ function navigate(next:AuthPage,create=false){
+   if(password.current)password.current.value=''
+   reveal(false)
+   register(create)
+   setPage(next)
+   error(false)
+   set(current=>current&&{...current,message:undefined})
+ }
  async function run(action:Action){
    if(action!=='status')wait(action)
    try{
      const credentials=action==='login'||action==='signup'
      const request=api.desktop(credentials?{action,email:email.trim(),password:password.current?.value}:{action})
      if(action!=='status'&&password.current)password.current.value=''
+     if(credentials)reveal(false)
      const result=await request
      if(result==='failed')throw Error()
      set(result)
@@ -85,6 +102,9 @@ export function Desktop({api,close}:{api:Lens,close:()=>void}){
      if(!result.email)ask(undefined)
      select(current=>result.enabled&&result.devices.some(d=>d.device===current)?current:'')
      if(result.email||action==='logout')address('')
+     if(result.confirmationSent)setPage('inbox')
+     else if(result.email&&(action==='login'||action==='github'||action==='google'))setPage('success')
+     else if(action==='logout'||action==='status'&&!result.email)setPage('methods')
      if(result.email||result.confirmationSent)register(false)
    }catch{error(true)}finally{if(action!=='status')wait(undefined)}
  }
@@ -106,6 +126,61 @@ export function Desktop({api,close}:{api:Lens,close:()=>void}){
    id:d.device,icon:d.platform==='Mac'?'Mac' as const:'Windows' as const,
    label:d.platform+(devices.filter(x=>x.platform===d.platform).length>1?' · '+d.device.slice(0,6):'')+(d.device===state?.device?' · This device':'')
  }))]
+ if(state?.configured&&(!state.email||page==='success')){
+   const provider=busy==='github'||busy==='google'?providers[busy]:undefined
+   const message=failed?'Could not reach the account service. Try again.':state.message
+   return <dialog ref={dialog} className="desktop access" onCancel={dismiss} aria-label="ArgusLens account">
+     <button className="desk-quiet access-close" aria-label="Close" onClick={dismiss}>×</button>
+     <div className="access-body">
+       <img src="assets/logo.svg" width="62" height="62" alt=""/>
+       <div key={provider?.name??page+signup} className="access-step" aria-live="polite">
+         {provider?<>
+           <h2>Continue in your browser</h2>
+           <p>Waiting for {provider.name} authorization…</p>
+           <button onClick={()=>run('cancel')}>Cancel</button>
+         </>:page==='success'?<>
+           <h2>You’re signed in</h2>
+           <p>Sync stays off until you enable it on this desktop.</p>
+           <div className="access-detail">{state.email}<small>Local only</small></div>
+           <button className="access-main" onClick={()=>navigate('methods')}>Manage account</button>
+           <button className="desk-quiet" disabled={!!busy} onClick={()=>{navigate('methods');ask('logout')}}>Sign out</button>
+         </>:page==='inbox'?<>
+           <h2>Check your inbox</h2>
+           <p>Open the confirmation link in your email, then return here to sign in.</p>
+           <div className="access-detail">{email.trim()}</div>
+           <button className="access-main" onClick={()=>navigate('email')}>Back to sign in</button>
+         </>:page==='email'?<>
+           <h2>{signup?'Create with email':'Sign in with email'}</h2>
+           <p>{signup?'Confirm your email once to finish setup.':'Enter your ArgusLens account details.'}</p>
+           <form onSubmit={e=>{e.preventDefault();if(!busy)run(signup?'signup':'login')}} autoComplete="off">
+             <label>Email<input type="email" required maxLength={254} disabled={!!busy} autoComplete="off" value={email} onChange={e=>address(e.target.value)}/></label>
+             <div className="access-password">
+               <label>Password<input ref={password} type={visible?'text':'password'} disabled={!!busy} required minLength={signup?8:1} maxLength={1024} autoComplete="off"/></label>
+               <button type="button" className="access-link" disabled={!!busy} onClick={()=>reveal(!visible)}>{visible?'Hide':'Show'}</button>
+             </div>
+             {signup&&<small>Use at least eight characters.</small>}
+             <button className="access-main" disabled={!!busy}>{busy?'Please wait…':signup?'Create account':'Sign in'}</button>
+           </form>
+           <button className="desk-quiet" disabled={!!busy} onClick={()=>navigate('methods',signup)}>Other sign-in options</button>
+           <button className="access-link" disabled={!!busy} onClick={()=>navigate('email',!signup)}>{signup?'Back to sign in':'Create account'}</button>
+         </>:<>
+           <h2>{signup?'Create your account':'Sign in to ArgusLens'}</h2>
+           <p>{signup?'One account for all your desktops.':'Access your usage across desktops.'}</p>
+           {(['github','google'] as const).map(id=><button key={id} className={id==='github'?'access-main':''} disabled={!!busy} onClick={()=>run(id)}>
+             {providers[id].icon}Continue with {providers[id].name}
+           </button>)}
+           <button disabled={!!busy} onClick={()=>navigate('email',signup)}>
+             <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="1.5" y="3.5" width="17" height="13" rx="3"/><path d="m2 5 8 6 8-6"/></svg>
+             Continue with email
+           </button>
+           <div className="access-switch">{signup?'Already have an account?':'New to ArgusLens?'} <button className="access-link" onClick={()=>navigate('methods',!signup)}>{signup?'Sign in':'Create account'}</button></div>
+           <button className="desk-quiet" onClick={dismiss}>Use locally without an account →</button>
+         </>}
+         {!browser&&page!=='inbox'&&message&&<p role="alert">{message}</p>}
+       </div>
+     </div>
+   </dialog>
+ }
  return <dialog ref={dialog} className="desktop" onCancel={dismiss} aria-label="Account and devices">
    <div className="desk-head">
      <div className="desk-fill"><h2>Account &amp; devices</h2><small title={state?.email}>{state?.email||'ArgusLens'}</small></div>
@@ -115,18 +190,7 @@ export function Desktop({api,close}:{api:Lens,close:()=>void}){
    {failed&&<p role="alert">Could not load account settings.</p>}
    {state&&!state.enabled&&state.message&&<p role="status">{state.message}</p>}
    {state&&(!state.configured?<p>Local only. Configure the Supabase URL and publishable key to enable sign-in.</p>:
-     !state.email?<div className="desk-auth">
-       {browser?<><p>Complete sign-in in your browser.</p><button onClick={()=>run('cancel')}>Cancel</button></>:<>
-         <div className="desk-social">{(['github','google'] as const).map(p=><button key={p} disabled={!!busy} onClick={()=>run(p)}>Continue with {p==='github'?'GitHub':'Google'}</button>)}</div>
-         <form onSubmit={e=>{e.preventDefault();if(!busy)run(signup?'signup':'login')}} autoComplete="off">
-           <label>Email<input type="email" required autoComplete="off" value={email} onChange={e=>address(e.target.value)}/></label>
-           <label>Password<input ref={password} type="password" required minLength={signup?8:1} maxLength={1024} autoComplete="off"/></label>
-           {signup&&<small>Use at least eight characters. Confirm your email before signing in.</small>}
-           <button className="primary" disabled={!!busy}>{signup?'Create account':'Sign in'}</button>
-           <button className="desk-quiet" type="button" disabled={!!busy} onClick={()=>{register(!signup);if(password.current)password.current.value=''}}>{signup?'Back to sign in':'Create account'}</button>
-         </form>
-       </>}
-     </div>:!state.enabled?<div className="desk-auth">
+     !state.enabled?<div className="desk-auth">
        <h3>Local only</h3>
        <p>Share pseudonymous monitor IDs, balances, quotas, resets and today’s usage across your desktops. Credentials and conversations stay here.</p>
        {!confirm&&<button disabled={!!busy} className="primary" onClick={()=>run('start')}>Enable sync</button>}
