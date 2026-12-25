@@ -8,6 +8,7 @@
   "scripts": {
     "test:records-ui": "npm run compile && electron tests/records-ui.mjs",
     "test:task-ui": "npm run compile && electron tests/task-ui.mjs",
+    "test:mobile-auth-ui": "electron tests/mobile-auth-ui.mjs",
     "test:quota-ui": "npm run compile && electron tests/quota-ui.mjs",
     "test": "node --test \"tests/*.test.mjs\"",
     "check:ssot": "node scripts/check-ssot.mjs",

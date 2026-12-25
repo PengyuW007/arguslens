@@ -48,13 +48,24 @@ export function LanguageProvider({children}: {children: ReactNode}) {
   </SwitchContext.Provider>
 }
 
-export function LanguageSwitch() {
+export function LanguageSwitch({segmented = false}: {segmented?:boolean} = {}) {
   const {language, t} = useLabels()
   const change = useContext(SwitchContext)
+  function select(next:Language) {
+    change(next)
+    try { localStorage.setItem(preference, next) } catch { /* Keep the in-memory selection. */ }
+  }
+  if (segmented) return <div className="auth-languages" role="group" aria-label={t('Language')}
+    onMouseDown={event => {
+      // Keep the keyboard and caret in place when switching during text entry.
+      if (document.activeElement instanceof HTMLInputElement) event.preventDefault()
+    }}>
+    <button type="button" lang="en" aria-label="English" aria-pressed={language === 'en'}
+      onClick={() => select('en')}>EN</button>
+    <button type="button" lang="zh-CN" aria-pressed={language === 'zh'}
+      onClick={() => select('zh')}>中文</button>
+  </div>
   const next = language === 'zh' ? 'en' : 'zh'
   return <button type="button" className="al-language" aria-label={t('Switch to Simplified Chinese (中文)')}
-    onClick={() => {
-      change(next)
-      try { localStorage.setItem(preference, next) } catch { /* Keep the in-memory selection. */ }
-    }}><bdi lang={labels[next].locale}>{next === 'zh' ? '中文' : 'English'}</bdi></button>
+    onClick={() => select(next)}><bdi lang={labels[next].locale}>{next === 'zh' ? '中文' : 'English'}</bdi></button>
 }

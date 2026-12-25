@@ -1,0 +1,150 @@
+.al-shell.auth-shell {
+  --accent:#6bedcf;
+  --edge:clamp(20px, 6vw, 32px);
+  --control:54px;
+  --space:24px;
+  color-scheme:dark;
+  isolation:isolate;
+  position:relative;
+  overflow:clip;
+  box-sizing:border-box;
+  max-width:none;
+  min-height:100svh;
+  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  color:#f4f7fd;
+  background:radial-gradient(ellipse 100% 60% at 95% 0%, #102438, transparent 84%), #080e18;
+  -webkit-text-size-adjust:100%;
+}
+.auth-shell > header, .auth-shell .mobile-auth {
+  box-sizing:border-box;
+  width:min(100%, 474px);
+  padding-inline:var(--edge);
+  margin-inline:auto;
+}
+.auth-shell > header {
+  padding-block:16px;
+  justify-content:space-between;
+  border:0;
+}
+.auth-brand {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  font-size:20px;
+  letter-spacing:-.45px;
+}
+.auth-brand img {margin-left:-4px; mix-blend-mode:lighten}
+.auth-languages {
+  display:flex;
+  align-items:center;
+  background:#0d1723de;
+  border:1px solid #304054;
+  border-radius:24px;
+}
+.auth-shell button {cursor:pointer; -webkit-tap-highlight-color:transparent}
+.auth-shell button:focus-visible {outline:2px solid var(--accent); outline-offset:3px}
+.auth-shell .auth-languages button {
+  border:0;
+  width:46px;
+  height:44px;
+  background:transparent;
+  border-radius:24px;
+  color:#9bafc3;
+  font:600 13px/1 system-ui, sans-serif;
+}
+.auth-languages button[aria-pressed=true] {color:var(--accent); background:#183938; box-shadow:inset 0 0 0 4px #0d1723}
+.auth-orbit {
+  position:absolute;
+  pointer-events:none;
+  z-index:-1;
+  top:calc(env(safe-area-inset-top) + clamp(146px, 18svh, 192px));
+  left:calc(50% + min(45vw, 214px));
+  transform:translate(-50%,-50%);
+  width:min(98vw, 470px);
+  mask-image:linear-gradient(to bottom, transparent, black 31%, black 52%, transparent 82%);
+}
+.mobile-auth {
+  margin-top:clamp(42px, 10svh, 120px);
+  padding-bottom:20px;
+  overflow-wrap:anywhere;
+}
+.mobile-auth h1 {font-size:clamp(28px, 8.5vw, 36px); line-height:1.25; margin:0; letter-spacing:-.025em; font-weight:660}
+.mobile-auth h1 span:lang(zh) {letter-spacing:.025em}
+.mobile-auth > p {color:#adbdcf; font-size:clamp(14px, 3.7vw, 16px); line-height:1.5; margin:8px 0 32px}
+.auth-text {display:grid}
+.auth-text > span {grid-area:1/1}
+.auth-text > [aria-hidden="true"] {visibility:hidden; pointer-events:none; user-select:none}
+.mobile-auth fieldset {display:grid; grid-template-columns:minmax(0,1fr); padding:0; margin:0; min-width:0; border:0}
+.mobile-auth button {
+  padding:0; border:0; background:none; color:inherit;
+  font:inherit; font-weight:600; min-height:44px;
+}
+.mobile-auth button:disabled {opacity:.6; cursor:wait}
+.auth-providers {display:flex; gap:12px}
+.auth-providers button, .auth-input, .mobile-auth .primary {
+  box-sizing:border-box; display:flex; align-items:center;
+  min-height:var(--control); border-radius:15px;
+  background:#111c2a; border:1px solid #304054;
+}
+.auth-providers button {flex:1; gap:10px; justify-content:center; font-size:16px}
+.auth-providers svg {width:20px; height:20px}
+.auth-divider {
+  display:grid; grid-template-columns:1fr 104px 1fr; text-align:center; align-items:center; margin:var(--space) 0;
+  color:#93a6bd; font-size:13px;
+}
+.auth-divider::before, .auth-divider::after {content:''; flex:1; height:1px; background:#273445}
+.auth-email {display:flex; align-items:center; justify-content:space-between}
+.mobile-auth label {font-size:14px; font-weight:550; line-height:22px; color:#dce6f1}
+.auth-email .auth-resend {text-align:right; font-size:13px; font-weight:500; color:#83dcca; margin-block:-14px -8px}
+.auth-input {margin-top:8px; padding-left:16px; color:#92a9c1; background:#0e1825}
+.auth-input + label {margin-top:var(--space)}
+.auth-input:focus-within {border-color:var(--accent); box-shadow:0 0 0 3px #6bedcf17; color:var(--accent)}
+.auth-input svg, .mobile-auth .primary svg {
+  fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;
+  width:20px; height:20px; flex:none;
+}
+.auth-input input {
+  box-sizing:border-box; min-width:0; flex:1; padding:0 12px;
+  height:calc(var(--control) - 2px); outline:none; border:none; color:#f4f7fd;
+  background:transparent; font:400 16px/1.5 system-ui, sans-serif;
+}
+.auth-input input::placeholder {color:#8498ae; opacity:1}
+.auth-input button {display:grid; place-items:center; width:48px; color:#9db1c7}
+.mobile-auth .primary {
+  position:relative; margin-top:calc(var(--space) + 6px); justify-content:center;
+  color:#06241f; font-size:16px; font-weight:680; border:none;
+  background:linear-gradient(105deg, #80f3cf, #54e0d2); box-shadow:0 6px 26px #4ad6c014;
+}
+.mobile-auth .primary svg {position:absolute; right:18px; stroke-width:2}
+.mobile-auth .auth-mode {margin-top:20px; font-size:14px; font-weight:400; color:#adbdcf}
+.auth-mode strong {color:var(--accent); font-weight:600; margin-left:6px}
+.mobile-auth fieldset [role=status] {margin-top:14px; font-size:14px}
+.auth-error {color:#ffcf83}
+.auth-notice {color:var(--accent)}
+@media (hover:hover) {
+  .mobile-auth button:hover:enabled {filter:brightness(1.18)}
+  .auth-providers button:hover:enabled {border-color:#637f97}
+}
+@media (max-height:740px) {
+  .al-shell.auth-shell {--space:16px; --control:48px}
+  .auth-shell > header {padding-block:10px}
+  .mobile-auth {margin-top:38px}
+  .mobile-auth > p {margin-bottom:22px}
+  .auth-orbit {top:calc(env(safe-area-inset-top) + 121px); width:min(88vw,325px)}
+  .mobile-auth .auth-mode {margin-top:10px}
+}
+@media (min-width:850px) {
+  .al-shell.auth-shell {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    grid-template-rows:auto 1fr;
+    background:radial-gradient(ellipse 60% 85% at 24% 50%, #0f2438, transparent 80%), #080e18;
+  }
+  .auth-shell > header {grid-column:1/-1; width:min(100%,1220px); padding:24px 5vw}
+  .auth-shell .mobile-auth {grid-column:2; align-self:center; margin-block:0; padding-bottom:60px}
+  .auth-orbit {top:50%; left:26%; width:min(63vw, 95svh); mask-image:none}
+}
+@media (min-width:850px) and (max-height:740px) {
+  .auth-shell > header {padding-block:12px}
+  .auth-shell .mobile-auth {padding-bottom:20px}
+}
