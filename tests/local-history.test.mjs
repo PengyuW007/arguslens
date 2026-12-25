@@ -157,3 +157,28 @@ test('preserve the full overview across local sources and a shared 200-session d
   assert.equal(partial.error,'dbError')
   assert.equal(partial.overview.calls,1)
 })
+
+test('Copied Codex and Harness histories retain private call identity when another response arrives',async t=>{
+  const {rollups}=await import('../src/main/monitor.ts')
+  const {decodeCalls}=await import('../src/shared/task-sync.ts')
+  const {scan,file,log,db}=fixture(t)
+  writeFileSync(file,meta+context+direct('private-response'))
+  const frame=record=>zstdCompressSync(line(record))
+  writeFileSync(log,Buffer.concat([
+    frame({type:'session',id:'thread',createdAt:now}),
+    frame({type:'assistant/message',time:now,data:{message:{id:'private-message'},
+      usage:{inputTokens:10,outputTokens:5,totalTokens:15}}})
+  ]))
+  async function projectCalls(){
+    const {sessions}=await scan()
+    const wire=rollups(db,sessions,{},now+1000,'owner')
+    assert.doesNotMatch(JSON.stringify([wire,sessions]),/private-response|private-message/)
+    return decodeCalls(wire.tasks,wire.taskCallsV1).map(row=>row.recordId)
+  }
+  const original=await projectCalls()
+  assert.equal(new Set(original).size,2)
+  appendFileSync(file,direct('independent'))
+  const extended=await projectCalls()
+  assert.equal(new Set([...original,...extended]).size,3)
+  assert.equal(extended.length,3)
+})

@@ -34,7 +34,7 @@ export function macSync(config:Config, request=fetch) {
       const {id:owner}=await auth.json()
       const {sub,session_id:session}=JSON.parse(Buffer.from(authorization.split('.')[1],'base64url').toString())
       if (!uuid.test(owner) || sub!==owner || !uuid.test(session)) return reply(401)
-      const limit=1200000
+      const limit=1200000+4194304
       if (Number(req.headers.get('content-length'))>limit || !req.body) return reply(413)
       const chunks=[]
       let size=0

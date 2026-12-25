@@ -57,10 +57,12 @@ export function dateError({start, end}: Dates, dates: string[]) {
   return ''
 }
 
-export function summarize(data: Usage[], device: string, range: number | Dates, now = Date.now()) {
+export function summarize(data: Usage[], device: string, range: number | Dates | 'yesterday', now = Date.now()) {
   let newest = 0
   let oldest: number
-  if (typeof range === 'number') {
+  if (range === 'yesterday') {
+    newest = oldest = 1
+  } else if (typeof range === 'number') {
     if (range !== Infinity && (!Number.isInteger(range) || range < 1 || range > 30)) throw new RangeError('Expected 1 to 30 days.')
     oldest = range - 1
   } else {
@@ -102,4 +104,12 @@ export function summarize(data: Usage[], device: string, range: number | Dates, 
   const denominator = counts.input + counts.reads + counts.writes
   const rate = denominator ? 100 * counts.reads / denominator : null
   return {incomplete, counts, calls, tokens, rate, rows: Array.from(groups.values())}
+}
+
+export function modelPage(rows: ReturnType<typeof summarize>['rows'], sort: 'calls' | 'tokens', descending: boolean, page: number) {
+  const size = 10
+  const current = Math.max(0, Math.min(page, Math.ceil(rows.length / size) - 1))
+  const offset = current * size
+  const visible = rows.toSorted((a, b) => (a[sort] - b[sort]) * (descending ? -1 : 1)).slice(offset, offset + size)
+  return {visible, current, start: rows.length ? offset + 1 : 0, end: offset + visible.length}
 }

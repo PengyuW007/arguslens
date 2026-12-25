@@ -2,8 +2,8 @@
 
 ## Rollout and access
 
-1. Keep the public preview separate during cutover. Apply `20261225020000_desktop.sql`, `20261225031244_mobile_reader.sql` and `20261225035216_mac_device_keys.sql` in order, skipping applied versions. Keep `argus_private` outside exposed schemas. The reader migration revokes direct table access and hides legacy snapshots until replaced. Older desktop versions lose sync and must upgrade. The last migration reserves the previous publication RPC for Windows.
-2. Deploy `supabase/functions/mac-sync` with the matching project URL. Use the [Edge Function environment](https://supabase.com/docs/guides/functions/secrets) for `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`. Keep service credentials off every client. Confirm gateway compatibility with the project JWT signing keys.
+1. Keep the public preview separate during cutover. Apply `20261225020000_desktop.sql`, `20261225031244_mobile_reader.sql` `20261225035216_mac_device_keys.sql` and `20261225051000_task_calls.sql` in order, skipping applied versions. Keep `argus_private` outside exposed schemas. The reader migration revokes direct table access and hides legacy snapshots until replaced. Older desktop versions lose sync and must upgrade. The third migration reserves the previous publication RPC for Windows. The fourth adds a separate size allowance for call details.
+2. Before upgrading either desktop, deploy the updated `supabase/functions/mac-sync` with the matching project URL. Use the [Edge Function environment](https://supabase.com/docs/guides/functions/secrets) for `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`. Keep service credentials off every client. Confirm gateway compatibility with the project JWT signing keys.
 3. Register the Mac public key as described below. Restart the upgraded app, sign in with the intended account and choose **Enable sync**. Review the expanded sharing scope. Verify signed writes and reader denials with synthetic accounts on staging before production.
 4. Connect the mobile account entry to the reader. Check concurrent sessions, sign-out, offline expiry and root navigation with the matching project and publishable key before changing the public site. To roll back, suspend publication and keep direct table access revoked.
 
@@ -38,11 +38,19 @@ Revoke with `delete from argus_private.writers where session_id = '<session-uuid
 
 ## Current snapshot API
 
-The only business read is `GET /rest/v1/rpc/read_monitor`. The database verifies the JWT subject against a live Auth session, then returns that owner, server time and all of that owner's approved snapshots in one read. Times are Unix milliseconds except UTC day numbers and provider resets converted at display time. Each device carries its UUID, platform, receipt time and the desktop projection. The projection includes meters, hourly desktop totals, UTC task buckets, feed summaries, matched forecasts and availability flags. Treat approved desktops as trusted producers. No mobile command endpoint exists.
+The only business read is `GET /rest/v1/rpc/read_monitor`. The database verifies the JWT subject against a live Auth session, then returns that owner, server time and all of that owner's approved snapshots in one read. Times are Unix milliseconds except UTC day numbers and provider resets converted at display time. Each device carries its UUID, platform, receipt time and the desktop projection. The projection includes meters, hourly desktop totals, UTC task buckets, optional call details, feed summaries, matched forecasts and availability flags. Treat approved desktops as trusted producers. No mobile command endpoint exists.
 
 Windows publishes through `POST /rest/v1/rpc/publish_desktop` with `p_device`, `p_platform` and `p_payload`. A private function derives the owner, verifies the session-specific writer grant, checks collection time within two minutes of database time and rejects older revisions. Neither an owner field nor an editable claim can authorize it. A live session is a bearer credential. Keep desktop refresh and access tokens inside the desktop. Treat a stolen approved Windows session as a compromised installation.
 
-The current protocol replaces the complete latest snapshot. It has no change cursor, durable episode history, model entitlement directory or cross-installation call provenance. Mobile usage therefore requires one device. Each subscription window appears once. Plan labels describe shared pools where the adapter reports a plan window. No individual model entitlement is inferred. Review aggregate export privacy, payload sizes, polling costs, desktop history scan time and grant operations before a broad rollout.
+### Task call details
+
+Upgrade the database and Mac verifier first, then both desktop clients and the mobile site. Each writer must opt in again and upload one fresh snapshot. Existing snapshots remain readable. Neither a new grant for an already approved Windows session nor a new Mac pin is needed solely for this change.
+
+The optional `taskCallsV1` string is standard base64. Each entry contains 16 fingerprint bytes followed by six unsigned base-128 integers, least significant group first, with the high bit set on continuation bytes. The integers are the zero-based index into `tasks`, input, output, reasoning, cache reads and cache writes. Each entry represents one call. The stream is part of the signed Mac payload and the approved Windows snapshot. No raw source identifiers or message text are sent.
+
+The database retains the 512 KiB limit for the rest of each snapshot. Call details can use up to 4 MiB encoded. When necessary, the desktop removes whole days from oldest to newest and sets `taskCallsFrom` to the inclusive lower UTC day number for the remaining details. Omission means full coverage. Day zero holds all activity older than the exact window. Older aggregates remain available individually. Invalid, incomplete or duplicate details cause fallback to the source aggregates. The mobile reader flags any aggregates excluded from a multi-device result.
+
+The current protocol replaces the complete latest snapshot. It has no change cursor, durable episode history or model entitlement directory. Each subscription window appears once. Plan labels describe shared pools where the adapter reports a plan window. No individual model entitlement is inferred. Review aggregate export privacy, payload sizes, polling costs, desktop history scan time and grant operations before a broad rollout.
 
 ## Isolated verification
 

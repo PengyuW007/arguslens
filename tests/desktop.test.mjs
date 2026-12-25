@@ -173,3 +173,10 @@ test('A newly configured Mac key requires consent and a challenge before local c
  assert.match((await app.run({action:'start'})).message,/Upload blocked/)
  assert.equal(stored.device,record.device)
 })
+
+test('A prior aggregate sharing grant cannot enable per-call uploads',async()=>{
+ const app=desktop({...desktopConfig({}),platform:'Windows',
+   read:()=>({enabled:true,device:'test',monitorConsent:true}),request:()=>assert.fail()})
+ assert.equal(app.tick(),undefined)
+ assert.match((await app.run({action:'status'})).message,/sharing/)
+})

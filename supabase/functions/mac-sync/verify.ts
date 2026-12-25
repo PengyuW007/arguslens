@@ -8,7 +8,7 @@ const sha=(data:string|Buffer)=>createHash('sha256').update(data).digest()
 export async function verifyUpload(binding:Binding, stored:string,
   proof:{payload:string,signature:string}) {
   const {project,owner,session,device,key,nonce}=binding
-  if(typeof stored!=='string'||typeof proof.payload!=='string'||Buffer.byteLength(proof.payload)>524288||
+  if(typeof stored!=='string'||typeof proof.payload!=='string'||Buffer.byteLength(proof.payload)>524288+4194304+32||
     typeof proof.signature!=='string'||!/^[A-Za-z0-9+/]{86}==$/.test(proof.signature))throw 403
   const spki=Buffer.from(stored,'base64')
   if(spki.length!==91||sha(spki).toString('base64')!==key)throw 403
@@ -21,5 +21,8 @@ export async function verifyUpload(binding:Binding, stored:string,
   // Verify the original bytes first, then normalize text for PostgreSQL JSON.
   const payload=JSON.parse(proof.payload,(_key,value)=>
     typeof value==='string'?value.replace(/[\uD800-\uDFFF]/gu,'\uFFFD'):value)
+  const {taskCallsV1,...base}=payload
+  if(Buffer.byteLength(JSON.stringify(base))>524288 || taskCallsV1!==undefined &&
+    (typeof taskCallsV1!=='string'||taskCallsV1.length>4194304||/[^A-Za-z0-9+/=]/.test(taskCallsV1)))throw 403
   return {publicKey:stored,payload}
 }

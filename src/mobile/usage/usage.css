@@ -52,7 +52,7 @@
 .al-usage .au-ranges {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border-radius: 12px;
   padding: 3px;
   background: #14202c;
@@ -109,8 +109,16 @@
 .al-usage tfoot { font-weight: 700; color: var(--mint); }
 .al-usage .au-note { padding: 0 16px 14px; }
 @media (max-width: 360px) {
-  .al-usage :is(td, th):last-child { padding-right: 10px; width: 38%; }
-  .al-usage th:first-child { width: 43%; padding-left: 10px; }
+  .al-usage :is(td, th):last-child { padding-right: 10px; width: 34%; }
+  .al-usage .au-tier { white-space: nowrap; }
+  .al-usage thead { font-size: 11px; }
+  .al-usage th:first-child { width: 40%; padding-left: 10px; }
+}
+.al-usage .au-pages { display: flex; align-items: center; justify-content: space-between; padding-inline: 16px; font-size: 13px; color: var(--muted); }
+.al-usage .au-pages button { min-width: 44px; }
+.al-usage dialog .au-ranges { margin: 14px 0; background: #0b141e; }
+@media (max-width: 360px) {
+  .al-usage .au-ranges button { font-size: 12px; }
 }
 @media (min-width: 600px) {
   .al-usage dl { grid-template-columns: repeat(5, 1fr); }
@@ -118,8 +126,6 @@
   .al-usage table { font-size: 15px; }
 }
 @media (min-width: 760px) {
-  .al-usage .au-toolbar { grid-template-columns: auto minmax(0, 1fr) 340px; gap: 20px; }
-  .al-usage .au-ranges { grid-column: 3; }
   .al-usage .au-totals { grid-template-columns: 1fr 1fr; }
 }
 

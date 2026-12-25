@@ -12,6 +12,13 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Reconcile mobile task usage across desktops
+
+- Add owner-scoped call fingerprints and compact token details to desktop snapshots. Apply the task calls migration and update the Mac verifier before upgrading clients. Enable sync again on each desktop to replace aggregate-only snapshots.
+- Open mobile Task usage on deduplicated totals across devices. Keep per-device filters, flag incomplete coverage, keep frequent UTC ranges on one row with additional shortcuts inside Custom and paginate the globally sorted model table in groups of ten.
+- Include the task producer and codec in the backend revision check and watch the shared codec in Mobile Pages.
+- Cover copied and independent calls, date and payload limits, fresh consent and mobile totals with synthetic histories, signed Mac and approved Windows uploads, and browser checks.
+
 ### 2026-12-25 - Publish verified mobile builds and offer in-app updates
 
 - Add a main-only Pages publisher for mobile inputs with serialized releases, backend approval and production asset checks. Configure the two Cloudflare Actions secrets and confirm the backend revision after rollout before enabling publication.

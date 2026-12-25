@@ -60,6 +60,7 @@ export const chinese: Record<string, string> = {
   'Dedicated · Code review': '专用 · 代码审查',
   '{remaining} of {limit} reviews': '{remaining} / {limit} 次审查', '$14 of $50': '14 / 50 美元',
 
+  Yesterday: '昨天', Previous: '上一页', Next: '下一页', '{start}–{end} of {total}': '第 {start}–{end} 项，共 {total} 项',
   'Task usage': '任务统计', 'Couldn’t load usage.': '用量加载失败。',
   Device: '设备', 'Time range': '时间范围', Today: '今天',
   '{n} days': '近 {n} 天', Custom: '自定义', 'Custom range': '自定义日期范围',
@@ -69,8 +70,9 @@ export const chinese: Record<string, string> = {
   'Choose dates no later than today (UTC).': '日期不能晚于今天（UTC）。',
   'Choose valid dates within the last 30 UTC days.': '请选择最近 30 天内的有效日期（UTC）。',
   'End date must be on or after the start date.': '结束日期不能早于开始日期。',
-  'Calls without unique IDs are excluded to avoid double counting. Choose a device above to see its full usage.':
-    '为避免重复统计，已排除缺少唯一标识的调用。请在上方选择设备以查看该设备的完整用量。',
+  'Some calls could not be verified and were excluded. Check desktop sync or select a device to see its full usage.':
+    '已排除无法核验唯一标识的调用。请检查各电脑的同步状态，或选择单台设备查看完整用量。',
+  'Task history is unavailable on some devices. Totals may be incomplete.': '部分设备的任务历史不可用，合计可能不完整。',
   'No calls in this time range.': '此时间范围内没有调用记录。',
   'Model calls': '模型调用次数', 'Total tokens': '总词元数',
   'Calls include subsessions. Tokens include cache reads and writes.': '调用次数包含子会话，词元数包含缓存读写。',

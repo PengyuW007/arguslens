@@ -11,7 +11,7 @@ export function desktopConfig(env:NodeJS.ProcessEnv){
  }
 }
 
-type Session={readerConsent?:boolean,monitorConsent?:boolean,owner:string,email:string,access:string,refresh:string,expires:number,enabled:boolean,device:string}
+type Session={callConsent?:boolean,readerConsent?:boolean,monitorConsent?:boolean,owner:string,email:string,access:string,refresh:string,expires:number,enabled:boolean,device:string}
 type Options={
  macDevice?:string,
  publishMac?:ReturnType<typeof import('./mac-sync.ts').macPublisher>,
@@ -32,10 +32,10 @@ export function desktop(options:Options){
    try{
      session=read()
      if(session&&syncMode==='mac'&&options.macDevice&&session.device!==options.macDevice){
-       session={...session,enabled:false,device:options.macDevice,monitorConsent:false,readerConsent:false}
+       session={...session,enabled:false,device:options.macDevice,monitorConsent:false,callConsent:false,readerConsent:false}
        message='Enable sync to share readings with this Mac key.'
      }
-     if(session?.enabled&&!session.monitorConsent&&!(session.readerConsent&&syncMode==='read-only')){
+     if(session?.enabled&&(syncMode==='read-only'?!(session.readerConsent||session.monitorConsent):!session.callConsent)){
        session.enabled=false
        message='Review the expanded sharing details and enable sync again.'
      }
@@ -63,7 +63,7 @@ export function desktop(options:Options){
  }
  function save(data:any,previous?:Session){
    if(!data?.user?.id||!data.user.email||!data.access_token||!data.refresh_token||previous&&previous.owner!==data.user.id)throw Error()
-   const next={readerConsent:previous?.readerConsent,monitorConsent:previous?.monitorConsent,owner:data.user.id,email:data.user.email,access:data.access_token,refresh:data.refresh_token,
+   const next={callConsent:previous?.callConsent,readerConsent:previous?.readerConsent,monitorConsent:previous?.monitorConsent,owner:data.user.id,email:data.user.email,access:data.access_token,refresh:data.refresh_token,
      expires:Date.now()+data.expires_in*1000,enabled:previous?.enabled??false,device:previous?.device??options.macDevice??options.installationDevice(data.user.id)}
    write(next)
    session=next
@@ -145,7 +145,7 @@ export function desktop(options:Options){
      }else if(action==='stop'||action==='start'){
        const enabled=action==='start'
        const next={...session,enabled,readerConsent:enabled&&syncMode==='read-only',
-         monitorConsent:enabled&&syncMode!=='read-only'}
+         callConsent:enabled&&syncMode!=='read-only',monitorConsent:enabled&&syncMode!=='read-only'}
        write(next)
        session=next
        devices=[]

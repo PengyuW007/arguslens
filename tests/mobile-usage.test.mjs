@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readUsage, summarize} from '../src/mobile/usage/data.ts'
+import {modelPage, readUsage, summarize} from '../src/mobile/usage/data.ts'
 
 test('Mobile usage combines matching tiers across devices and reconciles both totals', () => {
   const data = readUsage()
@@ -64,4 +64,27 @@ test('Custom UTC dates include both endpoints across leap day and exclude older 
     ['2024-03-01', '2024-03-02'], ['2024-02-30', '2024-03-01'], ['', '2024-03-01']
   ]) assert.throws(() => range(start, end), RangeError)
   assert.throws(() => summarize(data, '', 31), RangeError)
+})
+
+test('Yesterday follows UTC midnight and shortcuts exclude the historical bucket', () => {
+  const now = Date.parse('2026-01-01T00:00:00Z')
+  const data = [0, 1, 2, 3, 13, 14, 29, 30].map(daysAgo => ({
+    ...readUsage()[0], daysAgo, recordId: String(daysAgo), calls: 1
+  }))
+  const range = days => summarize(data, '', days, now)
+  assert.deepEqual(range('yesterday'), range({start:'2025-12-31', end:'2025-12-31'}))
+  assert.deepEqual(['yesterday', 3, 14, 30, Infinity].map(days => range(days).calls), [1, 3, 5, 7, 8])
+})
+
+test('Model pages sort all groups before slicing and clamp after a refresh', () => {
+  const rows = Array.from({length:23}, (_, i) => ({calls:i + 1, tokens:23 - i}))
+  const first = modelPage(rows, 'calls', true, 0)
+  assert.equal(first.visible.length, 10)
+  assert.equal(first.visible[0].calls, 23)
+  const last = modelPage(rows, 'tokens', true, 2)
+  assert.deepEqual([last.start, last.end, last.visible.length], [21, 23, 3])
+  assert.equal(last.visible[2].tokens, 1)
+  assert.equal(modelPage(rows, 'calls', false, 1).visible[0].calls, 11)
+  assert.equal(modelPage(rows.slice(0, 10), 'calls', true, 2).current, 0)
+  assert.deepEqual(modelPage([], 'calls', true, 2), {current:0, start:0, end:0, visible:[]})
 })

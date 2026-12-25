@@ -130,10 +130,10 @@ app.whenReady().then(async()=>{
          [...m.rows,{currency:'USD',value:m.account.balance,credit:true}]:m.rows
        return {...m,account,rows}
      }),groups,Math.floor(now/86400000))
-     const tasks=local.errors.length?null:rollups(database,local.sessions,catalog.read().providers,now)
+     const historyPayload=local.errors.length?{tasks:null}:rollups(database,local.sessions,catalog.read().providers,now,owner)
      const failed=meters.filter(m=>m.notice||m.error&&m.error!=='noKey'||
        m.at&&m.rows?.length&&!payload.meters.some(reading=>reading.id===m.id)).map(m=>m.id)
-     return {...payload,tasks,failed,...bulletins(feeds,payload.meters,now)}
+     return {...payload,...historyPayload,failed,...bulletins(feeds,payload.meters,now)}
    }
  })
  const timer=setInterval(()=>void cloud.tick(),60000)
