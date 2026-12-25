@@ -54,7 +54,8 @@ function useList(name:string){
 }
 
 export function useNews(api:Lens,accounts:string){
- const [feeds,set]=useState<Feed[]>(),[failed,fail]=useState(false)
+ const [snapshot,set]=useState<{accounts:string,feeds:Feed[]}>(),[failed,fail]=useState(false)
+ const feeds=snapshot?.accounts===accounts?snapshot.feeds:undefined
  const disabled=useList('disabledSources'),read=useList('readNews'),following=useList('followedSources')
  const [focus,select]=useState('')
  useEffect(()=>{
@@ -64,7 +65,7 @@ export function useNews(api:Lens,accounts:string){
    const next=await api.intelligence(disabled.list).catch(()=>'failed' as const)
    if(!active)return
    fail(next==='failed')
-   if(next!=='failed')set(next)
+   if(next!=='failed')set({accounts,feeds:next})
   }
   refresh()
   const timer=setInterval(refresh,30000)

@@ -7,6 +7,29 @@ import React,{useMemo,useState} from 'react'
 import {matchesModel,type ListedModel} from '../../shared/connections'
 import type {Message} from '../../shared/i18n'
 
+const check='M5 12l4 4L19 6'
+const unknown='M8 8a4 4 0 1 1 6 3.5q-2 1-2 3M12 19h.01'
+const statuses={
+  connected:['good',check],keyVisible:['good',check],supported:['good',check],
+  detectedOnly:['detected','M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4M2 12h20'],
+  canConnect:['available','M12 5v14M5 12h14'],
+  pendingCheck:['waiting','M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0'],
+  checkFailed:['failed','M12 3 2 21h20L12 3ZM12 10v4m0 3h.01'],
+  monitorPaused:['waiting','M8 5v14M16 5v14'],
+  monitorIgnored:['quiet','M3 3l18 18M9 5q8-2 13 7l-3 4M5 8l-3 4q5 9 14 6'],
+  providerDirectory:['quiet','M4 5h6l2 2h8v12H4Z'],
+  modelUnverified:['quiet',unknown],unknownFeature:['quiet',unknown],
+  unsupported:['quiet','M6 6l12 12M18 6 6 18']
+} as const
+
+export function StatusBadge({state,t}:{state:keyof typeof statuses,t:(key:Message)=>string}){
+  const [tone,path]=statuses[state]
+  return <span className={'source-status '+tone+(state==='keyVisible'?' connected':'')} data-state={state}>
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d={path}/></svg>
+    {t(state)}
+  </span>
+}
+
 const pageSize=40
 
 export function ModelList({models,initial,t,number,access}:{
@@ -23,7 +46,7 @@ export function ModelList({models,initial,t,number,access}:{
   if(!models.size&&!access)return <p>{t('noModels')}</p>
   const value=(x?:number)=>x===undefined?'—':number(x)
   const limitValue=(x?:number)=>x===undefined?'—':<UsageNumber ui={{t,number}} amount={x}/>
-  const support=(x?:boolean)=>x===undefined?'—':t(x?'supported':'unsupported')
+  const support=(x?:boolean)=><StatusBadge state={x===undefined?'unknownFeature':x?'supported':'unsupported'} t={t}/>
   return <section className="model-list">
     <div className="connection-tools">
       <h3 title={number(results.length)}>{t('models')} ({compactCount(results.length)})</h3>
@@ -47,7 +70,7 @@ export function ModelList({models,initial,t,number,access}:{
       return <article key={id}>
         <div className="model-summary">
           <div><b>{info?.name||id}</b>{info?.name&&<small>{id}</small>}</div>
-          <small>{visible&&<span className="connected">{t('keyVisible')}</span>}
+          <small><StatusBadge state={visible?'keyVisible':'modelUnverified'} t={t}/>
             {[...Array.from(sources,t),...(info?['Models.dev']:[])].join(' · ')}</small>
         </div>
         <div className="model-stats">
@@ -57,9 +80,9 @@ export function ModelList({models,initial,t,number,access}:{
           <span>{t('outputPrice')} <b>{value(info?.cost.output)}</b></span>
         </div>
         <div className="model-features">
-          <span>{t('canReason')} · {support(info?.reasoning)}</span>
-          <span>{t('canUseTools')} · {support(info?.tool_call)}</span>
-          <span>{t('multimodal')} · {support(multi)}</span>
+          <span>{t('canReason')} {support(info?.reasoning)}</span>
+          <span>{t('canUseTools')} {support(info?.tool_call)}</span>
+          <span>{t('multimodal')} {support(multi)}</span>
         </div>
       </article>
     })}

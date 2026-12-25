@@ -94,7 +94,7 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  const [d,set]=useState<any>(),[page,nav]=useState(0)
  const reminders=useAlerts(d?.meters)
  const codex=d?.meters?.find(m=>m.id==='codex')
- const news=useNews(api,JSON.stringify([d?.savedKeys,!!codex?.rows?.length&&!codex.error]))
+ const news=useNews(api,JSON.stringify([d?.excluded,d?.savedKeys,!!codex?.rows?.length&&!codex.error]))
  const [visit,reveal]=useState(0)
  function showIntelligence(){nav(3);reveal(v=>v+1)}
  const [msg,notice]=useState<Message>(),[action,wait]=useState<Action>()
@@ -119,9 +119,12 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  }
  const all=!selection.id&&!selection.search
  const includeAll=page===0&&all
+ const sequence=React.useRef(0)
  async function refresh(){
+   const request=++sequence.current
    try{
      const result=await api.dashboard(includeAll)
+     if(request!==sequence.current)return
      if(!result?.rows)throw Error()
      set(result)
    }catch{notice('failed')}

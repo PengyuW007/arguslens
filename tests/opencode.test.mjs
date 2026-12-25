@@ -92,6 +92,14 @@ retry.model=s.model;retry.attempt=3
 await hooks.retry(retry)
 assert.equal(retry.decision.retry,false)
 setQuota(0,55)
+// Neither a paused source nor an old generation can supply fresh routing quota.
+for(const preferences of [{excluded:{'monitor:codex':'monitorPaused'}},{versions:{codex:'resumed'}}]){
+ write('monitoring.json',preferences)
+ const paused=await fake('oauth')
+ await assert.rejects(paused.prompt('List files'))
+ assert.equal(paused.s.model,undefined)
+}
+write('monitoring.json',{})
 const good=await fake('oauth')
 await good.prompt('Refactor across modules');await good.resolve()
 assert.equal(good.s.model.providerID,'openai')

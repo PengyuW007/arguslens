@@ -197,3 +197,74 @@ test('discard failed responses, oversized bodies, reflected keys and prior readi
     for(const lang of ['en','zh'])assert.ok(translate(lang,code))
   }
 })
+
+test('persist exclusions independently and discard a late CLI response across pause and resume',async t=>{
+  const calls=[]
+  const q=setup(t,async url=>{calls.push(url);return Response.json(list)})
+  await q.save({id:'openai-api',key})
+  const change=(id,state)=>q.monitoring({uid:'monitor:'+id,state})
+  const deferred=Promise.withResolvers()
+  let checks=0
+  const restart=()=>createQuotas(q.files,{},()=>assert.fail(),{codex:()=>{checks++;return deferred.promise}})
+  const old=restart().syncRouting()
+  assert.equal(change('codex','monitorPaused'),'monitorUpdated')
+  assert.equal(change('../bad','monitorPaused'),'failed')
+  assert.equal(change('codex','enabled'),'failed')
+  assert.equal(await q.refresh('codex'),'failed')
+  assert.equal(q.get('codex'),undefined)
+  assert.equal(q.files.get('codex.meter').left,null)
+  await q.sync()
+  assert.equal(calls.length,2)
+  const next=restart()
+  await next.syncRouting()
+  await next.sync('timer')
+  assert.equal(checks,1)
+  assert.equal(next.status().excluded['monitor:codex'],'monitorPaused')
+  change('codex','restore')
+  deferred.resolve({rateLimits:{primary:{usedPercent:10}}})
+  await old
+  assert.equal(q.get('codex').rows,undefined)
+  await next.syncRouting()
+  assert.equal(q.get('codex').left,90)
+  change('openai-api','monitorPaused')
+  await q.refresh()
+  assert.equal(calls.length,2)
+  assert.equal(q.get('openai-api'),undefined)
+  assert.ok(existsSync(q.files.path('openai-api.key')))
+  change('openai-api','restore')
+  await q.refresh('openai-api')
+  assert.equal(calls.length,3)
+})
+
+test('ignore local detections without creating a credential or initiating login on restore',async t=>{
+  const q=setup(t,()=>assert.fail())
+  let reads=0
+  const create=()=>createQuotas(q.files,{},()=>assert.fail(),{clients:{},cursor:async()=>{
+    reads++
+    return {notice:'cachedAccount'}
+  }})
+  for(const uid of ['monitor:cursor','provider:local','monitor:zen']){
+    assert.equal(q.monitoring({uid,state:'monitorIgnored'}),'monitorUpdated')
+  }
+  const restarted=create()
+  await restarted.sync('startup','cursor')
+  assert.equal(reads,0)
+  assert.equal(restarted.status().excluded['provider:local'],'monitorIgnored')
+  for(const uid of Object.keys(restarted.status().excluded))restarted.monitoring({uid,state:'restore'})
+  assert.equal(reads,0)
+  assert.equal(restarted.status().savedKeys.zen,false)
+  await restarted.refresh('cursor')
+  assert.equal(reads,1)
+})
+
+test('pause between OpenRouter requests prevents the follow-up credit check',async t=>{
+  let calls=0
+  const q=setup(t,async()=>{
+    calls++
+    q.monitoring({uid:'monitor:openrouter',state:'monitorPaused'})
+    return Response.json(router)
+  })
+  await q.save({id:'openrouter',key})
+  assert.equal(calls,1)
+  assert.equal(q.get('openrouter'),undefined)
+})

@@ -188,6 +188,8 @@ With no recorded cost, an unambiguous provider and model can use the cached base
 
 ## Account discovery
 
+Connection rows and detail headers share localized SVG status badges. Model cards derive visibility from the per-key listing and label missing capability data as unknown. No additional provider requests are made.
+
 The dialog and dashboard share one language preference. The panel translates status codes and discovery sources at render time. Switching languages preserves the selected provider, filter, search and unsaved key. Provider and model identifiers retain their original spelling.
 
 `src/renderer/pages/AccountPanel.tsx` requests discovery on open and manual rescan. The main process uses `discovery.ts` to extract provider and model names under the global `provider` property in both JSON and JSONC files. It skips includes, environment expansion and project configuration. A separate read-only SQLite query selects distinct pairs from assistant messages across all OpenCode sessions. The main process merges distinct provider and model pairs from metered native calls. Unreadable sources produce independent warnings. Discovery does not run on the two-second dashboard timer.
@@ -247,6 +249,12 @@ The main process keeps client readings in memory. Routine refreshes detect clien
 - Cursor uses a read-only cached email hint before authorization. An isolated sandboxed window without preload opens the official dashboard on explicit request. Its dedicated persistent Electron partition handles cookies. The main process records an enable flag only after profile confirmation. It checks two fixed Cursor endpoints with session cookies, blocks redirects, caps responses at 1 MiB and limits each request to ten seconds. It returns masked identity and normalized plan readings only. Reported total usage percentage takes precedence over the remaining or spent fraction of a positive limit. Amounts use USD cents. Overages do not reduce the included allowance twice. Disconnect clears the partition and invalidates pending results. No editor tokens or browser cookies are imported.
 
 ## Quota refresh
+
+The focused account dialog sends a user-activated monitoring command. The main process saves exclusions and per-monitor generations in local `monitoring.json`. Keys use the directory UID, either a registered monitor ID or an informational provider ID. Provider IDs never become paths or refresh targets. Missing preferences retain the previous polling behavior. An ignored provider remains recoverable even after discovery evidence disappears.
+
+Changing a monitor invalidates its local reading. Polling, manual refresh and the separate routing helper check exclusions. Generations reject late results across pause and resume. The plugin treats excluded or mismatched readings as unknown under the existing freshness and fallback policy. The dashboard omits excluded meters and masks their saved-key flags for intelligence selection. History collection remains independent.
+
+Excluded readings never enter the failed-reading list used for sync recovery. A preference change invalidates pending snapshot preparation and Mac signing, then queues a replacement for an enabled publisher. Requests already sent cannot be recalled. Only this installation's snapshot is replaced. Other devices retain their own observations.
 
 Each account in the list uses a controlled [shadcn/ui Collapsible](https://ui.shadcn.com/docs/components/radix/collapsible). The local wrapper in `collapsible.tsx` imports the individual Radix package. The entire summary is the trigger, and its state controls the SVG chevron. Rows without details are disabled. Refreshes can temporarily hide details without overwriting the saved expansion preference.
 

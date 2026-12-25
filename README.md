@@ -236,6 +236,14 @@ Only successful readings less than a minute old qualify. Use **Sync now** to ref
 
 ### Manage monitors
 
+Connection badges show the state of each source. In model details, **Visible to this key** means the provider listed the model for that key. **Unverified** leaves access open. A question mark indicates missing capability information and a cross indicates an explicitly unsupported feature.
+
+Open account connection settings and select a source. **Detected only** and **Can connect** do not grant access. ArgusLens can already check supported clients with existing sessions. Choose **Ignore source** to hide an unwanted detection or **Pause monitoring** to stop checking a connected source. Find either under **Ignored / paused**. Restore a source to allow normal checks again. Use refresh for an immediate check. Restoring never signs in or grants permission.
+
+The choice survives rescans and restarts on this device. It covers the source even when you switch accounts in a client. Codex and OpenAI API have separate controls. Pausing stops quota checks, related alerts and publication of that reading. Other devices keep their own readings. Previously uploaded data can remain visible until this device successfully syncs again. Usage history and any enabled history sharing continue.
+
+Pausing keeps keys and sign-ins. Resume first to remove a saved key or disconnect the Cursor dashboard session. Neither monitoring control signs you out of a third-party client or edits OpenCode settings. Paused Go or Codex quota cannot verify a routing choice. Routing can stop if no eligible alternative remains.
+
 Choose **Cards** to compare accounts side by side. The grid fits as many columns as the window allows and keeps cards compact even when a search returns only one or two accounts. Cards in each row share a height and show up to three details. Select **View all** to see all available details for that account. Close the dialog with Escape or the close button. Choose **List** to expand individual accounts and inspect reset times or balances by currency. The list is the default. Up to three accounts expand by default. Larger lists start collapsed. ArgusLens remembers your view and expanded rows separately on this device.
 
 Search by account name or monitor ID in the **Account** field. Switching between cards and list keeps your search. Bulk actions apply only to matching accounts with details. Clear the field to see all accounts again.

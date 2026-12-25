@@ -36,10 +36,18 @@ function refresh(){
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 async function meters(blocked){
-  const get=()=>Object.fromEntries(['go','codex','deepseek'].map(k=>[k,fresh(read(k+'.meter'))]))
+  const get=()=>{
+    const prefs=read('monitoring.json')
+    return Object.fromEntries(['go','codex','deepseek'].map(k=>{
+      const meter=read(k+'.meter')
+      const active=!prefs?.excluded?.['monitor:'+k]&&meter?.version===prefs?.versions?.[k]
+      return [k,active?fresh(meter):null]
+    }))
+  }
   let q=get()
   // Briefly cache explicit failures to avoid launching helpers in a tight loop.
   const due=k=>{
+    if(read('monitoring.json')?.excluded?.['monitor:'+k])return false
     const info=read(k+'.meter')
     return !(info.left===null&&Date.now()>=info.at&&Date.now()-info.at<15000)
   }

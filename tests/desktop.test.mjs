@@ -208,3 +208,28 @@ test('Reviewing the expanded scope never uploads until explicit consent and keep
  assert.equal(failed.last,started.last)
  assert.equal(uploads,1)
 })
+
+test('discard obsolete uploads and replace only this device snapshot after a pause',async()=>{
+ let revision=0
+ const uploads=[]
+ const app=desktop({...desktopConfig({}),platform:'Windows',revision:()=>revision,
+   read:()=>({enabled:true,callConsent:true,device:'local',expires:Date.now()+3600000}),
+   request:async(url,options)=>{
+     if(url.endsWith('/read_monitor'))return Response.json({devices:['local','other'].map(device=>({
+       device,platform:'Windows',payload:project([reading],[group],day)
+     }))})
+     uploads.push(JSON.parse(options.body))
+     return new Response(null,{status:204})
+   },collect:async()=>{
+     const snapshot=project(revision?[]:[reading],[group],day)
+     revision=1
+     return snapshot
+   }})
+ await app.tick()
+ assert.equal(uploads.length,0)
+ const state=await app.republish()
+ assert.equal(uploads.length,1)
+ assert.equal(uploads[0].p_device,'local')
+ assert.deepEqual(uploads[0].p_payload.meters,[])
+ assert.equal(state.devices.find(row=>row.device==='other').payload.meters.length,1)
+})

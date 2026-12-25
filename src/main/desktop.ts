@@ -13,6 +13,7 @@ export function desktopConfig(env:NodeJS.ProcessEnv){
 
 type Session={callConsent?:boolean,readerConsent?:boolean,monitorConsent?:boolean,owner:string,email:string,access:string,refresh:string,expires:number,enabled:boolean,device:string}
 type Options={
+ revision?:()=>number,
  macDevice?:string,
  publishMac?:ReturnType<typeof import('./mac-sync.ts').macPublisher>,
  open:(url:string)=>Promise<void>,
@@ -93,6 +94,10 @@ export function desktop(options:Options){
      last=Date.now()
      return
    }
+   const revision=options.revision?.()
+   function verifySnapshot(){
+     if(revision!==options.revision?.())throw Error('Monitoring preferences changed')
+   }
    const prepare=async()=>{
      stage='Local collection'
      const payload=await collect(owner)
@@ -112,14 +117,17 @@ export function desktop(options:Options){
    if(platform==='Mac'&&options.publishMac){
      stage='Mac authorization'
      payload=await options.publishMac({owner,device,access},prepare,body=>{
+       verifySnapshot()
        if(stage==='Mac signing')stage='Snapshot upload'
        return call('/functions/v1/mac-sync',body,access)
      })
    }else if(platform==='Windows'){
      payload=await prepare()
+     verifySnapshot()
      stage='Snapshot upload'
      await call('/rest/v1/rpc/publish_desktop',{p_device:device,p_platform:platform,p_payload:payload},access)
    }else throw 'unsupported-mac'
+   verifySnapshot()
    devices=[{device,platform,payload:project(payload.meters,payload.usage,payload.day)},...snapshots.filter(row=>row.device!==device)]
    last=Date.now()
  }
@@ -192,7 +200,8 @@ export function desktop(options:Options){
    if(input?.action==='status'&&browser)return Promise.resolve(state())
    return pending=pending.then(()=>run(input))
  }
- return {run:enqueue,tick:()=>session?.enabled&&!busy?enqueue({action:'refresh'}):undefined}
+ return {run:enqueue,republish:()=>session?.enabled&&syncMode!=='read-only'?enqueue({action:'refresh'}):undefined,
+   tick:()=>session?.enabled&&!busy?enqueue({action:'refresh'}):undefined}
 }
 
 // The operator verifies these non-secret identifiers on the physical desktop.
