@@ -228,7 +228,11 @@ The parser handles numeric durations, ISO dates, English month names, relative d
 
 ### Mobile Intelligence preview
 
-The mobile shell can render the default export of `src/mobile/intelligence/index.tsx` at `#intelligence` without props. The optional snapshot replaces the local fixture in `mock.ts`. Each item represents one thread with its latest revision first. Times are UTC milliseconds relative to the Unix epoch. The snapshot time drives all comparisons. Cancelled and expired forecasts move to history. Alerts await a new reading after the official reset and only an explicit recovery flag moves them to history. The page has no network, IPC, storage or routing access.
+The mobile shell can render the default export of `src/mobile/intelligence/index.tsx` at `#intelligence` without props. The optional snapshot replaces the local fixture in `mock.ts`. Each item represents one thread with its latest revision first. Times are UTC milliseconds relative to the Unix epoch. The snapshot time drives all comparisons. Four category shortcuts share the panel's type selection and preserve the other criteria. At 760 px the shortcuts move beside the title and the mobile bottom sheet becomes a centered dialog.
+
+The panel previews a draft against deduplicated threads. A thread must match at least one value in each nonempty group. Missing provider names appear as Unspecified. Active includes alerts awaiting a reading and current forecasts. Published covers both news types. The latest revision determines date membership. Presets include the snapshot day and custom dates include both UTC endpoints, capped at the snapshot time. Applying filters keeps all revisions for each matching thread.
+
+Active cards show reset times directly. History cards keep those times in the source disclosure with the revision timeline. Cancelled and expired forecasts move to history. Alerts await a new reading after the official reset and only an explicit recovery flag moves them to history. The page has no network, IPC, storage or routing access.
 
 ### In-app alerts
 

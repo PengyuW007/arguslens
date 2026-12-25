@@ -264,7 +264,11 @@ ArgusLens refuses to overwrite a configuration that changed after setup. If this
 
 ### Mobile Intelligence preview
 
-The standalone mobile page uses a fixed sample snapshot. The feed combines duplicate announcements and identified quota events across devices. Filter by alerts, reset forecasts, model releases or product updates. Expand **Source & history** for the evidence behind each item. Compare estimated and official times in UTC. An elapsed estimate does not confirm recovery. This preview is separate from the desktop app.
+The standalone mobile page uses a fixed sample snapshot. The feed combines duplicate announcements and identified quota events across devices. Tap **All**, **Alerts**, **Forecasts** or **News** to change just the type selection. News covers models and products.
+
+Open **Filters** to combine types, providers and statuses. Leave a group empty to include every value. Select **Custom** to include updates from the start date through the end date in UTC. Dates apply to the latest revision of each thread. **Today** refers to the snapshot date. Check the result count and tap **Show results** to apply. Closing the panel discards edits. Remove individual chips or tap **Clear all** to restore the full feed.
+
+Expand **Source & history** for revisions in reverse chronological order and past reset times. Compare estimated and official times in UTC. An elapsed estimate does not confirm recovery. This preview is separate from the desktop app.
 
 ## Development
 

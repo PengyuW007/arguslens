@@ -11,13 +11,13 @@ type Revision = { at: number; note: string };
 type Base = {
   id: string;
   eventId?: string;
+  provider?: string;
   title: string;
   source: string;
   changes: [Revision, ...Revision[]];
 };
 type Window = {
   device?: string;
-  provider?: string;
   accountId?: string;
   poolId?: string;
   windowId?: string;
@@ -45,6 +45,12 @@ export function status(item: Item, now: number) {
   return item.topic === "model" ? "Model release" : "Product update";
 }
 
+export function eventState(item: Item, now: number) {
+  if ("description" in item) return "Published";
+  const state = status(item, now);
+  return state === "Recovered" || state === "Expired" || state === "Cancelled" ? state : "Active";
+}
+
 export function groupFeed(snapshot: Snapshot, filter: Topic | "all") {
   const groups = { active: [] as Item[], news: [] as Item[], history: [] as Item[] };
   const latest = new Map<string | symbol, Item>();
@@ -58,10 +64,10 @@ export function groupFeed(snapshot: Snapshot, filter: Topic | "all") {
   }
   for (const item of latest.values()) {
     if (filter !== "all" && item.topic !== filter) continue;
-    const state = status(item, snapshot.now);
-    if (["Recovered", "Cancelled", "Expired"].includes(state)) groups.history.push(item);
-    else if (item.topic === "product" || item.topic === "model") groups.news.push(item);
-    else groups.active.push(item);
+    const state = eventState(item, snapshot.now);
+    if (state === "Active") groups.active.push(item);
+    else if (state === "Published") groups.news.push(item);
+    else groups.history.push(item);
   }
   for (const list of Object.values(groups)) {
     list.sort((a, b) => (list === groups.active ? Number(b.topic === "alert") - Number(a.topic === "alert") : 0) ||

@@ -1,0 +1,138 @@
+import React, { useRef, useState } from "react";
+import { topics, type Item, type Topic } from "./feed";
+import { dateError, initialFilters, matchesFilters, providerOf, ranges, states, utcDay, type Filters } from "./filters";
+
+const shortcuts: Record<string, Topic[]> = {
+  All: [], Alerts: ["alert"], Forecasts: ["forecast"], News: ["model", "product"],
+};
+
+function toggle<T>(values: T[], value: T) {
+  return values.includes(value) ? values.filter(v => v !== value) : [...values, value];
+}
+
+function Choices<T extends string>({ title, options, selected, onChange, label = value => value }: {
+  title: string;
+  options: readonly T[];
+  selected: T[];
+  onChange: (values: T[]) => void;
+  label?: (value: T) => string;
+}) {
+  return <fieldset>
+    <legend>{title} <span>Multi-select</span></legend>
+    <div className="intel-options">
+      {options.map(value => <button key={value} aria-pressed={selected.includes(value)}
+        onClick={() => onChange(toggle(selected, value))}>{label(value)}</button>)}
+    </div>
+  </fieldset>;
+}
+
+type Props = {
+  now: number;
+  items: Item[];
+  filters: Filters;
+  apply: (filters: Filters) => void;
+};
+
+export function FilterPanel({ now, items, filters, apply }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const fields = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState(filters);
+  const providers = [...new Set(items.map(providerOf))].sort();
+  const error = dateError(draft, now);
+  const count = items.filter(matchesFilters(draft, now)).length;
+  const update = (patch: Partial<Filters>) => setDraft({ ...draft, ...patch });
+  return <>
+    <button className="intel-open" aria-haspopup="dialog" onClick={() => {
+      setDraft(filters);
+      dialog.current?.showModal();
+      fields.current?.scrollTo(0, 0);
+    }}>
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M3 7h4m6 0h8M3 17h9m6 0h3" />
+        <circle cx="10" cy="7" r="3" /><circle cx="15" cy="17" r="3" />
+      </svg>
+      Filters
+    </button>
+    <dialog ref={dialog} aria-labelledby="intel-filter-title" onClick={e => {
+      if (e.target === dialog.current) dialog.current.close();
+    }}>
+      <div className="intel-sheet">
+        <div className="intel-sheet-title">
+          <h2 id="intel-filter-title">Filters</h2>
+          <button aria-label="Close filters" onClick={() => dialog.current?.close()}>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19" /></svg>
+          </button>
+        </div>
+        <div className="intel-fields" ref={fields}>
+          <fieldset>
+            <legend>Last updated <span>UTC · through {displayDate(utcDay(now))}</span></legend>
+            <div className="intel-options">
+              {ranges.map(range => <button key={range} aria-pressed={draft.range === range}
+                onClick={() => update({ range })}>
+                {range === "Custom" && <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18" />
+                </svg>}
+                {range}
+              </button>)}
+            </div>
+            {draft.range === "Custom" && <div className="intel-dates">
+              <label>From<input type="date" max={utcDay(now)} value={draft.from}
+                onChange={e => update({ from: e.target.value })} /></label>
+              <label>To<input type="date" max={utcDay(now)} value={draft.to}
+                onChange={e => update({ to: e.target.value })} /></label>
+            </div>}
+            {error && <p role="alert">{error}</p>}
+          </fieldset>
+          <Choices title="Type" options={Object.keys(topics) as Topic[]} label={type => topics[type]}
+            selected={draft.types} onChange={types => update({ types })} />
+          <Choices title="Provider" options={providers}
+            selected={draft.providers} onChange={providers => update({ providers })} />
+          <Choices title="Status" options={states}
+            selected={draft.states} onChange={states => update({ states })} />
+        </div>
+        <footer>
+          <button onClick={() => setDraft(initialFilters(now))}>Reset</button>
+          <button className="intel-apply" aria-live="polite" disabled={!!error} onClick={() => {
+            apply(draft);
+            dialog.current?.close();
+          }}>{error ? "Show results" : `Show ${count} result${count === 1 ? "" : "s"}`}</button>
+        </footer>
+      </div>
+    </dialog>
+  </>;
+}
+
+function displayDate(date: string) {
+  return new Date(date).toLocaleDateString("en-GB", {
+    timeZone: "UTC", day: "numeric", month: "short", year: "numeric",
+  });
+}
+
+export function FilterBar({ now, filters, apply }: Omit<Props, "items">) {
+  const { types, providers, states, range, from, to } = filters;
+  const shortcut = Object.entries(shortcuts).find(([, values]) =>
+    values.length === types.length && values.every(value => types.includes(value)))?.[0];
+  const chips = [
+    ...(!shortcut ? types.map(type => ({
+      label: topics[type], patch: { types: toggle(types, type) },
+    })) : []),
+    ...providers.map(provider => ({ label: provider, patch: { providers: toggle(providers, provider) } })),
+    ...states.map(state => ({ label: state, patch: { states: toggle(states, state) } })),
+    ...(range === "All time" ? [] : [{
+      label: range === "Custom" ? displayDate(from) + (from === to ? "" : " – " + displayDate(to)) : range,
+      patch: { range: "All time" as const },
+    }]),
+  ];
+  return <>
+    <div role="group" aria-label="Quick categories">
+      {Object.entries(shortcuts).map(([name, values]) =>
+        <button key={name} aria-pressed={shortcut === name}
+          onClick={() => apply({ ...filters, types: values })}>{name}</button>)}
+    </div>
+    {chips.length > 0 && <div className="intel-chips">
+      {chips.map(({ label, patch }, index) => <button key={index} aria-label={`Remove ${label}`}
+        onClick={() => apply({ ...filters, ...patch })}>{label}<span aria-hidden="true">×</span></button>)}
+      <button onClick={() => apply(initialFilters(now))}>Clear all</button>
+    </div>}
+  </>;
+}
