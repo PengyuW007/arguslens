@@ -75,7 +75,7 @@ Mobile counts use the same K, M, B and T suffixes as desktop in both languages. 
 
 Run `npm run mobile:preview` and open [ArgusLens Mobile](http://127.0.0.1:4173/). Set `PORT` to change the port. The build uses the desktop project and publishable key, including paired environment overrides. Run `npm run mobile:build` to generate the static site in `out/mobile/`. Deploy only after completing the [reader migration and desktop upgrade](supabase/mobile-read.md).
 
-Open [ArgusLens Mobile](https://arguslens-mobile.pages.dev/) and sign in with the same Google, GitHub or email account as the desktop. The account panel lists connected devices and lets you sign out. Reloading restores the session in the same browser tab. **Retry** reads the server snapshot and cannot trigger desktop activity.
+Open [ArgusLens Mobile](https://arguslens-mobile.pages.dev/) and sign in with the same Google, GitHub or email account as the desktop. The account panel lists connected devices and lets you sign out. Reloading restores the session in the same browser tab. Tap the refresh icon to read the server snapshot. It spins during a read and shows **Retry** only after a failed read. Offline, it stays disabled until the browser reconnects and refreshes automatically. Refreshing cannot trigger desktop activity.
 
 - **Quotas** shows the most recent reading per known account, shared windows, original currencies and local reset times. A passed reset needs a fresh reading. Unknown identities remain separate.
 - **Usage** shows one installation at a time. Pick today, seven days, thirty days or all available history in UTC. Sort the provider, model and reasoning breakdown by calls or total tokens. The eight metrics include child calls. Unknown labels and missing history are explicit.
@@ -83,7 +83,7 @@ Open [ArgusLens Mobile](https://arguslens-mobile.pages.dev/) and sign in with th
 
 The app checks every 30 seconds. A desktop snapshot older than three minutes is stale. Private readings stay in memory while the session is valid. An offline reload opens only the static shell. Close old tabs after an upgrade to activate the new worker.
 
-Use **中文** or **English** in the mobile header to switch languages without losing the current page, filters, sort order or expanded history. The **Custom range** and account dialogs also have language switches. Changing languages preserves both the applied dates and any edits in the open dialog. The native date picker may follow your browser or system locale. The first visit uses Simplified Chinese for Chinese browser locales and English otherwise. Your choice stays in this browser and works offline after the preview is cached. If browser storage is blocked, the choice lasts until reload. Account names, model IDs and source material stay in their original language.
+Use **中文** or **English** in the mobile header to switch languages without losing the current page, filters, sort order or expanded history. The sliding highlight marks the current language. The **Custom range** dialog also has a language switch. Changing languages preserves both the applied dates and any edits in the open dialog. The native date picker may follow your browser or system locale. The first visit uses Simplified Chinese for Chinese browser locales and English otherwise. Your choice stays in this browser and works offline after the preview is cached. If browser storage is blocked, the choice lasts until reload. Account names, model IDs and source material stay in their original language.
 
 The app opens **Quotas**. Use **Sort by** to order every window by reset time or remaining percentage. Reset times use local time. Missing resets, outdated readings and windows awaiting confirmation remain distinct. Open **Account** for device status, last sync and sign-out.
 
@@ -91,9 +91,9 @@ The app opens **Quotas**. Use **Sort by** to order every window by reset time or
 
 Allow the exact mobile home URL and the same URL ending in `?confirm=1` for verification. Enable confirmation using the standard confirmation template. For an isolated test project, set `MOBILE_AUTH_ENABLED=1`, `MOBILE_AUTH_URL`, `MOBILE_AUTH_KEY` and optionally `MOBILE_AUTH_PROVIDERS=google,github`. Both the login and the reader use the selected project. Use only publishable keys.
 
-Select English or Simplified Chinese in the header at any time. Changing the language keeps your entries and the current sign-in or registration step. Use the eye button to check or hide your password.
+Select English or Simplified Chinese in the sign-in or monitoring header. Changing the language keeps your entries and the current sign-in or registration step. Use the eye button to check or hide your password.
 
-Choose **Create account** and use at least eight password characters. Follow the email link and sign in separately. To request a replacement link, enter the email on **Sign in** and choose **Resend verification email**. Complete provider sign-in in the original tab. After signing in, **Profile** shows your email or account ID and the availability of desktop sync. Select **Sign out** and confirm to switch accounts. Other sessions stay signed in. Sessions require tab storage. Reloading contacts Auth to restore the session.
+Choose **Create account** and use at least eight password characters. Follow the email link and sign in separately. To request a replacement link, enter the email on **Sign in** and choose **Resend verification email**. Complete provider sign-in in the original tab. After signing in, tap the person icon to open **Profile** and see your email or account ID and desktop sync status. Tap **X** to return to the monitoring page and its language buttons. Select **Sign out** and confirm to switch accounts. Other sessions stay signed in. Sessions require tab storage. Reloading contacts Auth to restore the session.
 
 ### Usage filters
 

@@ -16,6 +16,7 @@ export function useReader({session,refresh}:ReaderInput){
  const rotate=useRef(refresh)
  const rotating=useRef<Promise<void>|undefined>(undefined)
  const [data,setData]=useState<Snapshot>()
+ const [pending,setPending]=useState(false)
  const [message,setMessage]=useState('')
  const [now,setNow]=useState(Date.now)
  const [tick,update]=useState(0)
@@ -46,7 +47,7 @@ export function useReader({session,refresh}:ReaderInput){
    }
  },[owner,expires])
  useEffect(()=>{
-   if(!owner||!access||expires===undefined)return
+   if(!owner||!access||expires===undefined){setPending(false);return}
    if(expires<=Date.now())setData(undefined)
    const validUntil=expires
    const controller=new AbortController()
@@ -56,6 +57,7 @@ export function useReader({session,refresh}:ReaderInput){
      try{await task}finally{if(rotating.current===task)rotating.current=undefined}
    }
    async function read(){
+     setPending(true)
      try{
        if(!navigator.onLine)throw Error()
        if(validUntil<=Date.now()+60000){
@@ -88,6 +90,8 @@ export function useReader({session,refresh}:ReaderInput){
        setMessage('')
      }catch{
        if(!signal.aborted)setMessage(navigator.onLine?'Sync unavailable · stale':'Offline · stale')
+     }finally{
+       if(!signal.aborted)setPending(false)
      }
    }
    void read()
@@ -96,6 +100,6 @@ export function useReader({session,refresh}:ReaderInput){
 
  const expired=!!session&&(!expires||Math.max(now,Date.now())>=expires)
  const visible=owner&&access&&!expired&&data?.owner===owner?data:undefined
- return {data:visible,now:visible?visible.now+Math.max(0,now-visible.at):now,
+ return {pending,offline:!navigator.onLine,data:visible,now:visible?visible.now+Math.max(0,now-visible.at):now,
    message:expired?'Session expired · reconnect to refresh':message,retry}
 }

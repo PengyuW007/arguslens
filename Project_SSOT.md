@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Simplify mobile account, language and refresh controls
+
+- Show both language choices on a single track with a sliding highlight for the saved selection in the sign-in and monitoring headers. Use labeled person and close icons, restore focus on return and keep sign-out text beside the exit icon. Remove duplicate profile language controls and test both languages across three pages and four viewport sizes. Show a refresh icon during normal monitoring, disable it during reads and offline, and offer a labeled retry after online failures. No migration is required.
+
 ### 2026-12-25 - Match mobile counts to desktop formatting
 
 - Share compact notation for usage totals, token categories, model rows, review quotas, sync notices and intelligence counts in both languages. Add rendering and rounding tests. No migration is required.

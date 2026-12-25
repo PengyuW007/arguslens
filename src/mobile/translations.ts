@@ -111,6 +111,7 @@ export const chinese: Record<string, string> = {
   'Session expired · reconnect to refresh': '会话已过期 · 请重新连接以刷新',
   'Signed out locally. Server revocation unconfirmed.': '已在本机退出，服务器端尚未确认注销。',
   'Sync unavailable · stale': '无法同步 · 数据已过期', 'Offline · stale': '离线 · 数据已过期',
+  Refresh: '刷新', 'Refreshing…': '正在刷新…',
   'Connecting…': '正在连接…', 'Waiting for a desktop': '等待桌面端同步',
   Account: '账户', Profile: '个人中心', 'Account details': '账户详情',
   'Connected devices': '已连接设备', 'Last sync': '上次同步', 'No devices': '暂无设备',

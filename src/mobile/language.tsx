@@ -60,10 +60,10 @@ export function LanguageSwitch({segmented = false}: {segmented?:boolean} = {}) {
       // Keep the keyboard and caret in place when switching during text entry.
       if (document.activeElement instanceof HTMLInputElement) event.preventDefault()
     }}>
-    <button type="button" lang="en" aria-label="English" aria-pressed={language === 'en'}
-      onClick={() => select('en')}>EN</button>
     <button type="button" lang="zh-CN" aria-pressed={language === 'zh'}
       onClick={() => select('zh')}>中文</button>
+    <button type="button" lang="en" aria-pressed={language === 'en'}
+      onClick={() => select('en')}>English</button>
   </div>
   const next = language === 'zh' ? 'en' : 'zh'
   return <button type="button" className="al-language" aria-label={t('Switch to Simplified Chinese (中文)')}
