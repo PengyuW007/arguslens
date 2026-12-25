@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Isolate mobile account authentication from demo readings
+
+- Add an opt-in bilingual mobile sign-in and registration view with email confirmation, resend, provider PKCE, tab session rotation and account sign-out. Keep fixtures separate and restrict enabled builds to the configured Auth endpoint. Document isolated test configuration and cover callbacks, expiry and account changes with synthetic tests. No migration is required. Keep production disabled pending server-side read isolation.
+- Redesign the mobile account form with responsive orbital artwork, provider buttons, password visibility and fixed language controls. Reserve room for both translations and test layout stability and input retention across language changes in a hidden Electron window.
+- Open the mobile profile directly after sign-in with account identity, desktop sync availability and a sign-out confirmation. Extend the language layout checks to long account names and the confirmation dialog.
+
 ### 2026-12-24 - Check squash subjects before merging
 
 - The existing ssot job now checks the PR title with its numbered suffix on opens, edits, reopens and updates. It reports how many characters to remove when the subject exceeds 72.

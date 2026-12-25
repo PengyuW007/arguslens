@@ -4,6 +4,9 @@ import {existsSync} from 'node:fs'
 import {copyFile, mkdir, readFile, writeFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 
+import {mobileAuth} from './mobile-auth.mjs'
+
+const auth = mobileAuth(process.env)
 const source = 'src/mobile'
 const out = 'out/mobile'
 await mkdir(out, {recursive: true})
@@ -13,6 +16,7 @@ for (const page of ['usage', 'intelligence']) {
   aliases[`mobile-${page}`] = existsSync(path) ? path : './src/mobile/Placeholder.tsx'
 }
 await build({
+  define: {MOBILE_AUTH: JSON.stringify(auth)},
   entryPoints: [source + '/index.tsx'], alias: aliases, jsx: 'automatic',
   outfile: out + '/app.js', bundle: true, minify: true
 })
@@ -23,7 +27,10 @@ const types = {
 }
 const hash = createHash('sha256')
 for (const name of Object.keys(types)) {
-  if (!name.startsWith('app.')) await copyFile(source + '/' + name, out + '/' + name)
+  if (auth && name === 'index.html') {
+    const html = await readFile(source + '/' + name, 'utf8')
+    await writeFile(out + '/' + name, html.replace("connect-src 'self'", "connect-src " + auth.url + "/auth/v1/"))
+  } else if (!name.startsWith('app.')) await copyFile(source + '/' + name, out + '/' + name)
   hash.update(await readFile(out + '/' + name))
 }
 const worker = await readFile(source + '/sw.js', 'utf8')

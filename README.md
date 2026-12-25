@@ -77,6 +77,20 @@ Use **中文** or **English** in the mobile header to switch languages without l
 
 The read-only demo opens **Quotas**. Use **Sort by** to put the **Soonest reset** or **Lowest % left** first. Both orders keep every valid window visible. Each window shows its last update and a status badge. **Low quota** means 10% or less remains. **Outdated** flags old readings and **Awaiting update** means the reset time has passed without a new reading. Other current readings show **Up to date**. Unidentified subscriptions stay separate. Open **Demo · Account** to inspect sample devices and last sync times. Unknown connectivity means no device status was reported. The demo has no active session or sign-out action. Reset times use the browser's local time zone. Forecasts estimate when usage will exhaust a window. Stale values and windows awaiting confirmation show the last reading. Reloading starts a fresh simulation. Try `?demo=empty`, `?demo=error` or `?demo=long` to inspect alternate states. After the service worker finishes installing, reload offline to use the cached preview. On Cloudflare Pages, open the site root (`/`) for the first visit. No account setup is required.
 
+### Test mobile sign-in separately
+
+The default build stays in demo mode. For isolated testing only, set these build variables before running `npm run mobile:preview` or `npm run mobile:build`.
+
+- Set `MOBILE_AUTH_ENABLED=1`, `MOBILE_AUTH_URL` to a dedicated test project's HTTPS origin without a trailing slash and `MOBILE_AUTH_KEY` to its publishable key. These values are public in the bundle. Never supply a privileged key.
+- Optionally set `MOBILE_AUTH_PROVIDERS=google,github` or specify only the provider enabled in the test project. Omit it for email only.
+- Require email confirmation with the standard confirmation link. Allow the exact mobile home URL and the same URL ending in `?confirm=1` as redirects. Use HTTPS or the loopback preview. Rebuild after configuration changes and close older preview tabs before testing.
+
+Select English or Simplified Chinese in the header at any time. Changing the language keeps your entries and the current sign-in or registration step. Use the eye button to check or hide your password.
+
+Choose **Create account** and use at least eight password characters. Follow the email link and sign in separately. To request a replacement link, enter the email on **Sign in** and choose **Resend verification email**. Complete provider sign-in in the original tab. After signing in, **Profile** shows your email or account ID and the availability of desktop sync. Select **Sign out** and confirm to switch accounts. Other sessions stay signed in. Sessions require tab storage. Reloading contacts Auth to restore the session.
+
+This build shows account identity only. It hides demo pages and has no device or reading connection. **Keep production disabled.** The existing desktop grants allow authenticated writes. Follow the [mobile read contract](supabase/mobile-read.md) before using a shared project.
+
 ## Mobile usage preview
 
 The standalone **Task usage** page uses sample data for MacBook Pro and Windows PC. Tap **Today**, **7 days** or **30 days** to update the overview and model table together. For a different interval, tap **Custom**, select both dates and tap **Apply**. Both dates count, including when they are the same. The available window covers today and the previous 29 days in UTC. Tap **Custom** again to edit the interval or **Cancel** to discard edits. The default combines independent records across devices. When several devices contribute, records without reliable IDs are excluded with a notice. When more than one device is available, tap **All devices** beside the title to choose one. Tap its name to switch back without changing the time range. Tap **Calls** or **Total tokens** to sort the model breakdown. Tap again to reverse the order. Counts include subsessions. The preview has no session details or device controls.
@@ -294,6 +308,7 @@ Run all npm commands from the repository root. The desktop app and the optional 
 | `npm test` | Runs offline policy, mock hook, SQLite, quota, commit message and change record tests. |
 | `npm run test:records-ui` | Compiles the app and checks routing badges, filters and table layout in both languages using synthetic logs in an offscreen Electron window. |
 | `npm run test:task-ui` | Compiles the app and checks task tables, scrolling and alignment across all four pages in both languages with mock data in an offscreen Electron window. |
+| `npm run test:mobile-auth-ui` | Checks sign-in, error, registration, profile and sign-out layouts, focus and input retention when switching languages at four sizes in a hidden Electron window. Uses a temporary build and simulated Auth responses. |
 | `npm run test:quota-ui` | Compiles the app and tests quota row interactions and card layout in a hidden Electron window with mock accounts. |
 | `npm run compile` | Builds the Electron bundles and copies renderer and plugin resources into `out/`. |
 | `npm start` | Compiles and launches Electron with the current user's data. |

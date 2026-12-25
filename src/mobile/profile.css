@@ -1,0 +1,54 @@
+.profile svg {
+  fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round;
+}
+.profile .profile-status {
+  display:flex; gap:9px; align-items:center; color:var(--accent); padding-left:4px;
+}
+.profile-status::before {
+  content:''; width:7px; height:7px; border-radius:50%; background:currentColor;
+  box-shadow:0 0 0 4px #6bedcf16, 0 0 14px #6bedcf66;
+}
+.profile-card {
+  padding:clamp(16px,5vw,22px); border-radius:20px; border:1px solid #293b50;
+  background:linear-gradient(120deg,#132234,#0e1825);
+}
+.profile h2 {font-size:16px; line-height:24px; font-weight:600; margin:0}
+.profile-identity {display:flex; gap:14px; align-items:center}
+.profile-identity svg {
+  width:26px; height:26px; padding:12px; flex:none; color:var(--accent);
+  border:1px solid #336566; border-radius:50%; background:linear-gradient(140deg,#1a4949,#112938);
+}
+.profile-identity h2 {color:#a4b8cb; font-size:13px; line-height:20px; margin-bottom:3px; font-weight:500}
+.profile-identity bdi {font-size:16px; line-height:24px; font-weight:550}
+.profile-connection {margin-block:16px 24px}
+.profile-devices {
+  display:block; width:166px; margin:18px auto 12px; color:var(--accent);
+  background:radial-gradient(ellipse,#225d6366,transparent 70%);
+}
+.profile-connection p, .profile-confirm p {
+  color:#adbdcf; font-size:14px; line-height:21px; margin:0; text-align:center;
+}
+.profile .profile-exit, .profile-actions button {
+  border-radius:15px; border:1px solid #384960; background:#142030; min-height:var(--control);
+}
+.profile .profile-exit {
+  display:flex; justify-content:center; align-items:center; gap:10px; width:100%;
+  color:#ffaaa9; border-color:#613941; background:#231820;
+}
+.profile-exit svg {width:20px; height:20px}
+.profile dialog {
+  box-sizing:border-box; width:min(90%,390px); padding:0; border-radius:24px;
+  background:#101b29; color:inherit; border:1px solid #314257;
+}
+.profile dialog::backdrop {background:#030910bd; backdrop-filter:blur(6px)}
+.profile-confirm {display:grid; padding:22px; gap:12px}
+.profile-confirm .auth-languages {justify-self:end}
+.profile-confirm h2 {font-size:22px; line-height:30px; text-align:center}
+.profile-actions {display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px}
+.profile-actions button:last-child {background:#ffb3b2; color:#3a1217; border:0}
+.profile .profile-exit:hover, .profile-actions button:hover {filter:brightness(1.15)}
+@media (max-height:740px) {
+  .profile-devices {width:136px; margin:8px auto}
+  .profile-connection {margin-block:12px 16px}
+  .profile-card {padding:15px}
+}

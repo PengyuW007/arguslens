@@ -6,6 +6,9 @@ import Usage from 'mobile-usage'
 import Intelligence from 'mobile-intelligence'
 import Quotas from './quota'
 import './shell.css'
+import {AuthOrbit} from './AuthOrbit'
+import {mobileAuthEnabled, useMobileAuth} from './auth'
+import {Profile} from './Profile'
 
 const pages = [
   {id: 'usage', title: 'Usage', Page: Usage, path: 'M4 20V10m8 10V4m8 16v-7'},
@@ -21,6 +24,18 @@ const demoDevices = [
   {device: 'MacBook Pro', platform: 'MacBook Pro', received: capturedAt - 20000},
   {device: 'Windows PC', platform: 'Windows PC', received: capturedAt - 30000}
 ]
+
+function AuthShell() {
+  const {session, form, logout} = useMobileAuth()
+  return <div className="al-shell auth-shell">
+    <header>
+      <span className="auth-brand" lang="en"><img width="36" height="36" src="./192.png" alt=""/>ArgusLens</span>
+      <LanguageSwitch segmented/>
+    </header>
+    <AuthOrbit/>
+    {session ? <Profile owner={session.owner} email={session.email} logout={logout}/> : form}
+  </div>
+}
 
 function Shell() {
   const {t} = useLabels()
@@ -46,5 +61,5 @@ function Shell() {
       </a>)}</nav>
   </div>
 }
-createRoot(document.getElementById('root')!).render(<LanguageProvider><Shell/></LanguageProvider>)
+createRoot(document.getElementById('root')!).render(<LanguageProvider>{mobileAuthEnabled ? <AuthShell/> : <Shell/>}</LanguageProvider>)
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js')
