@@ -109,9 +109,9 @@ Choose a supported provider or a provider ID found in local Codex or DeepSeek Ha
 The USD total includes only priced calls. The breakdown counts calls from each source.
 
 - **OpenCode estimate** uses the locally recorded cost. It can differ from the bill.
-- **Catalog estimate** uses the latest saved Models.dev prices when a cost is missing and the provider, model and required token rates match. Historical estimates can change after a catalog update.
+- **API catalog estimate** shows what the usage would cost at API rates, even for shared `openai` history from Codex. It does not indicate a subscription charge. It uses the latest saved Models.dev prices when a cost is missing and the provider, model and required token rates match. Historical estimates can change after a catalog update.
 - **Subscription** counts calls to dedicated plan providers without assigning a per-call price.
-- **Unpriced** includes incomplete pricing and shared OpenAI history without a positive recorded cost. A dash means no priced calls. A reported zero can appear as zero.
+- **Unpriced** includes missing models, incomplete pricing and invalid cost records. A dash means no priced calls. A reported zero can appear as zero.
 
 Provider-reported spend, balances and limits stay in the account cards and list. They can cover other clients or billing periods. ArgusLens keeps currencies separate and never adds those figures to local estimates.
 

@@ -44,7 +44,8 @@ test('merge files for the same Codex thread and count each response once across 
   assert.equal(local.sessions.length,1)
   const result=snapshot(db,true,local.sessions)
   assert.equal(result.overview.calls,2)
-  const priced=snapshot(db,false,local.sessions,{openai:{models:{actual:{cost:{input:1,output:2,cache_read:0.5}}}}})
+  const catalog={openai:{models:{actual:{cost:{input:1,output:2,cache_read:0.5}}}}}
+  const priced=snapshot(db,false,local.sessions,catalog)
   const call=priced.rows.find(row=>row.kind==='assistant')
   assert.equal(call.missingWrite,true)
   assert.equal(call.priceSource,'catalogPrice')
@@ -56,6 +57,13 @@ test('merge files for the same Codex thread and count each response once across 
   assert.doesNotMatch(JSON.stringify(result),/secret body|private-id/)
   const [group]=usageTrend(db,'daily',{},now,local.sessions).buckets.at(-1).groups
   assert.equal(group.unpriced,2)
+  const [estimate]=usageTrend(db,'daily',catalog,now,local.sessions).buckets.at(-1).groups
+  assert.equal(estimate.catalogPrice,2)
+  assert.equal(estimate.tokens,130)
+  assert.equal(estimate.usd,2*call.cost)
+  assert.equal(estimate.recorded,0)
+  const partial={openai:{models:{actual:{cost:{input:1,output:2}}}}}
+  assert.equal(usageTrend(db,'daily',partial,now,local.sessions).buckets.at(-1).groups[0].unpriced,2)
   assert.equal(group.tokens,130)
   assert.equal(group.usd,0)
 })

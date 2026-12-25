@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Show API equivalents for shared OpenAI usage in spending trends
+
+- Use saved model rates for shared calls with no recorded cost and respect recorded zero amounts. Label API estimates separately from provider charges, keep dedicated plans and incomplete prices out of totals, and test Codex deduplication and cache pricing. No migration is required.
+
 ### 2026-12-24 - Show total tokens in the model call breakdown
 
 - Added a compact, copyable token total beside the call count for each provider, model and reasoning tier across all sessions, individual sessions and turns. The column uses the same five categories as the summary cards. No upgrade steps are required.

@@ -20,11 +20,9 @@ function estimate(provider:string,model:string,cost:unknown,counts:number[],cata
   if(source.plan)return {source:'subscription',usd:null}
   const unknown={source:'unpriced',usd:null} as const
   if(cost!=null){
-    if(typeof cost!=='number'||!Number.isFinite(cost)||cost<0||source.shared&&cost===0)return unknown
+    if(typeof cost!=='number'||!Number.isFinite(cost)||cost<0)return unknown
     return {source:'recorded',usd:cost}
   }
-  // Shared history may be subscription traffic. Never apply API rates to it.
-  if(source.shared)return unknown
   return catalogEstimate(provider,model,counts,catalog)
 }
 

@@ -4,10 +4,10 @@ export const intervals=['daily','weekly','monthly'] as const
 export type Interval=typeof intervals[number]
 
 // A provider can identify a plan without identifying the credential that made a call.
-export const sources=new Map<string,{name:string,plan:boolean,shared:boolean}>()
+export const sources=new Map<string,{name:string,plan:boolean}>()
 for(const m of monitors){
   const shared=sources.has(m.provider)
-  sources.set(m.provider,{name:shared?m.provider:m.name,plan:!shared&&m.auth!=='client'&&m.metric==='subscription',shared})
+  sources.set(m.provider,{name:shared?m.provider:m.name,plan:!shared&&m.auth!=='client'&&m.metric==='subscription'})
 }
 
 export type Estimate={source:'recorded'|'catalogPrice',usd:number} |
