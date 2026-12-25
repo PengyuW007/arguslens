@@ -1,8 +1,9 @@
 import {compactCount} from '../../shared/count'
 import {useLabels} from "../language";
-import React, { useRef, useState } from "react";
+import {TimePicker} from "../TimePicker";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { topics, type Item, type Topic } from "./feed";
-import { dateError, initialFilters, matchesFilters, providerOf, ranges, states, utcDay, type Filters } from "./filters";
+import { dateError, initialFilters, matchesFilters, providerOf, presets, states, utcDay, type Filters } from "./filters";
 
 const topicKeys = Object.keys(topics) as Topic[];
 
@@ -10,19 +11,108 @@ function toggle<T>(values: T[], value: T) {
   return values.includes(value) ? values.filter(v => v !== value) : [...values, value];
 }
 
-function Choices<T extends string>({ title, options, selected, onChange, label = value => value }: {
+function Choices<T extends string>({ title, options, selected, onChange, label, className }: {
+  className?: string;
   title: string;
   options: readonly T[];
   selected: T[];
   onChange: (values: T[]) => void;
-  label?: (value: T) => string;
+  label: (value: T) => string;
 }) {
   const {t} = useLabels();
-  return <fieldset>
+  return <fieldset className={className}>
     <legend>{title} <span>{t("Multi-select")}</span></legend>
     <div className="intel-options">
       {options.map(value => <button key={value} aria-pressed={selected.includes(value)}
         onClick={() => onChange(toggle(selected, value))}>{label(value)}</button>)}
+    </div>
+  </fieldset>;
+}
+
+function ProviderChoices({options, selected, onChange}: {
+  options: string[];
+  selected: string[];
+  onChange: (values: string[]) => void;
+}) {
+  const {t} = useLabels();
+  const list = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState<{count: number, height: number, thirdRowTop?: number} | null>(null);
+  const [more, setMore] = useState(false);
+  const search = query.trim().toLowerCase();
+  const chosen = new Set(selected);
+  const shown = options.filter(name => name.toLowerCase().includes(search))
+    .sort((a, b) => Number(chosen.has(b)) - Number(chosen.has(a)));
+
+  // Measure the full list, since the number of names per row depends on their widths.
+  useLayoutEffect(() => {
+    const grid = list.current!;
+    const box = viewport.current!;
+    function measure() {
+      if (!grid.clientWidth) return;
+      setMore(box.scrollHeight > box.clientHeight + box.scrollTop + 1);
+      if (search) return;
+      const buttons = Array.from(grid.children) as HTMLElement[];
+      const count = buttons.findIndex(button => button.offsetTop > buttons[0].offsetTop);
+      if (count < 0) {
+        setLimit(null);
+        setExpanded(false);
+      } else {
+        const last = buttons[count - 1];
+        const third = buttons.find(button => button.offsetTop > buttons[count].offsetTop);
+        setLimit({count, height: last.offsetTop + last.offsetHeight, thirdRowTop: third?.offsetTop});
+      }
+    }
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(grid);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [options, selected, search, expanded]);
+
+  const expandedHeight = limit?.thirdRowTop ? `calc(${limit.thirdRowTop}px + var(--provider-fade))` : undefined;
+
+  function reset() {
+    setExpanded(false);
+    setQuery("");
+    viewport.current!.scrollTop = 0;
+  }
+  useLayoutEffect(() => {
+    const dialog = list.current!.closest("dialog")!;
+    dialog.addEventListener("close", reset);
+    return () => dialog.removeEventListener("close", reset);
+  }, []);
+
+  return <fieldset className="intel-providers">
+    <legend>
+      <div className="intel-provider-heading">
+        <div>{t("Provider")} <span>{selected.length ? t("{n} selected", {n:selected.length}) : t("Multi-select")}</span></div>
+        {limit && <button aria-expanded={expanded} aria-controls="intel-provider-list"
+          onClick={() => expanded ? reset() : setExpanded(true)}>
+          {expanded ? t("Collapse") : t("Expand all ({n})", {n:options.length})}
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button>}
+      </div>
+    </legend>
+    {expanded && <label className="intel-search">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input type="search" aria-label={t("Search providers")} placeholder={t("Search providers")}
+        value={query} onChange={event => {
+          setQuery(event.target.value);
+          viewport.current!.scrollTop = 0;
+        }}/>
+    </label>}
+    <div id="intel-provider-list" ref={viewport} data-expanded={expanded} data-more={more}
+      style={{maxHeight: expanded ? expandedHeight : limit?.height}}
+      onScroll={({currentTarget: box}) => setMore(box.scrollHeight > box.clientHeight + box.scrollTop + 1)}>
+      <div ref={list} className="intel-options">
+        {shown.map((name, index) => <button key={name} aria-pressed={chosen.has(name)}
+          style={!expanded && limit && index >= limit.count ? {visibility:"hidden"} : undefined}
+          onClick={() => onChange(toggle(selected, name))}>{name}</button>)}
+      </div>
+      {!shown.length && <p role="status">{t("No matching providers")}</p>}
     </div>
   </fieldset>;
 }
@@ -40,22 +130,31 @@ export function FilterPanel({ now, items, filters, apply }: Props) {
   const fields = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState(filters);
   const providers = [...new Set(items.map(providerOf))].sort();
-  const error = dateError(draft, now);
   const count = items.filter(matchesFilters(draft, now)).length;
   const update = (patch: Partial<Filters>) => setDraft({ ...draft, ...patch });
+  function open(next: Filters) {
+    setDraft(next);
+    dialog.current?.showModal();
+    fields.current?.scrollTo(0, 0);
+  }
   return <>
-    <button className="intel-open" aria-haspopup="dialog" onClick={() => {
-      setDraft(filters);
-      dialog.current?.showModal();
-      fields.current?.scrollTo(0, 0);
-    }}>
-      <svg aria-hidden="true" viewBox="0 0 24 24">
-        <path d="M3 7h4m6 0h8M3 17h9m6 0h3" />
-        <circle cx="10" cy="7" r="3" /><circle cx="15" cy="17" r="3" />
-      </svg>
-      {t("Filters")}
-    </button>
-    <dialog ref={dialog} aria-labelledby="intel-filter-title" onClick={e => {
+    <div className="monitor-tools">
+      <TimePicker presets={presets} label={range => t(range)} max={utcDay(now)}
+        value={filters.range === "Custom" ? {start: filters.from, end: filters.to} : filters.range}
+        initialDates={{start: filters.from, end: filters.to}}
+        help={t("UTC · through {date}", {date:displayDate(utcDay(now))})}
+        validate={({start, end}) => dateError({...filters, range: "Custom", from: start, to: end}, now)}
+        onChange={range => apply(typeof range === "string" ? {...filters, range} :
+          {...filters, range: "Custom", from: range.start, to: range.end})}/>
+      <button className="intel-open" aria-haspopup="dialog" onClick={() => open(filters)}>
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M3 7h4m6 0h8M3 17h9m6 0h3" />
+          <circle cx="10" cy="7" r="3" /><circle cx="15" cy="17" r="3" />
+        </svg>
+        {t("Filters")}
+      </button>
+    </div>
+    <dialog className="intel-dialog" ref={dialog} aria-labelledby="intel-filter-title" onClick={e => {
       if (e.target === dialog.current) dialog.current.close();
     }}>
       <div className="intel-sheet">
@@ -66,38 +165,19 @@ export function FilterPanel({ now, items, filters, apply }: Props) {
           </button>
         </div>
         <div className="intel-fields" ref={fields}>
-          <fieldset>
-            <legend>{t("Last updated")} <span>{t("UTC · through {date}", {date:displayDate(utcDay(now))})}</span></legend>
-            <div className="intel-options">
-              {ranges.map(range => <button key={range} aria-pressed={draft.range === range}
-                onClick={() => update({ range })}>
-                {range === "Custom" && <svg aria-hidden="true" viewBox="0 0 24 24">
-                  <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18" />
-                </svg>}
-                {t(range)}
-              </button>)}
-            </div>
-            {draft.range === "Custom" && <div className="intel-dates">
-              <label>{t("From")}<input type="date" max={utcDay(now)} value={draft.from}
-                onChange={e => update({ from: e.target.value })} /></label>
-              <label>{t("To")}<input type="date" max={utcDay(now)} value={draft.to}
-                onChange={e => update({ to: e.target.value })} /></label>
-            </div>}
-            {error && <p role="alert">{t(error)}</p>}
-          </fieldset>
-          <Choices title={t("Type")} options={topicKeys} label={type => t(topics[type])}
+          <Choices className="intel-types" title={t("Type")} options={topicKeys} label={type => t(topics[type])}
             selected={draft.types} onChange={types => update({ types })} />
-          <Choices title={t("Provider")} options={providers}
-            selected={draft.providers} onChange={providers => update({ providers })} />
-          <Choices title={t("Status")} options={states} label={value => t(value)}
+          <ProviderChoices options={providers} selected={draft.providers}
+            onChange={providers => update({ providers })} />
+          <Choices className="intel-states" title={t("Status")} options={states} label={value => t(value)}
             selected={draft.states} onChange={states => update({ states })} />
         </div>
         <footer>
-          <button onClick={() => setDraft(initialFilters(now))}>{t("Reset filters")}</button>
-          <button className="intel-apply" aria-live="polite" disabled={!!error} onClick={() => {
+          <button onClick={() => update({types: [], providers: [], states: []})}>{t("Reset filters")}</button>
+          <button className="intel-apply" aria-live="polite" onClick={() => {
             apply(draft);
             dialog.current?.close();
-          }}>{error ? t("Show results") : t(count === 1 ? "Show {n} result" : "Show {n} results", {n:compactCount(count)})}</button>
+          }}>{t(count === 1 ? "Show {n} result" : "Show {n} results", {n:compactCount(count)})}</button>
         </footer>
       </div>
     </dialog>

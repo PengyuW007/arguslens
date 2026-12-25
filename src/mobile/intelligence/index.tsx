@@ -78,11 +78,11 @@ export default function Intelligence({ snapshot }: { snapshot: Snapshot }) {
   const sections = ([["Active", active], ["Latest updates", news], ["History", history]] as const)
     .filter(([, items]) => items.length > 0);
   return <section className="mobile-intelligence">
-    <div className="intel-toolbar">
+    <div className="monitor-toolbar">
       <h1>{t("Intelligence")}</h1>
       <FilterPanel items={[...feed.active, ...feed.news, ...feed.history]} now={snapshot.now} filters={filters} apply={apply} />
-      <FilterBar now={snapshot.now} filters={filters} apply={apply} />
     </div>
+    <FilterBar now={snapshot.now} filters={filters} apply={apply} />
     {!snapshot.error && <div className="intel-summary">
       <small aria-live="polite">{t(count === 1 ? "{n} update" : "{n} updates", {n:compactCount(count)})}</small>
       <small>{t("As of")} <time dateTime={new Date(snapshot.now).toISOString()}>

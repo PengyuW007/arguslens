@@ -1,13 +1,13 @@
 import { eventState, type Item, type Topic } from "./feed.ts";
 
 export const states = ["Active", "Recovered", "Expired", "Cancelled", "Published"] as const;
-export const ranges = ["All time", "Today", "Last 7 days", "Last 30 days", "Custom"] as const;
+export const presets = ["Today", "Last 7 days", "Last 30 days", "All time"] as const;
 
 export type Filters = {
   types: Topic[];
   providers: string[];
   states: (typeof states)[number][];
-  range: (typeof ranges)[number];
+  range: (typeof presets)[number] | "Custom";
   from: string;
   to: string;
 };

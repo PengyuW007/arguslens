@@ -111,7 +111,13 @@ test('Custom range labels follow the language while UTC input boundaries stay fi
   const now = Date.UTC(2024, 2, 1, 0, 1)
   for (const language of ['en', 'zh']) {
     const html = preview(language).render(undefined, undefined, now)
-    for (const key of ['Custom range', 'Start date', 'End date', 'Cancel', 'Apply']) {
+    assert.equal(html.split('<dialog')[0].includes('time-ranges'), false)
+    const grids = [...html.matchAll(/class="time-ranges"[^>]*>(.*?)<\/div>/g)]
+    assert.deepEqual(grids.map(grid => grid[1].match(/<button/g).length), [8, 5])
+    const filters = html.split('class="intel-dialog"')[1].split('</dialog>')[0]
+    assert.equal(filters.match(/<fieldset/g).length, 3)
+    assert.doesNotMatch(filters, /time-ranges|type="date"/)
+    for (const key of ['Time range', 'Today', 'Yesterday', 'Custom range', 'Start date', 'End date', 'Cancel']) {
       assert.ok(html.includes(language === 'zh' ? chinese[key] : key), key)
     }
     const day = new Intl.DateTimeFormat(language === 'zh' ? 'zh-CN' : 'en-US', {dateStyle:'medium', timeZone:'UTC'})

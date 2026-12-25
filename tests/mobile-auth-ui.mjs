@@ -105,6 +105,108 @@ async function checkLayout() {
   window.fetch = success
   find(action).click()
   await waitFor(action + '[aria-label="Refresh"]:enabled')
+  const monitorDevices = [now, now].map((received,index)=>({
+    device:'test-'+index, platform:'Windows', received,
+    payload:{collected:received, tasks:[], updates:[], meters:[{
+      id:index ? 'codex' : 'claude-code', at:received, rows:[{hours:5,value:80,reset:now+3600000}]
+    }]}
+  }))
+  window.fetch = async () => Response.json({owner:'sample', now, devices:monitorDevices})
+  find(action).click()
+  await waitFor('.aq-grid article:nth-child(2)')
+  const toolbar = find('.aq .monitor-toolbar')
+  const bulk = find('.aq-bulk')
+  const sort = find('.aq-sort select')
+  const checkToolbar = () => {
+    const value = find('.aq-sort span')
+    if (toolbar.scrollWidth > toolbar.clientWidth || value.scrollWidth > value.clientWidth ||
+        find('.aq h1').offsetHeight > 44 || [bulk,sort].some(el=>el.offsetWidth < 44 || el.offsetHeight < 44))
+      throw Error('Expected a single row with readable quota controls')
+  }
+  checkToolbar()
+  sort.selectedIndex = 1
+  sort.dispatchEvent(new Event('change', {bubbles:true}))
+  await waitFor('.aq-sort option:nth-child(2):checked')
+  checkToolbar()
+  const left = bulk.getBoundingClientRect().left
+  if (bulk.innerText !== 'Collapse all') throw Error('Expected collapse action')
+  bulk.focus()
+  bulk.click()
+  await waitFor('.aq h2 [aria-expanded=false]')
+  if (find('.aq h2 [aria-expanded=true]') || bulk.innerText !== 'Expand all' ||
+      document.activeElement !== bulk || bulk.getBoundingClientRect().left !== left)
+    throw Error('Bulk action moved or failed to collapse all accounts')
+  find('.aq h2 button').click()
+  await waitFor('.aq h2 [aria-expanded=true]')
+  if (!find('.aq h2 [aria-expanded=false]') || bulk.innerText !== 'Expand all')
+    throw Error('Partial expansion should offer Expand all')
+  bulk.click()
+  await waitFor('.aq-grid article:last-child h2 [aria-expanded=true]')
+  if (find('.aq h2 [aria-expanded=false]') || sort.selectedIndex !== 1)
+    throw Error('Expansion lost the selected order or left cards closed')
+
+  monitorDevices[0].payload.updates = Array.from({length:30}, (_, index) => ({
+    source:'Provider ' + (index + 1), at:now, title:'Model update', topic:'model'
+  }))
+  find(action).click()
+  location.hash = 'intelligence'
+  await waitFor('.intel-open')
+  find('.intel-open').click()
+  const toggle = '.intel-provider-heading button'
+  await waitFor(toggle + '[aria-expanded=false]')
+  const names = '#intel-provider-list button'
+  const visible = Array.from(document.querySelectorAll(names)).filter(b => getComputedStyle(b).visibility === 'visible')
+  if (new Set(visible.map(b => b.offsetTop)).size !== 1) throw Error('Expected one visible provider row')
+  const states = Array.from(document.querySelectorAll('.intel-states button'))
+  function checkRows(selector, expected) {
+    const rows = new Map()
+    for (const button of document.querySelectorAll(selector)) {
+      const row = rows.get(button.offsetTop) ?? []
+      if (button.offsetWidth < 44 || button.offsetHeight < 44 || button.scrollWidth > button.clientWidth ||
+          (row.length && Math.abs(button.offsetWidth - row[0].offsetWidth) > 1))
+        throw Error('Invalid filter button size in ' + selector)
+      row.push(button)
+      rows.set(button.offsetTop, row)
+    }
+    if (Array.from(rows.values(), row => row.length).join() !== expected.join())
+      throw Error('Unexpected filter layout in ' + selector)
+  }
+  checkRows('.intel-types button', [2, 2])
+  checkRows('.intel-states button', [3, 2])
+  states[0].click()
+  await waitFor('.intel-states button:first-child[aria-pressed=true]')
+  states[4].click()
+  await waitFor('.intel-states button:last-child[aria-pressed=true]')
+  if (states[0].getAttribute('aria-pressed') !== 'true') throw Error('Lost the first selected status')
+  find(toggle).click()
+  await waitFor('.intel-search input')
+  const list = find('#intel-provider-list')
+  const second = list.querySelectorAll('button')[visible.length]
+  const third = Array.from(list.querySelectorAll('button')).find(b => b.offsetTop > second.offsetTop)
+  if (list.clientHeight <= third.offsetTop || list.clientHeight >= third.offsetTop + third.offsetHeight ||
+      getComputedStyle(list).maskImage === 'none') throw Error('Expected a faded preview of the third row')
+  const search = find('.intel-search input')
+  const enter = text => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(search, text)
+    search.dispatchEvent(new Event('input', {bubbles:true}))
+  }
+  enter('PROVIDER 29')
+  await waitFor(names + ':only-child')
+  find(names).click()
+  await waitFor(names + '[aria-pressed=true]')
+  enter('missing')
+  await waitFor('#intel-provider-list [role=status]')
+  find(toggle).click()
+  await waitFor(toggle + '[aria-expanded=false]')
+  if (find(names).textContent !== 'Provider 29' || find('.intel-search'))
+    throw Error('Expected the selected provider first after collapsing')
+  find('.intel-apply').click()
+  await waitFor('.intel-chips')
+  location.hash = 'quota'
+  await waitFor('.aq-grid')
+  window.fetch = success
+  find(action).click()
+  await waitFor('.aq article[role=status]')
   function checkIcon(selector, label) {
     const button = find(selector)
     if (button.textContent || button.getAttribute('aria-label') !== label ||
