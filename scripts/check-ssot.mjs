@@ -1,6 +1,6 @@
 import {execFileSync} from 'node:child_process'
 import {existsSync, readFileSync} from 'node:fs'
-import {checkSubject} from './check-commit-message.mjs'
+import {checkSquashTitle, checkSubject} from './check-commit-message.mjs'
 
 const file = 'Project_SSOT.md'
 const git = (...args) => execFileSync('git', args, {
@@ -123,6 +123,7 @@ try {
   else if (args[0] === '--squash' && args.length === 3) {
     const [, base, preview] = args
     if (![base, preview].every(id => /^[a-f0-9]{40,64}$/i.test(id))) throw Error('Expected two full commit IDs.')
+    checkSquashTitle(process.env.PR_TITLE, process.env.PR_NUMBER)
     // GitHub's preview includes base changes that may be absent from the PR branch.
     const current = readHistory(preview)
     const previous = readHistory(base)

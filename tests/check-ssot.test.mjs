@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
-import {copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {checkSubject} from '../scripts/check-commit-message.mjs'
+import {parse} from 'yaml'
+import {checkSquashTitle, checkSubject} from '../scripts/check-commit-message.mjs'
 
 for (const type of ['feat', 'fix', 'refactor', 'perf', 'docs', 'style', 'test', 'chore', 'build', 'ci', 'ops', 'revert']) {
   checkSubject(type + ': update the session list')
@@ -15,6 +16,35 @@ for (const bad of ['', 'Fix: update totals', 'misc: update totals', 'fix(ui): up
 const limit = 'fix: '.padEnd(72, 'a')
 checkSubject(limit)
 assert.throws(() => checkSubject(limit + 'b'), /72 characters/)
+
+for (const [number, title] of [
+  ['35', 'feat: abbreviate usage counts and model limits across the dashboard'],
+  ['71', 'feat: filter mobile Intelligence by type, provider, status and date']
+]) {
+  checkSubject(title)
+  assert.throws(() => checkSquashTitle(title, number), /73\/72 characters.*limit: 66.*by 1 character\./)
+}
+for (const [number, budget] of [['9', 67], ['10', 66], ['99', 66], ['100', 65], ['1000', 64]]) {
+  const title = 'fix: ' + '🔍'.repeat(budget - 5)
+  checkSquashTitle(title, number)
+  assert.throws(() => checkSquashTitle(title + 'abc', number), /75\/72 characters.*by 3 characters/)
+}
+for (const number of [undefined, '', '0', '01', '-2', '1.2', '3\n', '1e3', '9007199254740992']) {
+  assert.throws(() => checkSquashTitle('fix: update counts', number), /PR_NUMBER/)
+}
+for (const title of [undefined, '', ' ', 'fix: title\nextra', 'fix: title\r']) {
+  assert.throws(() => checkSquashTitle(title, '71'), /PR_TITLE/)
+}
+assert.throws(() => checkSquashTitle('unknown: change', '71'), /<type>/)
+
+const workflow = parse(readFileSync(new URL('../.github/workflows/check-ssot.yml', import.meta.url), 'utf8'))
+for (const event of ['opened', 'edited', 'reopened', 'synchronize']) {
+  assert.ok(workflow.on.pull_request.types.includes(event))
+}
+const preview = workflow.jobs.ssot.steps.find(step => step.run?.includes('--squash'))
+assert.equal(preview.env.PR_TITLE, '${{ github.event.pull_request.title }}')
+assert.equal(preview.env.PR_NUMBER, '${{ github.event.pull_request.number }}')
+assert.doesNotMatch(preview.run, /\$\{\{/)
 
 const cwd = mkdtempSync(join(tmpdir(), 'arguslens-ssot-'))
 const env = {...process.env}
@@ -108,6 +138,13 @@ try {
   checkPush(zero, inherited, /72 characters/)
   const squash = (parent, failure) => run(process.execPath,
     ['scripts/check-ssot.mjs', '--squash', parent, head()], failure)
+  env.PR_NUMBER = '71'
+  delete env.PR_TITLE
+  squash(base, /PR_TITLE/)
+  env.PR_TITLE = limit
+  squash(base, /78\/72 characters.*by 6 characters/)
+  // A title edit must rerun the check against the same commit pair.
+  env.PR_TITLE = 'fix: handle "$HOME" and $(exit 1) literally'
   squash(base)
   squash(single, /exactly one change record/)
   git('checkout', '-qb', 'feature')
