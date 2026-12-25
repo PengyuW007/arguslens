@@ -24,15 +24,36 @@ test('Mobile presentation edits reuse approval while backend and reader edits in
     run('git', 'add', '--', file)
   }
   const ui = ['src/mobile/intelligence/style.css', 'src/mobile/Monitor.tsx',
-    'src/mobile/translations.ts', 'src/mobile/reading-display.ts']
+    'src/mobile/readings.ts', 'src/mobile/polling.ts', 'src/mobile/translations.ts', 'src/mobile/reading-display.ts']
   const contract = ['supabase/migrations/example.sql', 'supabase/functions/mac-sync/index.ts',
-    'src/mobile/auth-client.ts', 'src/mobile/reader.ts', 'src/mobile/readings.ts',
+    'src/mobile/auth-client.ts', 'src/mobile/reader.ts', 'src/mobile/sw.js',
+    'src/main/main.ts', 'src/preload/preload.ts', 'src/main/mac-sync.ts',
+    '.github/workflows/mobile-pages.yml', 'scripts/mobile-backend.mjs',
     'src/main/desktop.ts', 'src/main/monitor.ts', 'src/shared/desktop.ts',
     'src/shared/task-sync.ts', 'scripts/mobile-auth.mjs']
   for (const file of [...ui, ...contract]) stage(file, 'original')
   const approved = revision()
+  const commit = () => run('git','-c','user.name=Test','-c','user.email=test@example.org','commit','-qm','fixture')
+  commit()
+  const base = run('git','rev-parse','HEAD')
+  const tier = () => run(process.execPath, resolve('scripts/mobile-backend.mjs'),'--tier',base)
+  env.APPROVED = approved
+  stage(ui[0],'new styles')
+  commit()
+  assert.equal(tier(),'presentation')
+  stage('src/mobile/polling.ts','new timer')
+  commit()
+  assert.equal(tier(),'verified')
+  stage(ui[1],'fetch(url)')
+  commit()
+  assert.equal(tier(),'manual')
+  stage(ui[0],'more styles')
+  commit()
+  assert.equal(tier(),'manual')
+  delete env.APPROVED
   for (const file of ui) stage(file, 'new presentation')
   assert.equal(revision(), approved)
+  assert.equal(tier(),'manual')
   for (const file of contract) {
     stage(file, 'new contract')
     assert.notEqual(revision(), approved, file)

@@ -8,12 +8,14 @@ on:
     branches: [main]
     paths: &mobile
       - 'src/mobile/**'
-      - 'src/shared/connections.ts'
-      - 'src/shared/count.ts'
-      - 'src/shared/task-sync.ts'
-      - 'src/shared/desktop.ts'
-      - 'src/shared/i18n.ts'
-      - 'src/shared/usage.ts'
+      - 'supabase/**'
+      - 'src/preload/**'
+      - 'src/main/main.ts'
+      - 'src/main/monitor.ts'
+      - 'src/main/mac-sync.ts'
+      - 'src/main/mac-key.swift'
+      - 'src/main/quotas.ts'
+      - 'src/shared/**'
       - 'src/renderer/alerts.ts'
       - 'src/main/desktop.ts'
       - 'src/main/desktop-auth.ts'
@@ -29,7 +31,6 @@ on:
       - 'scripts/legal.mjs'
       - 'scripts/icons.mjs'
       - 'src/renderer/assets/logo.svg'
-      - 'src/shared/Legal.tsx'
   pull_request:
     branches: [main]
     paths: *mobile
@@ -51,23 +52,27 @@ jobs:
         with:
           ref: ${{ github.event_name == 'push' && 'refs/heads/main' || github.sha }}
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Preview backend approval for pull requests
-        if: github.event_name == 'pull_request'
+      - name: Classify mobile release
+        id: policy
         env:
           APPROVED: ${{ vars.MOBILE_BACKEND_REVISION }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          revision=$(node scripts/mobile-backend.mjs)
-          if [[ "$revision" == "$APPROVED" ]]; then
-            echo "Backend approval matches. No rollout action is required." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::warning::Mobile publication needs backend verification before rollout. See supabase/mobile-read.md."
-            echo "Backend approval is missing or outdated. Review the rollout checks for revision $revision." >> "$GITHUB_STEP_SUMMARY"
+          tier=$(node scripts/mobile-backend.mjs --tier "$BASE")
+          echo "tier=$tier" >> "$GITHUB_OUTPUT"
+          echo "Mobile release tier — $tier" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$tier" == manual ]]; then
+            echo "::warning::Manual approval required. Review supabase/mobile-read.md for $(node scripts/mobile-backend.mjs)"
           fi
       - run: npm install --ignore-scripts --no-audit --no-fund
       - run: npm test
+      - name: Verify reader isolation and signed desktop uploads
+        if: steps.policy.outputs.tier != 'presentation'
+        run: bash scripts/test-desktop-local.sh
       - name: Test two releases in Chrome with a synthetic account
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
@@ -80,7 +85,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           revision=$(node scripts/mobile-backend.mjs)
-          if [[ "$revision" != "$APPROVED" ]]; then
+          if [[ "$revision" != "$APPROVED" || "${{ steps.policy.outputs.tier }}" == manual ]]; then
             echo "::error::Verify supabase/mobile-read.md before setting MOBILE_BACKEND_REVISION to $revision"
             exit 1
           fi

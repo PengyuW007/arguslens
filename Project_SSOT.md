@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Classify mobile releases by security impact
+
+- Separate polling from authenticated reads. Automatically publish approved presentation and verified changes after checks, add disposable desktop integration coverage and require manual approval for security changes. Review and set the new security revision once before the first publication.
+
 ### 2026-12-25 - Collect desktop quotas before automatic snapshot uploads
 
 - Show a review prompt when expanded sharing pauses sync and identify failed transfer stages. Replace competing desktop timers with one bounded collection cycle. Report unreadable Cursor caches locally and preserve dashboard failures. Test recovery, stalled providers, shutdown and a missing cache table. Update the desktop app for the new behavior.
