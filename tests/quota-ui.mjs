@@ -37,6 +37,8 @@ writeFileSync(preload,`
    {id:'zhipuai-coding-plan',at:Date.now(),left:6,rows:[{period:'weekly',value:6}]},
    {id:'minimax-coding-plan',left:null,rows:[{period:'hours',hours:5,value:null}]}
  ]
+ const login=location.search.includes('login')
+ let cancel
  const extended=location.search.includes('accounts')
  const accounts=${JSON.stringify(accounts)}
  let meters=extended?[go,codex,...accounts]:[go,codex,error]
@@ -57,12 +59,14 @@ writeFileSync(preload,`
    })}
  }
  contextBridge.exposeInMainWorld('lens',{
+   accountLogin:id=>id==='openrouter'?new Promise(resolve=>{cancel=()=>resolve('cancelled')}):Promise.resolve('loginFailed'),
+   cancelLogin:async()=>cancel(),
    savedKey:async({id,action})=>{
      if(id!=='zen')return 'failed'
      return action==='copy'?'copied':{key:'synthetic-'+ 'A'.repeat(240)}
    },
    language:async next=>next||'en',
-   dashboard:async view=>typeof view==='string'?trend(view):({sessions:[],rows:[],meters,savedKeys:Object.fromEntries(more.map(m=>[m.id,true]))}),
+   dashboard:async view=>typeof view==='string'?trend(view):({sessions:[],rows:[],meters,savedKeys:login?{}:Object.fromEntries(more.map(m=>[m.id,true]))}),
    discover:async()=>({configuration:[{provider:'openai',model:'local-model'}],history:[],plugin:[],warnings:[]}),
    catalog:async()=>({at:1,providers:{opencode:{id:'opencode',models:{
      other:{id:'other',limit:{context:1048576,output:128000},cost:{input:0.001,output:2}}
@@ -425,6 +429,44 @@ async function test(win){
  }
  for(const [width,height] of [[940,650],[1250,820]]){
    win.setContentSize(width,height)
+   await win.loadFile('../out/renderer/index.html',{query:{login:String(width)}})
+   await until("document.querySelector('nav')")
+   await press('nav button:nth-child(2)')
+   await press('.quota-actions .primary')
+   await until("document.querySelector('.provider-row')")
+   const actionPosition=()=>run(`['.connection-detail','.form-actions .primary'].map(selector=>{
+     const {bottom,right}=document.querySelector(selector).getBoundingClientRect()
+     return [bottom,right]
+   })`)
+   for(const name of ['OpenRouter','Claude Code']){
+     await run(`[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('${name}')).click()`)
+     await until("document.querySelector('.account-login')")
+     await fits('dialog,.connection-detail,.form-actions')
+     const before=await actionPosition()
+     await capture('login-'+name+'-'+width)
+     await press('.account-login')
+     if(name==='OpenRouter'){
+       await until("document.querySelector('.connection-detail [role=status] button')")
+       await press('.connection-detail [role=status] button')
+     }
+     await until(`document.querySelector('.dialog-message')?.textContent===${JSON.stringify(translate('en',name==='OpenRouter'?'cancelled':'loginFailed'))}`)
+     assert.deepEqual(await actionPosition(),before)
+     assert.ok(await run("document.querySelector('.form-actions .dialog-message')?.scrollHeight<=22"))
+     for(const lang of ['zh','en']){
+       await press('dialog [lang='+lang+']')
+       await until(`document.documentElement.lang.startsWith('${lang}')`)
+       assert.equal(await run("document.querySelector('.account-login').textContent"),translate(lang,'loginButton').replace('{name}',name))
+       assert.equal(await run("document.querySelector('.dialog-message').textContent"),translate(lang,name==='OpenRouter'?'cancelled':'loginFailed'))
+       await fits('dialog,.connection-detail,.form-actions')
+     }
+     if(name==='Claude Code'){
+       await press('.form-actions .primary')
+       await until(`document.querySelector('.form-actions .dialog-message')?.textContent===${JSON.stringify(translate('en','synced'))}`)
+       assert.deepEqual(await actionPosition(),before)
+     }
+     await fits('dialog,.connection-detail,.form-actions')
+     await press('dialog .connection-tools button')
+   }
    await win.loadFile('../out/renderer/index.html',{query:{accounts:String(width)}})
    await until(`innerWidth===${width} && innerHeight===${height} && document.querySelector('nav')`)
    await press('nav button:nth-child(2)')

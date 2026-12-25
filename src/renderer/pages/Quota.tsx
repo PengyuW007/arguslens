@@ -300,14 +300,14 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
          {settings==='accounts'&&languages}
          <button aria-label={t('close')} onClick={()=>dialog.current?.close()}>×</button>
        </div>
-       {settings==='accounts'?<AccountPanel api={api} dashboard={d} busy={busy} act={act} t={t} time={time} number={number} clear={clear}/>:<div><div className="panel-heading"><div><h3>{t('routing')}</h3><small>{t('routeOrder')}</small></div><span className={'tag '+(d.installed?'good':'')}>{t(d.installed?'active':'inactive')}</span></div>
+       {settings==='accounts'?<AccountPanel msg={msg} api={api} dashboard={d} busy={busy} act={act} t={t} time={time} number={number} clear={clear}/>:<div><div className="panel-heading"><div><h3>{t('routing')}</h3><small>{t('routeOrder')}</small></div><span className={'tag '+(d.installed?'good':'')}>{t(d.installed?'active':'inactive')}</span></div>
          <p className="help-text">{t('routingHelp')}</p>
          <form onSubmit={e=>{e.preventDefault();act('enable',new FormData(e.currentTarget).has('free'))}}>
            <label className="free-option"><input name="free" type="checkbox" defaultChecked={d.free} disabled={d.installed}/> {t('free')}</label>
            <div className="form-actions"><button disabled={busy||d.installed} className="primary">{t('enable')}</button><button type="button" disabled={busy||!d.installed} onClick={()=>act('restore')}>{t('restore')}</button></div>
          </form>
        </div>}
-       {msg&&<p className="dialog-message" role="status">{t(msg)}</p>}
+       {settings!=='accounts'&&msg&&<p className="dialog-message" role="status">{t(msg)}</p>}
      </dialog>}
    </div>
 }

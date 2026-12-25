@@ -30,6 +30,14 @@ The renderer uses one English compact number formatter with up to two decimal pl
 
 The renderer is sandboxed with context isolation and no Node integration. Its content security policy blocks direct connections. The main process checks the sending frame on IPC calls and denies navigation and new windows. Keys travel from the settings form to the main process. The dashboard returns only file presence flags in `savedKeys` for registered key monitors. A saved indicator does not confirm that decryption or the latest account query succeeded.
 
+### Account sign-in
+
+The renderer translates sign-in instructions and status codes using the current interface language. The account footer displays feedback on a single line beside the actions. Long messages retain their full text in the status region and tooltip.
+
+The preload requires user activation for sign-in. The focused main window can start one three-minute attempt for OpenRouter, Codex or Claude Code. The renderer supplies only a monitor ID. The main process runs fixed CLI arguments without a shell or captured output and refreshes only the selected monitor after a successful exit. CLI credentials stay with the client. Claude Code still needs a recent status line observation. Codex readings retain their existing role if routing was already enabled.
+
+OpenRouter uses the system browser and a temporary IPv4 loopback listener. A single GET to the expected localhost authority and path must match a fresh random state. The main process exchanges the code with an S256 PKCE verifier at the fixed HTTPS endpoint without redirects. The existing encrypted save path checks the account. Login IPC returns only status codes. No login URL, verifier, code or credential is sent to the renderer by this flow. Cancellation or expiry stops the listener or CLI. A remote grant may outlive cancellation or local deletion.
+
 ### Saved API keys
 
 The `savedKey` channel accepts a monitor ID and either `reveal` or `copy` from the focused main window. `src/main/saved-key.ts` validates the ID against registered API key monitors before reading the existing encrypted file. Each request decrypts the current file with `safeStorage` independently of quota checks. Only an explicit reveal returns a key to the renderer. The account panel keeps the revealed text separate from the replacement input, discards late replies on blur or unmount and masks the value after 30 seconds.

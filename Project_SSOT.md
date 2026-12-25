@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Connect accounts through the browser and installed clients
+
+- Support OpenRouter browser authorization with PKCE and launch the Codex and Claude Code sign-in commands from account settings. Refresh the selected monitor after login, explain client and API key requirements, and test callbacks, cancellation and mock account views. Keep feedback beside the account actions so status changes leave the buttons in place. Localize sign-in controls, instructions and status messages in Chinese and English. Existing keys and routing settings need no migration.
+
 ### 2026-12-25 - Show API equivalents for shared OpenAI usage in spending trends
 
 - Use saved model rates for shared calls with no recorded cost and respect recorded zero amounts. Label API estimates separately from provider charges, keep dedicated plans and incomplete prices out of totals, and test Codex deduplication and cache pricing. No migration is required.

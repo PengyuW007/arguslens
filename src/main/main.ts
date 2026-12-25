@@ -1,3 +1,4 @@
+import {authorizeRouter,loginClient} from './account-login.ts'
 import {cursorAccount} from './cursor.ts'
 import {createCatalog} from './catalog.ts'
 import {discover} from './discovery.ts'
@@ -78,6 +79,8 @@ app.whenReady().then(async()=>{
  const news=createIntelligence()
  const keys=savedKeyAccess(files,safeStorage,clipboard)
  app.once('will-quit',keys.clearCopy)
+ let login:AbortController|undefined
+ w.once('closed',()=>login?.abort())
  const handlers:Record<Channel,(arg:any)=>unknown>={
    savedKey:input=>w.isFocused()?keys.access(input):'failed',
    intelligence:disabled=>news.read(status(),disabled),
@@ -92,6 +95,29 @@ app.whenReady().then(async()=>{
    catalog:async force=>{
      if(force===true)await catalog.refresh(true)
      return {...catalog.read(),failed:catalog.status().failed}
+   },
+   cancelLogin:()=>{login?.abort();return 'cancelled'},
+   accountLogin:async id=>{
+     if(!w.isFocused()||login||!['openrouter','codex','claude-code'].includes(id))return 'failed'
+     const controller=login=new AbortController()
+     const timeout=setTimeout(()=>controller.abort('timeout'),180000)
+     try{
+       if(id==='openrouter'){
+         if(!safeStorage.isEncryptionAvailable())return 'encryptionError'
+         if(status().savedKeys.openrouter)return 'failed'
+         const key=await authorizeRouter(url=>shell.openExternal(url),controller.signal)
+         controller.signal.throwIfAborted()
+         if(status().savedKeys.openrouter)return 'failed'
+         return await save({id,key})
+       }
+       await loginClient(id,{home,env,appData:app.getPath('appData')},controller.signal)
+       return await refresh(id)
+     }catch{
+       return controller.signal.aborted&&controller.signal.reason!=='timeout'?'cancelled':'loginFailed'
+     }finally{
+       clearTimeout(timeout)
+       login=undefined
+     }
    },
    cursorConnect:()=>cursor.connect(w,()=>refresh('cursor')),
    cursorDisconnect:async()=>{
