@@ -91,7 +91,8 @@ export default function UsagePage({data,now,missing}: {missing?: boolean, now?: 
           initialDates={custom ? days : days === 'yesterday' ? {start: dates[1], end: dates[1]} :
             {start: dates[days - 1] ?? dates[29], end: dates[0]}}
           min={dates[29]} max={dates[0]} validate={draft => dateError(draft, dates)}
-          help={t('Both dates included (UTC). Available from {start} to {end}.',
+          help={t('Last 30 days') + ' (UTC)'}
+          description={t('Both dates included (UTC). Available from {start} to {end}.',
             {start:utcDay(dates[29]), end:utcDay(dates[0])})}/>
       </div>}
     </div>

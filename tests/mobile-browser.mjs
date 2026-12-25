@@ -9,6 +9,34 @@ import {readFile} from 'node:fs/promises'
 // Run from desktop-local with a disposable service pair and the local preview.
 import assert from 'node:assert/strict'
 
+async function checkTimeDismissal(page) {
+  const trigger = page.locator('.time-trigger')
+  const current = await trigger.innerText()
+  const dialog = page.locator('.time-dialog')
+  const start = dialog.locator('input').first()
+  const custom = dialog.locator('[aria-expanded]')
+  await trigger.click()
+  await custom.click()
+  const bounds = await dialog.boundingBox()
+  for (const input of await dialog.locator('input').all()) {
+    const box = await input.boundingBox()
+    assert.ok(box.x >= bounds.x + 16 && box.x + box.width <= bounds.x + bounds.width - 16)
+    assert.ok(await input.evaluate(node => node.scrollWidth <= node.clientWidth))
+  }
+  const original = await start.inputValue()
+  await start.fill('')
+  assert.ok(await dialog.locator('[type=submit]').isDisabled())
+  await dialog.getByRole('button', {name:'Close', exact:true}).click()
+  assert.ok(await trigger.evaluate(node => node === document.activeElement))
+  assert.equal(await trigger.innerText(), current)
+  await trigger.click()
+  await custom.click()
+  assert.equal(await start.inputValue(), original)
+  await page.goBack()
+  await dialog.waitFor({state:'hidden'})
+  assert.equal(await trigger.innerText(), current)
+}
+
 export async function check(first,other,empty,email,password){
  const {chromium}=await import(process.env.MOBILE_BROWSER)
  const origin='http://127.0.0.1:49371'
@@ -119,6 +147,7 @@ export async function check(first,other,empty,email,password){
            c.getBoundingClientRect().top===controls[0].getBoundingClientRect().top) &&
            el.scrollWidth<=el.clientWidth
        }),label+' '+width)
+       if(label!=='Quotas') await checkTimeDismissal(page)
        if(label==='Intelligence'){
          const range=bar.locator('.time-trigger')
          const options=page.locator('.time-ranges')

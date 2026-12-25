@@ -2,8 +2,9 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {useId, useRef, useState} from 'react'
-import {LanguageSwitch, useLabels} from './language'
+import {AccountIcon} from './AccountIcon'
+import {useEffect, useId, useRef, useState} from 'react'
+import {useLabels} from './language'
 import {CalendarIcon} from './CalendarIcon'
 import './time-picker.css'
 
@@ -16,53 +17,86 @@ type Props<T> = {
   initialDates: Dates
   min?: string
   max: string
+  description?: string
   help: string
   validate: (dates: Dates) => string
   onChange: (value: T | Dates) => void
 }
 
 export function TimePicker<T extends string | number>({
-  presets, value, label, initialDates, min, max, help, validate, onChange
+  presets, value, label, initialDates, min, max, help, description, validate, onChange
 }: Props<T>) {
   const {t, locale} = useLabels()
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const returning = useRef(false)
+
+  function dismiss() {
+    dialog.current?.close()
+    trigger.current?.focus()
+    if (history.state?.timePicker) {
+      returning.current = true
+      history.back()
+    }
+  }
+
+  useEffect(() => {
+    function back() {
+      // A quick tap can reopen the picker before history.back() completes.
+      if (returning.current) {
+        returning.current = false
+        if (dialog.current?.open) history.pushState({timePicker:true}, '')
+      } else if (dialog.current?.open) {
+        dialog.current.close()
+        trigger.current?.focus()
+      }
+    }
+    window.addEventListener('popstate', back)
+    return () => window.removeEventListener('popstate', back)
+  }, [])
+
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(initialDates)
   const error = editing ? validate(draft) : ''
   const current = typeof value === 'object' ? t('Custom') : label(value)
   return <>
-    <button className="time-trigger" type="button" aria-haspopup="dialog"
+    <button ref={trigger} className="time-trigger" type="button" aria-haspopup="dialog"
       aria-label={t('Time range') + ', ' + current} onClick={() => {
         setEditing(typeof value === 'object')
         setDraft(initialDates)
         dialog.current?.showModal()
+        if (!history.state?.timePicker) history.pushState({timePicker:true}, '')
       }}>
       <CalendarIcon/>
       <span>{current}</span>
     </button>
-    <dialog className="time-dialog" ref={dialog} aria-labelledby={id}>
+    <dialog className="time-dialog" ref={dialog} aria-labelledby={id}
+      onCancel={event => { event.preventDefault(); dismiss() }}>
       <form noValidate onSubmit={event => {
         event.preventDefault()
         if (!editing || error) return
         onChange(draft)
-        dialog.current?.close()
+        dismiss()
       }}>
         <div className="time-dialog-title">
           <h2 id={id}>{t('Time range')}</h2>
-          <LanguageSwitch/>
+          <button className="account-close" type="button" aria-label={t('Close')} onClick={dismiss}>
+            <AccountIcon name="close"/>
+          </button>
         </div>
         <div className="time-ranges" role="group" aria-label={t('Time range')}>
           {presets.map(range => <button key={range} type="button" aria-pressed={!editing && value === range}
             onClick={() => {
               onChange(range)
-              dialog.current?.close()
+              dismiss()
             }}>{label(range)}</button>)}
           <button type="button" aria-expanded={editing} aria-controls={id + '-custom'} aria-pressed={editing}
             onClick={() => setEditing(true)}>{t('Custom')}</button>
         </div>
-        <div id={id + '-custom'} className="time-custom" hidden={!editing} role="group" aria-label={t('Custom range')} aria-describedby={id + '-help'}>
+        <div id={id + '-custom'} className="time-custom" hidden={!editing} role="group" aria-label={t('Custom range')} aria-describedby={id + (description ? '-description' : '-help')}>
           <p id={id + '-help'}>{help}</p>
+          {description && <span hidden id={id + '-description'}>{description}</span>}
           {(['start', 'end'] as const).map(key => <label key={key}>
             {t(key === 'start' ? 'Start date' : 'End date')}
             <input type="date" lang={locale} required min={min} max={max} value={draft[key]}
@@ -70,10 +104,7 @@ export function TimePicker<T extends string | number>({
           </label>)}
           <div className="time-error" id={id + '-error'} role="alert">{t(error)}</div>
         </div>
-        <div className="time-actions">
-          <button type="button" onClick={() => dialog.current?.close()}>{t('Cancel')}</button>
-          {editing && <button type="submit" disabled={!!error}>{t('Apply')}</button>}
-        </div>
+        {editing && <button type="submit" disabled={!!error}>{t('Apply')}</button>}
       </form>
     </dialog>
   </>
