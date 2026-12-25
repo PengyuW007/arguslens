@@ -1,4 +1,5 @@
-import {useState, useEffect} from 'react'
+import {AccountIcon} from './AccountIcon'
+import {useState, useEffect, useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Monitor} from './Monitor'
 import {useReader} from './reader'
@@ -20,6 +21,7 @@ function current() {
 function Shell() {
   const {session,refresh,form,logout}=useMobileAuth()
   const [profile,openProfile]=useState(false)
+  const restoreFocus = useRef(false)
   const reader=useReader({session,refresh})
   const {t}=useLabels()
   const [{id}, setPage] = useState(current)
@@ -41,13 +43,24 @@ function Shell() {
     status:!reader.message&&reader.now-received<180000?'Online' as const:'Offline' as const
   }))
   if(profile)return <div className="al-shell auth-shell">
-    <header><button className="account-open" onClick={()=>openProfile(false)}>{t('Close')}</button><LanguageSwitch segmented/></header>
+    <header>
+      <button className="account-close" autoFocus aria-label={t('Close')} onClick={()=>{
+        restoreFocus.current = true
+        openProfile(false)
+      }}><AccountIcon name="close"/></button>
+    </header>
     <Profile owner={session.owner} email={session.email} devices={devices} logout={()=>{openProfile(false);logout()}}/>
   </div>
   return <div className="al-shell">
     <header><img width="33" height="33" src="./192.png" alt=""/>ArgusLens
-      <button className="account-open" onClick={()=>openProfile(true)}>{t('Account')}</button>
-      <LanguageSwitch/>
+      <LanguageSwitch segmented/>
+      <button className="account-open" aria-label={t('Account')} onClick={()=>openProfile(true)}
+        ref={button=>{
+          if (button && restoreFocus.current) {
+            restoreFocus.current = false
+            button.focus()
+          }
+        }}><AccountIcon name="account"/></button>
     </header>
     <Monitor key={session.owner} page={id} reader={reader}/>
     <nav aria-label={t('Mobile pages')}>{pages.map(page =>

@@ -1,4 +1,5 @@
-import {LanguageSwitch, useLabels} from './language'
+import {AccountIcon} from './AccountIcon'
+import {useLabels} from './language'
 import {useRef} from 'react'
 
 type Device = {
@@ -17,11 +18,12 @@ export function AccountPanel(props: AccountProps) {
   const {t, locale} = useLabels()
   const dialog = useRef<HTMLDialogElement>(null)
   return <>
-    <button className="account-open" onClick={() => dialog.current?.showModal()}>
-      {t(props.demo ? 'Demo · Account' : 'Account')}
+    <button className="account-open" onClick={() => dialog.current?.showModal()}
+      aria-label={t(props.demo ? 'Demo · Account' : 'Account')}>
+      <AccountIcon name="account"/>
     </button>
     <dialog className="account-panel" ref={dialog} aria-labelledby="account-heading">
-      <form method="dialog"><LanguageSwitch/> <button>{t('Close')}</button></form>
+      <form method="dialog"><button className="account-close" aria-label={t('Close')}><AccountIcon name="close"/></button></form>
       <h2 id="account-heading">{t('Account')}</h2>
       <p>{props.demo ? t('Demo only · No signed-in account') : props.session.email || props.session.owner}</p>
       <h3>{t(props.demo ? 'Sample devices' : 'Connected devices')}</h3>
@@ -33,7 +35,7 @@ export function AccountPanel(props: AccountProps) {
           <small>{t('Last sync')} · {received && received > 0 && Number.isFinite(new Date(received).getTime())
             ? new Date(received).toLocaleString(locale) : t('Unknown')}</small>
         </section>)}
-      {!props.demo && <button onClick={props.logout}>{t('Sign out')}</button>}
+      {!props.demo && <button onClick={props.logout}><AccountIcon name="exit"/>{t('Sign out')}</button>}
     </dialog>
   </>
 }

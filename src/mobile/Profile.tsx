@@ -1,6 +1,7 @@
+import {AccountIcon} from './AccountIcon'
 import {useRef} from 'react'
 import {AuthText} from './auth'
-import {LanguageSwitch, useLabels} from './language'
+import {useLabels} from './language'
 import './profile.css'
 
 type ProfileProps = {owner:string, devices:{platform:string,device:string,status:string,received:number}[], email?:string, logout:()=>void}
@@ -29,9 +30,7 @@ export function Profile({owner, email, devices, logout}:ProfileProps) {
     <h1><AuthText label="Profile"/></h1>
     <p className="profile-status">{t('Signed in')}</p>
     <section className="profile-card profile-identity">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1"/>
-      </svg>
+      <AccountIcon name="account"/>
       <div>
         <h2><AuthText label={email ? 'Email' : 'Account ID'}/></h2>
         <bdi>{email || owner}</bdi>
@@ -44,19 +43,16 @@ export function Profile({owner, email, devices, logout}:ProfileProps) {
         {t('Last sync')} · {local.format(d.received)}</p>)}
     </section>
     <button className="profile-exit" onClick={() => confirm.current?.showModal()}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5m-1-9h12m-5-5 5 5-5 5"/>
-      </svg>
+      <AccountIcon name="exit"/>
       <AuthText label="Sign out"/>
     </button>
     <dialog ref={confirm} aria-labelledby="exit-heading">
       <div className="profile-confirm">
-        <LanguageSwitch segmented/>
         <h2 id="exit-heading"><AuthText label="Sign out here?"/></h2>
         <p><AuthText label="Your other devices will stay signed in."/></p>
         <div className="profile-actions">
           <button autoFocus onClick={() => confirm.current?.close()}>{t('Cancel')}</button>
-          <button onClick={logout}>{t('Sign out')}</button>
+          <button onClick={logout}><AccountIcon name="exit"/>{t('Sign out')}</button>
         </div>
       </div>
     </dialog>

@@ -52,30 +52,69 @@ async function checkLayout() {
   }
   find('.auth-mode').click()
   await waitFor('input[autocomplete=current-password]')
-  window.fetch = async () => Response.json({
+  window.fetch = async url => url.endsWith("/read_monitor") ? Response.json({owner:"sample",now:Date.now(),devices:[]}) : Response.json({
     user:{id:'sample', email:'a-long-mobile-account-name-for-layout@example.test'},
     access_token:'sample', refresh_token:'synthetic', expires_in:3600
   })
   find('[name=password]').value = 'test-password'
   find('.primary').click()
   await waitFor('.account-open')
-  find('.account-open').click()
-  await waitFor('.profile-exit')
-  for (const scope of ['header', 'dialog']) {
-    if (scope === 'dialog') {
+  const action = '.reader-bar button'
+  await waitFor(action + '[aria-label="Refresh"]:enabled')
+  if (find(action).textContent || !find(action + ' svg')) throw Error('Expected icon-only refresh')
+  const success = window.fetch
+  let finish
+  window.fetch = () => new Promise(resolve => {finish = resolve})
+  find(action).click()
+  await waitFor(action + '[aria-busy=true]:disabled')
+  finish(new Response(null,{status:503}))
+  await waitFor(action + '[aria-label="Retry"]:enabled')
+  if (find(action).textContent !== 'Retry') throw Error('Missing retry text')
+  window.fetch = success
+  find(action).click()
+  await waitFor(action + '[aria-label="Refresh"]:enabled')
+  function checkIcon(selector, label) {
+    const button = find(selector)
+    if (button.textContent || button.getAttribute('aria-label') !== label ||
+        !button.querySelector('svg[aria-hidden=true]') || button.offsetWidth < 44 || button.offsetHeight < 44)
+      throw Error('Invalid icon button ' + selector)
+  }
+  for (const page of ['usage','intelligence','quota']) {
+    location.hash = page
+    await waitFor('nav [aria-current][href="#' + page + '"]')
+    for (const lang of ['en','zh','en']) {
+      const group = find('header .auth-languages')
+      if (group.textContent !== '\u4e2d\u6587English') throw Error('Unexpected language options')
+      group.querySelector('[lang^=' + lang + ']').click()
+      await waitFor('html[lang^=' + lang + '] header [aria-pressed=true][lang^=' + lang + ']')
+      if (localStorage.getItem('arguslens.mobile.language') !== lang || location.hash !== '#' + page)
+        throw Error('Language preference or route lost')
+      // Check the localized accessible names in both languages.
+      checkIcon('.account-open', lang === 'zh' ? '\u8d26\u6237' : 'Account')
+      if (document.documentElement.scrollWidth > innerWidth || find('header').offsetHeight > 80)
+        throw Error('Header overflow')
+      if (page !== 'quota') continue
+      find('.account-open').click()
+      await waitFor('.profile-exit')
+      checkIcon('.account-close', lang === 'zh' ? '\u5173\u95ed' : 'Close')
+      if (document.activeElement !== find('.account-close') || find('.auth-languages') ||
+          document.documentElement.scrollWidth > innerWidth) throw Error('Invalid profile controls')
       find('.profile-exit').click()
       await waitFor('dialog[open]')
-    }
-    for (const lang of ['en','zh','en']) {
-      find(scope + ' .auth-languages [lang^=' + lang + ']').click()
-      await waitFor('html[lang^=' + lang + ']')
-      if (document.documentElement.scrollWidth > innerWidth) throw Error('Profile overflow')
-      checks.push(geometry())
+      for (const selector of ['.profile-exit','.profile-actions button:last-child']) {
+        if (!find(selector).innerText.trim() || !find(selector + ' svg')) throw Error('Missing sign-out action')
+      }
+      find('.profile-actions button:first-child').click()
+      await waitFor('dialog:not([open])')
+      find('.account-close').click()
+      await waitFor('.account-open')
+      if (document.activeElement !== find('.account-open')) throw Error('Lost account focus')
     }
   }
-  find('.profile-actions button:first-child').click()
-  if (find('dialog[open]')) throw Error('Cancel did not close the dialog')
+  find('.account-open').click()
+  await waitFor('.profile-exit')
   find('.profile-exit').click()
+  await waitFor('dialog[open]')
   find('.profile-actions button:last-child').click()
   await waitFor('.primary')
   return checks
