@@ -15,8 +15,8 @@ Other contributors retain their rights. Third-party materials retain
 their own terms. See THIRD_PARTY_NOTICES.md and TRADEMARK.md.
 
 The following files are covered by the copyright, source and MPL-2.0
-notice above. Their exact bytes identify the approved backend and reader
-contract, so this notice takes the place of inline headers.
+notice above. This notice takes the place of inline headers in the backend
+and reader modules listed here.
 
   scripts/mobile-auth.mjs
   src/main/desktop.ts

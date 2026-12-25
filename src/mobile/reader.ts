@@ -1,3 +1,4 @@
+import {usePolling} from './polling.ts'
 import {useEffect,useRef,useState} from 'react'
 import type {Device} from './readings.ts'
 
@@ -28,27 +29,7 @@ export function useReader({session,refresh}:ReaderInput){
    setMessage('')
    rotating.current=undefined
  },[owner])
- useEffect(()=>{
-   if(!owner||expires===undefined)return
-   const clock=setInterval(()=>setNow(Date.now()),5000)
-   const timer=setInterval(retry,30000)
-   const expiry=expires-Date.now()
-   const timeout=expiry>0?setTimeout(retry,expiry):undefined
-   const resume=()=>{if(document.visibilityState==='visible')retry()}
-   document.addEventListener('visibilitychange',resume)
-   window.addEventListener('online',retry)
-   window.addEventListener('offline',retry)
-   window.addEventListener('pageshow',retry)
-   return ()=>{
-     clearInterval(clock)
-     clearInterval(timer)
-     clearTimeout(timeout)
-     document.removeEventListener('visibilitychange',resume)
-     window.removeEventListener('online',retry)
-     window.removeEventListener('offline',retry)
-     window.removeEventListener('pageshow',retry)
-   }
- },[owner,expires])
+ usePolling(owner,expires,retry,setNow)
  useEffect(()=>{
    if(!owner||!access||expires===undefined){setPending(false);return}
    if(expires<=Date.now())setData(undefined)

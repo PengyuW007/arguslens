@@ -97,7 +97,13 @@ The app checks when it returns to the foreground and every 30 seconds. A desktop
 
 [Mobile Pages](.github/workflows/mobile-pages.yml) tests and builds relevant pull requests to `main` without production secrets. Mobile source, shared modules, imported desktop helpers, package and build configuration and the workflow itself trigger publication on pushes to `main`. Documentation and desktop-only UI changes do not. The workflow publishes only `out/mobile` to the existing [production site](https://arguslens-mobile.pages.dev/).
 
-The PR summary reports whether the proposed backend revision matches the approved value. A missing or different value raises a warning on the PR and blocks publication on main. Keep visual changes in components, styles, translations or `src/mobile/reading-display.ts`. These changes reuse the existing approval. Changes to snapshot decoding in `src/mobile/readings.ts` still require verification.
+The run summary reports one of three tiers. Every tier runs tests, two synthetic Chrome releases and a mobile build.
+
+- **Presentation** covers styles, PNGs, translations and display formatting. A matching security revision permits automatic publication.
+- **Verified** covers other changes with matching approval, including polling and read-only snapshot interpretation. These runs also test signed uploads and reader isolation in disposable Docker services.
+- **Manual** applies whenever the full security revision differs or approval is absent. PR checks still run. Production blocks before upload until an operator approves the reviewed revision. This includes the initial migration to the new policy. CI never writes its own approval.
+
+Keep authentication, authorization, exported fields, consent and network access in protected modules. Review new sensitive code paths and extend the protected list before merging. A file classifier cannot prove arbitrary code safe.
 
 1. Confirm the existing Cloudflare Pages project `arguslens-mobile` uses production branch `main` and has no competing publisher. Set repository Actions secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Use a dedicated API token with Cloudflare Pages Edit limited to the target account. Never copy an interactive Wrangler login, OAuth credentials or database secrets.
 2. Follow the [backend rollout checks](supabase/mobile-read.md#rollout-and-access). Verify grants, reader denials, project settings, authentication redirects and compatible desktop uploads. From the reviewed clean main checkout run `node scripts/mobile-backend.mjs` and set repository Actions variable `MOBILE_BACKEND_REVISION` to its output only after verification. Recheck whenever that value changes. Remove the variable to suspend releases if permissions drift. CI cannot inspect live grants or apply migrations.
