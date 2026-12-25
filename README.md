@@ -48,6 +48,12 @@ On the right, the circular arrows beside the routing mode run **Sync now**. Hove
 
 Select **English** or **中文** in the upper-right corner. ArgusLens starts in Chinese and remembers your choice. Switching keeps the current page, filters and unsaved form values. Session content and model identifiers remain unchanged.
 
+## Mobile preview
+
+Run `npm run mobile:preview` and open [ArgusLens Mobile](http://127.0.0.1:4173/). Set `PORT` to use a different local port. Restart the command after editing. Use `npm run mobile:build` to generate only the static files in `out/mobile/`.
+
+The read-only demo opens **Quotas**. Filter by device to compare subscriptions. Reset times use the browser's local time zone. Forecasts estimate when usage will exhaust a window. Stale values and windows awaiting confirmation show the last reading. Reloading starts a fresh simulation. Try `?demo=empty`, `?demo=error` or `?demo=long` to inspect alternate states. After the service worker finishes installing, reload offline to use the cached preview. No account setup is required.
+
 ## Mobile usage preview
 
 The standalone **Task usage** page uses sample data for MacBook Pro and Windows PC. Choose a device and a time range, then tap **Calls** or **Total tokens** to sort the model breakdown. Tap again to reverse the order. Counts include subsessions. The preview has no session details or device controls.

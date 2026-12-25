@@ -14,7 +14,9 @@
     "hooks:install": "git config --worktree core.hooksPath .githooks",
     "compile": "node scripts/build.mjs",
     "start": "npm run compile && electron .",
-    "packapp": "npm test && npm run compile && electron-builder --publish never"
+    "packapp": "npm test && npm run compile && electron-builder --publish never",
+    "mobile:build": "node scripts/mobile.mjs",
+    "mobile:preview": "node scripts/mobile.mjs --preview"
   },
   "devDependencies": {
     "@radix-ui/react-collapsible": "1.2.6",

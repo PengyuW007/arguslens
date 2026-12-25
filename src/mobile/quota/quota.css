@@ -1,0 +1,39 @@
+.aq {
+  padding:16px; color:#a6bbcd; font-size:13px; overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums;
+}
+.aq h1,.aq h2,.aq strong {color:#f1f7fc; margin:0}
+.aq h1 {font-size:clamp(22px,6.6vw,30px); letter-spacing:-.035em; margin-bottom:12px}
+.aq h2 {font-size:17px}
+.aq h2 span {font-weight:500; color:#afc5d8}
+.aq a,.aq time {color:#84caff}
+.aq select {
+  font:inherit; color:#edf5fc; background:#111b25; border:1px solid #334c60;
+  border-radius:10px; padding:0 10px; height:40px; color-scheme:dark;
+}
+.aq-row,.aq article header {display:flex; gap:6px; align-items:center}
+.aq-row {justify-content:space-between; flex-wrap:wrap; font-size:12px}
+.aq-grid {
+  display:grid; gap:14px; margin-top:14px; align-items:start;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));
+}
+.aq article {border:1px solid #263747; border-radius:14px; background:#111b25; padding:0 16px}
+.aq article header {gap:12px; padding:16px 0}
+.aq i {
+  display:grid; place-items:center; background:#173934; color:#60e6c2;
+  font:700 14px system-ui; border-radius:11px; flex:0 0 40px; height:40px;
+}
+.aq article[data-provider="Anthropic"] i {background:#342c29; color:#ffc59d}
+.aq section,.aq footer {border-top:1px solid #263747; padding:12px 0; --tone:#60e6c2}
+.aq footer {font-size:12px}
+.aq section[data-state="Low"] {--tone:#ffab87}
+.aq section:is([data-state="Stale"],[data-state="Awaiting confirmation"]) {--tone:#b2bdcd}
+.aq strong {font-size:14px}
+.aq small {font-size:11px; border:1px solid; border-radius:6px; padding:1px 6px; color:var(--tone)}
+.aq b {margin-left:auto; font-size:20px; color:var(--tone)}
+.aq b span {font-size:12px; font-weight:500}
+.aq meter {display:block; width:100%; height:7px; margin:6px 0 10px; appearance:none; border:0; background:#263747; border-radius:6px}
+.aq meter::-webkit-meter-bar {background:#263747; border:none; height:7px}
+.aq meter::-webkit-meter-optimum-value {background:var(--tone); border-radius:6px}
+.aq meter::-moz-meter-bar {background:var(--tone)}
+.aq aside {margin-top:10px; background:#162c41; color:#99d2ff; border-radius:8px; padding:7px 10px; font-size:12px}
