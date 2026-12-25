@@ -4,7 +4,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { groupFeed, status } from "../src/mobile/intelligence/feed.ts";
+import { forecastLead, groupFeed, status } from "../src/mobile/intelligence/feed.ts";
 import { dateError, initialFilters, matchesFilters } from "../src/mobile/intelligence/filters.ts";
 import { readIntelligence } from "../src/mobile/intelligence/mock.ts";
 
@@ -118,4 +118,13 @@ test("Synced posts stay published without a summary and retain their original te
     const matches = matchesFilters({ ...filters, types: [item.topic] }, now);
     assert.deepEqual(news.filter(matches), [item]);
   }
+});
+
+test("Mobile forecast leads round before splitting hours and minutes", () => {
+  const translate = (key, values) => key.replace(/\{(\w+)\}/g, (_, name) => values[name]);
+  for (const [ms, expected] of [
+    [-1, ""], [0, ""], [1, "Less than 1 min early"], [59999, "Less than 1 min early"],
+    [60000, "1m early"], [3569999, "59m early"], [3570000, "1h early"],
+    [7200000, "2h early"], [8117000, "2h 15m early"], [10799999, "3h early"],
+  ]) assert.equal(forecastLead(ms, translate), expected, String(ms));
 });
