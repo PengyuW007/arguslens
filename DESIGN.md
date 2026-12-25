@@ -88,7 +88,11 @@ The quota adapter in `src/mobile/quota/mock.ts` supplies synthetic readings anch
 
 ## Mobile usage preview
 
-Mount the default export from `src/mobile/usage/index.tsx` at `#usage` inside the mobile shell. The page owns its scoped CSS and accepts an optional synchronous reader for aggregate sample buckets. Each bucket represents a device, a day offset from today, a provider, a model and a reasoning tier. Filtering precedes aggregation so the cards and sortable rows share the same counts and cache formula as the desktop overview. The page runs without IPC, storage or network access.
+Mount the default export from `src/mobile/usage/index.tsx` at `#usage` inside the mobile shell. The device picker beside the title uses a native select so opening it never pushes the overview down. Device options come from the entire snapshot, keeping the selection available even in a range with no calls. Hide the picker when fewer than two devices have records. The presets and the native Custom dialog update the same summary and sorted table without resetting the device or sort order.
+
+The optional `now` timestamp in milliseconds anchors UTC dates to the snapshot and defaults to mount time. Only offsets 0 through 29 represent exact days. Offset 30 can combine older history. Invalid ranges block Apply, and a selection outside a refreshed window hides totals until corrected.
+
+The page owns its scoped CSS and accepts an optional synchronous reader for aggregate sample buckets. Each bucket represents a device, a day offset from today, a provider, a model and a reasoning tier. Use the full device ID for filtering and an optional `deviceLabel` for display. A `recordId` must survive migration and identify one call or a guaranteed disjoint immutable batch across the owner’s devices. Never derive it from a device, model, date or count. With multiple contributing devices, omit unidentified buckets and flag incomplete coverage. Single-device views retain local rollups. Filtering and deduplication precede aggregation so the cards and sortable rows share the same counts and cache formula as the desktop overview. The page runs without IPC, storage or network access.
 
 ## Session timeline
 

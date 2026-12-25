@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Select inclusive UTC dates in mobile Task usage
+
+- Place the device picker beside the heading, consolidate the metrics and add a custom range dialog alongside the presets. Deduplicate identified calls across devices and flag incomplete coverage. Validate both dates against the latest 30 daily buckets and apply the same filter to the overview and model rows. Cover leap day, empty ranges and invalid boundaries in tests. No migration is required.
+
 ### 2026-12-24 - Preserve offline mobile navigation on Cloudflare Pages
 
 - Cache the mobile preview at the service worker scope root to avoid redirected HTML responses after a rebuild. Cover root and index requests in a regression test. Existing users can close all preview tabs and reopen online after deployment to activate the updated worker.
