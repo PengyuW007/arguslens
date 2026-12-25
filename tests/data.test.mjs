@@ -129,6 +129,7 @@ assert.equal(rows.find(r=>r.kind==='delegate').child,'b')
 rows.push({session:'a',turn:'u2',kind:'route',model:'planned',tokens:[100]})
 const all=taskUsage(rows,'a','')
 assert.equal(all.calls,6)
+assert.equal(all.distribution.reduce((sum,g)=>sum+g.totalTokens,0),137)
 assert.deepEqual(all.totals,[52,25,15,40,5])
 assert.equal(all.distribution.reduce((sum,group)=>sum+group.count,0),all.calls)
 assert.ok(all.distribution.some(group=>!group.model && !group.variant && group.count===1))
@@ -137,10 +138,10 @@ assert.equal(second.calls,5)
 assert.equal(second.sessionCalls,6)
 assert.deepEqual(second.totals,[50,25,15,35,5])
 assert.deepEqual(second.distribution,[
- {provider:'go',model:'shared-model',variant:'low',count:2},
- {provider:'go',model:'shared-model',variant:'medium',count:1},
- {provider:'other',model:'shared-model',variant:'low',count:1},
- {provider:'go',model:'shared-model',variant:'',count:1}
+ {provider:'go',model:'shared-model',variant:'low',count:2,totalTokens:52},
+ {provider:'go',model:'shared-model',variant:'medium',count:1,totalTokens:26},
+ {provider:'other',model:'shared-model',variant:'low',count:1,totalTokens:26},
+ {provider:'go',model:'shared-model',variant:'',count:1,totalTokens:26}
 ])
 assert.equal(taskUsage(rows,'b','').calls,1)
 assert.deepEqual(taskUsage(rows,undefined,'').totals,[0,0,0,0,0])
