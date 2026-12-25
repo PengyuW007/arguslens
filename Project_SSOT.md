@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Add combined filters to mobile Intelligence
+
+- Align the toolbar and cards with Usage. Offer four category shortcuts and a filter panel with multiple types, providers and statuses, inclusive UTC dates, result counts and removable selections.
+- Include provider names and a wider spread of dates in the demo. Test combinations, date boundaries and deduplication.
+- Show past reset times and dated revisions in expandable source details. No migration is required.
+
 ### 2026-12-24 - Show quota status on each mobile reading
 
 - Label low, current, outdated and unconfirmed readings on the account cards. Add a native sort control for reset time or remaining percentage and a recovery link for missing sample data. Verify that sorting preserves all valid windows and keeps amount-only balances out of percentage comparisons. No migration is required.

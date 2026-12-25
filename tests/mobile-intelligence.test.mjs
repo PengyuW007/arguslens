@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { groupFeed, status } from "../src/mobile/intelligence/feed.ts";
+import { dateError, initialFilters, matchesFilters } from "../src/mobile/intelligence/filters.ts";
 import { readIntelligence } from "../src/mobile/intelligence/mock.ts";
 
 test("Mobile intelligence prioritizes alerts and separates revised forecasts from history", () => {
@@ -44,5 +45,52 @@ test("Intelligence collapses public posts and only identified private events", (
       assert.equal(feed([item, {...item, id: "another"}]).news.length, 1);
       assert.equal(feed([event, {...copy, title: "Revised"}]).news.length, 1);
     }
+  }
+});
+
+test("Each mobile category includes only its own current and historical items", () => {
+  const snapshot = readIntelligence();
+  const expected = {
+    alert: [["low"], [], ["previous"]],
+    forecast: [["early"], [], ["elapsed", "withdrawn"]],
+    model: [[], ["model"], []],
+    product: [[], ["product"], []],
+  };
+  for (const [topic, ids] of Object.entries(expected)) {
+    const { active, news, history } = groupFeed(snapshot, topic);
+    assert.deepEqual([active, news, history].map(rows => rows.map(item => item.id)), ids);
+  }
+});
+
+test("Intelligence combines groups and accepts multiple values within each group", () => {
+  const snapshot = readIntelligence();
+  const { now, items } = snapshot;
+  const select = patch => items.filter(matchesFilters({ ...initialFilters(now), ...patch }, now)).map(item => item.id);
+  assert.deepEqual(select({
+    types: ["alert", "forecast"], providers: ["OpenAI", "Anthropic"], states: ["Active", "Expired"],
+    range: "Last 7 days",
+  }), ["low", "early", "elapsed"]);
+  assert.deepEqual(select({ providers: ["OpenAI"], states: ["Active", "Recovered"] }), ["low", "previous"]);
+  assert.deepEqual(select({ types: ["product", "model"], states: ["Published"] }), ["model", "product"]);
+  assert.deepEqual(select({ types: ["model"], providers: ["OpenAI"] }), []);
+  assert.deepEqual(select({ states: ["Cancelled"] }), ["withdrawn"]);
+  assert.deepEqual(select({ range: "Today" }), ["low", "early", "model", "product", "previous"]);
+  assert.equal(select({ range: "Last 7 days" }).length, 6);
+  assert.equal(select({ range: "Last 30 days" }).length, 7);
+});
+
+test("Date filters use the latest revision and include both UTC boundaries", () => {
+  const { now, items } = readIntelligence();
+  const filters = { ...initialFilters(now), range: "Custom", from: "2026-12-22", to: "2026-12-23" };
+  const start = Date.parse(filters.from);
+  const end = Date.parse("2026-12-24");
+  const matches = matchesFilters(filters, now);
+  const revised = at => ({ ...items[2], eventId: "revision", changes: [{ at, note: "Update" }] });
+  assert.deepEqual([start - 1, start, end - 1, end].map(at => matches(revised(at))), [false, true, true, false]);
+  const feed = groupFeed({ now, items: [revised(start), revised(end)] }, "all");
+  assert.equal(feed.news.filter(matches).length, 0);
+  assert.equal(dateError({ ...filters, from: filters.to }, now), "");
+  for (const patch of [{ from: "" }, { to: "2026-12-21" }, { to: "2026-12-25" }, { from: "2026-02-30" }]) {
+    assert.ok(dateError({ ...filters, ...patch }, now));
   }
 });
