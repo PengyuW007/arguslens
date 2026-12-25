@@ -1,0 +1,69 @@
+export const hour = 3600000
+export type WindowReading = {
+  label: string
+  remaining: number
+  reset: number
+  amount?: string
+  earlyHours?: number
+}
+export type Account = {
+  provider: string
+  name: string
+  device: string
+  synced: number
+  scope: string
+  windows: WindowReading[]
+}
+
+export function readDemo(now: number, scenario = ''): Account[] {
+  if (scenario === 'empty') return []
+  if (scenario === 'error') throw new Error('Demo unavailable')
+  const mac = 'MacBook Pro'
+  const pc = 'Windows PC'
+  return [
+    {
+      provider: 'OpenAI', name: scenario === 'long' ? 'PersonalWorkspace'.repeat(8) : 'Personal',
+      device: mac, synced: now - 20000, scope: 'Shared · GPT-5 / GPT-5 Codex',
+      windows: [
+        {label: '5 hours', remaining: 8, reset: now + 2 * hour},
+        {label: 'Weekly', remaining: 64, reset: now + 76 * hour}
+      ]
+    },
+    {
+      provider: 'Anthropic', name: 'Max', device: pc, synced: now - 40000,
+      scope: 'Shared · Claude Sonnet / Opus',
+      windows: [
+        {label: 'Weekly', remaining: 46, reset: now + 36 * hour, earlyHours: 12},
+        {label: 'Opus only · Weekly', remaining: 72, reset: now + 36 * hour}
+      ]
+    },
+    {
+      provider: 'OpenAI', name: 'Team', device: pc, synced: now - 30000,
+      scope: 'Dedicated · Code review',
+      windows: [{label: 'Weekly', remaining: 35, amount: '70 of 200 reviews', reset: now + 48 * hour}]
+    },
+    {
+      provider: 'OpenRouter', name: 'API budget', device: mac, synced: now - 6 * hour,
+      scope: 'Shared · All models',
+      windows: [{label: 'Monthly', remaining: 28, amount: '$14 of $50', reset: now + 90 * hour}]
+    },
+    {
+      provider: 'Anthropic', name: 'Pro', device: mac, synced: now - hour,
+      scope: 'Dedicated · Claude Sonnet',
+      windows: [{label: '5 hours', remaining: 0, reset: now - 50000}]
+    }
+  ]
+}
+
+export function status(account: Account, reading: WindowReading, now: number) {
+  if (reading.reset <= now) return 'Awaiting confirmation'
+  if (now - account.synced >= hour) return 'Stale'
+  return reading.remaining <= 10 ? 'Low' : 'Current'
+}
+
+export function ordered(accounts: Account[], now: number) {
+  const next = (w: WindowReading) => w.reset > now ? w.reset : Infinity
+  return accounts.map(account => ({
+    ...account, windows: account.windows.toSorted((a,b) => next(a) - next(b))
+  })).sort((a,b) => next(a.windows[0]) - next(b.windows[0]))
+}

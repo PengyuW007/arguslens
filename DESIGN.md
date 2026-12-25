@@ -62,6 +62,12 @@ Database errors appear independently of dismissible action messages. Only the sy
 
 The main process saves the selected language in `language.json` under userData. The renderer uses `i18n.ts` to format dates, numbers, labels and messages without resetting the current view. New plugin installations read the preference when reporting a stopped request. Existing installations keep their previous messages until reinstalled.
 
+## Mobile preview
+
+The independent browser entry in `src/mobile/index.tsx` owns the header and hash navigation. The build resolves `#usage` and `#intelligence` to default React exports in `src/mobile/<page>/index.tsx` when present and supplies placeholders otherwise. Pages require no props. Unknown routes open `#quota`. The worker caches only the static build list under a version derived from its contents. The next worker takes over after older clients close.
+
+The quota adapter in `src/mobile/quota/mock.ts` supplies synthetic readings anchored to page load. The view sorts windows and accounts by upcoming reset, puts elapsed windows last and suppresses forecasts after an hour without sync or once a reset passes. This display threshold has no effect on desktop routing. The preview uses no IPC, provider services, credentials or remote controls.
+
 ## Mobile usage preview
 
 Mount the default export from `src/mobile/usage/index.tsx` at `#usage` inside the mobile shell. The page owns its scoped CSS and accepts an optional synchronous reader for aggregate sample buckets. Each bucket represents a device, a day offset from today, a provider, a model and a reasoning tier. Filtering precedes aggregation so the cards and sortable rows share the same counts and cache formula as the desktop overview. The page runs without IPC, storage or network access.

@@ -1,0 +1,40 @@
+import {useState, useEffect} from 'react'
+import {createRoot} from 'react-dom/client'
+import Usage from 'mobile-usage'
+import Intelligence from 'mobile-intelligence'
+import Quotas from './quota'
+import './shell.css'
+
+const pages = [
+  {id: 'usage', title: 'Usage', Page: Usage, path: 'M4 20V10m8 10V4m8 16v-7'},
+  {id: 'quota', title: 'Quotas', Page: Quotas, path: 'M20 13a8 8 0 1 1-9-9v9z M15 3v6h6a8 8 0 0 0-6-6Z'},
+  {id: 'intelligence', title: 'Intelligence', Page: Intelligence, path: 'M10 4Q11 12 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 4Z M19 2v6m-3-3h6'}
+]
+function current() {
+  return pages.find(page => '#' + page.id === location.hash) ?? pages[1]
+}
+
+function Shell() {
+  const [{Page, id, title}, setPage] = useState(current)
+  useEffect(() => {
+    const change = () => {
+      setPage(current())
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [])
+  return <div className="al-shell">
+    <header><img width="33" height="33" src="./192.png" alt=""/>ArgusLens
+      <span>Demo · Synced</span>
+    </header>
+    <Page key={id} title={title}/>
+    <nav aria-label="Mobile pages">{pages.map(page =>
+      <a key={page.id} href={'#' + page.id} aria-current={page.id === id ? 'page' : undefined}>
+        <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={page.path}/></svg>
+        {page.title}
+      </a>)}</nav>
+  </div>
+}
+createRoot(document.getElementById('root')!).render(<Shell/>)
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js')

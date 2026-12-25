@@ -1,0 +1,12 @@
+{
+  "name": "ArgusLens Mobile",
+  "short_name": "ArgusLens",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1118",
+  "theme_color": "#0b1118",
+  "icons": [
+    {"src":"192.png","sizes":"192x192","type":"image/png"},
+    {"src":"512.png","sizes":"512x512","type":"image/png"}
+  ]
+}
