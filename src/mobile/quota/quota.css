@@ -88,7 +88,7 @@
 .aq h2 button {width:100%; scroll-margin-block:calc(68px + env(safe-area-inset-top)) calc(84px + env(safe-area-inset-bottom))}
 .aq h2 button > span {color:inherit; font-weight:inherit; min-width:0}
 .aq h2 button svg {flex:none; margin-left:auto; color:var(--mint)}
-.aq button[aria-expanded=true] svg {transform:rotate(180deg)}
+.aq h2 button[aria-expanded=true] svg {transform:rotate(180deg)}
 .aq-history {background:#28251f; border-radius:9px; color:#ffd59d; padding:8px 12px; font-size:13px}
 .aq-history strong,.aq-risk {color:#ffd59d}
 .aq-meta {color:var(--muted); font-size:12px; margin:5px 0 10px; display:grid; gap:4px}
@@ -98,3 +98,24 @@
 .api-credits .card-period { display: flex; justify-content: space-between; border-top: 1px solid #263747; padding: 6px 0; }
 .billing-links { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .billing-links a { color: #84caff; padding: 12px 0; }
+
+.aq-options {
+  --safe-top: env(safe-area-inset-top);
+  --safe-bottom: env(safe-area-inset-bottom);
+  --safe-left: env(safe-area-inset-left);
+  --safe-right: env(safe-area-inset-right);
+  position: absolute;
+  box-sizing: border-box;
+  width: max-content;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #344556;
+  border-radius: 14px;
+  background: #14212e;
+  box-shadow: 0 6px 20px #0006;
+}
+.aq .aq-options button {width:100%; padding:8px 14px; justify-content:space-between}
+.aq .aq-options button::after {content:'✓'; visibility:hidden}
+.aq .aq-options button[aria-checked=true] {color:var(--mint)}
+.aq .aq-options button[aria-checked=true]::after {visibility:visible}
+.aq .aq-options button:is(:focus-visible,:active,:hover) {background:#294357; outline-offset:-3px}

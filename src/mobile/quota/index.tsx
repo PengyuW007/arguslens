@@ -10,6 +10,7 @@ import {translate} from '../../shared/i18n'
 import {expandedQuota} from '../../renderer/quota-view'
 import {identity} from '../identity'
 import {expired, ordered, sorts, status, type Account, type WindowReading} from './mock'
+import {QuotaSort} from './QuotaSort'
 import './quota.css'
 
 function countdown(ms: number, t: ReturnType<typeof useLabels>['t']) {
@@ -51,16 +52,17 @@ function Meter({account, reading, now, grouped, showTime}: {grouped:boolean, sho
     remaining:compactCount(reviews[1]), limit:compactCount(reviews[2])
   }) : reading.amount && t(reading.amount)
   const amount = (reading.amount ?? '').replace(/ remaining$/, '')
-  const balance = outdated ? t('{value} last seen', {value:amount})
-    : reading.amount?.endsWith(' remaining') ? t('{value} remaining', {value:amount}) : reading.amount
-  const caption = <span>{t(outdated ? 'last seen' : 'left')}</span>
+  const value = reading.balance ? amount : number(reading.remaining) + '%'
+  const showCaption = outdated || !reading.balance || reading.amount?.endsWith(' remaining')
+  const captionKey = outdated ? 'last seen' : reading.balance && language === 'en' ? 'remaining' : 'left'
+  const caption = showCaption && <span>{t(captionKey)}</span>
   return <section data-state={state}>
     <div className="aq-row">
       <div className="aq-label">
         <strong>{label}</strong>
         {(state !== 'Current' && !(state === 'Stale' && grouped)) && <small>{t(statusLabels[state])}</small>}
       </div>
-      <b>{reading.balance ? balance : <>{language === 'zh' && caption} {number(reading.remaining)}% {language === 'en' && caption}</>}</b>
+      <b>{language === 'zh' && caption} {value} {language === 'en' && caption}</b>
     </div>
     {!reading.balance && <>
       <meter aria-label={t(outdated ? '{value} last seen' : '{value} remaining', {value:label})} min="0" max="100" value={reading.remaining}/>
@@ -103,16 +105,7 @@ export default function Quotas({accounts,now,warned=false}: {warned?:boolean, ac
     <div className="monitor-toolbar">
       <h1>{t('Quotas')}</h1>
       {visible.length > 0 && <div className="monitor-tools">
-        <label className="aq-sort">
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 6h10M4 12h7M4 18h4M18 5v14m-4-4 4 4 4-4"/>
-          </svg>
-          <span>{t(sort)}</span>
-          <select aria-label={t('Sort quotas by')} value={sort} onChange={e => setSort(sorts[e.target.selectedIndex])}>
-            {sorts.map(option => <option key={option} value={option}>{t(option)}</option>)}
-          </select>
-        </label>
+        <QuotaSort sort={sort} onChange={setSort}/>
         <button className="aq-bulk" aria-controls="quota-accounts" onClick={()=>expand(visible,!allOpen)}>
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
             stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

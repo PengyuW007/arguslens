@@ -51,15 +51,15 @@
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
-.monitor-toolbar .monitor-tools > :is(label, .time-trigger:has(~ button)) {
+.monitor-toolbar .monitor-tools > :is(label, .aq-sort, .time-trigger:has(~ button)) {
   order: 0;
   flex: 0 1 auto;
   position: relative;
   border-radius: 24px 6px 6px 24px;
   color: #dbe6f0;
 }
-.monitor-tools > :is(label, .time-trigger:has(~ button)) svg { flex: none; color: var(--muted); }
-.monitor-toolbar .monitor-tools > :is(label, .time-trigger) span {
+.monitor-tools > :is(label, .aq-sort, .time-trigger:has(~ button)) svg { flex: none; color: var(--muted); }
+.monitor-toolbar .monitor-tools > :is(label, .aq-sort, .time-trigger) span {
   color: inherit;
   font: inherit;
   overflow: hidden;

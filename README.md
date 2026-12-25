@@ -71,6 +71,8 @@ Open **ArgusLens** at the top left and select **English** or **中文** under **
 
 ## Mobile monitoring
 
+On **Quotas**, tap the sort button to see both orders below it. If space runs out, the menu opens above when there is more room there. Use the arrow keys and Enter to choose an order or Escape to cancel. A **last seen** label marks a historical balance or percentage. The amount keeps its reported precision.
+
 Mobile counts use the same K, M, B and T suffixes as desktop in both languages. For example, 128000 calls display as 128K and 26970827 tokens as 26.97M.
 
 Run `npm run mobile:preview` and open [ArgusLens Mobile](http://127.0.0.1:4173/). Set `PORT` to change the port. The build uses the desktop project and publishable key, including paired environment overrides. Run `npm run mobile:build` to generate the static site in `out/mobile/`. Deploy only after completing the [reader migration and desktop upgrade](supabase/mobile-read.md).
