@@ -1,4 +1,4 @@
-import {desktop} from './desktop.ts'
+import {desktop,desktopConfig} from './desktop.ts'
 import {project} from '../shared/desktop.ts'
 import {createHmac,randomUUID} from 'node:crypto'
 import {authorizeRouter,loginClient} from './account-login.ts'
@@ -79,10 +79,10 @@ app.whenReady().then(async()=>{
  const catalog=createCatalog(files)
  void catalog.refresh()
  setInterval(()=>void catalog.refresh(),60*60*1000)
- const url=env.ARGUSLENS_SUPABASE_URL||''
+ const {url,key}=desktopConfig(env)
  const cloud=desktop({
    open:target=>shell.openExternal(target),
-   url,key:env.ARGUSLENS_SUPABASE_KEY||'',platform:process.platform==='win32'?'Windows':'Mac',request:fetch,
+   url,key,platform:process.platform==='win32'?'Windows':'Mac',request:fetch,
    installationDevice(owner){
      const name='desktop-'+owner+'.json'
      const id=get(name).id??randomUUID()

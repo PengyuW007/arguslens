@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {project,summary} from '../src/shared/desktop.ts'
-import {desktop} from '../src/main/desktop.ts'
+import {desktop,desktopConfig} from '../src/main/desktop.ts'
 import {usageTrend} from '../src/main/usage.ts'
 
 const now=Date.UTC(2026,11,24,3),day=now/86400000|0
@@ -35,6 +35,27 @@ test('UTC usage excludes yesterday and future calls regardless of system time zo
  assert.equal(trend.buckets.flatMap(b=>b.groups).length,1)
  assert.equal(trend.buckets[2].groups[0].calls,1)
 })
+test('normal launch offers sign-in without syncing or contacting the service',async()=>{
+ const config=desktopConfig({})
+ assert.equal(config.url,'https://wtmpbepdnrxyyvspmkpu.supabase.co')
+ assert.match(config.key,/^sb_publishable_[a-zA-Z0-9_-]+$/)
+ let requests=0
+ const app=desktop({...config,read:()=>undefined,request:()=>{requests++}})
+ const state=await app.run({action:'status'})
+ assert.equal(state.configured,true)
+ assert.equal(state.enabled,false)
+ assert.equal(app.tick(),undefined)
+ assert.equal(requests,0)
+})
+
+test('custom desktop settings never mix with the bundled project',()=>{
+ const url='https://custom.supabase.co',key='sb_publishable_test'
+ assert.deepEqual(desktopConfig({ARGUSLENS_SUPABASE_URL:url,ARGUSLENS_SUPABASE_KEY:key}),{url,key})
+ assert.deepEqual(desktopConfig({ARGUSLENS_SUPABASE_URL:url}),{url,key:''})
+ assert.deepEqual(desktopConfig({ARGUSLENS_SUPABASE_KEY:key}),{url:'',key})
+ assert.deepEqual(desktopConfig({ARGUSLENS_SUPABASE_KEY:''}),{url:'',key:''})
+})
+
 test('local mode rejects missing configuration and privileged keys without accessing storage or network',async()=>{
  for(const key of ['','sb_secret_test']){
    let touched=false
