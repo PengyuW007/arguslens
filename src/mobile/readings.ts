@@ -1,3 +1,4 @@
+import {balanceLabel,publishedPost,scopeLabel,windowLabel} from './reading-display.ts'
 import {monitors} from '../shared/connections.ts'
 import {assess,defaults,resetTimestamp} from '../renderer/alerts.ts'
 import type {Item} from './intelligence/feed.ts'
@@ -60,9 +61,8 @@ export function readings(devices:Device[],now:number,offline:boolean,includeUsag
    }
    for(const update of payload.updates??[]){
      const key=JSON.stringify([update.source,update.at,update.title])
-     if(!items.has(key))items.set(key,{id:key,title:update.title,provider:update.source,source:update.source!,
-       topic:update.topic==='model'?'model':'product',post:true,
-       changes:[{at:update.at,note:'Published'}]})
+     if(!items.has(key))items.set(key,publishedPost(key,update.title,update.source!,update.at,
+       update.topic==='model'?'model':'product'))
    }
    payload.meters.forEach((meter,index)=>{
      if(!meter.rows.length||monitors.find(m=>m.id===meter.id)?.metric==='connectionOnly')return
@@ -82,8 +82,7 @@ export function readings(devices:Device[],now:number,offline:boolean,includeUsag
    const name=meter.account?'•• '+meter.account.slice(0,6):'Device account'
    const provider=monitor.name
    const windows=meter.rows.map((row,i)=>{
-     const label=row.currency?(row.credit?'Credit balance':monitor.metric==='keyLimit'?'Key limit':'Balance'):
-       row.hours?row.hours+' hours':row.period?.replaceAll('_',' ')??'Subscription'
+     const label=windowLabel(!!row.currency,row.credit,monitor.metric,row.hours,row.period)
      const reset=resetTimestamp(row.reset)
      const forecast=payload.forecasts?.find(f=>f.index===index&&f.row===i)
      const fresh=!stale&&now-meter.at<60000&&!payload.failed?.includes(meter.id)
@@ -100,12 +99,10 @@ export function readings(devices:Device[],now:number,offline:boolean,includeUsag
          changes:[{at:meter.at,note:row.value<=0?'Exhausted':'Below the warning threshold'}]})
      }
      return {label,windowId:String(i),balance:!!row.currency,unknownReset:!Number.isFinite(reset),remaining:row.value,reset,amount:row.currency?
-       row.currency+' '+(row.value??row.spent)+(row.value==null?' spent · limit unavailable':' remaining'):undefined}
+       balanceLabel(row.currency,row.value,row.spent):undefined}
    })
    accounts.push({provider,accountId:key,poolId:meter.id,name,device,synced:meter.at,stale:stale||payload.failed?.includes(meter.id)||now-meter.at>=60000,
-     scope:monitor.metric==='subscription'?
-       ['go','codex','claude-code','minimax-coding-plan','minimax-cn-coding-plan'].includes(meter.id)?
-         'Shared plan windows · Model list unavailable':'Subscription · Model scope unavailable':'Account funds',windows})
+     scope:scopeLabel(monitor.metric,meter.id),windows})
  }
  const {usage,invalid}=includeUsage?taskUsage(devices,names,Math.floor(now/day)):{usage:[],invalid:[]}
  for(const name of invalid)warnings.add(name+' · Invalid call details')

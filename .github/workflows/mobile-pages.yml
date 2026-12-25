@@ -43,6 +43,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Preview backend approval for pull requests
+        if: github.event_name == 'pull_request'
+        env:
+          APPROVED: ${{ vars.MOBILE_BACKEND_REVISION }}
+        run: |
+          revision=$(node scripts/mobile-backend.mjs)
+          if [[ "$revision" == "$APPROVED" ]]; then
+            echo "Backend approval matches. No rollout action is required." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Mobile publication needs backend verification before rollout. See supabase/mobile-read.md."
+            echo "Backend approval is missing or outdated. Review the rollout checks for revision $revision." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - run: npm install --ignore-scripts --no-audit --no-fund
       - run: npm test
       - name: Test two releases in Chrome with a synthetic account

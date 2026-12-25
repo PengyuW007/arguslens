@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Separate mobile presentation from backend approval
+
+- Move synced post presentation and quota labels out of the checked reader. Test that UI edits preserve approval while authentication, reader and backend edits invalidate it.
+- Preview approval on mobile pull requests without changing the production gate. Verify the refactored reader once before its first release and update the repository revision after verification.
+
 ### 2026-12-25 - Preview visible OpenAI API grants in a private window
 
 - Add a private desktop sign-in window and a one-time preview of displayed grant balances and expiry dates after organization confirmation. Highlight upcoming expirations and keep unlabeled funds unclassified. Preserve model checks and Codex limits.
