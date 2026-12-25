@@ -52,7 +52,7 @@
 .al-usage .au-ranges {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   border-radius: 12px;
   padding: 3px;
   background: #14202c;

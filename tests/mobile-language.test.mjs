@@ -21,10 +21,16 @@ const bundle = buildSync({
     import Usage from './src/mobile/usage'
     import Intelligence from './src/mobile/intelligence'
     import Quotas from './src/mobile/quota'
+    import {readDemo} from './src/mobile/quota/mock'
+    import {readUsage} from './src/mobile/usage/data'
+    import {readIntelligence} from './src/mobile/intelligence/mock'
     export {initialLanguage}
     export function render(read, snapshot, now) {
+      let accounts=null, data=null
+      try { accounts=readDemo(Date.now(),new URLSearchParams(location.search).get('demo')) } catch {}
+      try { data=(read??readUsage)() } catch {}
       return renderToStaticMarkup(<LanguageProvider>
-        <LanguageSwitch/><Quotas/><Usage read={read} now={now}/><Intelligence snapshot={snapshot}/>
+        <LanguageSwitch/><Quotas accounts={accounts} now={Date.now()}/><Usage data={data} now={now}/><Intelligence snapshot={snapshot??readIntelligence()}/>
       </LanguageProvider>)
     }
   `},

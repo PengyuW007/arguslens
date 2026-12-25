@@ -3,7 +3,7 @@ import {AuthText} from './auth'
 import {LanguageSwitch, useLabels} from './language'
 import './profile.css'
 
-type ProfileProps = {owner:string, email?:string, logout:()=>void}
+type ProfileProps = {owner:string, devices:{platform:string,device:string,status:string,received:number}[], email?:string, logout:()=>void}
 
 function DeviceIllustration() {
   return <svg className="profile-devices" viewBox="0 0 180 96" aria-hidden="true">
@@ -22,8 +22,8 @@ function DeviceIllustration() {
   </svg>
 }
 
-export function Profile({owner, email, logout}:ProfileProps) {
-  const {t} = useLabels()
+export function Profile({owner, email, devices, logout}:ProfileProps) {
+  const {t,local} = useLabels()
   const confirm = useRef<HTMLDialogElement>(null)
   return <main className="mobile-auth profile">
     <h1><AuthText label="Profile"/></h1>
@@ -39,8 +39,9 @@ export function Profile({owner, email, logout}:ProfileProps) {
     </section>
     <section className="profile-card profile-connection">
       <h2><AuthText label="Desktop devices"/></h2>
-      <DeviceIllustration/>
-      <p><AuthText label="Desktop sync is not available yet."/></p>
+      {!devices.length && <><DeviceIllustration/><p>{t('No devices to show.')}</p></>}
+      {devices.map(d=><p key={d.device}>{d.platform} · {d.device} · {t(d.status)}<br/>
+        {t('Last sync')} · {local.format(d.received)}</p>)}
     </section>
     <button className="profile-exit" onClick={() => confirm.current?.showModal()}>
       <svg viewBox="0 0 24 24" aria-hidden="true">

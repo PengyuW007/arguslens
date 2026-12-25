@@ -15,7 +15,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return
   const url = new URL(event.request.url)
-  url.search = url.hash = ''
+  if (url.search || event.request.headers.has('Authorization')) return
+  url.hash = ''
   const key = url.href === index ? home : url.href
   if (files.includes(key)) {
     event.respondWith(caches.open(cacheName).then(async cache => await cache.match(key) || fetch(event.request)))

@@ -1,23 +1,20 @@
+import {mobileAuth} from './mobile-auth.mjs'
+import {desktopConfig} from '../src/main/desktop.ts'
 import {build} from 'esbuild'
 import {createHash} from 'node:crypto'
-import {existsSync} from 'node:fs'
 import {copyFile, mkdir, readFile, writeFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 
-import {mobileAuth} from './mobile-auth.mjs'
-
-const auth = mobileAuth(process.env)
+const settings=desktopConfig(process.env)
+const auth=mobileAuth(process.env)??mobileAuth({MOBILE_AUTH_ENABLED:'1',MOBILE_AUTH_URL:settings.url,
+  MOBILE_AUTH_KEY:settings.key,MOBILE_AUTH_PROVIDERS:'google,github'})
+const {url,key}=auth
 const source = 'src/mobile'
 const out = 'out/mobile'
 await mkdir(out, {recursive: true})
-const aliases = {}
-for (const page of ['usage', 'intelligence']) {
-  const path = `./${source}/${page}/index.tsx`
-  aliases[`mobile-${page}`] = existsSync(path) ? path : './src/mobile/Placeholder.tsx'
-}
 await build({
-  define: {MOBILE_AUTH: JSON.stringify(auth)},
-  entryPoints: [source + '/index.tsx'], alias: aliases, jsx: 'automatic',
+  define:{MOBILE_AUTH:JSON.stringify(auth),SERVICE:JSON.stringify(url),PUBLIC_KEY:JSON.stringify(key)},
+  entryPoints: [source + '/index.tsx'], jsx: 'automatic',
   outfile: out + '/app.js', bundle: true, minify: true
 })
 const types = {
@@ -27,10 +24,8 @@ const types = {
 }
 const hash = createHash('sha256')
 for (const name of Object.keys(types)) {
-  if (auth && name === 'index.html') {
-    const html = await readFile(source + '/' + name, 'utf8')
-    await writeFile(out + '/' + name, html.replace("connect-src 'self'", "connect-src " + auth.url + "/auth/v1/"))
-  } else if (!name.startsWith('app.')) await copyFile(source + '/' + name, out + '/' + name)
+  if(name==='index.html')await writeFile(out+'/'+name,(await readFile(source+'/'+name,'utf8')).replace('SERVICE',url))
+  else if (!name.startsWith('app.')) await copyFile(source + '/' + name, out + '/' + name)
   hash.update(await readFile(out + '/' + name))
 }
 const worker = await readFile(source + '/sw.js', 'utf8')

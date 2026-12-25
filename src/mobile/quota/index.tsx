@@ -1,7 +1,7 @@
 import {subscriptions} from './aggregate'
 import {useLabels} from '../language'
-import {useEffect, useState} from 'react'
-import {ordered, readDemo, sorts, status, type Account, type WindowReading} from './mock'
+import {useState} from 'react'
+import {ordered, sorts, status, type Account, type WindowReading} from './mock'
 import './quota.css'
 
 function countdown(ms: number, t: ReturnType<typeof useLabels>['t']) {
@@ -34,34 +34,17 @@ function Meter({account, reading, now}: {account: Account, reading: WindowReadin
     {!reading.balance && <>
       <meter aria-label={t('{value} remaining', {value:t(reading.label)})} min="0" max="100" value={reading.remaining}/>
       {reading.amount && <div>{t(outdated ? '{value} last seen' : '{value} remaining', {value:t(reading.amount)})}</div>}
-      <div className="aq-row">{t(past ? 'Reset passed' : 'Reset')} · {local.format(reading.reset)}
+      {reading.unknownReset ? <div>{t('Official reset unavailable')}</div> : <div className="aq-row">{t(past ? 'Reset passed' : 'Reset')} · {local.format(reading.reset)}
         {!past && <time>{t('in {time}', {time:countdown(reading.reset - now, t)})}</time>}
-      </div>
+      </div>}
     </>}
     <div className="aq-updated">{t('Updated')} · {local.format(reading.at ?? account.synced)}</div>
     {!reading.balance && !outdated && !!reading.earlyHours && <aside>{t('Forecast · Runs out {n}h before reset', {n:number(reading.earlyHours)})}</aside>}
   </section>
 }
 
-const capturedAt = Date.now()
-function snapshot() {
-  try {
-    return readDemo(capturedAt, new URLSearchParams(location.search).get('demo') ?? '')
-  } catch {
-    return null
-  }
-}
-export default function Quotas({accounts: supplied, now: clock}: {accounts?: Account[] | null, now?: number}) {
+export default function Quotas({accounts,now}: {accounts: Account[] | null, now: number}) {
   const {t} = useLabels()
-  const [demo] = useState(() => supplied === undefined ? snapshot() : null)
-  const accounts = supplied === undefined ? demo : supplied
-  const [localNow, setNow] = useState(Date.now)
-  useEffect(() => {
-    if (clock !== undefined) return
-    const timer = setInterval(() => setNow(Date.now()), 10000)
-    return () => clearInterval(timer)
-  }, [clock !== undefined])
-  const now = clock ?? localNow
   const [sort, setSort] = useState<typeof sorts[number]>(sorts[0])
   const visible = ordered(subscriptions(accounts ?? [], now), now, sort)
   return <main className="aq">
@@ -80,7 +63,7 @@ export default function Quotas({accounts: supplied, now: clock}: {accounts?: Acc
     </div>
     {!visible.length ? <article role={accounts?.length === 0 ? 'status' : 'alert'}>
       {t(!accounts ? 'Could not load quotas.' : accounts.length ? 'No valid readings available.' : 'No subscriptions synced yet.')}
-      {supplied === undefined && <a href="./#quota">{t('Reload sample data')}</a>}
+
     </article> : (
       <div className="aq-grid">{visible.map((account, index) =>
         <article data-provider={account.provider} key={index}>
@@ -88,6 +71,7 @@ export default function Quotas({accounts: supplied, now: clock}: {accounts?: Acc
             <i aria-hidden="true">{account.provider === "OpenAI" ? "AI" : account.provider === "OpenRouter" ? "OR" : account.provider.slice(0,2).toUpperCase()}</i>
             <div><h2>{account.provider} <span>{account.name}</span></h2>{t(account.scope)}</div>
           </header>
+          {account.device && <small>{account.device}</small>}
           {account.windows.map((reading, i) => <Meter key={i} {...{reading, account, now}}/>)}
         </article>)}</div>
     )}

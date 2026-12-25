@@ -58,6 +58,8 @@ async function checkLayout() {
   })
   find('[name=password]').value = 'test-password'
   find('.primary').click()
+  await waitFor('.account-open')
+  find('.account-open').click()
   await waitFor('.profile-exit')
   for (const scope of ['header', 'dialog']) {
     if (scope === 'dialog') {
@@ -88,7 +90,7 @@ app.whenReady().then(async () => {
     await build({
       entryPoints:['src/mobile/index.tsx'], bundle:true, jsx:'automatic', outfile:join(directory, 'app.js'),
       alias:{'mobile-usage':placeholder, 'mobile-intelligence':placeholder},
-      define:{MOBILE_AUTH:JSON.stringify({url:'https://auth.example.test', key:'sb_publishable_mock',
+      define:{SERVICE:'"https://auth.example.test"',PUBLIC_KEY:'"sb_publishable_mock"',MOBILE_AUTH:JSON.stringify({url:'https://auth.example.test', key:'sb_publishable_mock',
         providers:['google','github']})},
       banner:{js:"window.fetch = async () => Response.json({}, {status:400});"}
     })

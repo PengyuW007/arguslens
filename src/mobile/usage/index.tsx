@@ -1,25 +1,15 @@
 import {LanguageSwitch, useLabels} from '../language'
 import React, {useRef, useState} from 'react'
-import {categories, dateError, usageDates, type Dates, keys, readUsage, summarize, type Usage} from './data'
+import {categories, dateError, usageDates, type Dates, keys, summarize, type Usage} from './data'
 import './usage.css'
 
 const ranges = [1, 7, 30]
 type Metric = 'calls' | 'tokens'
 
-function load(read: () => Usage[]) {
-  try {
-    return read()
-  } catch {
-    return null
-  }
-}
-
-export default function UsagePage({read = readUsage, data: records, now}: {now?: number, read?: () => Usage[], data?: Usage[] | null}) {
-  const {t, number: format, rate: formatRate, retry, utcDay, locale} = useLabels()
-  const [sample, setData] = useState(() => records === undefined ? load(read) : null)
-  const data = records === undefined ? sample : records
+export default function UsagePage({data,now}: {now?: number, data: Usage[] | null}) {
+  const {t, number: format, rate: formatRate, utcDay, locale} = useLabels()
   const devices = new Map(data?.map(row => [row.device, row.deviceLabel ?? row.device]))
-  const [device, setDevice] = useState('')
+  const [device, setDevice] = useState<string>()
   const [loadedAt] = useState(Date.now)
   const anchor = now ?? loadedAt
   const dates = usageDates(anchor)
@@ -31,7 +21,7 @@ export default function UsagePage({read = readUsage, data: records, now}: {now?:
   const expired = custom && dateError(days, dates)
   const [sort, setSort] = useState<Metric>('calls')
   const [descending, setDescending] = useState(true)
-  const selected = devices.size > 1 && devices.has(device) ? device : ''
+  const selected = device === '' ? '' : device && devices.has(device) ? device : devices.keys().next().value ?? ''
   const {incomplete, counts, calls, tokens, rate, rows} = summarize(expired ? [] : data ?? [], selected, expired ? 1 : days, anchor)
   rows.sort((a, b) => (a[sort] - b[sort]) * (descending ? -1 : 1))
 
@@ -69,8 +59,9 @@ export default function UsagePage({read = readUsage, data: records, now}: {now?:
       {data && <div className="au-ranges" role="group" aria-label={t('Time range')}>
         {ranges.map(range => <button key={range} type="button" aria-pressed={days === range}
           onClick={() => setDays(range)}>{range === 1 ? t('Today') : t('{n} days', {n:range})}</button>)}
+        <button type="button" aria-pressed={days===Infinity} onClick={()=>setDays(Infinity)}>{t('All time')}</button>
         <button type="button" aria-haspopup="dialog" aria-pressed={custom} onClick={() => {
-          setDraft(custom ? days : {start: dates[days - 1], end: dates[0]})
+          setDraft(custom ? days : {start: dates[days - 1] ?? dates[29], end: dates[0]})
           dialog.current?.showModal()
         }}>{t('Custom')}</button>
       </div>}
@@ -101,7 +92,7 @@ export default function UsagePage({read = readUsage, data: records, now}: {now?:
       </form>
     </dialog>
     {data && custom && <div className="au-dates" role="status">{utcDay(days.start)}{days.start !== days.end && ' – ' + utcDay(days.end)} UTC</div>}
-    {!data ? <article role="alert">{t('Couldn’t load usage.')} {records === undefined && <button onClick={() => setData(load(read))}>{retry}</button>}</article> :
+    {!data ? <article role="alert">{t('Couldn’t load usage.')}</article> :
       expired ? <article role="alert">{t(expired)}</article> :
       <>
         {incomplete && <article role="status">{t('Calls without unique IDs are excluded to avoid double counting. Choose a device above to see its full usage.')}</article>}

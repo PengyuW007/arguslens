@@ -9,8 +9,8 @@ export function subscriptions(accounts: Account[], now: number) {
       const at = reading.at ?? account.synced
       if (!Number.isFinite(at) || at <= 0 || at > now) continue
       if (reading.balance ? !reading.amount?.trim() : !Number.isFinite(reading.remaining) ||
-          reading.remaining < 0 || reading.remaining > 100 || reading.reset <= 0 ||
-          !Number.isFinite(new Date(reading.reset).getTime())) continue
+          reading.remaining < 0 || reading.remaining > 100 || (!reading.unknownReset && (reading.reset <= 0 ||
+          !Number.isFinite(new Date(reading.reset).getTime())))) continue
       const group = pools.get(key) ?? {account: {...account, synced: at}, readings: new Map()}
       const window = identity(reading.windowId) ?? Symbol()
       if ((group.readings.get(window)?.at ?? -Infinity) >= at) continue

@@ -61,7 +61,7 @@ export function summarize(data: Usage[], device: string, range: number | Dates, 
   let newest = 0
   let oldest: number
   if (typeof range === 'number') {
-    if (!Number.isInteger(range) || range < 1 || range > 30) throw new RangeError('Expected 1 to 30 days.')
+    if (range !== Infinity && (!Number.isInteger(range) || range < 1 || range > 30)) throw new RangeError('Expected 1 to 30 days.')
     oldest = range - 1
   } else {
     const dates = usageDates(now)

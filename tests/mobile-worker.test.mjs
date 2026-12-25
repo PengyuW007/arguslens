@@ -23,7 +23,7 @@ test('Mobile offline navigation avoids the Cloudflare Pages index.html redirect'
   handlers.install({waitUntil(value) { pending = value }})
   await pending
   assert.deepEqual(stored, new Set([scope, scope + 'app.js']))
-  for (const path of ['', '?demo=long#usage', 'index.html', 'index.html?demo=empty']) {
+  for (const path of ['', '#usage', 'index.html', 'index.html#quota']) {
     let response
     handlers.fetch({
       request: new Request(scope + path),
@@ -31,4 +31,10 @@ test('Mobile offline navigation avoids the Cloudflare Pages index.html redirect'
     })
     assert.equal(await response, scope)
   }
+  for (const request of [
+    new Request(scope + '?code=private'),
+    new Request(scope + 'index.html?access_token=private'),
+    new Request(scope, {headers: {Authorization: 'Bearer private'}}),
+    new Request('https://example.test/auth/v1/token', {method: 'POST'})
+  ]) handlers.fetch({request, respondWith() { assert.fail('Private request intercepted') }})
 })

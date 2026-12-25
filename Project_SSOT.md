@@ -12,6 +12,15 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Bind Mac uploads to a device key and isolate mobile monitoring
+
+- Read quota, task and intelligence snapshots through an injected account session. Clear private data on account changes, show stale readings and preserve root-cached offline navigation. Integrate the separate mobile account module with the reader previously deployed on Cloudflare Pages. The production OAuth and verification redirects are registered. Cover password sign-in, session restoration, account switching and logout in the isolated browser suite.
+- Apply the reader and Mac migrations after the desktop migration, configure the Mac verifier and renew sharing consent. Legacy table access stops at migration. Windows retains its session and installation approval.
+- Build a Swift Secure Enclave helper. Run `npm run mac:bind` once on a trusted Mac and register its public key outside the client API. The first signed sync binds the account. Later sessions use the same key without further approval. A Mac without a local key stays read-only.
+- Add sanitized desktop aggregates, live-session RPC checks, isolated service and browser coverage, privacy tests and rollout guidance.
+- Apply the hosted ArgusLens migrations mobile_reader (20261225040425) and mac_device_keys (20261225040426) after the existing desktop migration (20261225021331). Deploy mac-sync version 1 and register one public Mac key. Verify denials before the first signed account upload. The installed desktop requires an upgrade. Version 4 normalizes incomplete Unicode characters after signature verification. Also normalize truncated desktop headlines before upload.
+- Integrate the bilingual account profile with device freshness and sign-out confirmation. Preserve custom UTC date ranges, quota sorting, account grouping and intelligence filters while removing demo data from the live pages.
+
 ### 2026-12-24 - Isolate mobile account authentication from demo readings
 
 - Add an opt-in bilingual mobile sign-in and registration view with email confirmation, resend, provider PKCE, tab session rotation and account sign-out. Keep fixtures separate and restrict enabled builds to the configured Auth endpoint. Document isolated test configuration and cover callbacks, expiry and account changes with synthetic tests. No migration is required. Keep production disabled pending server-side read isolation.

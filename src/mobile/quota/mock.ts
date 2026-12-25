@@ -1,5 +1,6 @@
 export const hour = 3600000
 export type WindowReading = {
+  unknownReset?: boolean
   balance?: boolean
   stale?: boolean
   windowId?: string
@@ -73,7 +74,7 @@ export const sorts = ['Soonest reset', 'Lowest % left'] as const
 export function ordered(accounts: Account[], now: number, sort: typeof sorts[number] = 'Soonest reset') {
   return accounts.filter(account => account.windows.length).map(account => {
     const rank = (w: WindowReading) => {
-      if (w.balance || w.reset <= now) return Infinity
+      if (w.balance || w.unknownReset || w.reset <= now) return Infinity
       if (sort === 'Soonest reset') return w.reset
       return status(account, w, now) === 'Stale' ? Infinity : w.remaining
     }

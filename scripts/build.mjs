@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process'
 import {build} from 'esbuild'
 import {copyFile, mkdir} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
@@ -32,4 +33,9 @@ for (const file of [
   const target = join(out, file)
   await mkdir(dirname(target), {recursive: true})
   await copyFile(join(root, 'src', file), target)
+}
+
+if (process.platform === 'darwin') {
+  const architecture = process.arch === 'arm64' ? 'arm64' : 'x86_64'
+  execFileSync('xcrun', ['swiftc', '-O', '-target', architecture + '-apple-macosx12.0', 'src/main/mac-key.swift', '-o', join(out, 'mac-key')], {stdio: 'inherit'})
 }

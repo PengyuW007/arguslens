@@ -26,8 +26,8 @@ type Window = {
   official: number;
 };
 export type Item = Base & (
-  | (Window & { topic: "alert"; recovered?: boolean })
-  | (Window & { topic: "forecast"; estimate: number; cancelled?: boolean })
+  | (Window & { topic: "alert"; currency?:string; recovered?: boolean })
+  | (Window & { topic: "forecast"; estimate: number; by?:boolean; cancelled?: boolean })
   | { topic: "model" | "product"; description: string }
 );
 export type Snapshot = { now: number; items: Item[]; error?: string };

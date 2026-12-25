@@ -14,6 +14,7 @@
     "check:ssot": "node scripts/check-ssot.mjs",
     "hooks:install": "git config --worktree core.hooksPath .githooks",
     "compile": "node scripts/build.mjs",
+    "mac:bind": "npm run compile && node scripts/bind-mac.mjs",
     "start": "npm run compile && electron .",
     "packapp": "npm test && npm run compile && electron-builder --publish never",
     "mobile:build": "node scripts/mobile.mjs",
@@ -53,6 +54,7 @@
     },
     "mac": {
       "target": "dmg",
+      "extraResources": [{"from": "out/mac-key", "to": "mac-key"}],
       "category": "public.app-category.developer-tools"
     },
     "nsis": {
