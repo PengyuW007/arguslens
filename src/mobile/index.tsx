@@ -1,4 +1,5 @@
 import {AccountPanel} from './AccountPanel'
+import {useLabels, LanguageProvider, LanguageSwitch} from './language'
 import {useState, useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
 import Usage from 'mobile-usage'
@@ -22,6 +23,7 @@ const demoDevices = [
 ]
 
 function Shell() {
+  const {t} = useLabels()
   const [{Page, id, title}, setPage] = useState(current)
   useEffect(() => {
     const change = () => {
@@ -34,14 +36,15 @@ function Shell() {
   return <div className="al-shell">
     <header><img width="33" height="33" src="./192.png" alt=""/>ArgusLens
       <AccountPanel demo devices={demoDevices}/>
+      <LanguageSwitch/>
     </header>
-    <Page key={id} title={title}/>
-    <nav aria-label="Mobile pages">{pages.map(page =>
+    <Page key={id} title={t(title)}/>
+    <nav aria-label={t('Mobile pages')}>{pages.map(page =>
       <a key={page.id} href={'#' + page.id} aria-current={page.id === id ? 'page' : undefined}>
         <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={page.path}/></svg>
-        {page.title}
+        {t(page.title)}
       </a>)}</nav>
   </div>
 }
-createRoot(document.getElementById('root')!).render(<Shell/>)
+createRoot(document.getElementById('root')!).render(<LanguageProvider><Shell/></LanguageProvider>)
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js')

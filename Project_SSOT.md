@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Add local language switching to the mobile preview
+
+- Support English and Simplified Chinese across mobile navigation, quotas, task usage, Intelligence and the account panel. Remember explicit choices locally for offline use. Localize Intelligence filters and the custom UTC date dialog and preserve draft dates, filters and sorting during language changes. Add regression tests and document how future account views can reuse the labels. No migration is required.
+
 ### 2026-12-24 - Add combined filters to mobile Intelligence
 
 - Align the toolbar and cards with Usage. Offer four category shortcuts and a filter panel with multiple types, providers and statuses, inclusive UTC dates, result counts and removable selections.
