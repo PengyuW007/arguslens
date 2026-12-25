@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Refresh the ArgusLens header icon
+
+- Replace the mint eye in the ArgusLens header with the three orbits and solid center of the default Electron desktop icon. Preserve the header spacing and leave the application and installer icons unchanged. No upgrade steps are required.
+
 ### 2026-12-25 - Connect accounts through the browser and installed clients
 
 - Support OpenRouter browser authorization with PKCE and launch the Codex and Claude Code sign-in commands from account settings. Refresh the selected monitor after login, explain client and API key requirements, and test callbacks, cancellation and mock account views. Keep feedback beside the account actions so status changes leave the buttons in place. Localize sign-in controls, instructions and status messages in Chinese and English. Existing keys and routing settings need no migration.
