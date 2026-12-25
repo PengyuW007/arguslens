@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Simplify mobile time range dialogs
+
+- Use the global language and a top-right close icon on Usage and Intelligence. Back, Escape and the icon discard draft dates and restore focus. Keep both date borders visible on narrow screens, shorten the Usage hint, preserve date validation, and check both dialogs in English and Chinese. No migration is required.
+
 ### 2026-12-25 - Align mobile quota captions and anchor the sort menu
 
 - Give balance captions the same size and weight as percentage captions while preserving currency, precision and stale warnings. Keep mobile sorting options below the button when space permits and support scrolling and keyboard selection. Add bilingual rendering and menu layout checks. No data migration is required.
