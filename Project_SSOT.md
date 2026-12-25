@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Preserve offline mobile navigation on Cloudflare Pages
+
+- Cache the mobile preview at the service worker scope root to avoid redirected HTML responses after a rebuild. Cover root and index requests in a regression test. Existing users can close all preview tabs and reopen online after deployment to activate the updated worker.
+
 ### 2026-12-24 - Redesign desktop sign-in and registration
 
 - Show browser providers and local access first, reveal email forms on demand and guide users from confirmation to sign-in. Keep sync opt-in after authentication. No configuration changes are required.

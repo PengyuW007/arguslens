@@ -82,7 +82,7 @@ The main process saves the selected language in `language.json` under userData. 
 
 ## Mobile preview
 
-The independent browser entry in `src/mobile/index.tsx` owns the header and hash navigation. The build resolves `#usage` and `#intelligence` to default React exports in `src/mobile/<page>/index.tsx` when present and supplies placeholders otherwise. Pages require no props. Unknown routes open `#quota`. The worker caches only the static build list under a version derived from its contents. The next worker takes over after older clients close.
+The independent browser entry in `src/mobile/index.tsx` owns the header and hash navigation. The build resolves `#usage` and `#intelligence` to default React exports in `src/mobile/<page>/index.tsx` when present and supplies placeholders otherwise. Pages require no props. Unknown routes open `#quota`. The worker caches only the static build list under a version derived from its contents. The worker caches the scope root for both the home page and explicit `index.html` requests so Cloudflare Pages redirects cannot break offline navigation. The next worker takes over after older clients close.
 
 The quota adapter in `src/mobile/quota/mock.ts` supplies synthetic readings anchored to page load. The view sorts windows and accounts by upcoming reset, puts elapsed windows last and suppresses forecasts after an hour without sync or once a reset passes. This display threshold has no effect on desktop routing. The preview uses no IPC, provider services, credentials or remote controls.
 
