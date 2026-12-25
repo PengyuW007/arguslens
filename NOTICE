@@ -1,0 +1,36 @@
+ArgusLens
+Copyright 2026 PengyuW007
+Original project https://github.com/PengyuW007/arguslens
+SPDX-License-Identifier: MPL-2.0
+
+The Mozilla Public License, version 2.0 applies to original ArgusLens
+source, including package.json, src/opencode/template.json and
+src/mobile/manifest.webmanifest. See LICENSE or https://mozilla.org/MPL/2.0/.
+Exhibit B appears only as part of the license text. We do not apply it.
+
+The ArgusLens lens-shaped A identifies this project. See TRADEMARK.md
+for brand guidance. No trademark registration is claimed.
+
+Other contributors retain their rights. Third-party materials retain
+their own terms. See THIRD_PARTY_NOTICES.md and TRADEMARK.md.
+
+The following files are covered by the copyright, source and MPL-2.0
+notice above. Their exact bytes identify the approved backend and reader
+contract, so this notice takes the place of inline headers.
+
+  scripts/mobile-auth.mjs
+  src/main/desktop.ts
+  src/main/monitor.ts
+  src/mobile/auth-client.ts
+  src/mobile/reader.ts
+  src/mobile/readings.ts
+  src/shared/desktop.ts
+  src/shared/task-sync.ts
+  supabase/desktop.env.example
+  supabase/functions/mac-sync/handler.ts
+  supabase/functions/mac-sync/index.ts
+  supabase/functions/mac-sync/verify.ts
+  supabase/migrations/20261225020000_desktop.sql
+  supabase/migrations/20261225031244_mobile_reader.sql
+  supabase/migrations/20261225035216_mac_device_keys.sql
+  supabase/migrations/20261225051000_task_calls.sql

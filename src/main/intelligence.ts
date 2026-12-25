@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {XMLParser} from 'fast-xml-parser'
 import {monitors,type Monitor} from '../shared/connections.ts'
 import type {Bulletin,Feed,IncidentStage} from '../shared/ipc.ts'

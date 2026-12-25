@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,mkdtempSync,rmSync} from 'node:fs'

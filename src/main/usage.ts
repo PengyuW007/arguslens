@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import type {LocalSession} from './local-history.ts'
 import {existsSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'

@@ -52,3 +52,9 @@ Every push to `main`, including a merged pull request, automatically starts both
 2. Run `npm run compile` to check bundling. For UI changes, inspect all affected pages at 940 x 650 and 1250 x 820 with mock data. Check long labels, empty states, and errors. A normal `npm start` uses real account services and local data.
 3. For packaging changes, run `npm run packapp` on the target platform. It runs tests and compiles before building without publishing.
 4. Inspect the staged diff and run `git diff --cached --check`. Exclude dependencies, generated bundles, installers, local account files, and logs.
+
+## Licensing and release checks
+
+Keep accurate copyright and original project notices. Mark new ArgusLens source files with the original project URL and SPDX-License-Identifier: MPL-2.0 using valid comments after any shebang. Use NOTICE for formats without comments and for the files listed there whose exact bytes identify the approved mobile backend. Respect other authors' rights and preserve third-party notices. Do not label generated files or third-party artwork as original code.
+
+Review bundled dependencies, license texts and artwork provenance when changing distribution inputs. Update THIRD_PARTY_NOTICES.md and check the packaged runtime notices. For releases, confirm that About identifies the exact publicly accessible source revision on both platforms. Do not apply Exhibit B or impose interface credits.

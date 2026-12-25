@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 // Pure decisions. The only eligible accounts are subscriptions and a verified free model.
 export const GO='opencode-go', CODEX='openai', FREE='opencode'
 export const tiers=['low','medium','high','xhigh']

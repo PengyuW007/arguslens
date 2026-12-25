@@ -1,3 +1,7 @@
+# Copyright 2026 PengyuW007
+# https://github.com/PengyuW007/arguslens
+# SPDX-License-Identifier: MPL-2.0
+
 # Read local prerequisites only. Never enroll a key or change device settings.
 $ErrorActionPreference = 'Stop'
 if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {

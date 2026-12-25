@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {monitors} from './connections.ts'
 
 export const intervals=['daily','weekly','monthly'] as const

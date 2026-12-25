@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 // An optional Claude Code status line. Project and session fields never enter the saved snapshot.
 const relay=`const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const input=JSON.parse(fs.readFileSync(0,'utf8')),limits={},labels=[];

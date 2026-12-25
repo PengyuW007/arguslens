@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import { eventState, type Item, type Topic } from "./feed.ts";
 
 export const states = ["Active", "Recovered", "Expired", "Cancelled", "Published"] as const;

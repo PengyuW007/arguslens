@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {BrandMenu} from './BrandMenu'
 import {AccountIcon} from './AccountIcon'
 import {useState, useEffect, useRef} from 'react'
@@ -8,7 +12,6 @@ import {useReader} from './reader'
 import {Profile} from './Profile'
 import {LanguageProvider,useLabels} from './language'
 import {useMobileAuth} from './auth'
-import {AuthOrbit} from './AuthOrbit'
 import './shell.css'
 
 const pages = [
@@ -38,7 +41,8 @@ function Shell() {
   }, [])
   if(!session)return <div className="al-shell auth-shell">
     <BrandMenu key="login" enter={signIn}/>
-    <AuthOrbit/>{form}
+    <img className="auth-logo" src="./512.png" alt=""/>
+    {form}
   </div>
   const devices=(reader.data?.devices??[]).map(({platform,device,received})=>({
     platform,device:device.slice(0,8),received,

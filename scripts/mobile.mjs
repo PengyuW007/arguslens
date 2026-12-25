@@ -1,3 +1,8 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
+import {legalDefines} from './legal.mjs'
 import {mobileAuth} from './mobile-auth.mjs'
 import {desktopConfig} from '../src/main/desktop.ts'
 import {build} from 'esbuild'
@@ -18,13 +23,13 @@ const release = version + '+' + (commit?.slice(0,12) ?? 'local.' + randomUUID().
 await rm(out, {recursive:true, force:true})
 await mkdir(out, {recursive: true})
 await build({
-  define:{MOBILE_RELEASE:JSON.stringify(release),MOBILE_AUTH:JSON.stringify(auth),SERVICE:JSON.stringify(url),PUBLIC_KEY:JSON.stringify(key)},
+  define:{...legalDefines(commit),MOBILE_RELEASE:JSON.stringify(release),MOBILE_AUTH:JSON.stringify(auth),SERVICE:JSON.stringify(url),PUBLIC_KEY:JSON.stringify(key)},
   entryPoints: [source + '/index.tsx'], jsx: 'automatic',
   outfile: out + '/app.js', bundle: true, minify: true
 })
 const types = {
   'index.html': 'text/html', 'manifest.webmanifest': 'application/manifest+json',
-  '192.png': 'image/png', '512.png': 'image/png',
+  '192.png': 'image/png', '512.png': 'image/png', 'maskable.png': 'image/png',
   'app.js': 'text/javascript', 'app.css': 'text/css'
 }
 const integrity = {}

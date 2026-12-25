@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {app,BrowserWindow} from 'electron'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
@@ -47,6 +51,20 @@ try{
    await run("document.querySelector('#app-menu > button:last-child').click()")
    await delay(80)
    assert.ok(await run("document.querySelector('.app-about').open"))
+   assert.ok(await run(`['.app-trigger img','.app-about img'].every(selector=>{
+     const image=document.querySelector(selector)
+     return image.naturalWidth>0 && image.width===image.height
+   })`))
+   assert.ok(await run(`(() => {
+     const dialog=document.querySelector('.app-about')
+     const details=dialog.querySelectorAll('.legal details')
+     for(const item of details) {
+       item.open=true
+       if(dialog.scrollWidth>dialog.clientWidth || !item.innerText.trim()) return false
+       item.open=false
+     }
+     return details.length===3 && dialog.textContent.includes('Copyright 2026 PengyuW007')
+   })()`))
    await run("document.querySelector('.app-about button').click()")
    await delay(80)
    for(const lang of ['zh','en']){

@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {useId, useRef, useState} from 'react'
 import {LanguageSwitch, useLabels} from './language'
 import {CalendarIcon} from './CalendarIcon'

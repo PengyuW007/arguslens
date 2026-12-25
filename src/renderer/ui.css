@@ -1,3 +1,7 @@
+/* Copyright 2026 PengyuW007 */
+/* https://github.com/PengyuW007/arguslens */
+/* SPDX-License-Identifier: MPL-2.0 */
+
 :root{color-scheme:dark;--bg:#0b1118;--panel:#111a24;--panel2:#0e161f;--border:#243342;--text:#e3ecf4;--muted:#879bad;--accent:#65e4c2;--accent-dim:#173b39}
 *{box-sizing:border-box}
 /* Keep the document scrollbar inside the outer margin without resizing the dashboard. */
@@ -670,7 +674,7 @@ main:has(.intel){padding-bottom:12px}
 .access::after{inset:0;background:radial-gradient(ellipse 390px 295px at 50% -95px,transparent 99.5%,#8bffe51c 100%,#78ffde0a 100.5% 110%,#78ffde04 110% 122%,transparent 122%)}
 .access .access-close{position:absolute;right:12px;top:10px;font-size:20px;z-index:2;padding:3px 10px}
 .access-body{position:relative;z-index:1;overflow:auto;padding:36px 20px 24px;scrollbar-width:thin}
-.access-body img{display:block;margin:0 auto 22px;border-radius:50%;box-shadow:0 0 0 1px #7bffde4a,0 0 0 7px #77f9d509,0 0 58px #4af2c031}
+.access-body img{display:block;margin:0 auto 22px;border-radius:23%;box-shadow:0 0 0 1px #7bffde4a,0 0 0 7px #77f9d509,0 0 58px #4af2c031}
 .access-step{max-width:332px;margin:auto}
 .access-step h2{font-size:27px;font-weight:620;letter-spacing:-1px;line-height:1.22}
 .access-step p{margin:9px 0 24px;font-size:13px}
@@ -730,3 +734,9 @@ main:has(.intel){padding-bottom:12px}
 .grant-preview{margin-top:10px}
 .grant-preview button{padding:6px 8px;margin:0 6px 4px 0;font-size:12px}
 .api-credits summary{cursor:pointer;color:var(--accent);padding:6px 0}
+
+.legal{margin:14px 0;text-align:left;font:14px/1.5 system-ui;color:#c6d6e5;overflow-wrap:anywhere}
+.legal strong{display:block;margin-bottom:8px}
+.legal summary,.legal a{cursor:pointer;color:#88dafa;padding:5px 0}
+.legal pre,.legal input{display:block;width:100%;box-sizing:border-box;background:#09131d;color:#e0ebf4;padding:10px;border:1px solid #334c60;border-radius:6px}
+.legal pre{white-space:pre-wrap;max-height:26vh;overflow:auto;font:13px/1.5 monospace;margin:4px 0}

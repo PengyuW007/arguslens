@@ -1,2 +1,6 @@
 #!/bin/sh
+# Copyright 2026 PengyuW007
+# https://github.com/PengyuW007/arguslens
+# SPDX-License-Identifier: MPL-2.0
+
 exec node scripts/check-commit-message.mjs "$1"

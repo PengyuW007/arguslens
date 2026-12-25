@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 export const categories = {
   input: 'Input', output: 'Output', reasoning: 'Reasoning',
   reads: 'Cache reads', writes: 'Cache writes'

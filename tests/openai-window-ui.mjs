@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {app,BrowserWindow,dialog,session} from 'electron'
 import {build} from 'esbuild'
 import {createRequire} from 'node:module'

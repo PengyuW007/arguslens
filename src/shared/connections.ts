@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 // Only these monitors can query accounts. Discovered IDs never select a URL or key file.
 export const monitors = [
   {id:'go', provider:'opencode-go', name:'OpenCode Go', auth:'key', metric:'subscription'},

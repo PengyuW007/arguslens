@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 // Run with MOBILE_BROWSER pointing to Playwright's module and Chrome installed.
 import {execFileSync} from 'node:child_process'
 import {readFileSync, readdirSync} from 'node:fs'
@@ -5,15 +9,15 @@ import {createServer} from 'node:http'
 import assert from 'node:assert/strict'
 
 const {chromium} = await import(process.env.MOBILE_BROWSER)
-function build(letter) {
+function build() {
   execFileSync(process.execPath, ['scripts/mobile.mjs'], {env:{
-    MOBILE_COMMIT:letter.repeat(40), MOBILE_AUTH_ENABLED:'1',
+    MOBILE_AUTH_ENABLED:'1',
     MOBILE_AUTH_URL:'https://mock.example.test', MOBILE_AUTH_KEY:'sb_publishable_mock'
   }})
   return Object.fromEntries(readdirSync('out/mobile').map(name => [name,readFileSync('out/mobile/'+name)]))
 }
-const first = build('a')
-const second = build('b')
+const first = build()
+const second = build()
 let site = first
 const server = createServer((req,res) => {
   const name = req.url === '/' ? 'index.html' : req.url.slice(1)
@@ -101,7 +105,7 @@ try {
     await page.setViewportSize({width,height})
     for (const lang of ['zh','en']) {
       await page.locator('.brand-trigger').click()
-      await page.locator('header [lang^='+lang+']').click()
+      await page.locator('header .auth-languages [lang^='+lang+']').click()
       await page.locator('.brand-trigger').click()
       await page.getByText(lang === 'en' ? 'Later' : '\u7a0d\u540e\u66f4\u65b0',{exact:true}).waitFor()
       for (const route of ['usage','intelligence','quota']) {
@@ -116,13 +120,13 @@ try {
   await page.locator('.release').waitFor({state:'hidden'})
   await page.locator('.brand-trigger').click()
   await page.locator('.account-open').click()
-  await page.getByText(/Running version.*aaaaaaaaaaaa/).waitFor()
+  await page.locator('.profile-version').filter({hasText:JSON.parse(first['version.json']).release}).waitFor()
   for (const [width,height] of [[320,640],[390,844],[940,650],[1250,820]]) {
     await page.setViewportSize({width,height})
     for (const lang of ['zh','en']) {
       await page.locator('.account-close').click()
       await page.locator('.brand-trigger').click()
-      await page.locator('header [lang^='+lang+']').click()
+      await page.locator('header .auth-languages [lang^='+lang+']').click()
       await page.locator('.account-open').click()
       await page.getByText(lang === 'en' ? 'Update now' : '\u7acb\u5373\u66f4\u65b0').waitFor()
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -135,10 +139,10 @@ try {
   await Promise.all([page.waitForEvent('load'), page.getByText('Update now').click()])
   await page.locator('.brand-trigger').click()
   await page.locator('.account-open').click()
-  await page.getByText(/Running version.*bbbbbbbbbbbb/).waitFor()
+  await page.locator('.profile-version').filter({hasText:JSON.parse(second['version.json']).release}).waitFor()
   await other.locator('.brand-trigger').click()
   await other.locator('.account-open').click()
-  await other.getByText(/Running version.*aaaaaaaaaaaa/).waitFor()
+  await other.locator('.profile-version').filter({hasText:JSON.parse(first['version.json']).release}).waitFor()
   await context.unroute('https://mock.example.test/**')
   await context.route('https://mock.example.test/**', route => route.abort('internetdisconnected'))
   await context.setOffline(true)

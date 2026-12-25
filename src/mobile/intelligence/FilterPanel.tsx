@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {compactCount} from '../../shared/count'
 import {useLabels} from "../language";
 import {TimePicker} from "../TimePicker";

@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {compactCount,UsageNumber} from './UsageNumber'
 import React,{useMemo,useState} from 'react'
 import {matchesModel,type ListedModel} from '../../shared/connections'

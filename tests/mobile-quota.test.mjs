@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import {subscriptions} from '../src/mobile/quota/aggregate.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'

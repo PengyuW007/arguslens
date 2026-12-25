@@ -436,3 +436,17 @@ Before committing, run `npm test` and `npm run compile`. Check the staged change
 Edit local merge and revert subjects to follow the same format. Check the final squash subject on GitHub, including any PR number. CI allows GitHub's default pull request and branch update titles only for two-parent merges attributed to GitHub. These merges still need their own dated change record.
 
 Use English for all future project contributions. See [AGENTS.md](AGENTS.md) for contributor instructions and [DESIGN.md](DESIGN.md) for architecture, routing behavior, and storage details.
+
+## Application icons
+
+The desktop app, installers and mobile home screen use the mint A with a lens. Existing home screen shortcuts may keep the previous icon until the OS refreshes it. If necessary, remove the shortcut and add it again.
+
+Edit [the vector master](src/renderer/assets/logo.svg) and run `npm run icons` to refresh the mobile PNGs. Keep these files together. Desktop compilation generates the Windows ICO and macOS icon source under `out/icons`. See [brand guidance](TRADEMARK.md).
+
+## License and source
+
+Copyright 2026 PengyuW007. [ArgusLens](https://github.com/PengyuW007/arguslens) uses the [Mozilla Public License 2.0](LICENSE) (MPL-2.0). Commercial use and sale are allowed. When distributing covered source, keep it under the MPL and preserve applicable notices. When distributing executables, tell recipients how to obtain the corresponding covered source, including your modifications, under the MPL by reasonable means in a timely manner for no more than the cost of distribution. Independent new files containing no covered code may use other licenses. See the [Mozilla FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/).
+
+Choose **ArgusLens → About ArgusLens** on desktop or mobile for copyright, offline license text, third-party notices and **Source code**. Copy the desktop address into a browser or follow the mobile link. Local builds with uncommitted code or unknown revisions identify themselves as local. Do not distribute these builds without providing matching source.
+
+Before release, verify the full commit URL works for recipients and retain access to that revision. Forks should update the distribution URL in [scripts/legal.mjs](scripts/legal.mjs) while preserving original attribution. Review [NOTICE](NOTICE), [brand guidance](TRADEMARK.md) and [third-party notices and open provenance questions](THIRD_PARTY_NOTICES.md).

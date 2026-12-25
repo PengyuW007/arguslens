@@ -1,3 +1,7 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
 import type {Item} from './intelligence/feed.ts'
 
 // Format already decoded values here. Keep snapshot access and validation in readings.ts.
