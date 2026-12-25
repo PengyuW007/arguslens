@@ -44,7 +44,10 @@ function taskUsage(devices:Device[],names:string[],today:number) {
 export function readings(devices:Device[],now:number,offline:boolean,includeUsage=true){
  const accounts:Account[]=[]
  const items=new Map<string,Item>()
- const warnings=new Set<string>()
+ const warnings:{device:string,label:string,provider?:string,at?:number}[]=[]
+ function warn(device:string,label:string,at?:number,provider?:string){
+   warnings.push({device,label,at,provider})
+ }
  const names:string[]=[]
  const latest=new Map<string,{device:string,payload:Device['payload'],index:number,stale:boolean}>()
  for(const {platform,device:id,payload,received} of devices){
@@ -52,12 +55,16 @@ export function readings(devices:Device[],now:number,offline:boolean,includeUsag
    const unique=devices.filter(d=>d.device.startsWith(prefix)).length===1
    const device=platform+' · '+(unique?prefix:id)
    names.push(device)
-   const stale=offline||now-received>180000||now-payload.collected>180000
-   if(stale)warnings.add(device+' · Stale snapshot')
-   if(!payload.tasks)warnings.add(device+' · Task history unavailable')
-   if(payload.partial||!payload.updates)warnings.add(device+' · Some news sources unavailable')
-   for(const failed of payload.failed??[]){
-     warnings.add(device+' · '+(monitors.find(m=>m.id===failed)?.name??'Account')+' reading failed')
+   const aged=now-received>180000||now-payload.collected>180000
+   const stale=offline||aged
+   if(aged)warn(device,'Stale snapshot. Open ArgusLens on this desktop and check sync and the system clock.',received)
+   if(!payload.tasks)warn(device,'Task history unavailable')
+   if(payload.partial||!payload.updates)warn(device,'Some news sources unavailable')
+   for(const failed of new Set(payload.failed??[])){
+     const meter=payload.meters.find(m=>m.id===failed&&m.at<=now&&m.rows.length)
+     warn(device,failed==='cursor'?
+       'Cursor reading failed. Update ArgusLens on this desktop, refresh Cursor and sign in if prompted.':
+       '{provider} reading failed. Refresh this account on the desktop.',meter?.at,monitors.find(m=>m.id===failed)?.name??'Account')
    }
    for(const update of payload.updates??[]){
      const key=JSON.stringify([update.source,update.at,update.title])
@@ -67,7 +74,7 @@ export function readings(devices:Device[],now:number,offline:boolean,includeUsag
    payload.meters.forEach((meter,index)=>{
      if(!meter.rows.length||monitors.find(m=>m.id===meter.id)?.metric==='connectionOnly')return
      if(meter.at>now){
-       warnings.add(device+' · Future reading withheld')
+       warn(device,'Future reading withheld')
        return
      }
      const key=meter.id+':'+(meter.account??id)
@@ -105,6 +112,6 @@ export function readings(devices:Device[],now:number,offline:boolean,includeUsag
      scope:scopeLabel(monitor.metric,meter.id),windows})
  }
  const {usage,invalid}=includeUsage?taskUsage(devices,names,Math.floor(now/day)):{usage:[],invalid:[]}
- for(const name of invalid)warnings.add(name+' · Invalid call details')
- return {names,accounts,usage,snapshot:{items:[...items.values()],now},warnings:[...warnings]}
+ for(const name of invalid)warn(name,'Invalid call details')
+ return {names,accounts,usage,snapshot:{items:[...items.values()],now},warnings}
 }

@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Distinguish Cursor account hints from mobile sync failures
+
+- Update desktop ArgusLens and sync again to clear false Cursor failures from local account hints. Keep real failures and historical readings visible, label stale devices separately in both languages and refresh on foreground resume. Cover mixed devices, recovery and freshness boundaries. Reconfirm the mobile backend revision before publishing.
+
 ### 2026-12-25 - Simplify mobile time range dialogs
 
 - Use the global language and a top-right close icon on Usage and Intelligence. Back, Escape and the icon discard draft dates and restore focus. Keep both date borders visible on narrow screens, shorten the Usage hint, preserve date validation, and check both dialogs in English and Chinese. No migration is required.

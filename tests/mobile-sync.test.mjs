@@ -8,7 +8,7 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
-import {bulletins,rollups} from '../src/main/monitor.ts'
+import {bulletins,rollups,failedReadings} from '../src/main/monitor.ts'
 import {readings} from '../src/mobile/readings.ts'
 import {decodeCalls} from '../src/shared/task-sync.ts'
 import {summarize} from '../src/mobile/usage/data.ts'
@@ -135,4 +135,32 @@ test('Mobile quota freshness uses both snapshot clocks and the selected meter',(
  assert.equal(stale(0,0,180001),true)
  assert.equal(stale(0,0,0,['codex']),true)
  assert.equal(stale(0,0,0,[],true),true)
+})
+
+test('Cursor hints do not fail a sync and dashboard failures stay isolated until recovery',()=>{
+ const cursor={id:'cursor',at:now,rows:[{period:'monthly',value:70}]}
+ const healthy={id:'codex',at:now,rows:[{period:'weekly',value:80}]}
+ const hint={id:'cursor',at:now}
+ for(const notice of ['cachedAccount','noCachedAccount']){
+   assert.deepEqual(failedReadings([healthy,{...hint,notice}],[healthy]),[])
+ }
+ assert.deepEqual(failedReadings([],[]),[])
+ for(const state of [{error:'cursorExpired'},{error:'clientUnavailable'},{notice:'cursorUnavailable'},cursor]){
+   assert.deepEqual(failedReadings([healthy,{...hint,...state}],[healthy]),['cursor'])
+ }
+ const meters=[cursor,healthy]
+ const payload={meters,updates:[],tasks:[],collected:now,failed:['cursor']}
+ const current={device:'current1',platform:'Mac',received:now,payload}
+ const old={...current,device:'previous',received:now-180001,payload:{...payload,meters:[],failed:[]}}
+ const mixed=readings([old,current],now,false)
+ assert.deepEqual(mixed.accounts.map(a=>a.stale),[true,false])
+ assert.deepEqual(mixed.warnings.map(w=>[w.device,w.at]),[['Mac · previous',old.received],['Mac · current1',now]])
+ payload.failed=failedReadings(meters,meters)
+ assert.deepEqual(readings([current],now,false).warnings,[])
+ assert.ok(readings([current],now,false).accounts.every(a=>!a.stale))
+ assert.deepEqual(readings([current],now,true).warnings,[])
+ payload.collected=now-180000
+ assert.deepEqual(readings([current],now,false).warnings,[])
+ payload.collected--
+ assert.match(readings([current],now,false).warnings[0].label,/Stale snapshot/)
 })

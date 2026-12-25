@@ -117,3 +117,13 @@ export function bulletins(feeds:Feed[],meters:Snapshot['payload']['meters'],now:
  })
  return {updates,forecasts,partial:!active.length||feeds.some(f=>f.failed)}
 }
+
+type Observation={id:string,notice?:string,error?:string,at?:number,rows?:unknown[]}
+export function failedReadings(meters:Observation[],published:{id:string}[]){
+ return meters.filter(m=>{
+   if(m.error)return m.error!=='noKey'
+   // Local Cursor hints precede dashboard authorization. No quota request ran.
+   if(m.id==='cursor'&&!m.rows?.length&&(m.notice==='cachedAccount'||m.notice==='noCachedAccount'))return false
+   return m.notice||m.at&&m.rows?.length&&!published.some(reading=>reading.id===m.id)
+ }).map(m=>m.id)
+}
