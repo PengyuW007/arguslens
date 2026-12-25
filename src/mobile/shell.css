@@ -9,10 +9,21 @@
   display:flex; align-items:center; gap:6px; font-size:18px; font-weight:680;
   padding:12px 16px; border-bottom:1px solid #263747;
 }
-.al-shell > header span {
-  margin-left:auto; font-size:12px; color:#60e6c2; font-weight:500;
+.account-open, .account-panel button {
+  background:#172838; color:#60e6c2; border:1px solid #334c60;
+  border-radius:12px; min-height:44px; padding:0 12px; cursor:pointer;
 }
-.al-shell > header span::before {content:'●'; margin-right:6px}
+.account-open {margin-left:auto}
+.account-panel {
+  width:min(360px, 85vw); box-sizing:border-box; padding:20px;
+  color:#edf5fc; background:#111b25; border:1px solid #334c60;
+  border-radius:18px; font:400 15px/1.5 system-ui, sans-serif; overflow-wrap:anywhere;
+}
+.account-panel::backdrop {background:#030910bb}
+.account-panel form {float:right}
+.account-panel h2 {margin:4px 0}
+.account-panel section {padding:12px 0; border-top:1px solid #334c60}
+.account-panel small {display:block; color:#a6bdcf}
 .al-shell > nav {
   display:flex; position:fixed; bottom:0; left:0; right:0; z-index:10;
   justify-content:center; background:#101923; border-top:1px solid #263747;

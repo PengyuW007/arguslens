@@ -1,5 +1,9 @@
 export const hour = 3600000
 export type WindowReading = {
+  balance?: boolean
+  stale?: boolean
+  windowId?: string
+  at?: number
   label: string
   remaining: number
   reset: number
@@ -9,7 +13,10 @@ export type WindowReading = {
 export type Account = {
   provider: string
   name: string
-  device: string
+  device?: string
+  accountId?: string
+  poolId?: string
+  stale?: boolean
   synced: number
   scope: string
   windows: WindowReading[]
@@ -56,13 +63,13 @@ export function readDemo(now: number, scenario = ''): Account[] {
 }
 
 export function status(account: Account, reading: WindowReading, now: number) {
-  if (reading.reset <= now) return 'Awaiting confirmation'
-  if (now - account.synced >= hour) return 'Stale'
+  if (!reading.balance && reading.reset <= now) return 'Awaiting confirmation'
+  if ((reading.stale ?? account.stale) || now - (reading.at ?? account.synced) >= hour) return 'Stale'
   return reading.remaining <= 10 ? 'Low' : 'Current'
 }
 
 export function ordered(accounts: Account[], now: number) {
-  const next = (w: WindowReading) => w.reset > now ? w.reset : Infinity
+  const next = (w: WindowReading) => !w.balance && w.reset > now ? w.reset : Infinity
   return accounts.map(account => ({
     ...account, windows: account.windows.toSorted((a,b) => next(a) - next(b))
   })).sort((a,b) => next(a.windows[0]) - next(b.windows[0]))

@@ -86,6 +86,12 @@ The independent browser entry in `src/mobile/index.tsx` owns the header and hash
 
 The quota adapter in `src/mobile/quota/mock.ts` supplies synthetic readings anchored to page load. The view sorts windows and accounts by upcoming reset, puts elapsed windows last and suppresses forecasts after an hour without sync or once a reset passes. This display threshold has no effect on desktop routing. The preview uses no IPC, provider services, credentials or remote controls.
 
+### Mobile account integration
+
+Mount the pages only after the reader validates the owner. Supply `accounts` and server `now` to Quotas, `data` to Usage and `snapshot` to Intelligence. Omitted props select fixtures. Pass only the email and owner, the existing logout callback and the device list to `AccountPanel`. Display server receipt times in local time. Only explicit presence data establishes online or offline status. The panel does not own credentials, refresh sessions or write device state.
+
+Pass all quota windows before combining accounts. Use a stable provider namespace, full opaque `accountId`, subscription or shared `poolId` and canonical `windowId` covering model scope and period. Missing identifiers never match across copies. Each window uses its latest valid `at` or account sync time and retains its own freshness. Mark monetary readings with `balance` and supply a formatted amount. For private feed items also require the official reset, topic and stable `eventId`. Keep the most recent revision of each identified thread. Public posts use a canonical event ID when available, otherwise exact topic, publisher, timestamp and title.
+
 ## Mobile usage preview
 
 Mount the default export from `src/mobile/usage/index.tsx` at `#usage` inside the mobile shell. The device picker beside the title uses a native select so opening it never pushes the overview down. Device options come from the entire snapshot, keeping the selection available even in a range with no calls. Hide the picker when fewer than two devices have records. The presets and the native Custom dialog update the same summary and sorted table without resetting the device or sort order.

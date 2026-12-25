@@ -1,3 +1,4 @@
+import {AccountPanel} from './AccountPanel'
 import {useState, useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
 import Usage from 'mobile-usage'
@@ -14,6 +15,12 @@ function current() {
   return pages.find(page => '#' + page.id === location.hash) ?? pages[1]
 }
 
+const capturedAt = Date.now()
+const demoDevices = [
+  {device: 'MacBook Pro', platform: 'MacBook Pro', received: capturedAt - 20000},
+  {device: 'Windows PC', platform: 'Windows PC', received: capturedAt - 30000}
+]
+
 function Shell() {
   const [{Page, id, title}, setPage] = useState(current)
   useEffect(() => {
@@ -26,7 +33,7 @@ function Shell() {
   }, [])
   return <div className="al-shell">
     <header><img width="33" height="33" src="./192.png" alt=""/>ArgusLens
-      <span>Demo · Synced</span>
+      <AccountPanel demo devices={demoDevices}/>
     </header>
     <Page key={id} title={title}/>
     <nav aria-label="Mobile pages">{pages.map(page =>

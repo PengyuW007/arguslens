@@ -31,26 +31,27 @@ function Card({ item, now, past }: { item: Item; now: number; past: boolean }) {
       {item.topic === "forecast" && <p className="intel-estimate">Estimated reset <b>{stamp(item.estimate)}</b></p>}
       <p>Official reset <b>{stamp(item.official)}</b></p>
       {item.topic === "alert" && <p>{item.official > now ?
-        `Reset in ${Math.ceil((item.official - now) / 3600000)}h · ${item.device}` :
+        `Reset in ${Math.ceil((item.official - now) / 3600000)}h` :
         "Reset time passed. Recovery is unconfirmed."}</p>}
-      {item.topic === "forecast" && <p>{item.device} · Recovery is unconfirmed.</p>}
+      {item.topic === "forecast" && <p>Recovery is unconfirmed.</p>}
     </>}
     {"description" in item && <p>{item.description}</p>}
     {past && <p>{item.changes[0].note}</p>}
     <details>
       <summary>Source &amp; history</summary>
-      <b>{item.source}</b>
+      <b>{"device" in item && item.source === item.device ? "Quota reading" : item.source}</b>
       {item.changes.map(change => <p key={change.at}><small>{stamp(change.at)}</small>{change.note}</p>)}
     </details>
   </article>;
 }
 
-export default function Intelligence({ snapshot = readIntelligence() }: { snapshot?: Snapshot } = {}) {
+export default function Intelligence({ snapshot: supplied }: { snapshot?: Snapshot } = {}) {
+  const snapshot = supplied ?? readIntelligence();
   const [filter, select] = useState<Topic | "all">("all");
   const { active, news, history } = groupFeed(snapshot, filter);
   return <section className="mobile-intelligence">
     <h1>Intelligence</h1>
-    <small>Sample data · {stamp(snapshot.now)}</small>
+    <small>{supplied ? "As of" : "Sample data ·"} {stamp(snapshot.now)}</small>
     <div role="group" aria-label="Filter by category">
       {(["all", ...Object.keys(topics)] as (Topic | "all")[]).map(key =>
         <button type="button" key={key} aria-pressed={filter === key} onClick={() => select(key)}>
@@ -62,8 +63,8 @@ export default function Intelligence({ snapshot = readIntelligence() }: { snapsh
       ([["Active", active], ["Latest updates", news], ["History", history]] as const).map(([label, items]) =>
         items.length > 0 && <section key={label}>
           <h2>{label} <span>{items.length}</span></h2>
-          <div className="intel-grid">{items.map(item =>
-            <Card key={item.id} item={item} now={snapshot.now} past={items === history} />)}</div>
+          <div className="intel-grid">{items.map((item, index) =>
+            <Card key={JSON.stringify([item.id, index])} item={item} now={snapshot.now} past={items === history} />)}</div>
         </section>)}
   </section>;
 }

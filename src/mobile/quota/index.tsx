@@ -1,3 +1,4 @@
+import {subscriptions} from './aggregate'
 import {useEffect, useState} from 'react'
 import {ordered, readDemo, status, type Account, type WindowReading} from './mock'
 import './quota.css'
@@ -11,6 +12,11 @@ function countdown(ms: number) {
 
 function Meter({account, reading, now}: {account: Account, reading: WindowReading, now: number}) {
   const state = status(account, reading, now)
+  if (reading.balance) return <section>
+    <strong>{reading.label}</strong>
+    <div>{reading.amount}</div>
+    <div>{state === 'Stale' ? 'Stale · ' : ''}Updated · {local.format(reading.at ?? account.synced)}</div>
+  </section>
   const past = reading.reset <= now
   const outdated = past || state === 'Stale'
   return <section data-state={state}>
@@ -23,6 +29,7 @@ function Meter({account, reading, now}: {account: Account, reading: WindowReadin
     <div className="aq-row">Official reset · {local.format(reading.reset)}
       {!past && <time>in {countdown(reading.reset - now)}</time>}
     </div>
+    <div>Updated · {local.format(reading.at ?? account.synced)}</div>
     {!outdated && reading.earlyHours && <aside>Forecast · Runs out {reading.earlyHours}h before reset</aside>}
   </section>
 }
@@ -35,34 +42,31 @@ function snapshot() {
     return null
   }
 }
-export default function Quotas() {
-  const [accounts] = useState(snapshot)
-  const [now, setNow] = useState(Date.now)
-  const [device, setDevice] = useState('')
+export default function Quotas({accounts: supplied, now: clock}: {accounts?: Account[] | null, now?: number}) {
+  const [demo] = useState(() => supplied === undefined ? snapshot() : null)
+  const accounts = supplied === undefined ? demo : supplied
+  const [localNow, setNow] = useState(Date.now)
   useEffect(() => {
+    if (clock !== undefined) return
     const timer = setInterval(() => setNow(Date.now()), 10000)
     return () => clearInterval(timer)
-  }, [])
-  const visible = ordered((accounts ?? []).filter(a => !device || a.device === device), now)
+  }, [clock !== undefined])
+  const now = clock ?? localNow
+  const visible = ordered(subscriptions(accounts ?? [], now), now)
   return <main className="aq">
     <h1>Subscriptions &amp; quotas</h1>
-    {!accounts ? <p role="alert">Could not load the demo. <a href="./#quota">Reload sample data</a></p>
-      : !accounts.length ? <p>No subscriptions synced yet.</p> : <>
+    {!accounts ? <p role="alert">Could not load quotas. {supplied === undefined && <a href="./#quota">Reload sample data</a>}</p>
+      : accounts.length > 0 && !visible.length ? <p role="alert">No valid readings available.</p> : !accounts.length ? <p>No subscriptions synced yet.</p> : <>
       <div className="aq-row">
-        <select aria-label="Source device" value={device} onChange={event => setDevice(event.target.value)}>
-          <option value="">All devices</option>
-          {[...new Set(accounts.map(a => a.device))].map(name => <option key={name}>{name}</option>)}
-        </select>
         <span>↑ Nearest reset · Local time</span>
       </div>
-      <div className="aq-grid">{visible.map(account =>
-        <article data-provider={account.provider} key={account.provider + account.name}>
+      <div className="aq-grid">{visible.map((account, index) =>
+        <article data-provider={account.provider} key={index}>
           <header>
             <i aria-hidden="true">{account.provider === "OpenAI" ? "AI" : account.provider === "OpenRouter" ? "OR" : account.provider.slice(0,2).toUpperCase()}</i>
             <div><h2>{account.provider} <span>{account.name}</span></h2>{account.scope}</div>
           </header>
-          {account.windows.map(reading => <Meter key={reading.label} {...{reading, account, now}}/>)}
-          <footer>Synced from {account.device} · {local.format(account.synced)}</footer>
+          {account.windows.map((reading, i) => <Meter key={i} {...{reading, account, now}}/>)}
         </article>)}</div>
     </>}
   </main>
