@@ -1,3 +1,4 @@
+import {compactCount} from '../../shared/count'
 import {useLabels} from "../language";
 import React, { useRef, useState } from "react";
 import { topics, type Item, type Topic } from "./feed";
@@ -36,7 +37,7 @@ type Props = {
 };
 
 export function FilterPanel({ now, items, filters, apply }: Props) {
-  const {t, utcDay:displayDate, number} = useLabels();
+  const {t, utcDay:displayDate} = useLabels();
   const dialog = useRef<HTMLDialogElement>(null);
   const fields = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState(filters);
@@ -98,7 +99,7 @@ export function FilterPanel({ now, items, filters, apply }: Props) {
           <button className="intel-apply" aria-live="polite" disabled={!!error} onClick={() => {
             apply(draft);
             dialog.current?.close();
-          }}>{error ? t("Show results") : t(count === 1 ? "Show {n} result" : "Show {n} results", {n:number(count)})}</button>
+          }}>{error ? t("Show results") : t(count === 1 ? "Show {n} result" : "Show {n} results", {n:compactCount(count)})}</button>
         </footer>
       </div>
     </dialog>

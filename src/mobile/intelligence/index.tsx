@@ -1,3 +1,4 @@
+import {compactCount} from '../../shared/count'
 import {useLabels} from "../language";
 import React, { useState } from "react";
 import { groupFeed, status, type Item, type Snapshot } from "./feed";
@@ -59,7 +60,7 @@ function Card({ item, now, past }: { item: Item; now: number; past: boolean }) {
 }
 
 export default function Intelligence({ snapshot }: { snapshot: Snapshot }) {
-  const {t, stamp, number} = useLabels();
+  const {t, stamp} = useLabels();
 
   const [filters, apply] = useState(() => initialFilters(snapshot.now));
   const feed = groupFeed(snapshot, "all");
@@ -75,7 +76,7 @@ export default function Intelligence({ snapshot }: { snapshot: Snapshot }) {
       <FilterBar now={snapshot.now} filters={filters} apply={apply} />
     </div>
     {!snapshot.error && <div className="intel-summary">
-      <small aria-live="polite">{t(count === 1 ? "{n} update" : "{n} updates", {n:number(count)})}</small>
+      <small aria-live="polite">{t(count === 1 ? "{n} update" : "{n} updates", {n:compactCount(count)})}</small>
       <small>{t("As of")} <time dateTime={new Date(snapshot.now).toISOString()}>
         {stamp(snapshot.now)}
       </time></small>
@@ -87,7 +88,7 @@ export default function Intelligence({ snapshot }: { snapshot: Snapshot }) {
       </div> :
       ([["Active", active], ["Latest updates", news], ["History", history]] as const).map(([label, items]) =>
         items.length > 0 && <section key={label}>
-          <h2>{t(label)} <span>{number(items.length)}</span></h2>
+          <h2>{t(label)} <span>{compactCount(items.length)}</span></h2>
           <div className="intel-grid">{items.map((item, index) =>
             <Card key={JSON.stringify([item.id, index])} item={item} now={snapshot.now} past={items === history} />)}</div>
         </section>)}

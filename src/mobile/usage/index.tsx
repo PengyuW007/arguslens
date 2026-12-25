@@ -1,3 +1,4 @@
+import {compactCount} from '../../shared/count'
 import {LanguageSwitch, useLabels} from '../language'
 import React, {useRef, useState} from 'react'
 import {categories, dateError, usageDates, type Dates, keys, summarize, type Usage} from './data'
@@ -7,7 +8,7 @@ const ranges = [1, 7, 30]
 type Metric = 'calls' | 'tokens'
 
 export default function UsagePage({data,now}: {now?: number, data: Usage[] | null}) {
-  const {t, number: format, rate: formatRate, utcDay, locale} = useLabels()
+  const {t, rate: formatRate, utcDay, locale} = useLabels()
   const devices = new Map(data?.map(row => [row.device, row.deviceLabel ?? row.device]))
   const [device, setDevice] = useState<string>()
   const [loadedAt] = useState(Date.now)
@@ -101,12 +102,12 @@ export default function UsagePage({data,now}: {now?: number, data: Usage[] | nul
           <>
             <article className="au-overview">
               <div className="au-totals" aria-live="polite" aria-atomic="true">
-                <div>{t('Model calls')}<strong>{format(calls)}</strong></div>
-                <div>{t('Total tokens')}<strong>{format(tokens)}</strong></div>
+                <div>{t('Model calls')}<strong>{compactCount(calls)}</strong></div>
+                <div>{t('Total tokens')}<strong>{compactCount(tokens)}</strong></div>
               </div>
               <div className="au-rate">{t('Cache hit rate')} <b>{rate === null ? '—' : formatRate(rate)}</b></div>
               <div className="au-track"><div style={{width: (rate ?? 0) + '%'}} /></div>
-              <dl>{keys.map(key => <div key={key}><dt>{t(categories[key])}</dt><dd>{format(counts[key])}</dd></div>)}</dl>
+              <dl>{keys.map(key => <div key={key}><dt>{t(categories[key])}</dt><dd>{compactCount(counts[key])}</dd></div>)}</dl>
             </article>
             <article className="au-models">
               <h2>{t('Model breakdown')}</h2>
@@ -116,9 +117,9 @@ export default function UsagePage({data,now}: {now?: number, data: Usage[] | nul
                   <th scope="row">{row.model}
                     <small>{row.provider} · <span className="au-tier" title={t('Reasoning tier')}>{tierLabel(row.tier)}</span></small>
                   </th>
-                  <td>{format(row.calls)}</td><td>{format(row.tokens)}</td>
+                  <td>{compactCount(row.calls)}</td><td>{compactCount(row.tokens)}</td>
                 </tr>)}</tbody>
-                <tfoot><tr><th scope="row">{t('Total')}</th><td>{format(calls)}</td><td>{format(tokens)}</td></tr></tfoot>
+                <tfoot><tr><th scope="row">{t('Total')}</th><td>{compactCount(calls)}</td><td>{compactCount(tokens)}</td></tr></tfoot>
               </table>
               <small className="au-note">{t('Calls include subsessions. Tokens include cache reads and writes.')}</small>
             </article>

@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Match mobile counts to desktop formatting
+
+- Share compact notation for usage totals, token categories, model rows, review quotas, sync notices and intelligence counts in both languages. Add rendering and rounding tests. No migration is required.
+
 ### 2026-12-24 - Bind Mac uploads to a device key and isolate mobile monitoring
 
 - Read quota, task and intelligence snapshots through an injected account session. Clear private data on account changes, show stale readings and preserve root-cached offline navigation. Integrate the separate mobile account module with the reader previously deployed on Cloudflare Pages. The production OAuth and verification redirects are registered. Cover password sign-in, session restoration, account switching and logout in the isolated browser suite.

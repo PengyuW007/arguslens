@@ -1,3 +1,4 @@
+import {compactCount} from '../shared/count'
 import {useLabels} from './language'
 import {readings} from './readings'
 import type {useReader} from './reader'
@@ -17,7 +18,7 @@ export function Monitor({page,reader}:{page:string,reader:ReturnType<typeof useR
      <button onClick={retry}>{retryText}</button>
    </div>
    {view&&<>
-     {view.warnings.length>0&&<details className="reader-warnings"><summary>{view.warnings.length} sync notices</summary>
+     {view.warnings.length>0&&<details className="reader-warnings"><summary>{compactCount(view.warnings.length)} sync notices</summary>
        {view.warnings.map(note=><div key={note}>{note}</div>)}</details>}
      {page==='usage'?<Usage data={view.usage} now={now}/>:
        page==='intelligence'?<Intelligence snapshot={view.snapshot}/>:<Quotas accounts={view.accounts} now={now}/>}

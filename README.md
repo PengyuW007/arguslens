@@ -71,6 +71,8 @@ Select **English** or **中文** in the upper-right corner. ArgusLens starts in 
 
 ## Mobile monitoring
 
+Mobile counts use the same K, M, B and T suffixes as desktop in both languages. For example, 128000 calls display as 128K and 26970827 tokens as 26.97M.
+
 Run `npm run mobile:preview` and open [ArgusLens Mobile](http://127.0.0.1:4173/). Set `PORT` to change the port. The build uses the desktop project and publishable key, including paired environment overrides. Run `npm run mobile:build` to generate the static site in `out/mobile/`. Deploy only after completing the [reader migration and desktop upgrade](supabase/mobile-read.md).
 
 Open [ArgusLens Mobile](https://arguslens-mobile.pages.dev/) and sign in with the same Google, GitHub or email account as the desktop. The account panel lists connected devices and lets you sign out. Reloading restores the session in the same browser tab. **Retry** reads the server snapshot and cannot trigger desktop activity.
