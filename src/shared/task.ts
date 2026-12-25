@@ -23,22 +23,30 @@ type TaskRow={
 export type TimelineEntry=TaskRow & {calls?:TaskRow[]}
 
 function addTokens(totals:number[],row:Pick<TaskRow,'tokens'>){
-  tokenLabels.forEach((_,i)=>totals[i]+=Number(row.tokens?.[i])||0)
+  let total=0
+  tokenLabels.forEach((_,i)=>{
+    const value=Number(row.tokens?.[i])||0
+    totals[i]+=value
+    total+=value
+  })
+  return total
 }
 
 export function summarizeCalls(rows:Iterable<Pick<TaskRow,'kind'|'tokens'|'provider'|'model'|'variant'>>){
   const totals=tokenLabels.map(()=>0)
-  const groups=new Map<string,{provider:string,model:string,variant:string,count:number}>()
+  const groups=new Map<string,{provider:string,model:string,variant:string,count:number,totalTokens:number}>()
   let calls=0
   for(const row of rows){
     if(row.kind!=='assistant')continue
     calls++
-    addTokens(totals,row)
+    const totalTokens=addTokens(totals,row)
     const provider=row.provider||'',model=row.model||'',variant=row.variant||''
     const key=JSON.stringify([provider,model,variant])
     const group=groups.get(key)
-    if(group)group.count++
-    else groups.set(key,{provider,model,variant,count:1})
+    if(group){
+      group.count++
+      group.totalTokens+=totalTokens
+    }else groups.set(key,{provider,model,variant,count:1,totalTokens})
   }
   const distribution=Array.from(groups.values()).sort((a,b)=>b.count-a.count)
   return {calls,totals,distribution}

@@ -222,11 +222,12 @@ export function Tasks({d,ui,selection,onChange}:{
      <article className="distribution">
        <h3>{t('distribution')}</h3>
        {calls?<div className="distribution-list" key={(s?.id||'')+selectedTurn}>
-         <table><thead><tr><th>{t('providerModel')}</th><th>{t('variant')}</th><th>{t('callCount')}</th></tr></thead>
-         <tbody>{distribution.map(({provider,model,variant,count},i)=><tr key={i}>
+         <table><thead><tr><th>{t('providerModel')}</th><th>{t('variant')}</th><th>{t('callCount')}</th><th>{lang==='en'?'Total Tokens':t('totalTokens')}</th></tr></thead>
+         <tbody>{distribution.map(({provider,model,variant,count,totalTokens},i)=><tr key={i}>
            <td><div className="model-name" title={(provider||'—')+'/'+(model||'—')}>
              <small>{provider||'—'}/</small><span>{model||'—'}</span>
            </div></td><td><Tier ui={ui} variant={variant}/></td><td><UsageNumber ui={ui} amount={count}/></td>
+           <td><UsageNumber ui={ui} amount={totalTokens}/></td>
          </tr>)}</tbody></table>
        </div>:<div className="empty">{t('noCalls')}</div>}
      </article>

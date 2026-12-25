@@ -186,6 +186,8 @@ async function test(win,width,height,lang){
  assert.equal(await query('.token-summary b','textContent'),'220')
  assert.equal(await run("document.querySelectorAll('.timeline tbody tr').length"),200)
  assert.equal(await run("document.querySelectorAll('.distribution tbody tr').length"),data.overview.distribution.length)
+ assert.equal(await query(".distribution tbody td:last-child button","dataset.raw"),String(data.overview.distribution[0].totalTokens))
+ assert.ok(await run("document.querySelector('.distribution-list').scrollWidth<=document.querySelector('.distribution-list').clientWidth"))
  assert.equal(await query('.distribution .model-name','title'),'opencode-go/deepseek-v4.1-flash')
  assert.equal(await query('.distribution .event-value[title^="extended"]','textContent'),'extended-'.repeat(8))
  assert.equal(await query('.timeline-main[title^="provider-"]','title'),models[5].join('/'))

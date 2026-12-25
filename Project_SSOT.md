@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Show total tokens in the model call breakdown
+
+- Added a compact, copyable token total beside the call count for each provider, model and reasoning tier across all sessions, individual sessions and turns. The column uses the same five categories as the summary cards. No upgrade steps are required.
+
 ### 2026-12-24 - Recover interrupted local Mac builds on GitHub
 
 - Prefer the local Mac and recover unclaimed, failed or stalled jobs on GitHub-hosted Apple Silicon. Verify the signed app and disk image before upload. Document the recovery artifact location and simulate runner outcomes. No application upgrade or personal token is required.

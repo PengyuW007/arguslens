@@ -52,7 +52,7 @@ test('merge files for the same Codex thread and count each response once across 
   assert.deepEqual(result.overview.totals,[40,20,10,60,0])
   assert.equal(result.sessions[0].title,'Codex · Test title')
   assert.equal(result.rows.filter(r=>r.kind==='user').length,1)
-  assert.deepEqual(result.overview.distribution,[{provider:'openai',model:'actual',variant:'high',count:2}])
+  assert.deepEqual(result.overview.distribution,[{provider:'openai',model:'actual',variant:'high',count:2,totalTokens:130}])
   assert.doesNotMatch(JSON.stringify(result),/secret body|private-id/)
   const [group]=usageTrend(db,'daily',{},now,local.sessions).buckets.at(-1).groups
   assert.equal(group.unpriced,2)
