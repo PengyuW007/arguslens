@@ -60,21 +60,22 @@
 .al-usage .au-models { padding: 0; }
 .al-usage table { color: inherit; border-collapse: collapse; width: 100%; font-size: 13px; text-align: right; table-layout: fixed; }
 .al-usage :is(td, th) { box-sizing: border-box; border-top: 1px solid var(--line); padding: 11px 4px; }
-.al-usage th:first-child { text-align: left; width: 46%; padding-left: 16px; }
+.al-usage th:first-child { text-align: left; width: min(46%, 65% - 76px); padding-left: 16px; }
 .al-usage :is(td, th):last-child { width: 35%; padding-right: 16px; }
 .al-usage td:last-child { font-weight: 650; }
 .al-usage thead { color: var(--muted); font-size: 12px; }
 .al-usage thead th { padding-block: 0; border: none; }
-.al-usage th button { width: 100%; text-align: right; color: inherit; }
+.al-usage th button { display: flex; align-items: center; justify-content: flex-end; gap: 3px; width: 100%; white-space: nowrap; color: inherit; }
+.al-usage th button svg { flex: none; }
 .al-usage th small { margin-top: 3px; }
 .al-usage [aria-sort], .al-usage .au-tier { color: var(--blue); }
 .al-usage tfoot { font-weight: 700; color: var(--mint); }
 .al-usage .au-note { padding: 0 16px 14px; }
 @media (max-width: 360px) {
-  .al-usage :is(td, th):last-child { padding-right: 10px; width: 34%; }
+  .al-usage :is(td, th):last-child { padding-right: 10px; width: 104px; }
   .al-usage .au-tier { white-space: nowrap; }
   .al-usage thead { font-size: 11px; }
-  .al-usage th:first-child { width: 40%; padding-left: 10px; }
+  .al-usage th:first-child { width: calc(100% - 176px); padding-left: 10px; }
 }
 .al-usage .au-pages { display: flex; align-items: center; justify-content: space-between; padding-inline: 16px; font-size: 13px; color: var(--muted); }
 .al-usage .au-pages button { min-width: 44px; }

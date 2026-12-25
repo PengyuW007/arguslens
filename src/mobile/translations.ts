@@ -98,6 +98,9 @@ export const chinese: Record<string, string> = {
   'Cache reads': '缓存读取', 'Cache writes': '缓存写入',
   'Model breakdown': '模型明细', Model: '模型', 'Reasoning tier': '推理强度',
   Calls: '调用次数', Total: '合计',
+  'No reasoning': '无推理', 'Minimal reasoning': '极低强度推理', 'Extra high reasoning': '极高强度推理',
+  'Maximum reasoning': '最高强度推理', 'Automatic reasoning': '自动推理', 'Default reasoning': '默认推理',
+  'Standard reasoning': '标准推理', 'Extended reasoning': '扩展推理',
   'Low reasoning': '低强度推理', 'Medium reasoning': '中等强度推理', 'High reasoning': '高强度推理',
 
   Now: '刚刚', '{n}m ago': '{n} 分钟前', '{n}h ago': '{n} 小时前',

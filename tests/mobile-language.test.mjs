@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {buildSync} from 'esbuild'
-import {dateError, usageDates} from '../src/mobile/usage/data.ts'
+import {dateError, readUsage, usageDates} from '../src/mobile/usage/data.ts'
 import {chinese} from '../src/mobile/translations.ts'
 
 test('Mobile translations preserve substitution fields', () => {
@@ -68,6 +68,30 @@ test('Mobile language honors valid preferences and falls back safely', () => {
   assert.equal(preview('fr-FR', 'invalid').initialLanguage(), 'en')
   assert.equal(preview('zh-CN', 'en').initialLanguage(), 'en')
   assert.equal(preview('en-US', 'zh').initialLanguage(), 'zh')
+})
+
+test('Mobile breakdown keeps sort icons out of localized button names', () => {
+  for (const language of ['en', 'zh']) {
+    const html = preview(language).render()
+    const header = html.match(/<article class="au-models">.*?<thead>(.*?)<\/thead>/s)[1]
+    assert.match(header, /aria-sort="descending"/)
+    const labels = [...header.matchAll(/<button[^>]*>([^<]+)<svg aria-hidden="true".*?<\/svg><\/button>/gs)]
+    assert.deepEqual(labels.map(match => match[1]), ['Calls', 'Total tokens'].map(key => language === 'zh' ? chinese[key] : key))
+  }
+})
+
+test('Mobile usage localizes synced reasoning tiers without changing source values', () => {
+  const tiers = ['xhigh', 'extra-high', 'High', 'medium', 'low', 'custom']
+  const rows = tiers.map((tier, i) => ({...readUsage()[0], tier, recordId: String(i), calls: tiers.length - i}))
+  function labels(language) {
+    const html = preview(language).render(() => rows)
+    return [...html.matchAll(/<span class="au-tier"[^>]*>([^<]+)<\/span>/g)].map(match => match[1])
+  }
+  assert.deepEqual(labels('zh'), [
+    chinese['Extra high reasoning'], chinese['Extra high reasoning'], chinese['High reasoning'],
+    chinese['Medium reasoning'], chinese['Low reasoning'], 'custom'
+  ])
+  assert.deepEqual(labels('en'), tiers)
 })
 
 test('Mobile views localize controls and preserve provider and source text', () => {

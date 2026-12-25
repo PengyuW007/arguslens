@@ -80,7 +80,7 @@ Run `npm run mobile:preview` and open [ArgusLens Mobile](http://127.0.0.1:4173/)
 Open [ArgusLens Mobile](https://arguslens-mobile.pages.dev/) and sign in with the same Google, GitHub or email account as the desktop. The account panel lists connected devices and lets you sign out. Reloading restores the session in the same browser tab. Tap the refresh icon to read the server snapshot. It spins during a read and shows **Retry** only after a failed read. Offline, it stays disabled until the browser reconnects and refreshes automatically. Refreshing cannot trigger desktop activity.
 
 - **Quotas** shows the most recent reading per known account, shared windows, original currencies and local reset times. A passed reset needs a fresh reading. Unknown identities remain separate.
-- **Usage** opens on today across all devices. Shared calls count once, even when only part of a history was copied. The overview and breakdown include subsessions.
+- **Usage** opens on today across all devices. Shared calls count once, even when only part of a history was copied. The overview and breakdown include subsessions. The model breakdown shows localized reasoning levels in Chinese. Tap **Calls** or **Total tokens** to sort, then tap again to reverse the order.
 - **Intelligence** shows low or exhausted quota and balance alerts, matched early reset forecasts, model launches and feature updates. Times use UTC. An estimate never confirms recovery.
 
 Open **Sync notices** to identify the desktop behind a warning. If a snapshot is stale, open ArgusLens on that computer, check its network and clock, and confirm sync is enabled in **Account & devices**. An older device can still have a warning while another is current. A failed mobile refresh keeps the last sync time visible.

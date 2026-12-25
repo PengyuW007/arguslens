@@ -9,6 +9,14 @@ import React, {useEffect, useMemo, useState} from 'react'
 import {modelPage, categories, dateError, usageDates, type Dates, keys, summarize, type Usage} from './data'
 import './usage.css'
 
+const tierLabels = new Map([
+  ['none', 'No reasoning'], ['minimal', 'Minimal reasoning'], ['low', 'Low reasoning'],
+  ['medium', 'Medium reasoning'], ['high', 'High reasoning'], ['xhigh', 'Extra high reasoning'],
+  ['extra-high', 'Extra high reasoning'], ['max', 'Maximum reasoning'], ['auto', 'Automatic reasoning'],
+  ['default', 'Default reasoning'], ['standard', 'Standard reasoning'], ['extended', 'Extended reasoning'],
+  ['unknown', 'Unknown']
+])
+
 const shortcuts = [1, 'yesterday', 3, 7, 14, 30, Infinity] as const
 type Metric = 'calls' | 'tokens'
 
@@ -54,8 +62,8 @@ export default function UsagePage({data,now,missing}: {missing?: boolean, now?: 
   </div>
 
   function tierLabel(tier: string) {
-    const label = tier.charAt(0).toUpperCase() + tier.slice(1)
-    return locale === 'zh-CN' && ['Low', 'Medium', 'High'].includes(label) ? t(label + ' reasoning') : tier
+    const label = tierLabels.get(tier.toLowerCase())
+    return locale === 'zh-CN' && label ? t(label) : tier
   }
 
   function column(key: Metric, label: string) {
@@ -65,7 +73,15 @@ export default function UsagePage({data,now,missing}: {missing?: boolean, now?: 
         setPage(0)
         setSort(key)
         setDescending(!active || !descending)
-      }}>{t(label)} <span aria-hidden>{active ? descending ? '↓' : '↑' : '↕'}</span></button>
+      }}>
+        {t(label)}
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"
+          stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          {active
+            ? <path d={descending ? 'M8 2v12m-5-5 5 5 5-5' : 'M8 14V2M3 7l5-5 5 5'}/>
+            : <path opacity=".75" d="m4 6 4-4 4 4m-8 4 4 4 4-4"/>}
+        </svg>
+      </button>
     </th>
   }
 
