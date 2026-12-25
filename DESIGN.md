@@ -62,6 +62,10 @@ Database errors appear independently of dismissible action messages. Only the sy
 
 The main process saves the selected language in `language.json` under userData. The renderer uses `i18n.ts` to format dates, numbers, labels and messages without resetting the current view. New plugin installations read the preference when reporting a stopped request. Existing installations keep their previous messages until reinstalled.
 
+## Mobile usage preview
+
+Mount the default export from `src/mobile/usage/index.tsx` at `#usage` inside the mobile shell. The page owns its scoped CSS and accepts an optional synchronous reader for aggregate sample buckets. Each bucket represents a device, a day offset from today, a provider, a model and a reasoning tier. Filtering precedes aggregation so the cards and sortable rows share the same counts and cache formula as the desktop overview. The page runs without IPC, storage or network access.
+
 ## Session timeline
 
 Every two seconds the renderer requests a dashboard snapshot. The main process shares one in-flight scan of Codex and DeepSeek Harness session directories across the dashboard, trends and provider discovery. `local-history.ts` reads appended records from per-file byte offsets. Partial lines or frames are retried, replaced and truncated files are reindexed, and missing files leave the in-memory cache. The index stores normalized events and identifiers. Calls carry the recorded model and provider. The renderer receives session titles, directories, timestamps, outcomes and counts. Prompts, tool output, raw responses and response IDs from these clients stay out of IPC.

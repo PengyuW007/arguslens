@@ -1,0 +1,56 @@
+.al-usage {
+  --mint: #60e6c2;
+  --blue: #84caff;
+  --line: #263747;
+  --muted: #a6bdcf;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  background: #0b1118;
+  color: #ecf4fa;
+  color-scheme: dark;
+  font: 500 14px/1.4 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.al-usage :is(h1, h2, dl, dd) { margin: 0; }
+.al-usage h1 { font-size: 24px; }
+.al-usage h2 { font-size: 17px; padding: 14px; }
+.al-usage .au-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.al-usage :is(article, select) {
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: #111b25;
+  border-radius: 14px;
+  padding: 14px;
+}
+.al-usage select { height: 44px; padding: 0 10px; color: inherit; font: inherit; width: 100%; }
+.al-usage strong { display: block; color: var(--mint); font-size: clamp(20px, 6vw, 32px); margin: 4px 0; }
+.al-usage small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.al-usage .au-rate { display: flex; justify-content: space-between; align-items: center; }
+.al-usage b { color: var(--blue); font-size: 18px; }
+.al-usage .au-track { background: var(--line); margin: 8px 0 14px; border-radius: 4px; }
+.al-usage .au-track div { background: var(--blue); height: 6px; border-radius: inherit; }
+.al-usage dl { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px 4px; }
+.al-usage dl div { grid-column: span 2; }
+.al-usage dl div:nth-child(n+4) { grid-column: span 3; }
+.al-usage dt { color: var(--muted); font-size: 12px; }
+.al-usage dd { color: var(--mint); font-size: 16px; font-weight: 600; }
+.al-usage .au-models { padding: 0; }
+.al-usage table { color: inherit; border-collapse: collapse; width: 100%; font-size: 13px; text-align: right; table-layout: fixed; }
+.al-usage :is(td, th) { box-sizing: border-box; border-top: 1px solid var(--line); padding: 10px 4px; }
+.al-usage th:first-child { text-align: left; width: 42%; padding-left: 14px; }
+.al-usage :is(td, th):last-child { width: 37%; padding-right: 14px; }
+.al-usage td:last-child { color: var(--mint); font-weight: 650; }
+.al-usage thead { background: #172531; color: var(--muted); font-size: 12px; }
+.al-usage thead th { padding-block: 0; }
+.al-usage button { background: transparent; color: var(--blue); font: inherit; cursor: pointer; border: none; padding: 0; min-height: 44px; }
+.al-usage th button { width: 100%; text-align: right; color: inherit; }
+.al-usage [aria-sort], .al-usage .au-tier { color: var(--blue); }
+.al-usage tfoot { font-weight: 700; }
+@media (min-width: 600px) {
+  .al-usage dl { grid-template-columns: repeat(5, 1fr); }
+  .al-usage dl div:nth-child(n) { grid-column: auto; }
+  .al-usage table { font-size: 15px; }
+}
