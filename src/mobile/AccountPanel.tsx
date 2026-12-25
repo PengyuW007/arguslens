@@ -1,3 +1,4 @@
+import {LanguageSwitch, useLabels} from './language'
 import {useRef} from 'react'
 
 type Device = {
@@ -13,25 +14,26 @@ type AccountProps = {devices: Device[]} & (
 )
 
 export function AccountPanel(props: AccountProps) {
+  const {t, locale} = useLabels()
   const dialog = useRef<HTMLDialogElement>(null)
   return <>
     <button className="account-open" onClick={() => dialog.current?.showModal()}>
-      {props.demo ? 'Demo · Account' : 'Account'}
+      {t(props.demo ? 'Demo · Account' : 'Account')}
     </button>
     <dialog className="account-panel" ref={dialog} aria-labelledby="account-heading">
-      <form method="dialog"><button>Close</button></form>
-      <h2 id="account-heading">Account</h2>
-      <p>{props.demo ? 'Demo only · No signed-in account' : props.session.email || props.session.owner}</p>
-      <h3>{props.demo ? 'Sample devices' : 'Connected devices'}</h3>
-      {!props.devices.length && <p>No devices to show.</p>}
+      <form method="dialog"><LanguageSwitch/> <button>{t('Close')}</button></form>
+      <h2 id="account-heading">{t('Account')}</h2>
+      <p>{props.demo ? t('Demo only · No signed-in account') : props.session.email || props.session.owner}</p>
+      <h3>{t(props.demo ? 'Sample devices' : 'Connected devices')}</h3>
+      {!props.devices.length && <p>{t('No devices to show.')}</p>}
       {props.devices.map(({device, platform, received, status}) =>
         <section key={device}>
-          <strong>{platform}</strong> · {status ?? 'Unknown'}
+          <strong>{platform}</strong> · {t(status ?? 'Unknown')}
           {device !== platform && <small>{device}</small>}
-          <small>Last sync · {received && received > 0 && Number.isFinite(new Date(received).getTime())
-            ? new Date(received).toLocaleString('en-US') : 'Unknown'}</small>
+          <small>{t('Last sync')} · {received && received > 0 && Number.isFinite(new Date(received).getTime())
+            ? new Date(received).toLocaleString(locale) : t('Unknown')}</small>
         </section>)}
-      {!props.demo && <button onClick={props.logout}>Sign out</button>}
+      {!props.demo && <button onClick={props.logout}>{t('Sign out')}</button>}
     </dialog>
   </>
 }

@@ -1,3 +1,4 @@
+import {useLabels} from "../language";
 import React, { useState } from "react";
 import { groupFeed, status, type Item, type Snapshot } from "./feed";
 import { initialFilters, matchesFilters } from "./filters";
@@ -11,43 +12,42 @@ const paths = {
   model: "m12 2 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5m-9 5v10",
   product: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14v6m-3-3h6",
 };
-const stamp = (time: number) => new Date(time).toLocaleString("en-GB", {
-  timeZone: "UTC", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
-}) + " UTC";
+
 
 function Card({ item, now, past }: { item: Item; now: number; past: boolean }) {
+  const {t, stamp, number, language} = useLabels();
   const minutes = Math.floor((now - item.changes[0].at) / 60000);
-  const age = minutes < 1 ? "Now" : minutes < 60 ? minutes + "m ago" :
-    minutes < 1440 ? Math.floor(minutes / 60) + "h ago" : stamp(item.changes[0].at);
+  const age = minutes < 1 ? t("Now") : minutes < 60 ? t("{n}m ago", {n:minutes}) :
+    minutes < 1440 ? t("{n}h ago", {n:Math.floor(minutes / 60)}) : stamp(item.changes[0].at);
   const resets = "official" in item && <>
-    {item.topic === "forecast" && <p className="intel-estimate">Estimated reset <b>{stamp(item.estimate)}</b></p>}
-    <p>Official reset <b>{stamp(item.official)}</b></p>
+    {item.topic === "forecast" && <p className="intel-estimate">{t("Estimated reset")} <b>{stamp(item.estimate)}</b></p>}
+    <p>{t("Official reset")} <b>{stamp(item.official)}</b></p>
   </>;
   return <article data-topic={past ? "past" : item.topic}>
     <header>
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d={paths[item.topic]} /></svg>
-      {status(item, now)}<small>{age}</small>
+      {t(status(item, now))}<small>{age}</small>
     </header>
     <div className="intel-heading">
-      <h3>{item.title}{"period" in item && <span> · {item.period}</span>}</h3>
-      {!past && "remaining" in item && <strong>{item.remaining}% <span>left</span></strong>}
+      <h3>{item.title}{"period" in item && <span> · {t(item.period)}</span>}</h3>
+      {!past && "remaining" in item && <strong>{language === "zh" && <span>{t("left")} </span>}{number(item.remaining)}%{language === "en" && <span> left</span>}</strong>}
     </div>
     {!past && "remaining" in item && <>
-      <meter aria-label="Quota remaining" value={item.remaining} max={100} />
+      <meter aria-label={t("Quota remaining")} value={item.remaining} max={100} />
       {resets}
       {item.topic === "alert" && <p>{item.official > now ?
-        `Reset in ${Math.ceil((item.official - now) / 3600000)}h` :
-        "Reset time passed. Recovery is unconfirmed."}</p>}
+        t("Reset in {n}h", {n:Math.ceil((item.official - now) / 3600000)}) :
+        t("Reset time passed. Recovery is unconfirmed.")}</p>}
       {item.topic === "forecast" && <p>
-        {item.estimate < item.official && `${(item.official - item.estimate) / 3600000}h early · `}
-        Recovery is unconfirmed.
+        {item.estimate < item.official && t("{n}h early", {n:number((item.official - item.estimate) / 3600000)}) + " · "}
+        {t("Recovery is unconfirmed.")}
       </p>}
     </>}
     {"description" in item && <p>{item.description}</p>}
     {past && <p>{item.changes[0].note}</p>}
     <details>
-      <summary>Source &amp; history</summary>
-      <b>{"device" in item && item.source === item.device ? "Quota reading" : item.source}</b>
+      <summary>{t("Source & history")}</summary>
+      <b>{"device" in item && item.source === item.device ? t("Quota reading") : item.source}</b>
       {past && resets}
       <ol>
         {item.changes.map((change, index) => <li key={index}>
@@ -59,6 +59,7 @@ function Card({ item, now, past }: { item: Item; now: number; past: boolean }) {
 }
 
 export default function Intelligence({ snapshot: supplied }: { snapshot?: Snapshot } = {}) {
+  const {t, stamp, number} = useLabels();
   const snapshot = supplied ?? readIntelligence();
   const [filters, apply] = useState(() => initialFilters(snapshot.now));
   const feed = groupFeed(snapshot, "all");
@@ -69,24 +70,24 @@ export default function Intelligence({ snapshot: supplied }: { snapshot?: Snapsh
   const count = active.length + news.length + history.length;
   return <section className="mobile-intelligence">
     <div className="intel-toolbar">
-      <h1>Intelligence</h1>
+      <h1>{t("Intelligence")}</h1>
       <FilterPanel items={[...feed.active, ...feed.news, ...feed.history]} now={snapshot.now} filters={filters} apply={apply} />
       <FilterBar now={snapshot.now} filters={filters} apply={apply} />
     </div>
     {!snapshot.error && <div className="intel-summary">
-      <small aria-live="polite">{count} {count === 1 ? "update" : "updates"}</small>
-      <small>{supplied ? "As of" : "Sample ·"} <time dateTime={new Date(snapshot.now).toISOString()}>
+      <small aria-live="polite">{t(count === 1 ? "{n} update" : "{n} updates", {n:number(count)})}</small>
+      <small>{supplied ? t("As of") : t("Sample data") + " · "} <time dateTime={new Date(snapshot.now).toISOString()}>
         {stamp(snapshot.now)}
       </time></small>
     </div>}
-    {snapshot.error ? <p role="alert">{snapshot.error}</p> :
+    {snapshot.error ? <p role="alert">{t("Could not load updates.")} {snapshot.error}</p> :
       !count ? <div className="intel-empty" role="status">
-        <h2>No matching updates</h2>
-        {snapshot.items.length > 0 && <button onClick={() => apply(initialFilters(snapshot.now))}>Reset filters</button>}
+        <h2>{t("No matching updates")}</h2>
+        {snapshot.items.length > 0 && <button onClick={() => apply(initialFilters(snapshot.now))}>{t("Reset filters")}</button>}
       </div> :
       ([["Active", active], ["Latest updates", news], ["History", history]] as const).map(([label, items]) =>
         items.length > 0 && <section key={label}>
-          <h2>{label} <span>{items.length}</span></h2>
+          <h2>{t(label)} <span>{number(items.length)}</span></h2>
           <div className="intel-grid">{items.map((item, index) =>
             <Card key={JSON.stringify([item.id, index])} item={item} now={snapshot.now} past={items === history} />)}</div>
         </section>)}

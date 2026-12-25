@@ -137,6 +137,7 @@
   border-radius: 16px 16px 0 0;
 }
 .al-usage dialog::backdrop { background: #03070cbc; }
+.al-usage .au-dialog-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .al-usage dialog h2 { padding: 0; font-size: 20px; }
 .al-usage dialog p { margin: 6px 0 16px; color: var(--muted); }
 .al-usage dialog label { display: grid; gap: 6px; margin-top: 12px; }

@@ -34,3 +34,13 @@
   justify-items:center; gap:4px; padding:11px 0; font-size:12px; font-weight:600;
 }
 .al-shell > nav a[aria-current] {color:#60e6c2; box-shadow:inset 0 2px}
+.al-language {
+  min-height:44px; min-width:52px; padding:0 10px; border-radius:12px;
+  color:#edf5fc; background:#152435; border:1px solid #385067;
+  font:600 14px system-ui,sans-serif; cursor:pointer;
+}
+.al-shell > header {flex-wrap:wrap}
+@media (max-width:370px) {
+  .al-shell > header {padding:8px; gap:4px; font-size:16px}
+  .account-open, .al-language {padding:0 6px; font-size:12px}
+}
