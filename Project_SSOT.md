@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Handle Windows line endings in the license test
+
+- Check bundled package notices with either LF or CRLF so a trailing carriage return no longer blocks Windows packaging. Cover the last package in a shared heading and reject incorrect licenses and missing packages. No application update is required.
+
 ### 2026-12-25 - License ArgusLens under MPL 2.0
 
 - Add original author and source notices, brand guidance and third-party license texts. List the verified backend and reader files in NOTICE to preserve their approved revision. Document commercial use and the source obligations for distributed covered files.
