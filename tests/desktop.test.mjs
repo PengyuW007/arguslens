@@ -182,5 +182,29 @@ test('A prior aggregate sharing grant cannot enable per-call uploads',async()=>{
  const app=desktop({...desktopConfig({}),platform:'Windows',
    read:()=>({enabled:true,device:'test',monitorConsent:true}),request:()=>assert.fail()})
  assert.equal(app.tick(),undefined)
- assert.match((await app.run({action:'status'})).message,/sharing/)
+ const status=await app.run({action:'status'})
+ assert.match(status.message,/sharing/)
+ assert.equal(status.reviewRequired,true)
+})
+
+test('Reviewing the expanded scope never uploads until explicit consent and keeps the last success on failure',async()=>{
+ let denied=false,uploads=0
+ const app=desktop({...desktopConfig({}),platform:'Windows',write:()=>{},
+   read:()=>({enabled:true,monitorConsent:true,device:'test',expires:Date.now()+3600000}),
+   request:async url=>{
+     if(denied)return new Response(null,{status:403})
+     if(url.endsWith('/read_monitor'))return Response.json({devices:[]})
+     uploads++
+     return new Response(null,{status:204})
+   },collect:async()=>({meters:[],usage:[],day:1})})
+ assert.equal((await app.run({action:'refresh'})).reviewRequired,true)
+ assert.equal(uploads,0)
+ const started=await app.run({action:'start'})
+ assert.equal(started.reviewRequired,false)
+ assert.equal(uploads,1)
+ denied=true
+ const failed=await app.tick()
+ assert.match(failed.message,/Snapshot download.*Session unavailable/)
+ assert.equal(failed.last,started.last)
+ assert.equal(uploads,1)
 })

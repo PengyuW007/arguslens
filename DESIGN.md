@@ -96,6 +96,10 @@ Worker installation fetches the static allowlist without credentials and verifie
 
 The mobile release check covers the reader, snapshot decoding, authentication and backend inputs. Keep payload access, deduplication, freshness and validation in the checked modules. Pass decoded values to `reading-display.ts` for post presentation, window labels and balance text. The PR check is advisory. Production always recomputes the revision and requires an exact match before upload.
 
+A status-only check on startup and after the account dialog closes surfaces pending consent without enabling transfers. Failed exchanges identify the last stage without exposing request bodies.
+
+A single desktop timer starts quota collection once a minute. Startup and scheduled uploads follow collection, with a 25-second deadline to isolate stalled providers. Late completion cannot publish a second time. A failed local Cursor database lookup produces a local cache notice without triggering dashboard failure handling.
+
 Desktop collection excludes Cursor’s cached and missing account hints from failed provider IDs. Dashboard session, network and plan errors still flag Cursor. The snapshot carries only the provider ID for a failure, so mobile cannot determine whether authentication expired. The uploader retains the previous observation and its timestamp for a failed provider when available.
 
 On foreground resume, the reader requests a new snapshot. Server time, receipt time and desktop collection time use Unix milliseconds. Either age above 180,000 ms triggers a device notice. A failed phone poll suppresses fresh alerts independently of device age. The 60,000 ms quota freshness limit still applies to each observation.

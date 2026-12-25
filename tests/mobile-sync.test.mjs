@@ -141,12 +141,12 @@ test('Cursor hints do not fail a sync and dashboard failures stay isolated until
  const cursor={id:'cursor',at:now,rows:[{period:'monthly',value:70}]}
  const healthy={id:'codex',at:now,rows:[{period:'weekly',value:80}]}
  const hint={id:'cursor',at:now}
- for(const notice of ['cachedAccount','noCachedAccount']){
-   assert.deepEqual(failedReadings([healthy,{...hint,notice}],[healthy]),[])
+ for(const notice of ['cachedAccount','noCachedAccount','cursorCacheUnavailable']){
+   assert.deepEqual(failedReadings([healthy,{...hint,notice,cursorEnabled:false}],[healthy]),[])
  }
  assert.deepEqual(failedReadings([],[]),[])
  for(const state of [{error:'cursorExpired'},{error:'clientUnavailable'},{notice:'cursorUnavailable'},cursor]){
-   assert.deepEqual(failedReadings([healthy,{...hint,...state}],[healthy]),['cursor'])
+   assert.deepEqual(failedReadings([healthy,{...hint,...state,cursorEnabled:true}],[healthy]),['cursor'])
  }
  const meters=[cursor,healthy]
  const payload={meters,updates:[],tasks:[],collected:now,failed:['cursor']}
@@ -163,4 +163,44 @@ test('Cursor hints do not fail a sync and dashboard failures stay isolated until
  assert.deepEqual(readings([current],now,false).warnings,[])
  payload.collected--
  assert.match(readings([current],now,false).warnings[0].label,/Stale snapshot/)
+})
+
+test('Automatic uploads use the current quota round and a stalled provider cannot block sync',async t=>{
+ const {startQuotaPolling}=await import('../src/main/quotas.ts')
+ t.mock.timers.enable({apis:['setInterval','setTimeout']})
+ const rounds=[],sent=[]
+ let value='expired'
+ const stop=startQuotaPolling(mode=>{
+   const deferred=Promise.withResolvers()
+   rounds.push({...deferred,mode})
+   return deferred.promise
+ },()=>sent.push(value))
+ t.after(stop)
+ assert.equal(rounds[0].mode,'startup')
+ rounds[0].resolve()
+ await Promise.resolve()
+ t.mock.timers.tick(60000)
+ assert.equal(rounds[1].mode,'timer')
+ assert.deepEqual(sent,['expired'])
+ value='recovered'
+ rounds[1].resolve()
+ await Promise.resolve()
+ assert.deepEqual(sent,['expired','recovered'])
+ t.mock.timers.tick(60000)
+ t.mock.timers.tick(25000)
+ assert.equal(sent.length,3)
+ rounds[2].resolve()
+ await Promise.resolve()
+ assert.equal(sent.length,3)
+ t.mock.timers.tick(35000)
+ rounds[3].reject(Error('Local storage unavailable'))
+ await Promise.resolve()
+ assert.equal(sent.length,4)
+ t.mock.timers.tick(60000)
+ stop()
+ rounds[4].resolve()
+ await Promise.resolve()
+ t.mock.timers.tick(120000)
+ assert.equal(sent.length,4)
+ assert.equal(rounds.length,5)
 })

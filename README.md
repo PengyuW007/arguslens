@@ -85,6 +85,10 @@ Open [ArgusLens Mobile](https://arguslens-mobile.pages.dev/) and sign in with th
 
 Open **Sync notices** to identify the desktop behind a warning. If a snapshot is stale, open ArgusLens on that computer, check its network and clock, and confirm sync is enabled in **Account & devices**. An older device can still have a warning while another is current. A failed mobile refresh keeps the last sync time visible.
 
+After an upgrade expands sharing, **Review sharing** opens the account dialog. Read the per-call scope and choose **Enable sync** only if you agree. The toolbar refresh button checks local quotas. It cannot grant upload permission.
+
+Automatic desktop uploads wait up to 25 seconds for the current round of quota checks. If a provider stalls, sync continues with available readings and their original timestamps. A local Cursor cache warning only affects account detection. It does not require signing in again.
+
 Older desktops can report a Cursor failure from a local account hint alone. Update the desktop and let it sync again. If you use Cursor quota monitoring, refresh Cursor on that desktop and sign in again if prompted. A retained quota shows the time of its last successful reading. Other accounts continue syncing independently.
 
 The app checks when it returns to the foreground and every 30 seconds. A desktop snapshot older than three minutes is stale. Private readings stay in memory while the session is valid. An offline reload opens only the static shell. Open **ArgusLens → About ArgusLens** to see the running app version and short Git commit. Local previews use a random `local.` identifier. **New version available** shows the offered build separately. Choose **Later** to keep working in this tab or **Update now** to reload it. After dismissal you can still update from **Account & devices**. Other tabs keep their current screen. If installation fails, reconnect and try again. On the first upgrade from an older shell without these controls, close all tabs and installed app windows after an online visit, then reopen.

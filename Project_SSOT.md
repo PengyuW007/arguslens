@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Collect desktop quotas before automatic snapshot uploads
+
+- Show a review prompt when expanded sharing pauses sync and identify failed transfer stages. Replace competing desktop timers with one bounded collection cycle. Report unreadable Cursor caches locally and preserve dashboard failures. Test recovery, stalled providers, shutdown and a missing cache table. Update the desktop app for the new behavior.
+
 ### 2026-12-25 - Distinguish Cursor account hints from mobile sync failures
 
 - Update desktop ArgusLens and sync again to clear false Cursor failures from local account hints. Keep real failures and historical readings visible, label stale devices separately in both languages and refresh on foreground resume. Cover mixed devices, recovery and freshness boundaries. Reconfirm the mobile backend revision before publishing.

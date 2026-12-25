@@ -93,7 +93,8 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
      if(!commands.clients)return
      const remote=monitor.id==='cursor'?await commands.cursor?.():undefined
      const reading=remote??await clientUsage(monitor.id,commands.clients,request)
-     if(reading)clients.set(monitor.id,{id:monitor.id,at:Date.now(),...reading})
+     if(reading)clients.set(monitor.id,{id:monitor.id,at:Date.now(),...reading,
+       ...(monitor.id==='cursor'?{cursorEnabled:!!remote}:{})})
      else clients.delete(monitor.id)
      return
    }
@@ -168,4 +169,28 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
   return {savedKeys,meters}
  }
  return {sync,syncRouting:()=>sync('routing'),save,status,refresh}
+}
+
+// Take the snapshot after this round settles. Cursor can take two 10-second
+// requests. Bound the wait so a stalled provider cannot stop other uploads.
+export function startQuotaPolling(sync:(mode:'startup'|'timer')=>Promise<void>,publish:()=>void){
+ let deadline:ReturnType<typeof setTimeout>|undefined
+ function poll(mode:'startup'|'timer'){
+   function finish(){
+     if(deadline!==current)return
+     clearTimeout(current)
+     deadline=undefined
+     publish()
+   }
+   const current=setTimeout(finish,25000)
+   deadline=current
+   void sync(mode).then(finish,finish)
+ }
+ poll('startup')
+ const timer=setInterval(()=>poll('timer'),60000)
+ return ()=>{
+   clearInterval(timer)
+   clearTimeout(deadline)
+   deadline=undefined
+ }
 }
