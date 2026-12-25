@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Use vector sort indicators in mobile usage
+
+- Replace font arrows in both model breakdown headers with fixed-size SVG icons and reserve space for localized labels on narrow screens. Sorting and pagination are unchanged.
+- Localize known reasoning tiers in the Chinese mobile breakdown, including xhigh and extra-high. Preserve raw grouping keys and English values.
+
 ### 2026-12-25 - Classify mobile releases by security impact
 
 - Separate polling from authenticated reads. Automatically publish approved presentation and verified changes after checks, add disposable desktop integration coverage and require manual approval for security changes. Review and set the new security revision once before the first publication.

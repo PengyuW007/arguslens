@@ -132,7 +132,7 @@ The [wire format](supabase/mobile-read.md#task-call-details) preserves per-devic
 
 Mount the default export from `src/mobile/usage/index.tsx` at `#usage` inside the mobile shell. Usage defaults to all devices. The device picker beside the title uses a native select so opening it never pushes the overview down. Device options come from the entire snapshot, keeping the selection available even in a range with no calls. Hide the picker when fewer than two devices have records. Group the dialog trigger with the device picker in the sticky toolbar. Keep all seven presets and Custom in the time dialog. Presets apply immediately and label the trigger. Custom reveals date fields and requires Apply. The presets and the native Custom dialog update the same summary and sorted table without resetting the device or sort order.
 
-Sort the complete breakdown before taking ten rows per page. Reset pagination on filter or sort changes and clamp it when a snapshot shrinks. Use the shared compact formatter only after aggregation.
+Sort the complete breakdown before taking ten rows per page. Reset pagination on filter or sort changes and clamp it when a snapshot shrinks. Use the shared compact formatter only after aggregation. Translate known reasoning tiers only when rendering Chinese labels. Keep the original tier as the grouping key, even when two tiers share a label.
 
 The optional `now` timestamp in milliseconds anchors UTC dates to the snapshot and defaults to mount time. Only offsets 0 through 29 represent exact days. A UTC day number of zero marks collapsed older history. Legacy snapshots used offset 30 or greater. Invalid ranges block Apply, and a selection outside a refreshed window hides totals until corrected.
 
