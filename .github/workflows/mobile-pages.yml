@@ -1,0 +1,88 @@
+name: Mobile Pages
+on:
+  push:
+    branches: [main]
+    paths: &mobile
+      - 'src/mobile/**'
+      - 'src/shared/connections.ts'
+      - 'src/shared/count.ts'
+      - 'src/shared/desktop.ts'
+      - 'src/shared/i18n.ts'
+      - 'src/shared/usage.ts'
+      - 'src/renderer/alerts.ts'
+      - 'src/main/desktop.ts'
+      - 'src/main/desktop-auth.ts'
+      - 'scripts/mobile*.mjs'
+      - 'package*.json'
+      - '.npmrc'
+      - 'tsconfig*.json'
+      - '.github/workflows/mobile-pages.yml'
+      - '!**/*.md'
+  pull_request:
+    branches: [main]
+    paths: *mobile
+
+permissions:
+  contents: read
+
+# Resolve main after acquiring the slot, including on delayed runs and retries.
+concurrency:
+  group: mobile-pages-${{ github.event.pull_request.number || 'production' }}
+  cancel-in-progress: false
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && 'refs/heads/main' || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - name: Test two releases in Chrome with a synthetic account
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
+          MOBILE_BROWSER="$RUNNER_TEMP/browser/node_modules/playwright-core/index.mjs" node tests/mobile-release.mjs
+      - run: MOBILE_COMMIT=$(git rev-parse HEAD) npm run mobile:build
+      - name: Require verified backend and current main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          APPROVED: ${{ vars.MOBILE_BACKEND_REVISION }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          revision=$(node scripts/mobile-backend.mjs)
+          if [[ "$revision" != "$APPROVED" ]]; then
+            echo "::error::Verify supabase/mobile-read.md before setting MOBILE_BACKEND_REVISION to $revision"
+            exit 1
+          fi
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$(git rev-parse HEAD)" ]]; then
+            echo "::error::Main advanced during the build. Retry the latest Mobile Pages run."
+            exit 1
+          fi
+          npm install --prefix "$RUNNER_TEMP/pages" --ignore-scripts --no-audit --no-fund wrangler@4.177.0
+      - name: Publish only the mobile shell
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -o pipefail
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing Cloudflare account ID}"
+          : "${CLOUDFLARE_API_TOKEN:?Missing Pages API token}"
+          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/arguslens-mobile" |
+            jq -e '.success and .result.production_branch == "main" and .result.subdomain == "arguslens-mobile.pages.dev"' ||
+            { echo "::error::Check the existing Pages project, production branch and token permissions"; exit 1; }
+          commit=$(git rev-parse HEAD)
+          cd "$RUNNER_TEMP/pages"
+          ./node_modules/.bin/wrangler pages deploy "$GITHUB_WORKSPACE/out/mobile" \
+            --project-name arguslens-mobile --branch main --commit-hash "$commit"
+      - name: Verify production release and assets
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: node scripts/mobile-verify.mjs

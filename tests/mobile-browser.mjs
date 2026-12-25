@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {build} from 'esbuild'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
@@ -11,6 +12,19 @@ export async function check(first,other,empty,email,password){
    outfile:'app.js',jsx:'automatic',define:{SERVICE:JSON.stringify(origin),PUBLIC_KEY:'"sb_publishable_local"'}})
  let integrated=true
  const requests=[]
+ // This fixture changes the origin and substitutes a reader bundle. Match its actual bytes.
+ async function asset(file){
+   const data=integrated?await readFile('out/mobile/'+file):bundle.outputFiles.find(f=>f.path.endsWith('/'+file))?.text??await readFile('out/mobile/'+file)
+   if(file.endsWith('png'))return data
+   let body=data.toString().replaceAll('https://local.supabase.co',origin)
+   if(file==='sw.js'){
+     const digest=bytes=>'sha256-'+createHash('sha256').update(bytes).digest('base64')
+     for(const name of ['index.html','app.js','app.css']){
+       body=body.replace(digest(await readFile('out/mobile/'+name)),digest(await asset(name)))
+     }
+   }
+   return body
+ }
  const server=createServer(async(req,res)=>{
    const path=req.url.split('?')[0]
    if(integrated&&path.startsWith('/auth/v1/')&&req.method==='POST'){
@@ -31,14 +45,12 @@ export async function check(first,other,empty,email,password){
      return
    }
    const file=path==='/'?'index.html':path.slice(1)
-   const type=({'app.js':'text/javascript','sw.js':'text/javascript','index.html':'text/html','app.css':'text/css',
+   const type=({'version.json':'application/json','app.js':'text/javascript','sw.js':'text/javascript','index.html':'text/html','app.css':'text/css',
      '192.png':'image/png','512.png':'image/png','manifest.webmanifest':'application/manifest+json'})[file]
    if(!type)return res.writeHead(404).end()
-   const data=integrated?await readFile('out/mobile/'+file):bundle.outputFiles.find(f=>f.path.endsWith('/'+file))?.text??await readFile('out/mobile/'+file)
-   res.writeHead(200,{'Content-Type':type}).end(file.endsWith('png')?data:
-     data.toString().replaceAll('https://local.supabase.co',origin))
+   res.writeHead(200,{'Content-Type':type}).end(await asset(file))
  })
- assert.ok((await readFile('out/mobile/index.html','utf8')).includes('connect-src https://local.supabase.co;'))
+ assert.ok((await readFile('out/mobile/index.html','utf8')).includes("connect-src 'self' https://local.supabase.co;"))
  await new Promise(resolve=>server.listen(49371,'127.0.0.1',resolve))
  const browser=await chromium.launch({channel:'chrome'})
  try{

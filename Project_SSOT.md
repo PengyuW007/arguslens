@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Publish verified mobile builds and offer in-app updates
+
+- Add a main-only Pages publisher for mobile inputs with serialized releases, backend approval and production asset checks. Configure the two Cloudflare Actions secrets and confirm the backend revision after rollout before enabling publication.
+- Show the running build in Account and offer bilingual updates without forcing other tabs to reload. Verify static asset integrity and test deferred updates, failed installs, retries and offline navigation with synthetic accounts.
+
 ### 2026-12-25 - Simplify mobile account, language and refresh controls
 
 - Show both language choices on a single track with a sliding highlight for the saved selection in the sign-in and monitoring headers. Use labeled person and close icons, restore focus on return and keep sign-out text beside the exit icon. Remove duplicate profile language controls and test both languages across three pages and four viewport sizes. Show a refresh icon during normal monitoring, disable it during reads and offline, and offer a labeled retry after online failures. No migration is required.

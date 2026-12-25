@@ -69,3 +69,15 @@
 }
 @keyframes reader-refresh {to {transform:rotate(360deg)}}
 .reader-warnings {margin:0 16px; font-size:13px; color:#ffc59d}
+.release {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px;
+  margin:12px; padding:14px; border:1px solid #34625e; border-radius:16px;
+  background:#112c32; font:14px/1.5 system-ui; color:#c4e3e3;
+}
+.profile .release {margin:0 0 16px}
+.release div {flex:1 1 240px; overflow-wrap:anywhere}
+.release button {
+  min-height:44px; padding:0 14px; border:1px solid #477478; border-radius:12px;
+  background:transparent; color:#edf5fc; font-weight:600; cursor:pointer;
+}
+.release button:last-child {background:#6bedcf; color:#10222b}

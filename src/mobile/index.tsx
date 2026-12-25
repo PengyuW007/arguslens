@@ -1,5 +1,6 @@
 import {AccountIcon} from './AccountIcon'
 import {useState, useEffect, useRef} from 'react'
+import {useRelease} from './release'
 import {createRoot} from 'react-dom/client'
 import {Monitor} from './Monitor'
 import {useReader} from './reader'
@@ -19,9 +20,10 @@ function current() {
 }
 
 function Shell() {
-  const {session,refresh,form,logout}=useMobileAuth()
+  const {session,refresh,form,logout,ready,busy}=useMobileAuth()
   const [profile,openProfile]=useState(false)
   const restoreFocus = useRef(false)
+  const update=useRelease(ready && !busy && !!session && !location.search, profile)
   const reader=useReader({session,refresh})
   const {t}=useLabels()
   const [{id}, setPage] = useState(current)
@@ -49,7 +51,7 @@ function Shell() {
         openProfile(false)
       }}><AccountIcon name="close"/></button>
     </header>
-    <Profile owner={session.owner} email={session.email} devices={devices} logout={()=>{openProfile(false);logout()}}/>
+    <Profile update={update} owner={session.owner} email={session.email} devices={devices} logout={()=>{openProfile(false);logout()}}/>
   </div>
   return <div className="al-shell">
     <header><img width="33" height="33" src="./192.png" alt=""/>ArgusLens
@@ -62,6 +64,7 @@ function Shell() {
           }
         }}><AccountIcon name="account"/></button>
     </header>
+    {update}
     <Monitor key={session.owner} page={id} reader={reader}/>
     <nav aria-label={t('Mobile pages')}>{pages.map(page =>
       <a key={page.id} href={'#' + page.id} aria-current={page.id === id ? 'page' : undefined}>
@@ -72,4 +75,3 @@ function Shell() {
 }
 
 createRoot(document.getElementById('root')!).render(<LanguageProvider><Shell/></LanguageProvider>)
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js')

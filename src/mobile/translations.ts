@@ -1,6 +1,12 @@
 // English UI strings are the keys. Only pass application labels to the translator.
 export const chinese: Record<string, string> = {
   'Open this page over HTTPS to sign in.': '请通过 HTTPS 打开此页面以登录。',
+  'Running version': '当前运行版本',
+  'New version available': '发现新版本',
+  'Later': '稍后更新',
+  'Update now': '立即更新',
+  'Updating…': '正在更新…',
+  'Update failed. Check your connection and retry.': '更新失败，请检查网络后重试。',
   Language: '语言', 'Welcome back': '欢迎回来',
   'Use your desktop account.': '使用桌面端账户登录。',
   'One account for all devices.': '手机与桌面端共用一个账户。',
