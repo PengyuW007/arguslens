@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Align mobile quota captions and anchor the sort menu
+
+- Give balance captions the same size and weight as percentage captions while preserving currency, precision and stale warnings. Keep mobile sorting options below the button when space permits and support scrolling and keyboard selection. Add bilingual rendering and menu layout checks. No data migration is required.
+
 ### 2026-12-25 - Handle Windows line endings in the license test
 
 - Check bundled package notices with either LF or CRLF so a trailing carriage return no longer blocks Windows packaging. Cover the last package in a shared heading and reject incorrect licenses and missing packages. No application update is required.

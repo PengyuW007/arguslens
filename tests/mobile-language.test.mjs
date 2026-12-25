@@ -177,7 +177,7 @@ test('Quota history groups by page, account or window and preserves reset risk',
   }))
   const all = quotas(accounts,now)
   assert.equal(all.match(/Outdated/g).length,1)
-  assert.equal(all.match(/aria-expanded="false"/g).length,4)
+  assert.equal(all.match(/<h2><button aria-expanded="false"/g).length,4)
   assert.match(all,/Awaiting update/)
   assert.doesNotMatch(all,/Low quota|<span>left<|Up to date/)
   accounts[1].stale = false
@@ -197,7 +197,9 @@ test('Outdated mobile balances retain currency without implying current funds', 
     windows:[{label:'Balance',balance:true,amount:'USD 12 remaining',reset:NaN,remaining:12}]}
   for (const language of ['en','zh']) {
     const html = preview(language).quotas([account],now)
-    assert.ok(html.includes(language === 'en' ? 'USD 12 last seen' : chinese['{value} last seen'].replace('{value}','USD 12')))
+    assert.ok(html.includes(language === 'en' ? 'USD 12 <span>last seen</span>' : '<span>' + chinese['last seen'] + '</span> USD 12'))
+    const fresh = preview(language).quotas([{...account,stale:false}],now)
+    assert.ok(fresh.includes(language === 'en' ? 'USD 12 <span>remaining</span>' : '<span>' + chinese.left + '</span> USD 12'))
     assert.doesNotMatch(html,/USD 12 remaining|<meter/)
   }
 })

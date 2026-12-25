@@ -137,7 +137,7 @@ async function checkLayout() {
   await waitFor('.aq-grid article:nth-child(2)')
   const toolbar = find('.aq .monitor-toolbar')
   const bulk = find('.aq-bulk')
-  const sort = find('.aq-sort select')
+  const sort = find('.aq-sort')
   const checkToolbar = () => {
     const value = find('.aq-sort span')
     if (toolbar.scrollWidth > toolbar.clientWidth || value.scrollWidth > value.clientWidth ||
@@ -145,9 +145,25 @@ async function checkLayout() {
       throw Error('Expected a single row with readable quota controls')
   }
   checkToolbar()
-  sort.selectedIndex = 1
-  sort.dispatchEvent(new Event('change', {bubbles:true}))
-  await waitFor('.aq-sort option:nth-child(2):checked')
+  sort.click()
+  await waitFor('.aq-options')
+  const menu = find('.aq-options')
+  const anchor = sort.getBoundingClientRect()
+  const box = menu.getBoundingClientRect()
+  if (box.top < anchor.bottom || box.top > anchor.bottom + 8 || Math.abs(box.left-anchor.left)>1)
+    throw Error('Expected sorting options directly below the trigger')
+  // Simulate extra content above the sticky row while the menu is open.
+  toolbar.style.marginTop = innerHeight - anchor.bottom - 90 + 'px'
+  window.dispatchEvent(new Event('resize'))
+  const raised = menu.getBoundingClientRect()
+  const moved = sort.getBoundingClientRect()
+  if (raised.bottom > moved.top || raised.bottom < moved.top - 8 || raised.top < 0)
+    throw Error('Expected the menu above the button near the lower edge')
+  toolbar.style.removeProperty('margin-top')
+  window.dispatchEvent(new Event('resize'))
+  menu.lastElementChild.click()
+  await waitFor('.aq-sort[aria-expanded=false]')
+  if (document.activeElement !== sort) throw Error('Expected focus back on the sort button')
   checkToolbar()
   const left = bulk.getBoundingClientRect().left
   if (bulk.innerText !== 'Collapse all') throw Error('Expected collapse action')
@@ -163,7 +179,7 @@ async function checkLayout() {
     throw Error('Partial expansion should offer Expand all')
   bulk.click()
   await waitFor('.aq-grid article:last-child h2 [aria-expanded=true]')
-  if (find('.aq h2 [aria-expanded=false]') || sort.selectedIndex !== 1)
+  if (find('.aq h2 [aria-expanded=false]') || sort.innerText.trim() !== 'Lowest % left')
     throw Error('Expansion lost the selected order or left cards closed')
 
   monitorDevices[0].payload.updates = Array.from({length:30}, (_, index) => ({
