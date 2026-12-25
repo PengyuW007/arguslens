@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Check squash subjects before merging
+
+- The existing ssot job now checks the PR title with its numbered suffix on opens, edits, reopens and updates. It reports how many characters to remove when the subject exceeds 72.
+- Added regression tests and documented the 60-character guideline. After rollout, administrators should set the default squash title to PR_TITLE and retain the required ssot check.
+
 ### 2026-12-24 - Add local language switching to the mobile preview
 
 - Support English and Simplified Chinese across mobile navigation, quotas, task usage, Intelligence and the account panel. Remember explicit choices locally for offline use. Localize Intelligence filters and the custom UTC date dialog and preserve draft dates, filters and sorting during language changes. Add regression tests and document how future account views can reuse the labels. No migration is required.

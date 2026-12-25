@@ -14,6 +14,8 @@ Immediately after creating a pull request, including a draft, call `mcp__codex_a
 
 ## Write every commit message
 
+Use the commit subject format for PR titles and aim for 60 characters or fewer. This is a guideline. The final subject, including the type prefix and GitHub's ` (#NUMBER)` suffix, must fit within 72 Unicode code points. After editing a title, wait for the latest `ssot` run and compare the merge dialog's first line with the checked title and suffix.
+
 Before merging a GitHub PR, verify that the squash preview adds exactly one dated record relative to the current base. Follow the squash instructions in README.md and verify the resulting push check.
 
 Follow the [Areone Commit Message Guide](https://github.com/AreoneDev/Areone-Development-Handbook/blob/main/Guidance/Commit_Message_Guide.md) and the [ArgusLens examples and type definitions](README.md#commit-messages). Apply these rules to every message you write, including merge, squash and revert messages.

@@ -320,11 +320,33 @@ For every commit, add a dated heading and a specific bullet at the top of the [c
 
 For a merge commit, use `git merge --no-commit`, retain both histories, add an entry for the merge, stage the result, and run `git commit`. The merge hook pauses automatic merge commits for this step. Fast-forward updates create no new commit.
 
-For GitHub pull requests, prepare one logical change and one new entry relative to the target branch. CI checks individual commits and the merged tree as a single squash. To preview locally on an up-to-date branch, run `node scripts/check-ssot.mjs --squash $(git rev-parse origin/main) $(git rev-parse HEAD)`. Split unrelated changes into separate PRs. Use **Squash and merge** after the checks pass and confirm the entry date still matches the merge date. A regular GitHub merge creates an extra commit without its own entry.
+For GitHub pull requests, prepare one logical change and one new entry relative to the target branch. The `ssot` job checks individual commits, the merged tree and the predicted squash subject when a PR opens, changes title, reopens or receives new commits. Wait for the latest run after an edit even if the commit ID stays the same.
+
+Use the commit subject format for PR titles. Aim for **60 characters or fewer** to leave room for GitHub's suffix. The hard limit is **72 Unicode code points** including the type prefix and ` (#NUMBER)`. For example, ` (#71)` leaves 66 for the title and ` (#100)` leaves 65. To preview a committed branch updated with the latest base, substitute the actual PR number and title in this shell command.
+
+```sh
+PR_NUMBER=71 PR_TITLE='feat: filter mobile Intelligence by date' \
+  node scripts/check-ssot.mjs --squash "$(git rev-parse origin/main)" "$(git rev-parse HEAD)"
+```
+
+Split unrelated changes into separate PRs. Use **Squash and merge** after the checks pass and confirm the entry date still matches the merge date. A regular GitHub merge creates an extra commit without its own entry.
 
 PR #12 combined three entries in `07b2111`. The range checker validates those three entries in sequence only for that exact commit. Later commits still require one new entry each.
 
 The `commit-msg` hook checks the first line of your message. The [commit checks workflow](.github/workflows/check-ssot.yml) verifies both the message and the change record for each new commit in branch pushes and pull requests, including commits made without hooks. For new topic branches and unavailable previous tips, it checks only commits outside `origin/main`. It excludes `cb32933` and its ancestors so that a new branch can include history from before these rules.
+
+#### Repository settings for squash merges
+
+Once the updated workflow is on `main`, keep the existing strict GitHub Actions check `ssot` required. Verify a title-only edit triggers it. Set the default squash title to the PR title for both single- and multi-commit PRs. An administrator can run the following from this checkout, preserving the current message body setting and branch protection.
+
+```sh
+gh api --method PATCH 'repos/{owner}/{repo}' -f squash_merge_commit_title=PR_TITLE
+gh api 'repos/{owner}/{repo}' --jq .squash_merge_commit_title
+```
+
+Until the setting changes, GitHub can use a lone commit's subject. Always compare the final first line with the checked PR title plus suffix. CI cannot see manual edits in the merge dialog. The push check reports violations after the merge.
+
+For server-side enforcement, first test a branch ruleset on a temporary branch. Reject commit messages matching `^[^\r\n]{73}` to limit only the first line. Test multiline bodies, manual overrides and branch updates before targeting `main`. GitHub [metadata restrictions](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository) can also reject intermediate commits, including merge subjects that CI exempts.
 
 ### Commit messages
 
