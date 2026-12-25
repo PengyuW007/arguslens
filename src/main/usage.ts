@@ -62,8 +62,8 @@ function preview(recent:Call[],call:Call){
   if(recent.length>20)recent.pop()
 }
 
-export function usageTrend(file:string,interval:Interval,catalog:ProviderModels,now=Date.now(),local:LocalSession[]=[]):Trend{
-  const starts=boundaries(interval,now)
+export function usageTrend(file:string,interval:Interval,catalog:ProviderModels,now=Date.now(),local:LocalSession[]=[],utcToday=false):Trend{
+  const starts=utcToday?Array.from({length:24},(_,hour)=>now-now%86400000+hour*3600000):boundaries(interval,now)
   const periods=starts.map(()=>new Map<string,{models:Map<string,ModelUsage>,recent:Call[]}>())
   function add(at:number,provider:string,model:string,counts:number[],cost?:unknown){
     if(!provider||at<starts[0]||at>now)return

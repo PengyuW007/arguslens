@@ -1,3 +1,4 @@
+import {Desktop} from './pages/Desktop'
 import React,{useState,useEffect,useMemo} from 'react'
 import {translate,type Language,type Message} from '../shared/i18n'
 import {useQuotaPreferences} from './hooks/useQuotaPreferences'
@@ -13,6 +14,7 @@ import {Intelligence,useNews} from './pages/Intelligence'
 const pages=['taskScheduling','quota','routingRecords','intelligence'] as const
 
 export function App({initial,api}:{initial:Language,api:Lens}){
+ const [desktop,open]=useState(false)
  const views=useQuotaPreferences()
  const [settings,setSettings]=useState<Settings>(null)
  const [selection,onChange]=useState({id:'',turn:'',search:''})
@@ -76,7 +78,8 @@ export function App({initial,api}:{initial:Language,api:Lens}){
      {(['zh','en'] as const).map(l=><button key={l} type="button" lang={l} aria-pressed={lang===l} onClick={()=>switchLanguage(l)}>{l==='zh'?'中文':'English'}</button>)}
    </div>
  const header=<header>
-   <strong title={t('subtitle')}><img src="assets/logo.svg" width="34" height="28" alt=""/>ArgusLens</strong>
+   {desktop&&<Desktop api={api} close={()=>open(false)}/>}
+   <button className="brand-account" title="Account & devices" aria-label="Account & devices" onClick={()=>open(true)}><strong title={t('subtitle')}><img src="assets/logo.svg" width="34" height="28" alt=""/>ArgusLens</strong></button>
    <nav>{pages.map((key,i)=><button key={key} aria-pressed={page===i} onClick={()=>nav(i)}>{t(key)}</button>)}</nav>
    <div className="header-tools">
      {d&&<div className="statusbar">

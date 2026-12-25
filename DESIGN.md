@@ -30,6 +30,20 @@ The renderer uses one English compact number formatter with up to two decimal pl
 
 The renderer is sandboxed with context isolation and no Node integration. Its content security policy blocks direct connections. The main process checks the sending frame on IPC calls and denies navigation and new windows. Keys travel from the settings form to the main process. The dashboard returns only file presence flags in `savedKeys` for registered key monitors. A saved indicator does not confirm that decryption or the latest account query succeeded.
 
+### Desktop sync
+
+The main process owns password sign-in, registration, browser OAuth, token rotation, device registration and network requests. A separate IPC command returns view state only. The sandbox requires a user gesture for commands that change state or initiate traffic. The default path performs no desktop service requests. Electron safeStorage encrypts the session and opt-in flag under userData. The project URL selects the saved session. A random per-user installation UUID survives sign-out. Operations run serially so pending responses cannot repopulate a signed-out view.
+
+The desktop clears the password field on submission and saves no password. Registration uses a confirmation link with a discarded PKCE verifier so the landing page cannot obtain a session. Sign in separately after confirmation. GitHub and Google sign-in open the configured Supabase authorization URL in the system browser. A fresh S256 challenge binds the grant to the main process. A single-use IPv4 loopback listener accepts only GET requests for the exact host and callback path on port 48929. Cancellation, timeout and completion close the listener. The main process exchanges the code and discards provider tokens.
+
+The dialog keeps device selection above a scrolling list of expandable readings and UTC usage. Its footer keeps sync time, retry and stop actions visible. Both stop and sign-out require inline confirmation. The [reserved read contract](supabase/mobile-read.md) documents the separate authorization needed for mobile readers.
+
+A successful exchange reads the user's snapshots under PostgreSQL RLS, compares the normalized local payload with this installation's row and upserts changes by owner and device. The desktop has no privileged key. Remote results stay in memory in the account dialog and never enter quota caches, alerts, routing, task data or the upload source. Network failures preserve the current view until retry, stop or sign-out. Server snapshots remain readable by the owning account until replaced or deleted. They are not end-to-end encrypted.
+
+The projection accepts registered monitor IDs, observation times, a user- and monitor-scoped HMAC made locally with a saved credential, numeric balances, quota windows, reset times and hourly provider totals. No original key, masked email, model list, session identifier, prompt, path or log is included. Matching credentials select the newest valid reading. Different keys and uncertain client identities remain separate even if they might belong to one billing account. The summary never adds balances.
+
+The sync query uses UTC hours from midnight through the current instant. Local trends retain their local calendar. Repeated snapshots replace previous values. Equal provider, UTC hour, call count and token count are counted once across devices, even if price estimates differ. Independent matching hours can collapse and partially overlapping hours can double count. Per-device views preserve each source. Exact reconciliation would require more granular identifying data. USD excludes unpriced calls and can include catalog estimates.
+
 ### Account sign-in
 
 The renderer translates sign-in instructions and status codes using the current interface language. The account footer displays feedback on a single line beside the actions. Long messages retain their full text in the status region and tooltip.
