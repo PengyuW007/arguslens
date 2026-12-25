@@ -23,7 +23,8 @@ export function project(meters:any[],groups:any[],day:number){
  return {day,meters:meters.flatMap(m=>{
    const monitor=monitors.find(x=>x.id===m?.id)
    if(!monitor||m.error||!count(m.at)||!m.at||!Array.isArray(m.rows))return []
-   const rows=readings(m.rows)
+   // Connection checks cannot establish a balance, even in an older snapshot.
+   const rows=monitor.metric==='connectionOnly'?[]:readings(m.rows)
    if(!rows.length&&monitor.metric!=='connectionOnly')return []
    return [{id:monitor.id,at:m.at,account:digest(m.account),rows}]
  }),usage:groups.flatMap(g=>sources.has(g?.provider)&&count(g.hour)&&g.hour<24&&count(g.calls)&&count(g.tokens)&&numeric(g.usd)&&g.usd>=0?

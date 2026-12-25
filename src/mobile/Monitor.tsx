@@ -1,3 +1,4 @@
+import {OpenAICredits} from '../shared/OpenAICredits'
 import {compactCount} from '../shared/count'
 import {useLabels} from './language'
 import {readings} from './readings'
@@ -31,6 +32,8 @@ export function Monitor({page,reader}:{page:string,reader:ReturnType<typeof useR
    {view&&<>
      {warnings.length>0&&<details className="reader-warnings"><summary>{compactCount(warnings.length)} sync notices</summary>
        {warnings.map(note=><div key={note}>{note}</div>)}</details>}
+     {quota&&data?.devices.some(({payload})=>payload.meters.some(m=>m.id==='openai-api')||
+       payload.failed?.includes('openai-api'))&&<OpenAICredits/>}
      {page==='usage'?<Usage data={view.usage} now={now} missing={data?.devices.some(d=>!d.payload.tasks)}/>:
        page==='intelligence'?<Intelligence snapshot={view.snapshot}/>:<Quotas key={data?.owner} warned={message.endsWith(' · stale')} accounts={view.accounts} now={now}/>}
    </>}

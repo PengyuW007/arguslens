@@ -1,3 +1,4 @@
+import {OpenAICredits} from '../../shared/OpenAICredits'
 import {Collapsible,CollapsibleContent,CollapsibleTrigger} from '../collapsible'
 import {monitors} from '../../shared/connections'
 import {AccountPanel} from './AccountPanel'
@@ -161,6 +162,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
        if(plan[key]!=null)cursorDetails.push([t(label),'USD '+number(plan[key]/100)])
      }
    }
+   const credits=m.id==='openai-api'&&<OpenAICredits open={api.openBulletin} preview={api.previewGrants}/>
    const service=m.id==='cursor'?<div className="cursor-actions">
      {(!m.cursorEnabled||m.error)&&<button className="cursor-usage" disabled={busy} onClick={()=>act('cursorConnect')}>{t('cursorConnect')}</button>}
      <button className="cursor-usage" onClick={()=>api.openBulletin('https://cursor.com/dashboard?tab=usage')}>{t('cursorUsage')} ↗</button></div>:report?.stage&&<button className="service-report" data-stage={report.stage} title={t('incidentNote')} onClick={()=>api.openBulletin(report.url)}>
@@ -209,8 +211,9 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
      return <article key={name} className="quota-card">
        <div className="panel-heading"><h3>{name}</h3>{badge}</div>
        {service}<small>{t(metric)}{m.identity&&!m.notice&&' · '+m.identity}{connection&&limiting?.partial&&' · '+t('partialList')}</small>
-       {total!==null&&<div className="card-total" title={modelCount}>{total}</div>}
+       {total!==null&&<div className="card-total" title={modelCount}>{total}{m.id==='openai-api'&&modelCount&&<small>models</small>}</div>}
        <CardDetails name={name} items={items} ui={ui}/>
+       {credits}
        <small className="card-check">{t('lastCheck')}<span>{time(m.at)}</span></small>
      </article>
    }
@@ -230,6 +233,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
        <span>{time(m.at)}</span>
      </CollapsibleTrigger>
      {service}
+     {(!rows.length||open)&&credits}
      <CollapsibleContent>
        {m.identity&&<div className="quota-line quota-detail account-detail"><span>{t('accountLabel')}</span><b>{m.identity}</b></div>}
        {cursorDetails.map(([label,value])=><div className="quota-line quota-detail account-detail" key={label}><span>{label}</span><b>{value}</b></div>)}

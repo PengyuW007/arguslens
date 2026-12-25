@@ -88,3 +88,9 @@
 .aq-history {background:#28251f; border-radius:9px; color:#ffd59d; padding:8px 12px; font-size:13px}
 .aq-history strong,.aq-risk {color:#ffd59d}
 .aq-meta {color:var(--muted); font-size:12px; margin:5px 0 10px; display:grid; gap:4px}
+
+.api-credits { margin: 12px 16px; padding: 16px; border: 1px solid #263747; border-radius: 14px; font-size: 14px; line-height: 1.5; }
+.api-credits p { color: #a6bdcf; margin: 8px 0; }
+.api-credits .card-period { display: flex; justify-content: space-between; border-top: 1px solid #263747; padding: 6px 0; }
+.billing-links { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.billing-links a { color: #84caff; padding: 12px 0; }
