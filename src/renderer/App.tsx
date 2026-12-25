@@ -13,6 +13,63 @@ import {Records} from './pages/Records'
 import {Intelligence,useNews} from './pages/Intelligence'
 const pages=['taskScheduling','quota','routingRecords','intelligence'] as const
 
+function glyph(path:string){
+ return <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>
+}
+
+function AppMenu({api,t,languages,open}:{api:Lens,t:(key:Message)=>string,languages:React.ReactNode,open:()=>void}){
+ const trigger=React.useRef<HTMLButtonElement>(null)
+ const menu=React.useRef<HTMLDivElement>(null)
+ const [visible,show]=useState(false)
+ const [about,info]=useState(false)
+ const [status,setStatus]=useState<{signIn?:boolean,label:Message,count?:number}>()
+ useEffect(()=>{
+   if(!visible)return
+   let active=true
+   async function check(){
+     try{
+       const result=await api.desktop({action:'status'})
+       if(!active)return
+       if(result==='failed'||!result.configured)setStatus({label:'accountUnavailable'})
+       else if(!result.email)setStatus({signIn:true,label:'syncAcross'})
+       else if(result.message)setStatus({label:'syncIssue'})
+       else if(!result.enabled)setStatus({label:'syncOff'})
+       else if(result.syncMode==='read-only')setStatus({label:'readerMode'})
+       else if(!result.last)setStatus({label:'syncPending'})
+       else setStatus({label:result.devices.length===1?'oneDevice':'deviceCount',count:result.devices.length})
+     }catch{if(active)setStatus({label:'accountUnavailable'})}
+   }
+   check()
+   return ()=>{active=false}
+ },[visible,api])
+ function dismiss(){
+   menu.current?.hidePopover()
+   trigger.current?.focus()
+ }
+ return <>
+   <button className="app-trigger" ref={trigger} popoverTarget="app-menu" aria-expanded={visible}>
+     <strong title={t('subtitle')}><img src="assets/logo.svg" width="34" height="28" alt=""/>ArgusLens</strong>
+     {glyph(visible?'M7 14l5-5 5 5':'M7 10l5 5 5-5')}
+   </button>
+   <div id="app-menu" popover="auto" ref={menu} onToggle={e=>{show(e.newState==='open');setStatus(undefined)}}>
+     <button className="account-entry" aria-haspopup="dialog" onClick={()=>{dismiss();open()}}>
+       <i>{glyph('M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0')}</i>
+       <span>{t(status?.signIn?'desktopLogin':'accountDevices')}
+         <small>{status?t(status.label).replace('{count}',String(status.count)):t('loading')}</small>
+       </span>
+       {glyph('M9 6l6 6-6 6')}
+     </button>
+     <div className="app-language">{glyph('M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18')}{t('menuLanguage')}{languages}</div>
+     <button aria-haspopup="dialog" onClick={()=>{dismiss();info(true)}}>{glyph('M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 11v5M12 8v.2')}{t('aboutApp')}</button>
+   </div>
+   {about&&<dialog className="app-about" aria-label={t('aboutApp')} ref={el=>{if(el&&!el.open)el.showModal()}} onClose={()=>info(false)}>
+     <img src="assets/logo.svg" width="54" alt=""/><h2>ArgusLens</h2>
+     <p>{t('aboutSummary')}</p>
+     <form method="dialog"><button>{t('close')}</button></form>
+   </dialog>}
+ </>
+}
+
 export function App({initial,api}:{initial:Language,api:Lens}){
  const [desktop,open]=useState(false)
  const views=useQuotaPreferences()
@@ -78,8 +135,8 @@ export function App({initial,api}:{initial:Language,api:Lens}){
      {(['zh','en'] as const).map(l=><button key={l} type="button" lang={l} aria-pressed={lang===l} onClick={()=>switchLanguage(l)}>{l==='zh'?'中文':'English'}</button>)}
    </div>
  const header=<header>
-   {desktop&&<Desktop api={api} close={()=>open(false)}/>}
-   <button className="brand-account" title="Account & devices" aria-label="Account & devices" onClick={()=>open(true)}><strong title={t('subtitle')}><img src="assets/logo.svg" width="34" height="28" alt=""/>ArgusLens</strong></button>
+   {desktop&&<Desktop api={api} t={t} close={()=>open(false)}/>}
+   <AppMenu api={api} t={t} languages={languages} open={()=>open(true)}/>
    <nav>{pages.map((key,i)=><button key={key} aria-pressed={page===i} onClick={()=>nav(i)}>{t(key)}</button>)}</nav>
    <div className="header-tools">
      {d&&<div className="statusbar">
@@ -93,7 +150,6 @@ export function App({initial,api}:{initial:Language,api:Lens}){
          </svg>
        </button>
      </div>}
-     {languages}
      <Alerts state={reminders} ui={ui} meters={d?.meters||[]} news={news} navigate={showIntelligence}/>
      {msg==='synced'&&!settings&&!busy?<div className="notice sync-feedback" role="status">
        {t(msg)}<button aria-label={t('close')} onClick={()=>notice(undefined)}>×</button>

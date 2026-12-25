@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
+import type {Message} from '../../shared/i18n'
 import type {Lens} from '../../shared/ipc'
 import {summary,type DesktopState,type Command} from '../../shared/desktop'
 import {monitors} from '../../shared/connections'
@@ -8,8 +9,6 @@ type Action=Command['action']
 const time=(ms:number)=>new Date(ms).toLocaleTimeString('en-US')
 const date=(ms:number)=>new Date(ms).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})
 const paths={
- all:'M3 3h13v11H3zM6 18h6M9 14v4M19 8h2v13h-6v-4',
- Mac:'M5 5h14v12H5zM2 20h20',Windows:'M2 4h20v13H2zM12 17v4M8 21h8',
  refresh:'M20 11a8 8 0 1 0-2 6M20 4v7h-7',
  quota:'M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16',
  balance:'M5 6h14a2 2 0 0 1 2 2v11H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12M21 11h-6v4h6'
@@ -72,7 +71,7 @@ const providers={
 }
 type AuthPage='methods'|'email'|'inbox'|'success'
 
-export function Desktop({api,close}:{api:Lens,close:()=>void}){
+export function Desktop({api,close,t}:{api:Lens,t:(key:Message)=>string,close:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),password=useRef<HTMLInputElement>(null)
  const [state,set]=useState<DesktopState>(),[busy,wait]=useState<Action>(),[failed,error]=useState(false)
  const [email,address]=useState(''),[view,select]=useState(''),[signup,register]=useState(false)
@@ -100,7 +99,7 @@ export function Desktop({api,close}:{api:Lens,close:()=>void}){
      set(result)
      error(false)
      if(!result.email)ask(undefined)
-     select(current=>result.enabled&&result.devices.some(d=>d.device===current)?current:'')
+     select(current=>result.enabled&&result.devices.length>1&&result.devices.some(d=>d.device===current)?current:'')
      if(result.email||action==='logout')address('')
      if(result.confirmationSent)setPage('inbox')
      else if(result.email&&(action==='login'||action==='github'||action==='google'))setPage('success')
@@ -119,13 +118,14 @@ export function Desktop({api,close}:{api:Lens,close:()=>void}){
  },[busy,state?.enabled])
  function dismiss(){
    if(browser)void api.desktop({action:'cancel'})
+   dialog.current?.close()
    close()
  }
  const devices=state?.devices??[]
- const options=[{id:'',label:'All devices',icon:'all' as const},...devices.map(d=>({
-   id:d.device,icon:d.platform==='Mac'?'Mac' as const:'Windows' as const,
-   label:d.platform+(devices.filter(x=>x.platform===d.platform).length>1?' · '+d.device.slice(0,6):'')+(d.device===state?.device?' · This device':'')
- }))]
+ const sources=devices.map(d=>({
+   id:d.device,label:d.platform+' · '+d.device.slice(0,6)+(d.device===state?.device?' · '+t('thisDevice'):'')
+ }))
+ const source=sources.find(s=>s.id===view)?.label??t('allDevices')
  if(state?.configured&&(!state.email||page==='success')){
    const provider=busy==='github'||busy==='google'?providers[busy]:undefined
    const message=failed?'Could not reach the account service. Try again.':state.message
@@ -197,11 +197,15 @@ export function Desktop({api,close}:{api:Lens,close:()=>void}){
          <p>Share masked accounts, balances, quotas, resets, news and today’s cost estimates. Your devices also receive full usage history by model, provider and reasoning level, with per-call token counts and account-specific fingerprints to remove duplicates. Credentials and conversations stay here. {state.syncMode==='mac'?'This Mac signs each upload automatically. The first sync links its key to this account.':'Windows requires separate approval.'}</p>}
        {!confirm&&<button disabled={!!busy} className="primary" onClick={()=>run('start')}>{state.syncMode==='read-only'?'View synced data':'Enable sync'}</button>}
      </div>:<>
-       {devices.length>2?<select aria-label="Device" value={view} onChange={e=>select(e.target.value)}>
-         {options.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}
-       </select>:<div className="desk-tabs" role="group" aria-label="Device">
-         {options.map(o=><button key={o.id} aria-pressed={o.id===view} onClick={()=>select(o.id)}>{icon(o.icon)}{o.label}</button>)}
-       </div>}
+       {sources.length===1&&<small className="desk-source">{t('readingSource')} · {sources[0].label}</small>}
+       {sources.length>1&&<details className="desk-source">
+         <summary>{t('readingSource')} · {source}</summary>
+         <select aria-label={t('readingSource')} aria-describedby="source-scope" value={view} onChange={e=>select(e.target.value)}>
+           <option value="">{t('allDevices')}</option>
+           {sources.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}
+         </select>
+         <small id="source-scope">{t('sourceScope')}</small>
+       </details>}
        <Readings state={state} view={view}/>
      </>)}
    {confirm?<footer>

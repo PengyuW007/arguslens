@@ -32,6 +32,8 @@ The renderer is sandboxed with context isolation and no Node integration. Its co
 
 ### Desktop sync
 
+Opening the ArgusLens menu requests the current desktop status without initiating a transfer. The menu shows sign-in or account access and a localized status summary. Selecting the account entry opens the dialog without a saved device selection. The renderer shows a single source as text and offers a collapsed source filter for multiple snapshots. It filters snapshots before calculating provider readings and UTC daily usage. Closing the dialog, stopping sync, losing the selected source or dropping below two sources restores the combined view. The filter never enters an IPC request.
+
 The main process bundles the ArgusLens Supabase URL and publishable key for normal launches. Authenticated clients can use two invoker RPCs. A third RPC accepts only the server verifier role. Table grants are revoked and RLS stays enabled. If either desktop environment variable is present, the main process uses only the supplied pair and disables sign-in on missing or invalid values.
 
 The main process owns password sign-in, registration, browser OAuth, token rotation, device registration and network requests. A separate IPC command returns view state only. The sandbox requires a user gesture for commands that change state or initiate traffic. The default path performs no desktop service requests. Electron safeStorage encrypts the session and opt-in flag under userData. The project URL selects the saved session. The Mac device UUID belongs to a project key. Other installations retain a random per-user UUID across sign-outs. Operations run serially so pending responses cannot repopulate a signed-out view.
@@ -78,7 +80,7 @@ The Node bundle uses esbuild's `mainFields: ['module', 'main']` to select the ES
 
 All four pages share a centered content area up to 1944 px wide. The renderer calculates its margins from the viewport width so the document scrollbar fits in the right margin without moving the header or narrowing the page. Fixed panels account for the scrollbar width when aligning to the right edge. Short windows use the same compact header on every page.
 
-The shared header separates the product name, page navigation and controls. The center navigation uses the pressed state to underline the active page. The routing mode, sync button and language switch share the right side. Hovering over the sync button or focusing it reveals the refresh schedule. Sync feedback appears over the page without moving the tables. The button keeps keyboard focus and ignores repeat activation while an action is pending. The progress animation respects reduced motion preferences.
+The shared header separates the product name, page navigation and controls. The center navigation uses the pressed state to underline the active page. The product name opens a native popover with account access, language selection and About. The routing mode, sync button and notification bell share the right side. Hovering over the sync button or focusing it reveals the refresh schedule. Sync feedback appears over the page without moving the tables. The button keeps keyboard focus and ignores repeat activation while an action is pending. The progress animation respects reduced motion preferences.
 
 Database errors appear independently of dismissible action messages. Only the sync confirmation expires automatically after five seconds.
 

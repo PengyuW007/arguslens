@@ -10,10 +10,11 @@ writeFileSync(preload,`
  const payload={day:Math.floor(Date.now()/86400000),usage:[{hour:0,provider:'openai',calls:2,tokens:300,usd:1}],
  meters:[{id:'go',at:Date.now()-600000,rows:[{period:'weekly',value:25,reset:Date.now()+60000}]}]}
  const devices=['Mac','Windows'].map((platform,i)=>({platform,device:i?'2ed43a':'91c7fa',payload}))
+ devices[0].payload={...payload,usage:[...payload.usage,{hour:1,provider:'openai',calls:1,tokens:100,usd:0.5}]}
  let cancel,firstBrowser=true,firstLogin=true
  let state={syncMode:'mac',configured:true,enabled:false,devices:[],device:'91c7fa'}
  require('electron').contextBridge.exposeInMainWorld('lens',{
- language:async()=>'en',dashboard:async()=>({rows:[],sessions:[],events:[],meters:[]}),intelligence:async()=>[],
+ language:async next=>next||'en',dashboard:async()=>({installed:innerWidth===1101,rows:[],sessions:[],events:[],meters:[],accounts:[],models:[],providers:[]}),intelligence:async()=>[],
  desktop:async({action})=>{
    if(action==='github'&&firstBrowser){
      firstBrowser=false
@@ -25,7 +26,7 @@ writeFileSync(preload,`
    if(['login','github','google'].includes(action))Object.assign(state,{email:'abc'.repeat(65)+'@example.org',message:''})
    if(action==='google')state.syncMode='read-only'
    if(action==='start')state.enabled=true
-   if(action==='refresh')Object.assign(state,{devices,message:'Offline. Retry later.',last:Date.now()})
+   if(action==='refresh')Object.assign(state,{devices:state.devices.length===2?devices.slice(0,1):devices,message:'Offline. Retry later.',last:Date.now()})
    if(action==='stop')Object.assign(state,{enabled:false,devices:[],message:''})
    if(action==='logout')state.email=''
    return state
@@ -36,11 +37,41 @@ app.whenReady().then(async()=>{
 const win=new BrowserWindow({show:false,frame:false,webPreferences:{preload,partition:'desktop-test',offscreen:true,backgroundThrottling:false}})
 const run=code=>win.webContents.executeJavaScript(code)
 try{
- for(const [width,height] of [[940,650],[1250,820]]){
+ for(const [width,height] of [[940,650],[1101,720],[1250,820]]){
    win.setContentSize(width,height)
    await win.loadFile(join(process.cwd(),'out/renderer/index.html'))
    await delay(300)
-   await run("document.querySelector('.brand-account').click()")
+   await run("document.querySelector('.app-trigger').click()")
+   await delay(100)
+   assert.ok(await run("document.querySelector('#app-menu').innerText.includes('Sign in to ArgusLens')"))
+   await run("document.querySelector('#app-menu > button:last-child').click()")
+   await delay(80)
+   assert.ok(await run("document.querySelector('.app-about').open"))
+   await run("document.querySelector('.app-about button').click()")
+   await delay(80)
+   for(const lang of ['zh','en']){
+     await run(`document.querySelector('.languages [lang="${lang}"]').click()`)
+     await delay(60)
+     for(const page of [1,2,3,0]){
+       await run(`document.querySelectorAll('header nav button')[${page}].click()`)
+       await delay(80)
+       assert.ok(await run(`(()=>{
+         const rect=s=>document.querySelector(s).getBoundingClientRect()
+         const entry=rect('.app-trigger'),nav=rect('header nav'),tools=rect('.header-tools')
+         return !document.querySelector('.header-tools .languages')&&
+           entry.left<=rect('header strong').left&&rect('header strong').right<=entry.right&&
+           entry.right<nav.left&&nav.right<tools.left&&
+           document.querySelector('.header-tools > button:last-of-type').matches('.bell')&&tools.right<=rect('header').right&&
+           [...document.querySelectorAll('nav button')].every(b=>b.scrollWidth<=b.clientWidth)
+       })()`),lang+' '+page)
+     }
+   }
+   await run("document.querySelector('.app-trigger').focus()")
+   assert.ok(await run("document.activeElement.matches('.app-trigger')"))
+   for(const type of ['keyDown','keyUp'])win.webContents.sendInputEvent({type,keyCode:'Space'})
+   await delay(120)
+   assert.ok(await run("document.querySelector('#app-menu').matches(':popover-open')"))
+   await run("document.querySelector('.account-entry').click()")
    await delay(120)
    async function click(label,expected){
      await run(`[...document.querySelectorAll('dialog button')].find(b=>b.textContent.trim()==='${label}').click()`)
@@ -80,9 +111,11 @@ try{
    await click('Manage account','Enable sync')
    assert.ok(await run("document.querySelector('.desktop').innerText.includes('This Mac signs each upload automatically. The first sync links its key to this account.')"))
    await click('Enable sync','No readings')
+   assert.equal(await run("document.querySelector('.desk-source')"),null)
    await click('Refresh','Stale')
+   assert.equal(await run("document.querySelector('details.desk-source').open"),false)
    assert.equal(await run("document.querySelectorAll('.desk-meter').length"),2)
-   assert.equal(await run("document.querySelector('.desktop tfoot td:nth-child(2)').textContent"),'2')
+   assert.equal(await run("document.querySelector('.desktop tfoot td:nth-child(2)').textContent"),'3')
    await run("document.querySelectorAll('.desk-meter summary').forEach(el=>el.click())")
    await delay(60)
    const bounds=await run(`(()=>{
@@ -93,8 +126,37 @@ try{
        foot.getBoundingClientRect().bottom<=innerHeight,foot.innerText.includes('Offline')]
    })()`)
    assert.deepEqual(bounds,[true,true,true,true])
-   await click('Windows','Stale')
+   async function selectWindows(){
+     await run(`(()=>{
+       document.querySelector('.desk-source summary').click()
+       const picker=document.querySelector('.desk-source select')
+       picker.value='2ed43a'
+       picker.dispatchEvent(new Event('change',{bubbles:true}))
+     })()`)
+     await delay(80)
+   }
+   await selectWindows()
+   assert.ok(await run("document.querySelector('.desk-source summary').innerText.includes('Windows')"))
    assert.equal(await run("document.querySelectorAll('.desk-meter').length"),1)
+   assert.equal(await run("document.querySelector('.desktop tfoot td:nth-child(2)').textContent"),'2')
+   await run("document.querySelector('.desk-head [aria-label=Close]').click()")
+   await delay(60)
+   assert.ok(await run("document.activeElement.matches('.app-trigger')"))
+   await run("document.querySelector('.app-trigger').click()")
+   await delay(100)
+   assert.ok(await run("document.querySelector('.account-entry').innerText.includes('Check sync status')"))
+   await run("document.querySelector('.languages [lang=zh]').click()")
+   await delay(60)
+   await run("document.querySelector('.account-entry').click()")
+   await delay(120)
+   assert.equal(await run("document.querySelectorAll('.desk-meter').length"),2)
+   assert.equal(await run("document.querySelector('.desk-source select').value"),'')
+   // Verify the localized source label after switching to Chinese.
+   assert.equal(await run("document.querySelector('.desk-source select').getAttribute('aria-label')"),'\u6570\u636e\u6765\u6e90')
+   await selectWindows()
+   await click('Retry','Mac')
+   assert.equal(await run("document.querySelectorAll('.desk-source select').length"),0)
+   assert.ok(await run("document.querySelector('.desk-meter').innerText.includes('Mac')"))
    await click('Stop sync','Confirm stop')
    await click('Cancel','Retry')
    await click('Stop sync','Confirm stop')
