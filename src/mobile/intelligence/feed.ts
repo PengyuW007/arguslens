@@ -79,3 +79,14 @@ export function groupFeed(snapshot: Snapshot, filter: Topic | "all") {
   }
   return groups;
 }
+
+export function forecastLead(ms: number, t: (key: string, values?: Record<string, number>) => string) {
+  if (!Number.isFinite(ms) || ms <= 0) return "";
+  if (ms < 60000) return t("Less than 1 min early");
+  const totalMinutes = Math.round(ms / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (!hours) return t("{n}m early", { n: minutes });
+  if (!minutes) return t("{n}h early", { n: hours });
+  return t("{hours}h {minutes}m early", { hours, minutes });
+}

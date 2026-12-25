@@ -286,7 +286,7 @@ The desktop sends up to 220 UTF-16 code units of URL-stripped post text in the t
 
 The panel previews a draft against deduplicated threads. A thread must match at least one value in each nonempty group. Missing provider names appear as Unspecified. Active includes alerts awaiting a reading and current forecasts. Published covers both news types. The latest revision determines date membership. Presets include the snapshot day and custom dates include both UTC endpoints, capped at the snapshot time. Applying filters keeps all revisions for each matching thread.
 
-Active cards show reset times directly. History cards keep those times in the source disclosure with the revision timeline. Cancelled and expired forecasts move to history. Alerts await a new reading after the official reset and only an explicit recovery flag moves them to history. The page has no network, IPC, storage or routing access.
+Active cards show reset times directly. For positive forecast leads of at least one minute, the mobile card rounds the timestamp difference to the nearest minute before splitting it into hours and minutes. Shorter positive leads use a separate label. This formatting leaves reset timestamps and recovery checks unchanged. History cards keep those times in the source disclosure with the revision timeline. Cancelled and expired forecasts move to history. Alerts await a new reading after the official reset and only an explicit recovery flag moves them to history. The page has no network, IPC, storage or routing access.
 
 ### In-app alerts
 

@@ -333,7 +333,7 @@ ArgusLens refuses to overwrite a configuration that changed after setup. If this
 
 The feed combines duplicate announcements and identified quota events across devices. Tap **Alerts**, **Forecasts**, **Models** or **Products** above the feed to show one type. A short underline marks the current choice. **All** clears only the type selection. When you combine types in **Filters**, removable chips show the selected types in place of an underline. Tapping a shortcut replaces the combination and keeps the provider, status and date filters.
 
-Active alerts and forecasts appear in cards. Announcements and past events appear in a list. Synced announcements show the supplied post as a single paragraph. Tap the source row to expand the announcement history. When a separate headline and summary are available, they appear on separate lines.
+Active alerts and forecasts appear in cards. When a forecast precedes the official reset, the card shows how early it is in hours and minutes. A lead under one minute appears as “Less than 1 min early”. Announcements and past events appear in a list. Synced announcements show the supplied post as a single paragraph. Tap the source row to expand the announcement history. When a separate headline and summary are available, they appear on separate lines.
 
 Tap the calendar beside **Filters** to open the same time picker used in **Task usage**. **Today**, **Last 7 days**, **Last 30 days** and **All time** take effect immediately. Choose **Custom**, enter both dates and tap **Apply** to include both endpoints in UTC. Dates apply to the latest revision of each thread. **Today** refers to the snapshot date.
 

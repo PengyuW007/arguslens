@@ -5,7 +5,7 @@
 import {compactCount} from '../../shared/count'
 import {useLabels} from "../language";
 import React, { useState } from "react";
-import { groupFeed, status, type Item, type Snapshot } from "./feed";
+import { forecastLead, groupFeed, status, type Item, type Snapshot } from "./feed";
 import { initialFilters, matchesFilters } from "./filters";
 import { FilterBar, FilterPanel } from "./FilterPanel";
 
@@ -21,6 +21,7 @@ const paths = {
 
 function Card({ item, now, past }: { item: Item; now: number; past: boolean }) {
   const {t, stamp, number, language} = useLabels();
+  const lead = item.topic === "forecast" && forecastLead(item.official - item.estimate, t);
   const news = item.topic === "model" || item.topic === "product";
   // Synced posts carry one text field, with no headline boundary.
   const post = news && item.post;
@@ -48,7 +49,7 @@ function Card({ item, now, past }: { item: Item; now: number; past: boolean }) {
         t("Reset in {n}h", {n:Math.ceil((item.official - now) / 3600000)}) :
         t("Reset time passed. Recovery is unconfirmed.")}</p>}
       {item.topic === "forecast" && <p>
-        {item.estimate < item.official && t("{n}h early", {n:number((item.official - item.estimate) / 3600000)}) + " · "}
+        {lead && lead + " · "}
         {t("Recovery is unconfirmed.")}
       </p>}
     </>}

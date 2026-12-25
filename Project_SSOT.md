@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Show mobile forecast leads in hours and minutes
+
+- Replace fractional hours on mobile Intelligence cards across providers in English and Chinese. Cover sub-minute leads, hour rollover and nonpositive differences in tests. No data migration is required.
+
 ### 2026-12-25 - Use vector sort indicators in mobile usage
 
 - Replace font arrows in both model breakdown headers with fixed-size SVG icons and reserve space for localized labels on narrow screens. Sorting and pagination are unchanged.
