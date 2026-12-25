@@ -108,7 +108,7 @@ The mobile LanguageProvider wraps the shell once. It reads only the local prefer
 
 The localized account icon opens the full-screen profile and moves focus to its X button. Closing the profile returns focus to the account icon. Neither the profile nor its sign-out confirmation repeats the language selector. Both sign-out actions pair a decorative icon with visible text.
 
-The account profile lists devices and last receipt times and asks for confirmation before signing out. Quotas group windows by the scoped account and pool, keep uncertain identities separate and offer reset and remaining percentage sorts. The runtime always supplies authenticated data. Fixtures are only used in tests.
+The account profile lists devices and last receipt times and asks for confirmation before signing out. Quotas group windows by the scoped account and pool, keep uncertain identities separate and offer reset and remaining percentage sorts. Mobile Quotas shares the desktop three-account expansion default. In-memory overrides follow the scoped account and pool through sorting and snapshot replacement. The page groups outdated readings at the broadest applicable level (page, account or window) after deduplication. Observation times come from the selected meters, independently of the latest device receipt. A passed reset still requires confirmation. Offline or failed sync, a snapshot collected or received over three minutes ago, a failed monitor or a reading at least one minute old precludes current quota. The runtime always supplies authenticated data. Fixtures are only used in tests.
 
 ### Mobile usage
 

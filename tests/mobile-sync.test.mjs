@@ -119,3 +119,16 @@ test('A detail overflow keeps complete recent days and flags only affected combi
  assert.equal(summarize(usage,'',Infinity).incomplete,true)
  assert.equal(summarize(usage,'b',Infinity).calls,144001)
 })
+
+test('Mobile quota freshness uses both snapshot clocks and the selected meter',()=>{
+ const stale=(age,received=0,collected=0,failed=[],offline=false)=>readings([{
+   device:'fixture',platform:'Mac',received:now-received,payload:{collected:now-collected,failed,
+     meters:[{id:'codex',at:now-age,rows:[{hours:5,value:42,reset:now+hour}]}]}
+ }],now,offline).accounts[0].stale
+ assert.equal(stale(59999,180000,180000),false)
+ assert.equal(stale(60000),true)
+ assert.equal(stale(0,180001),true)
+ assert.equal(stale(0,0,180001),true)
+ assert.equal(stale(0,0,0,['codex']),true)
+ assert.equal(stale(0,0,0,[],true),true)
+})

@@ -2,7 +2,10 @@ import {compactCount} from '../../shared/count'
 import {subscriptions} from './aggregate'
 import {useLabels} from '../language'
 import {useState} from 'react'
-import {ordered, sorts, status, type Account, type WindowReading} from './mock'
+import {translate} from '../../shared/i18n'
+import {expandedQuota} from '../../renderer/quota-view'
+import {identity} from '../identity'
+import {expired, ordered, sorts, status, type Account, type WindowReading} from './mock'
 import './quota.css'
 
 function countdown(ms: number, t: ReturnType<typeof useLabels>['t']) {
@@ -12,14 +15,30 @@ function countdown(ms: number, t: ReturnType<typeof useLabels>['t']) {
 }
 
 const statusLabels = {
-  Current: 'Up to date',
   Low: 'Low quota',
   Stale: 'Outdated',
   'Awaiting confirmation': 'Awaiting update'
 }
 
-function Meter({account, reading, now}: {account: Account, reading: WindowReading, now: number}) {
-  const {t, local, number, language} = useLabels()
+function windowLabel(label:string, labels:ReturnType<typeof useLabels>) {
+  const hours = label.match(/^(\d+) hours$/)
+  return hours ? hours[1] + ' ' + translate(labels.language,'hours') : labels.t(label)
+}
+
+function scopeLabel(scope:string, {language,t}:ReturnType<typeof useLabels>) {
+  if (language === 'zh') {
+    if (scope === 'Account funds') return translate(language,'balance')
+    const plan = translate(language,'subscription') + ' · ' + t('Models') + ' ' + t('Unknown')
+    if (scope === 'Shared plan windows · Model list unavailable') return t('Shared') + plan
+    if (scope === 'Subscription · Model scope unavailable') return plan
+  }
+  return t(scope)
+}
+
+function Meter({account, reading, now, grouped, showTime}: {grouped:boolean, showTime:boolean, account: Account, reading: WindowReading, now: number}) {
+  const labels = useLabels()
+  const {t, local, number, language} = labels
+  const label = windowLabel(reading.label, labels)
   const state = status(account, reading, now)
   const past = !reading.balance && reading.reset <= now
   const outdated = past || state === 'Stale'
@@ -27,31 +46,54 @@ function Meter({account, reading, now}: {account: Account, reading: WindowReadin
   const detail = reviews ? t('{remaining} of {limit} reviews', {
     remaining:compactCount(reviews[1]), limit:compactCount(reviews[2])
   }) : reading.amount && t(reading.amount)
+  const amount = (reading.amount ?? '').replace(/ remaining$/, '')
+  const balance = outdated ? t('{value} last seen', {value:amount})
+    : reading.amount?.endsWith(' remaining') ? t('{value} remaining', {value:amount}) : reading.amount
   const caption = <span>{t(outdated ? 'last seen' : 'left')}</span>
   return <section data-state={state}>
     <div className="aq-row">
       <div className="aq-label">
-        <strong>{t(reading.label)}</strong>
-        <small>{t(statusLabels[state])}</small>
+        <strong>{label}</strong>
+        {(state !== 'Current' && !(state === 'Stale' && grouped)) && <small>{t(statusLabels[state])}</small>}
       </div>
-      <b>{reading.balance ? reading.amount : <>{language === 'zh' && caption} {number(reading.remaining)}% {language === 'en' && caption}</>}</b>
+      <b>{reading.balance ? balance : <>{language === 'zh' && caption} {number(reading.remaining)}% {language === 'en' && caption}</>}</b>
     </div>
     {!reading.balance && <>
-      <meter aria-label={t('{value} remaining', {value:t(reading.label)})} min="0" max="100" value={reading.remaining}/>
+      <meter aria-label={t(outdated ? '{value} last seen' : '{value} remaining', {value:label})} min="0" max="100" value={reading.remaining}/>
       {detail && <div>{t(outdated ? '{value} last seen' : '{value} remaining', {value:detail})}</div>}
-      {reading.unknownReset ? <div>{t('Official reset unavailable')}</div> : <div className="aq-row">{t(past ? 'Reset passed' : 'Reset')} · {local.format(reading.reset)}
+      {reading.unknownReset ? <div>{language === 'zh' ? t('Official reset') + ' · ' + t('Unknown') : t('Official reset unavailable')}</div> : <div className="aq-row">{t(past ? 'Reset passed' : 'Reset')} · {local.format(reading.reset)}
         {!past && <time>{t('in {time}', {time:countdown(reading.reset - now, t)})}</time>}
       </div>}
     </>}
-    <div className="aq-updated">{t('Updated')} · {local.format(reading.at ?? account.synced)}</div>
+    {showTime && <div className="aq-updated">{t('Updated')} · {local.format(reading.at ?? account.synced)}</div>}
     {!reading.balance && !outdated && !!reading.earlyHours && <aside>{t('Forecast · Runs out {n}h before reset', {n:number(reading.earlyHours)})}</aside>}
   </section>
 }
 
-export default function Quotas({accounts,now}: {accounts: Account[] | null, now: number}) {
-  const {t} = useLabels()
+function cardKey(account: Account) {
+  return identity(account.provider, account.accountId, account.poolId)
+    ?? JSON.stringify([account.provider, account.name, account.device, account.scope])
+}
+
+export default function Quotas({accounts,now,warned=false}: {warned?:boolean, accounts: Account[] | null, now: number}) {
+  const labels = useLabels()
+  const {t,local,language,number} = labels
   const [sort, setSort] = useState<typeof sorts[number]>(sorts[0])
   const visible = ordered(subscriptions(accounts ?? [], now), now, sort)
+  const [preferences, setPreferences] = useState<Record<string,boolean>>({})
+  const isOpen = (account:Account) => expandedQuota(preferences, cardKey(account), visible.length)
+  function expand(list:Account[], open:boolean) {
+    setPreferences(previous => ({...previous, ...Object.fromEntries(list.map(a => [cardKey(a), open]))}))
+  }
+  const allExpired = (a:Account) => a.windows.every(w => expired(a,w,now))
+  const historical = visible.every(allExpired)
+  function timesFor(list:Account[]) {
+    const times = list.flatMap(a => a.windows.map(w => w.at ?? a.synced))
+    const first = local.format(Math.min(...times))
+    const last = local.format(Math.max(...times))
+    return {distinct:first !== last, text:t('Updated') + ' · ' + (first === last ? last : first + ' – ' + last)}
+  }
+  const history = historical && visible.length ? timesFor(visible) : null
   return <main className="aq">
     <div className="aq-toolbar">
       <h1>{t('Quotas')}</h1>
@@ -70,15 +112,46 @@ export default function Quotas({accounts,now}: {accounts: Account[] | null, now:
       {t(!accounts ? 'Could not load quotas.' : accounts.length ? 'No valid readings available.' : 'No subscriptions synced yet.')}
 
     </article> : (
-      <div className="aq-grid">{visible.map((account, index) =>
-        <article data-provider={account.provider} key={index}>
-          <header>
-            <i aria-hidden="true">{account.provider === "OpenAI" ? "AI" : account.provider === "OpenRouter" ? "OR" : account.provider.slice(0,2).toUpperCase()}</i>
-            <div><h2>{account.provider} <span>{account.name}</span></h2>{t(account.scope)}</div>
-          </header>
-          {account.device && <small>{account.device}</small>}
-          {account.windows.map((reading, i) => <Meter key={i} {...{reading, account, now}}/>)}
-        </article>)}</div>
+      <>
+        <div className="aq-actions">
+          <button disabled={visible.every(isOpen)} onClick={()=>expand(visible,true)}>{translate(language,'expandAll')}</button>
+          <button disabled={!visible.some(isOpen)} onClick={()=>expand(visible,false)}>{translate(language,'collapseAll')}</button>
+        </div>
+        {history && <div className="aq-history" role="status">
+          {!warned && <strong>{t('Outdated')} · </strong>}{history.text}
+        </div>}
+        <div className="aq-grid">{visible.map(account => {
+          const open = isOpen(account)
+          const grouped = allExpired(account)
+          const windows = account.windows
+          const stamp = timesFor([account])
+          const hidden = open ? [] : windows.slice(1)
+          return <article data-provider={account.provider} key={cardKey(account)}>
+            <h2><button aria-expanded={open} onClick={()=>expand([account],!open)}>
+              <i aria-hidden="true">{account.provider === "OpenAI" ? "AI" : account.provider === "OpenRouter" ? "OR" : account.provider.slice(0,2).toUpperCase()}</i>
+              <span>{account.provider} <span>{account.name === 'Device account' ? t('Device') + ' · ' + t('Account') : account.name}</span></span>
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="m3 6 6 6 6-6"/>
+              </svg>
+            </button></h2>
+            <div className="aq-meta">
+              {open && <div>{scopeLabel(account.scope,labels)}</div>}
+              {account.device}
+              {grouped && !historical && <div className="aq-history">{t('Outdated')} · {stamp.text}</div>}
+              {!stamp.distinct && (history?.distinct || (open && !grouped)) && <div>{stamp.text}</div>}
+              {hidden.map((w,i) => {
+                const state = status(account,w,now)
+                if (state === 'Current' || (state === 'Stale' && grouped)) return null
+                return <div className="aq-risk" key={i}>{windowLabel(w.label,labels)} · {t(statusLabels[state])}
+                  {state === 'Low' && ' · ' + number(w.remaining) + '%'}</div>
+              })}
+            </div>
+            {(open ? windows : windows.slice(0,1)).map((reading,i) =>
+              <Meter key={reading.windowId ?? i} {...{reading,account,now,grouped}}
+                showTime={stamp.distinct || (!open && !grouped && expired(account,reading,now))}/>)}
+          </article>
+        })}</div>
+      </>
     )}
   </main>
 }

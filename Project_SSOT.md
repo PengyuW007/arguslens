@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Group outdated mobile quota readings and fold account cards
+
+- Share desktop expansion defaults on mobile Quotas, keep account choices through sorting and refresh, and retain risk summaries when folded.
+- Group historical readings by page, account or window and distinguish observation times from device sync. Cover freshness boundaries and disclosure states with synthetic snapshots. No migration is required.
+
 ### 2026-12-25 - Group desktop account and language controls in the ArgusLens menu
 
 - Open the application menu from the brand at the top left. Show sign-in or account access with the current sync status, language controls and About. Keep the notification bell at the right edge. Open the combined account summary by default. Show an optional source filter only for multiple devices and reset it when the selection disappears. Cover toolbar layout and source changes with mock desktop tests. Sync and device approval are unchanged. No upgrade steps are required.
