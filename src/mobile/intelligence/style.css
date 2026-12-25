@@ -1,0 +1,59 @@
+.mobile-intelligence {
+  background: #0b1118;
+  color: #eff6fc;
+  font: 14px/1.45 system-ui, sans-serif;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  & * { box-sizing: border-box; }
+  & h1, & h2, & h3, & p { margin: 0; }
+  & h1 { font-size: 26px; letter-spacing: -.7px; }
+  & small, & span { color: #a0b4c6; font-size: 12px; font-weight: 500; }
+  & small { display: block; }
+  & [role=group] { display: flex; flex-wrap: wrap; gap: 5px; margin: 16px 0; }
+  & button {
+    font: 600 12px system-ui;
+    background: #111b25;
+    color: #c3d3e1;
+    border: 1px solid #263747;
+    border-radius: 22px;
+    min-height: 40px;
+    padding: 0 9px;
+    cursor: pointer;
+  }
+  & button[aria-pressed=true] { color: #0b1118; background: #60e6c2; }
+  & h2 { margin: 20px 0 10px; font-size: 16px; }
+  & h2 span { margin-left: 4px; }
+  & .intel-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit,minmax(min(100%,320px),1fr)); align-items: start; }
+  & article {
+    --accent: #60e6c2;
+    border: 1px solid #263747;
+    background: #111b25;
+    border-radius: 14px;
+    padding: 15px;
+    min-width: 0;
+  }
+  & [data-topic=alert] { --accent: #ffb581; }
+  & [data-topic=forecast] { --accent: #84caff; }
+  & [data-topic=past] { --accent: #adbed0; }
+  & header { display: flex; align-items: center; gap: 7px; color: var(--accent); font-size: 13px; font-weight: 650; }
+  & header small, & .intel-value b { margin-left: auto; }
+  & svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+  & h3 { margin: 10px 0 5px; font-size: 17px; }
+  & h3 span { font-size: 14px; }
+  & .intel-value { display: flex; align-items: baseline; gap: 5px; color: var(--accent); }
+  & strong { font-size: 28px; line-height: 1.2; }
+  & meter { display: block; width: 100%; height: 11px; margin: 6px 0 10px; }
+  & meter::-webkit-meter-bar { background: #293c4e; border: none; }
+  & meter::-webkit-meter-optimum-value { background: var(--accent); }
+  & p { color: #b5c7d6; margin-top: 5px; font-size: 13px; }
+  & p:has(b) { display: flex; justify-content: space-between; flex-wrap: wrap; }
+  & .intel-estimate { color: #84caff; }
+  & details { border-top: 1px solid #263747; margin-top: 12px; font-size: 13px; }
+  & summary { color: #84caff; cursor: pointer; padding: 12px 0; margin-bottom: -12px; }
+  & details[open] summary { margin-bottom: 0; }
+  & details small { margin-top: 10px; }
+}
+@media (max-width: 370px) {
+  .mobile-intelligence [role=group] { gap: 3px; }
+  .mobile-intelligence button { padding: 0 5px; }
+}

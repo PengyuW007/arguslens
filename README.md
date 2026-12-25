@@ -235,6 +235,10 @@ Closing ArgusLens leaves the plugin installed. It can start a background quota r
 
 ArgusLens refuses to overwrite a configuration that changed after setup. If this happens, preserve your edits and compare the current file with `installed.txt` and `original.json` before reconciling changes manually. Keep the Electron user data directory private. It contains account data, configuration copies, quota snapshots, and routing logs.
 
+### Mobile Intelligence preview
+
+The standalone mobile page uses a fixed sample snapshot. Filter by alerts, reset forecasts, model releases or product updates. Expand **Source & history** for the evidence behind each item. Compare estimated and official times in UTC. An elapsed estimate does not confirm recovery. This preview is separate from the desktop app.
+
 ## Development
 
 Run all npm commands from the repository root. The desktop app and the optional OpenCode plugin run in separate processes. See [Process boundaries](DESIGN.md#process-boundaries) for their interfaces and storage rules.

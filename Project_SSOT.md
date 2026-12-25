@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-24 - Add a read-only mobile Intelligence preview
+
+- Show sample quota alerts and reset forecasts ahead of model releases and product updates. Include category filters, source details, revision history and tests for cancellation, expiry and confirmed recovery. The standalone page leaves desktop behavior unchanged and requires no migration.
+
 ### 2026-12-24 - Add a standalone mobile task usage preview
 
 - Show synthetic usage by device and time range with token totals, cache hit rate and sortable model and reasoning tier groups. Add aggregation tests and document the mobile integration point. Desktop behavior stays unchanged. No upgrade steps are required.
