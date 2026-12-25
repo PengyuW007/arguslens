@@ -1,0 +1,63 @@
+export const categories = {
+  input: 'Input', output: 'Output', reasoning: 'Reasoning',
+  reads: 'Cache reads', writes: 'Cache writes'
+}
+export const keys = Object.keys(categories) as (keyof typeof categories)[]
+export type Usage = Record<keyof typeof categories, number> & {
+  device: string
+  daysAgo: number
+  provider: string
+  model: string
+  tier: string
+  calls: number
+}
+
+export function readUsage(): Usage[] {
+  const mac = 'MacBook Pro'
+  const pc = 'Windows PC'
+  // Each bucket includes calls from subsessions.
+  return [
+    {device: mac, daysAgo: 0, provider: 'OpenAI', model: 'gpt-6.3-astra', tier: 'Low',
+      calls: 184, input: 28400, output: 9800, reasoning: 3100, reads: 760200, writes: 0},
+    {device: pc, daysAgo: 0, provider: 'Anthropic', model: 'Claude Opus 4.6', tier: 'High',
+      calls: 96, input: 52600, output: 19100, reasoning: 7260, reads: 1256000, writes: 46300},
+    {device: mac, daysAgo: 0, provider: 'OpenAI', model: 'gpt-6.3-astra', tier: 'High',
+      calls: 62, input: 15900, output: 9400, reasoning: 5820, reads: 412000, writes: 0},
+    {device: pc, daysAgo: 0, provider: 'OpenAI', model: 'gpt-6.3-astra', tier: 'Low',
+      calls: 28, input: 8900, output: 4900, reasoning: 810, reads: 112000, writes: 0},
+    {device: pc, daysAgo: 0, provider: 'OpenAI', model: 'gpt-6-luna', tier: 'Medium',
+      calls: 49, input: 13600, output: 8100, reasoning: 3200, reads: 210000, writes: 0},
+    {device: mac, daysAgo: 2, provider: 'Anthropic', model: 'Claude Opus 4.6', tier: 'High',
+      calls: 327, input: 172000, output: 39200, reasoning: 16300, reads: 3920000, writes: 132000},
+    {device: pc, daysAgo: 5, provider: 'OpenAI', model: 'gpt-6-luna', tier: 'Medium',
+      calls: 325, input: 92800, output: 52900, reasoning: 18900, reads: 1560000, writes: 0},
+    {device: mac, daysAgo: 11, provider: 'OpenAI', model: 'gpt-6-luna', tier: 'Medium',
+      calls: 581, input: 245000, output: 88900, reasoning: 39200, reads: 2610000, writes: 0},
+    {device: pc, daysAgo: 16, provider: 'Anthropic', model: 'Claude Sonnet 4.6', tier: 'Low',
+      calls: 872, input: 356000, output: 132000, reasoning: 23100, reads: 5180000, writes: 219000}
+  ]
+}
+
+export function summarize(data: Usage[], device: string, days: number) {
+  const counts = {input: 0, output: 0, reasoning: 0, reads: 0, writes: 0}
+  const groups = new Map<string, Pick<Usage, 'provider' | 'model' | 'tier' | 'calls'> & {tokens: number}>()
+  let calls = 0
+  let tokens = 0
+  for (const row of data) {
+    if ((device && row.device !== device) || row.daysAgo >= days) continue
+    const {provider, model, tier} = row
+    const id = JSON.stringify([provider, model, tier])
+    const group = groups.get(id) ?? {provider, model, tier, calls: 0, tokens: 0}
+    group.calls += row.calls
+    calls += row.calls
+    for (const key of keys) {
+      counts[key] += row[key]
+      group.tokens += row[key]
+      tokens += row[key]
+    }
+    groups.set(id, group)
+  }
+  const denominator = counts.input + counts.reads + counts.writes
+  const rate = denominator ? 100 * counts.reads / denominator : null
+  return {counts, calls, tokens, rate, rows: Array.from(groups.values())}
+}

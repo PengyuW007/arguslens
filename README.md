@@ -48,6 +48,10 @@ On the right, the circular arrows beside the routing mode run **Sync now**. Hove
 
 Select **English** or **中文** in the upper-right corner. ArgusLens starts in Chinese and remembers your choice. Switching keeps the current page, filters and unsaved form values. Session content and model identifiers remain unchanged.
 
+## Mobile usage preview
+
+The standalone **Task usage** page uses sample data for MacBook Pro and Windows PC. Choose a device and a time range, then tap **Calls** or **Total tokens** to sort the model breakdown. Tap again to reverse the order. Counts include subsessions. The preview has no session details or device controls.
+
 ## Inspect a task
 
 1. Open **Task scheduling**. The default **All sessions** view totals calls and tokens across all three local sources, including child sessions. The model breakdown covers the same history. Switching between English and Chinese keeps the overview columns aligned. The timeline previews the latest 200 groups of calls from the 200 most recently updated sessions. Select a title to open the session, or search the recent list by title or directory. The **All sessions** row stays below the search box as you scroll. Select it to clear the filters and return to the totals.
