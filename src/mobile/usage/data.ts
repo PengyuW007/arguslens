@@ -5,6 +5,9 @@ export const categories = {
 export const keys = Object.keys(categories) as (keyof typeof categories)[]
 export type Usage = Record<keyof typeof categories, number> & {
   device: string
+  deviceLabel?: string
+  // Owner-wide call ID or immutable, guaranteed disjoint batch ID.
+  recordId?: string
   daysAgo: number
   provider: string
   model: string
@@ -35,16 +38,55 @@ export function readUsage(): Usage[] {
       calls: 581, input: 245000, output: 88900, reasoning: 39200, reads: 2610000, writes: 0},
     {device: pc, daysAgo: 16, provider: 'Anthropic', model: 'Claude Sonnet 4.6', tier: 'Low',
       calls: 872, input: 356000, output: 132000, reasoning: 23100, reads: 5180000, writes: 219000}
-  ]
+  ].map((row, index) => ({...row, recordId: 'sample-' + index}))
 }
 
-export function summarize(data: Usage[], device: string, days: number) {
+export type Dates = {start: string, end: string}
+
+// Offset 30 can contain all older activity, so only expose offsets 0–29.
+export function usageDates(now: number) {
+  return Array.from({length: 30}, (_, offset) =>
+    new Date(now - offset * 86_400_000).toISOString().slice(0, 10))
+}
+
+export function dateError({start, end}: Dates, dates: string[]) {
+  if (!start || !end) return 'Enter both dates.'
+  if (start > dates[0] || end > dates[0]) return 'Choose dates no later than today (UTC).'
+  if (!dates.includes(start) || !dates.includes(end)) return 'Choose valid dates within the last 30 UTC days.'
+  if (start > end) return 'End date must be on or after the start date.'
+  return ''
+}
+
+export function summarize(data: Usage[], device: string, range: number | Dates, now = Date.now()) {
+  let newest = 0
+  let oldest: number
+  if (typeof range === 'number') {
+    if (!Number.isInteger(range) || range < 1 || range > 30) throw new RangeError('Expected 1 to 30 days.')
+    oldest = range - 1
+  } else {
+    const dates = usageDates(now)
+    const error = dateError(range, dates)
+    if (error) throw new RangeError(error)
+    newest = dates.indexOf(range.end)
+    oldest = dates.indexOf(range.start)
+  }
   const counts = {input: 0, output: 0, reasoning: 0, reads: 0, writes: 0}
   const groups = new Map<string, Pick<Usage, 'provider' | 'model' | 'tier' | 'calls'> & {tokens: number}>()
   let calls = 0
   let tokens = 0
-  for (const row of data) {
-    if ((device && row.device !== device) || row.daysAgo >= days) continue
+  const selected = data.filter(row => (!device || row.device === device) &&
+    Number.isInteger(row.daysAgo) && row.daysAgo >= newest && row.daysAgo <= oldest)
+  const combined = new Set(selected.map(row => row.device)).size > 1
+  const seen = new Set<string>()
+  let incomplete = false
+  for (const row of selected) {
+    if (row.recordId?.trim()) {
+      if (seen.has(row.recordId)) continue
+      seen.add(row.recordId)
+    } else if (combined) {
+      incomplete = true
+      continue
+    }
     const {provider, model, tier} = row
     const id = JSON.stringify([provider, model, tier])
     const group = groups.get(id) ?? {provider, model, tier, calls: 0, tokens: 0}
@@ -59,5 +101,5 @@ export function summarize(data: Usage[], device: string, days: number) {
   }
   const denominator = counts.input + counts.reads + counts.writes
   const rate = denominator ? 100 * counts.reads / denominator : null
-  return {counts, calls, tokens, rate, rows: Array.from(groups.values())}
+  return {incomplete, counts, calls, tokens, rate, rows: Array.from(groups.values())}
 }

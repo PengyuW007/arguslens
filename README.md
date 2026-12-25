@@ -77,7 +77,7 @@ The read-only demo opens **Quotas**. Filter by device to compare subscriptions. 
 
 ## Mobile usage preview
 
-The standalone **Task usage** page uses sample data for MacBook Pro and Windows PC. Choose a device and a time range, then tap **Calls** or **Total tokens** to sort the model breakdown. Tap again to reverse the order. Counts include subsessions. The preview has no session details or device controls.
+The standalone **Task usage** page uses sample data for MacBook Pro and Windows PC. Tap **Today**, **7 days** or **30 days** to update the overview and model table together. For a different interval, tap **Custom**, select both dates and tap **Apply**. Both dates count, including when they are the same. The available window covers today and the previous 29 days in UTC. Tap **Custom** again to edit the interval or **Cancel** to discard edits. The default combines independent records across devices. When several devices contribute, records without reliable IDs are excluded with a notice. When more than one device is available, tap **All devices** beside the title to choose one. Tap its name to switch back without changing the time range. Tap **Calls** or **Total tokens** to sort the model breakdown. Tap again to reverse the order. Counts include subsessions. The preview has no session details or device controls.
 
 ## Inspect a task
 
