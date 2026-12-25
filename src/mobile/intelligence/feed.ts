@@ -1,9 +1,9 @@
 import {identity} from "../identity.ts";
 export const topics = {
-  alert: "Alerts",
-  forecast: "Forecasts",
-  model: "Models",
-  product: "Products",
+  alert: "Quota alerts",
+  forecast: "Reset forecasts",
+  model: "New models",
+  product: "Product updates",
 } as const;
 
 export type Topic = keyof typeof topics;
@@ -28,7 +28,7 @@ type Window = {
 export type Item = Base & (
   | (Window & { topic: "alert"; currency?:string; recovered?: boolean })
   | (Window & { topic: "forecast"; estimate: number; by?:boolean; cancelled?: boolean })
-  | { topic: "model" | "product"; description: string }
+  | { topic: "model" | "product"; description?: string; post?: boolean }
 );
 export type Snapshot = { now: number; items: Item[]; error?: string };
 
@@ -46,7 +46,7 @@ export function status(item: Item, now: number) {
 }
 
 export function eventState(item: Item, now: number) {
-  if ("description" in item) return "Published";
+  if (item.topic === "model" || item.topic === "product") return "Published";
   const state = status(item, now);
   return state === "Recovered" || state === "Expired" || state === "Cancelled" ? state : "Active";
 }

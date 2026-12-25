@@ -17,6 +17,10 @@ const paths = {
 
 function Card({ item, now, past }: { item: Item; now: number; past: boolean }) {
   const {t, stamp, number, language} = useLabels();
+  const news = item.topic === "model" || item.topic === "product";
+  // Synced posts carry one text field, with no headline boundary.
+  const post = news && item.post;
+  const body = news && (post ? item.title : item.description);
   const minutes = Math.floor((now - item.changes[0].at) / 60000);
   const age = minutes < 1 ? t("Now") : minutes < 60 ? t("{n}m ago", {n:minutes}) :
     minutes < 1440 ? t("{n}h ago", {n:Math.floor(minutes / 60)}) : stamp(item.changes[0].at);
@@ -29,10 +33,10 @@ function Card({ item, now, past }: { item: Item; now: number; past: boolean }) {
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d={paths[item.topic]} /></svg>
       {t(status(item, now))}<small>{age}</small>
     </header>
-    <div className="intel-heading">
+    {!post && <div className="intel-heading">
       <h3>{item.title}{"period" in item && <span> · {t(item.period)}</span>}</h3>
       {!past && "remaining" in item && <strong>{language === "zh" && <span>{t("left")} </span>}{item.topic==="alert" && item.currency ? item.currency+" "+number(item.remaining) : number(item.remaining)+"%"}{language === "en" && <span> left</span>}</strong>}
-    </div>
+    </div>}
     {!past && "remaining" in item && <>
       {!(item.topic==="alert" && item.currency) && <meter aria-label={t("Quota remaining")} value={item.remaining} max={100} />}
       {resets}
@@ -44,15 +48,17 @@ function Card({ item, now, past }: { item: Item; now: number; past: boolean }) {
         {t("Recovery is unconfirmed.")}
       </p>}
     </>}
-    {"description" in item && <p>{item.description}</p>}
+    {body && body.trim() && (post || body.trim() !== item.title.trim()) && <p dir="auto">{body}</p>}
     {past && <p>{item.changes[0].note}</p>}
     <details>
-      <summary>{t("Source & history")}</summary>
-      <b>{"device" in item && item.source === item.device ? t("Quota reading") : item.source}</b>
+      <summary>
+        {news ? <><small dir="auto">{item.source}</small>{t("History")}</> : t("Source & history")}
+      </summary>
+      {!news && <small>{"device" in item && item.source === item.device ? t("Quota reading") : item.source}</small>}
       {past && resets}
       <ol>
         {item.changes.map((change, index) => <li key={index}>
-          <small>{stamp(change.at)}</small>{change.note}
+          <small>{stamp(change.at)}</small>{news && change.note === "Published" ? t("Published") : change.note}
         </li>)}
       </ol>
     </details>
@@ -69,6 +75,8 @@ export default function Intelligence({ snapshot }: { snapshot: Snapshot }) {
   const news = feed.news.filter(matches);
   const history = feed.history.filter(matches);
   const count = active.length + news.length + history.length;
+  const sections = ([["Active", active], ["Latest updates", news], ["History", history]] as const)
+    .filter(([, items]) => items.length > 0);
   return <section className="mobile-intelligence">
     <div className="intel-toolbar">
       <h1>{t("Intelligence")}</h1>
@@ -86,11 +94,11 @@ export default function Intelligence({ snapshot }: { snapshot: Snapshot }) {
         <h2>{t("No matching updates")}</h2>
         {snapshot.items.length > 0 && <button onClick={() => apply(initialFilters(snapshot.now))}>{t("Reset filters")}</button>}
       </div> :
-      ([["Active", active], ["Latest updates", news], ["History", history]] as const).map(([label, items]) =>
-        items.length > 0 && <section key={label}>
-          <h2>{t(label)} <span>{compactCount(items.length)}</span></h2>
-          <div className="intel-grid">{items.map((item, index) =>
-            <Card key={JSON.stringify([item.id, index])} item={item} now={snapshot.now} past={items === history} />)}</div>
+      sections.map(([label, items]) =>
+        <section key={label}>
+          {(sections.length > 1 || items === history) && <h2>{t(label)} <span>{compactCount(items.length)}</span></h2>}
+          <div className={items === active ? "intel-grid intel-active" : "intel-grid"}>{items.map(item =>
+            <Card key={item.id} item={item} now={snapshot.now} past={items === history} />)}</div>
         </section>)}
   </section>;
 }

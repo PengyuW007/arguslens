@@ -4,9 +4,7 @@ import React, { useRef, useState } from "react";
 import { topics, type Item, type Topic } from "./feed";
 import { dateError, initialFilters, matchesFilters, providerOf, ranges, states, utcDay, type Filters } from "./filters";
 
-const shortcuts: Record<string, Topic[]> = {
-  All: [], Alerts: ["alert"], Forecasts: ["forecast"], News: ["model", "product"],
-};
+const topicKeys = Object.keys(topics) as Topic[];
 
 function toggle<T>(values: T[], value: T) {
   return values.includes(value) ? values.filter(v => v !== value) : [...values, value];
@@ -87,7 +85,7 @@ export function FilterPanel({ now, items, filters, apply }: Props) {
             </div>}
             {error && <p role="alert">{t(error)}</p>}
           </fieldset>
-          <Choices title={t("Type")} options={Object.keys(topics) as Topic[]} label={type => t(topics[type])}
+          <Choices title={t("Type")} options={topicKeys} label={type => t(topics[type])}
             selected={draft.types} onChange={types => update({ types })} />
           <Choices title={t("Provider")} options={providers}
             selected={draft.providers} onChange={providers => update({ providers })} />
@@ -106,15 +104,15 @@ export function FilterPanel({ now, items, filters, apply }: Props) {
   </>;
 }
 
-
-
 export function FilterBar({ now, filters, apply }: Omit<Props, "items">) {
-  const {t, utcDay:displayDate} = useLabels();
+  const {t, language, utcDay:displayDate} = useLabels();
   const { types, providers, states, range, from, to } = filters;
-  const shortcut = Object.entries(shortcuts).find(([, values]) =>
-    values.length === types.length && values.every(value => types.includes(value)))?.[0];
+  const shortLabels = {
+    alert: "Alerts", forecast: "Forecasts", model: language === "zh" ? "New models" : "Models", product: "Products",
+  };
+  const current = types.length === 0 ? "all" : types.length === 1 ? types[0] : null;
   const chips = [
-    ...(!shortcut ? types.map(type => ({
+    ...(current === null ? types.map(type => ({
       label: t(topics[type]), patch: { types: toggle(types, type) },
     })) : []),
     ...providers.map(provider => ({ label: provider, patch: { providers: toggle(providers, provider) } })),
@@ -125,10 +123,11 @@ export function FilterBar({ now, filters, apply }: Omit<Props, "items">) {
     }]),
   ];
   return <>
-    <div role="group" aria-label={t("Quick categories")}>
-      {Object.entries(shortcuts).map(([name, values]) =>
-        <button key={name} aria-pressed={shortcut === name}
-          onClick={() => apply({ ...filters, types: values })}>{t(name)}</button>)}
+    <div className="intel-shortcuts" role="group" aria-label={t("Quick categories")}>
+      <button aria-current={current === "all" ? "true" : undefined} onClick={() => apply({ ...filters, types: [] })}>{t("All")}</button>
+      {topicKeys.map(type =>
+        <button key={type} aria-current={current === type ? "true" : undefined} title={t(topics[type])}
+          onClick={() => apply({ ...filters, types: [type] })}>{t(shortLabels[type])}</button>)}
     </div>
     {chips.length > 0 && <div className="intel-chips">
       {chips.map(({ label, patch }, index) => <button key={index} aria-label={t("Remove {label}", {label})}

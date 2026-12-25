@@ -300,11 +300,13 @@ ArgusLens refuses to overwrite a configuration that changed after setup. If this
 
 ### Mobile intelligence
 
-The feed combines duplicate announcements and identified quota events across devices. Tap **All**, **Alerts**, **Forecasts** or **News** to change just the type selection. News covers models and products.
+The feed combines duplicate announcements and identified quota events across devices. Tap **Alerts**, **Forecasts**, **Models** or **Products** above the feed to show one type. A short underline marks the current choice. **All** clears only the type selection. When you combine types in **Filters**, removable chips show the selected types in place of an underline. Tapping a shortcut replaces the combination and keeps the provider, status and date filters.
+
+Active alerts and forecasts appear in cards. Announcements and past events appear in a list. Synced announcements show the supplied post as a single paragraph. Tap the source row to expand the announcement history. When a separate headline and summary are available, they appear on separate lines.
 
 Open **Filters** to combine types, providers and statuses. Leave a group empty to include every value. Select **Custom** to include updates from the start date through the end date in UTC. Dates apply to the latest revision of each thread. **Today** refers to the snapshot date. Check the result count and tap **Show results** to apply. Closing the panel discards edits. Remove individual chips or tap **Clear all** to restore the full feed.
 
-Expand **Source & history** for revisions in reverse chronological order and past reset times. Compare estimated and official times in UTC. An elapsed estimate does not confirm recovery. This preview is separate from the desktop app.
+On quota cards and past events, expand **Source & history** for revisions in reverse chronological order and past reset times. Compare estimated and official times in UTC. An elapsed estimate does not confirm recovery. This preview is separate from the desktop app.
 
 ## Development
 
