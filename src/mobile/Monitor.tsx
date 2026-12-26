@@ -12,6 +12,7 @@ import './toolbar.css'
 import Usage from './usage'
 import Intelligence from './intelligence'
 import Quotas from './quota'
+import {DesktopEmpty, DesktopHint, ReadStatus} from './onboarding'
 
 type Reader = ReturnType<typeof useReader>
 
@@ -45,25 +46,41 @@ export function SyncStatus({reader}:{reader:Reader}){
  </div>
 }
 
-export function Monitor({page,reader}:{page:string,reader:Reader}){
+export function Monitor({page,reader,onOpenProfile}:{page?:string,reader:Reader,onOpenProfile?:()=>void}){
  const {t,zone,fullStamp:stamp}=useLabels()
  const {data,message,now,offline}=reader
- const view=data&&readings(data.devices,now,!!message||offline,page==='usage',zone)
+ const notice=message||(offline?'Offline':!data?'Connecting…':'')
+ const empty=data?.devices.length===0
+ if(!data || !page || (empty && notice && page!=='intelligence')){
+   return onOpenProfile ? <ReadStatus notice={notice}/> : <p className="reader-notice" role="status">{t(notice)}</p>
+ }
+ const view=readings(data.devices,now,!!message||offline,page==='usage',zone)
+ const {warnings}=view
  const quota=page==='quota'
- const warnings=view?.warnings??[]
- const notice=message||(!data?'Connecting…':!data.devices.length?'Waiting for a desktop':'')
+ const link=empty&&!notice&&onOpenProfile
+ const noAccounts=quota&&!empty&&!notice&&
+   data.devices.every(({payload})=>!payload.meters.length&&!payload.failed?.length)
+
+ function content(){
+   if(page==='intelligence')return <>
+     {link&&<DesktopHint onOpenProfile={link}/>}
+     <Intelligence snapshot={view.snapshot}/>
+   </>
+   if(link)return <DesktopEmpty kind={page==='usage'?'usage':'quota'} onOpenProfile={link}/>
+   if(noAccounts)return <DesktopEmpty kind="accounts"/>
+   return page==='usage'?<Usage data={view.usage} now={now} missing={data?.devices.some(d=>!d.payload.tasks)}/>:
+     <Quotas key={data?.owner} warned={message.endsWith(' · stale')} accounts={view.accounts} now={now}/>
+ }
  return <>
    {notice&&<p className="reader-notice" role="status">{t(notice)}</p>}
-   {view&&<>
-     {warnings.length>0&&<details className="reader-warnings"><summary>{t(warnings.length===1?'1 sync notice':'{count} sync notices',{count:compactCount(warnings.length)})}</summary>
-       {warnings.map(({device,label,provider,at},index)=><div key={index}>
-         {device} · {t(label,{provider:provider??''})}
-         {!!at&&<> · {t(provider?'Last successful reading':'Last sync')} · {stamp(at)}</>}
-       </div>)}</details>}
-     {quota&&data?.devices.some(({payload})=>payload.meters.some(m=>m.id==='openai-api')||
-       payload.failed?.includes('openai-api'))&&<OpenAICredits/>}
-     {page==='usage'?<Usage data={view.usage} now={now} missing={data?.devices.some(d=>!d.payload.tasks)}/>:
-       page==='intelligence'?<Intelligence snapshot={view.snapshot}/>:<Quotas key={data?.owner} warned={message.endsWith(' · stale')} accounts={view.accounts} now={now}/>}
-   </>}
+   {empty&&!onOpenProfile&&page!=='intelligence'&&<p className="reader-notice" role="status">{t('Waiting for a desktop')}</p>}
+   {warnings.length>0&&<details className="reader-warnings"><summary>{t(warnings.length===1?'1 sync notice':'{count} sync notices',{count:compactCount(warnings.length)})}</summary>
+     {warnings.map(({device,label,provider,at},index)=><div key={index}>
+       {device} · {t(label,{provider:provider??''})}
+       {!!at&&<> · {t(provider?'Last successful reading':'Last sync')} · {stamp(at)}</>}
+     </div>)}</details>}
+   {quota&&data.devices.some(({payload})=>payload.meters.some(m=>m.id==='openai-api')||
+     payload.failed?.includes('openai-api'))&&<OpenAICredits/>}
+   {content()}
  </>
 }
