@@ -1,0 +1,118 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
+// Set MOBILE_BROWSER to Playwright Core's index.mjs. All network requests are intercepted.
+import assert from "node:assert/strict";
+import { mkdir, readFile } from "node:fs/promises";
+import { build } from "esbuild";
+import { legalDefines } from "../scripts/legal.mjs";
+
+const { chromium } = await import(process.env.MOBILE_BROWSER);
+const origin = "https://mobile.example.test";
+const key = "sb_publishable_mock";
+const directory = "out/cloud-intelligence";
+await mkdir(directory, { recursive: true });
+const bundle = await build({
+  entryPoints: ["src/mobile/index.tsx"], jsx: "automatic", outfile: "app.js", write: false, bundle: true,
+  define: {
+    ...legalDefines(), SERVICE: JSON.stringify(origin), PUBLIC_KEY: JSON.stringify(key),
+    MOBILE_RELEASE: '"fixture"', MOBILE_AUTH: JSON.stringify({ url: origin, key, providers: [] }),
+  },
+});
+const html = (await readFile("src/mobile/index.html", "utf8")).replace("SERVICE", origin);
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+const errors = [];
+try {
+  for (const language of ["en", "zh"]) {
+    const page = await browser.newPage({ serviceWorkers: "block", timezoneId: "Asia/Shanghai" });
+    page.setDefaultTimeout(5000);
+    page.on("pageerror", error => errors.push(error));
+    const owner = "synthetic";
+    await page.addInitScript(({ language, owner, origin }) => {
+      localStorage.setItem("arguslens.mobile.language", language);
+      sessionStorage.setItem("arguslens.mobile.auth:" + origin, JSON.stringify({ owner, token: "fixture" }));
+    }, { language, owner, origin });
+    let mode = "ready", reads = 0;
+    await page.route("**/*", async route => {
+      const req = route.request();
+      const url = new URL(req.url());
+      if (url.origin !== origin) {
+        errors.push(url.origin);
+        return route.abort();
+      }
+      const path = url.pathname;
+      if (path === "/") return route.fulfill({ contentType: "text/html", body: html });
+      if (path === "/app.js" || path === "/app.css") return route.fulfill({
+        contentType: path.endsWith(".css") ? "text/css" : "application/javascript",
+        body: bundle.outputFiles.find(f => f.path.endsWith(path)).text,
+      });
+      if (path === "/192.png" || path === "/512.png") return route.fulfill({ path: "src/mobile" + path });
+      if (path === "/auth/v1/token") return route.fulfill({ json: {
+        user: { id: owner }, access_token: "private-fixture", refresh_token: "fixture", expires_in: 3600,
+      } });
+      const now = Date.now();
+      if (path === "/rest/v1/rpc/read_monitor") {
+        const devices = mode !== "fallback" ? [] : [{ device: "test", platform: "Mac", received: now,
+          payload: { collected: now, meters: [], tasks: [], updates: [
+            { topic: "product", source: "Desktop", title: "Legacy news", at: now - 900000 },
+          ] } }];
+        return route.fulfill({ json: { owner, now, devices } });
+      }
+      if (path === "/rest/v1/rpc/read_public_intelligence") {
+        reads++;
+        if (url.search || req.method() !== "GET" || req.headers().authorization || req.headers().apikey !== key)
+          errors.push("Unexpected public request");
+        if (mode === "error" || mode === "fallback") return route.fulfill({ status: 404 });
+        const sources = Object.fromEntries(["OpenAI", "Cursor", "Gemini"].map(source =>
+          [source, { checked: now - 60000, failed: mode === "partial" && source === "OpenAI" }]));
+        const items = mode === "empty" ? [] : [
+          { topic: "model", source: "OpenAI", at: now - 900000, url: "https://openai.com/index/sample",
+            title: "Introducing the Atlas model", description: "A preview for developers working with long documents." },
+          { topic: "product", source: "Cursor", at: now - 9600000, url: "https://cursor.com/changelog/sample",
+            title: "New tools for code review", description: "Compare changes across files before accepting a suggestion." },
+          { topic: "plan", source: "Gemini", at: now - 90000000, url: "https://blog.google/products/sample",
+            title: "Revised subscription pricing", description: "Sample plan details. ".repeat(24) },
+        ];
+        if (mode === "long") items[0].title = "LongHeadline".repeat(18);
+        return route.fulfill({ json: { now, sources, items } });
+      }
+      return route.fulfill({ status: 404 });
+    });
+    for (const [width, height] of [[320, 640], [390, 844], [940, 650], [1250, 820]]) {
+      await page.setViewportSize({ width, height });
+      for (mode of ["ready", "long", "empty", "partial", "fallback", "error"]) {
+        const calls = reads;
+        await page.goto(origin + "/?sample=" + calls + "#intelligence");
+        const root = page.locator(".mobile-intelligence");
+        await root.locator(({ empty: ".intel-empty p", error: ".intel-empty button", fallback: ".intel-notice button",
+          partial: "article > small" })[mode] ?? "article[data-topic=plan]").waitFor();
+        assert.equal(reads, calls + 1);
+        assert.doesNotMatch(await root.innerText(), /Waiting for a desktop/);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        await page.screenshot({ path: directory + "/" + language + "-" + width + "-" + mode + ".png" });
+        if (mode === "ready") {
+          assert.equal(await root.locator("article").count(), 3);
+          await root.locator(".intel-shortcuts button").nth(1).click();
+          assert.equal(await root.locator("article").count(), 1);
+          await root.locator(".intel-open").click();
+          await root.locator("dialog[open]").waitFor();
+          assert.equal(await root.locator("dialog[open]").evaluate(el => el.scrollWidth <= el.clientWidth), true);
+          await page.keyboard.press("Escape");
+        } else if (mode === "error") {
+          mode = "ready";
+          await root.locator(".intel-empty button").click();
+          await root.locator("article[data-topic=plan]").waitFor();
+          assert.equal(reads, calls + 2);
+        } else if (mode === "fallback") {
+          assert.match(await root.innerText(), /Legacy news/);
+        }
+      }
+    }
+    console.log(language, reads, "public reads across four viewport sizes");
+    await page.close();
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

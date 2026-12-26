@@ -1,0 +1,9 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+{
+  "unstable": ["sloppy-imports"],
+  "imports": {
+    "fast-xml-parser": "npm:fast-xml-parser@5.12.1"
+  }
+}

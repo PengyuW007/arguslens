@@ -366,6 +366,12 @@ Open **Filters** to combine providers with news types or event statuses. Tap **E
 
 On quota cards and past events, expand **Source & history** for revisions in reverse chronological order and past reset times. Compare estimated and official times in your selected time zone. An elapsed estimate does not confirm recovery. This preview is separate from the desktop app.
 
+### Official news without a desktop
+
+After sign-in, open **Intelligence** to read model launches, product changes and plan or pricing announcements from OpenAI News, Cursor Changelog and the Google Gemini blog. The optional service checks these public feeds every 30 minutes even when all desktops are offline. It works before your first device sync. Open the original article to check the publisher's terms and availability.
+
+The app combines official articles with synced news, keeps one copy of matching stories and marks older readings. If the service is unavailable, existing desktop news remains readable. Use **Retry** to check again after a connection failure. Personal reset forecasts still require fresh desktop readings. Operators can follow the [deployment and read contract](supabase/cloud-intelligence.md) to enable this service and review Free plan usage.
+
 ## Development
 
 Run all npm commands from the repository root. The desktop app and the optional OpenCode plugin run in separate processes. See [Process boundaries](DESIGN.md#process-boundaries) for their interfaces and storage rules.

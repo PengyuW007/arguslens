@@ -8,6 +8,8 @@ import React, { useState } from "react";
 import { forecastLead, groupFeed, status, type Item, type Snapshot } from "./feed";
 import { dateError, initialFilters, matchesCategory } from "./filters";
 import { FilterBar, FilterPanel } from "./FilterPanel";
+import { mergeIntelligence } from "./public";
+import { usePublicFeed } from "./usePublicFeed";
 
 import "./style.css";
 
@@ -97,13 +99,21 @@ function Forecasts({live, past, now}:{
   </section>;
 }
 
-export default function Intelligence({ snapshot }: { snapshot: Snapshot }) {
-  const {t, zone} = useLabels();
+const messages = {
+  en: { loading: "Checking official sources…", failed: "Official news unavailable", fallback: "Showing desktop news" },
+  zh: { loading: "正在查看官方资讯…", failed: "暂时无法获取官方资讯", fallback: "正在显示桌面端资讯" },
+};
+
+export default function Intelligence({ snapshot: desktop }: { snapshot: Snapshot }) {
+  const {t, zone, language, retry} = useLabels();
+  const cloud = usePublicFeed();
+  const snapshot = mergeIntelligence(desktop, cloud.feed, cloud.failed);
+  const labels = messages[language];
 
   const [filters,apply] = useState(() => initialFilters(snapshot.now, zone));
   const rangeError = dateError(filters, snapshot.now, zone);
   const quota = filters.types.length===1 && filters.types[0]==="plan";
-  const feed = groupFeed({...snapshot,items:snapshot.items.filter(item=>item.topic!=="alert")}, "all");
+  const feed = groupFeed(snapshot, "all");
   const matches = matchesCategory(filters,snapshot.now,zone);
   const items = [...feed.news,...feed.active,...feed.history];
   const news = feed.news.filter(matches);
@@ -113,7 +123,10 @@ export default function Intelligence({ snapshot }: { snapshot: Snapshot }) {
   const reset = () => apply(initialFilters(snapshot.now, zone));
   const events = <Forecasts live={active} past={history} now={snapshot.now}/>;
   const state = snapshot.newsState;
-  const notice = state==="waiting" ? t("Waiting for a desktop") :
+  const unavailable = cloud.failed || !!cloud.feed && state==="unavailable";
+  const notice = unavailable ? labels.failed + (!cloud.feed?.items.length && feed.news.length ? " · " + labels.fallback : "") :
+    cloud.enabled && !cloud.feed ? (feed.news.length ? "" : labels.loading) :
+    state==="waiting" ? t("Waiting for a desktop") :
     state==="paused" ? t("Sources")+" · "+t("Paused") :
     state==="unconfigured" ? t("Connect an account to match public sources automatically.") :
     state==="unavailable" ? t("News")+" · "+t("Unavailable") :
@@ -128,18 +141,22 @@ export default function Intelligence({ snapshot }: { snapshot: Snapshot }) {
     </div>
     <FilterBar now={snapshot.now} filters={filters} activeCount={feed.active.length}
       apply={apply} />
-    {snapshot.error ? <p role="alert">{t("Could not load updates.")} {snapshot.error}</p> :
-      rangeError ? <p role="alert">{t(rangeError)} <bdi>{zone}</bdi></p> : <>
+    {snapshot.error && <p role="alert">{t("Could not load updates.")} {snapshot.error}</p>}
+    {rangeError ? <p role="alert">{t(rangeError)} <bdi>{zone}</bdi></p> : <>
       <small className="intel-summary" aria-live="polite">
         {t(count === 1 ? "{n} update" : "{n} updates", {n:compactCount(count)})}
       </small>
       {quota && events}
-      {notice && !!news.length && <small role="status">{notice}</small>}
+      {notice && !!feed.news.length && <div className="intel-notice" role="status">
+        <small>{notice}</small>
+        {cloud.failed && <button onClick={cloud.retry}>{retry}</button>}
+      </div>}
       {announcements}
       {!news.length && (!count || !filters.types.length && !feed.news.length) &&
         <div className="intel-empty" role="status">
           <h2>{!feed.news.length && notice ? notice : !count && items.length ? t("No matching updates") : t("Latest updates")}</h2>
           {!feed.news.length && !notice && <p>{t("{n} updates",{n:0})}</p>}
+          {!feed.news.length && cloud.failed && <button onClick={cloud.retry}>{retry}</button>}
           {!count && items.length>0 && <button onClick={reset}>{t("Reset filters")}</button>}
         </div>}
       {!quota && events}
