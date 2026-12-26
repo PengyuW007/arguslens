@@ -16,27 +16,30 @@ import {DesktopEmpty, DesktopHint, ReadStatus} from './onboarding'
 
 type Reader = ReturnType<typeof useReader>
 
-export function SyncStatus({reader}:{reader:Reader}){
+export function SyncStatus({reader,onRefresh,connected,reading}:{
+ reader:Reader,onRefresh?:()=>void,connected?:boolean,reading?:boolean
+}){
  const {t,zone,fullStamp,syncTime,retry:retryText}=useLabels()
  const {data,message,now,retry,pending,offline}=reader
- const failed=!!message&&!offline&&!pending
- const label=offline?t('Offline'):pending?t('Refreshing…'):failed?retryText:t('Refresh')
+ const busy=pending||!!reading
+ const failed=!!message&&!offline&&!busy
+ const label=offline?t('Offline'):busy?t('Refreshing…'):failed?retryText:t(connected?'Refresh providers and desktop snapshots':'Refresh')
  const last=data?.devices.reduce((time,d)=>Math.max(time,d.received),0)
  const stale=!!message||offline||!!last&&now-last>=180000
  return <div className="reader-bar">
    {!!last && <>
      <button className="sync-status" popoverTarget="sync-details" data-stale={stale}
-       aria-label={t(stale?'Stale':'Last sync')+' · '+fullStamp(last)+' · '+zone}>
-       {stale?t('Stale'):<><span>{t('Last sync')}</span><time dateTime={new Date(last).toISOString()}>{syncTime(last)}</time></>}
+       aria-label={t(stale?'Old desktop snapshot':'Desktop sync')+' · '+fullStamp(last)+' · '+zone}>
+       {stale?t('Old sync'):<><span>{t('Desktop')}</span><time dateTime={new Date(last).toISOString()}>{syncTime(last)}</time></>}
        <AccountIcon name="down"/>
      </button>
      <div id="sync-details" popover="auto">
-       <div>{t('Last sync')}<small>{t('Read only')}</small></div>
+       <div>{t('Desktop sync')}<small>{t('Read only')}</small></div>
        <strong>{fullStamp(last)}</strong>
        <bdi>{zone}</bdi>
      </div>
    </>}
-   <button className="reader-refresh" onClick={retry} disabled={pending||offline} aria-busy={pending} aria-label={label} title={label}>
+   <button className="reader-refresh" onClick={onRefresh??retry} disabled={offline||!!reading||(pending&&!connected)} aria-busy={busy} aria-label={label} title={label}>
        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none"
          stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
          <path d="M20 10a8 8 0 0 0-14-3L3 10m0-5v5h5m-4 4a8 8 0 0 0 14 3l3-3m0 5v-5h-5"/>

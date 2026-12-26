@@ -4,7 +4,7 @@
 
 import {Buffer} from 'node:buffer'
 import {identity, input} from '../_shared/desktop.ts'
-import {type App, checkApp, credits, go, githubLogin, prepaid, type Provider, type RequestJSON} from './providers.ts'
+import {type App, checkApp, configuredApp, credits, go, githubLogin, prepaid, type Provider, type RequestJSON} from './providers.ts'
 
 type Config = {url:string, anon:string, origin:string, secret:string, app:App, enabled?:string}
 type Grant = {provider:Provider, key:string, until:number, poll?:number, interval?:number}
@@ -12,7 +12,7 @@ type Grant = {provider:Provider, key:string, until:number, poll?:number, interva
 // Opaque, short-lived grants for one Auth session. No database or service-role key.
 async function tickets(config:Config, owner:string, session:string) {
   const bytes = Buffer.from(config.secret, 'base64')
-  if (bytes.length !== 32) throw 503
+  if (bytes.length !== 32) return null
   const key = await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt','decrypt'])
   const additionalData = Buffer.from(JSON.stringify(['provider-read-v1',config.url,owner,session,config.app]))
   return {
@@ -48,8 +48,8 @@ async function limited(response:Response) {
 export function providerRead(config:Config, request=fetch) {
   const {origin, url, anon, app} = config
   const allow = new Set(config.enabled?.split(',').map(id=>id.trim()))
-  const providers = (['go','xai','copilot'] as const).filter(id=>allow.has(id) &&
-    (id !== 'copilot' || (app.client && app.slug)))
+  const requested = (['go','xai','copilot'] as const).filter(id=>allow.has(id))
+  const providers = requested.filter(id=>id !== 'copilot' || configuredApp(app))
   function requireEnabled(id:Provider) {
     if (!providers.includes(id)) throw 503
   }
@@ -72,8 +72,12 @@ export function providerRead(config:Config, request=fetch) {
       const user = await auth.json()
       if (user.is_anonymous) return reply(401)
       const {owner,session} = identity(authorization.slice(7),user.id)
-      if (!providers.length) return reply(503)
-      const {seal,open} = await tickets(config,owner,session)
+      // Only verified sessions get a coarse setup status. Never inspect a
+      // submitted key or ticket when the whole service is disabled.
+      if (!requested.length) return reply(503,{reason:'providers_disabled'})
+      const access = providers.length ? await tickets(config,owner,session) : null
+      if (!access) return reply(503,{reason:'setup_incomplete'})
+      const {seal,open} = access
       const {action,provider,key,ticket} = await input(req,4096)
       const read:RequestJSON = async (path,init) => {
         const response = await request(path,{...init,...transport})

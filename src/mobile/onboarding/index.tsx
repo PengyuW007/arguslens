@@ -11,10 +11,9 @@ import './style.css'
 const labels = {
   en: {
     link: 'Link a desktop',
-    direct: 'Connect on mobile',
+    direct: 'Provider checks',
     optional: 'Desktop sync is optional',
     optionalDetail: 'Link a computer to also see its monitored accounts here.',
-    hint: 'Sync quotas and usage',
     failed: 'Couldn’t check for desktops',
     retry: 'Check your connection and tap Retry.',
     offline: 'We’ll check for desktops when you reconnect.',
@@ -27,10 +26,9 @@ const labels = {
   },
   zh: {
     link: '关联桌面端',
-    direct: '手机直连',
+    direct: '服务商查询',
     optional: '也可以同步桌面端',
     optionalDetail: '如需查看电脑上监测的其他账号，可关联桌面端。',
-    hint: '同步额度和任务统计',
     failed: '无法获取桌面设备信息',
     retry: '请检查网络连接，然后轻点“重试”。',
     offline: '网络恢复后会自动检查桌面设备。',
@@ -57,11 +55,9 @@ export function ReadStatus({notice}:{notice:string}) {
 
 export function DesktopHint({onOpenProfile}:{onOpenProfile:()=>void}) {
   const copy = labels[useLabels().language]
-  const available = useContext(DirectAvailable)
   return <aside className="desktop-hint">
-    {available && <a href="#quota"><strong>{copy.direct}<AccountIcon name="right"/></strong></a>}
+    <a href="#quota"><strong>{copy.direct}<AccountIcon name="right"/></strong></a>
     <button type="button" onClick={onOpenProfile}>
-      {!available && <span>{copy.hint}</span>}
       <strong>{copy.link}<AccountIcon name="right"/></strong>
     </button>
   </aside>

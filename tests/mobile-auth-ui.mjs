@@ -11,6 +11,8 @@ import {join} from 'node:path'
 
 const directory = mkdtempSync(join(app.getPath('temp'), 'arguslens-mobile-auth-'))
 app.setPath('userData', directory)
+// Match the phone viewport without reserving space for a desktop scrollbar.
+app.commandLine.appendSwitch('hide-scrollbars')
 
 async function checkLayout() {
   const find = selector => document.querySelector(selector)
@@ -128,7 +130,7 @@ async function checkLayout() {
   await waitFor('.brand-trigger[aria-expanded=false]')
   const success = window.fetch
   let finish
-  window.fetch = () => new Promise(resolve => {finish = resolve})
+  window.fetch = url => url.endsWith('/read_monitor') ? new Promise(resolve => {finish = resolve}) : success(url)
   find(action).click()
   await waitFor(action + '[aria-busy=true]:disabled')
   finish(new Response(null,{status:503}))
@@ -147,7 +149,7 @@ async function checkLayout() {
   find(action).click()
   await waitFor(action + '[aria-label="Refresh"]:enabled')
   await expand()
-  if (find('.account-open small').textContent !== 'Some devices offline · 1 device online')
+  if (find('.account-open small').textContent !== 'Some snapshots are old · 1 recent sync')
     throw Error('Expected only the fresh device')
   find('.brand-trigger').click()
   await waitFor('.brand-trigger[aria-expanded=false]')
@@ -175,7 +177,7 @@ async function checkLayout() {
     const value = find('.aq-sort span')
     if (toolbar.scrollWidth > toolbar.clientWidth || value.scrollWidth > value.clientWidth ||
         find('.aq h1').offsetHeight > 44 || [bulk,sort].some(el=>el.offsetWidth < 44 || el.offsetHeight < 44))
-      throw Error('Expected a single row with readable quota controls')
+      throw Error('Expected a single row with readable quota controls at '+[innerWidth,toolbar.clientWidth,value.scrollWidth,value.clientWidth])
   }
   checkToolbar()
   sort.click()
@@ -415,7 +417,12 @@ app.whenReady().then(async () => {
     console.log('Mobile authentication and profile layouts stayed stable in both languages.')
   } finally {
     win.destroy()
-    rmSync(directory,{recursive:true,force:true,maxRetries:3})
+    // Windows can hold the temporary Chromium profile until Electron exits.
+    try { rmSync(directory,{recursive:true,force:true,maxRetries:3}) }
+    catch (error) {
+      if (process.platform!=='win32' || error.code!=='EPERM') throw error
+      console.warn('Temporary profile still locked by Electron:',directory)
+    }
   }
 }).then(() => app.quit(), error => {
   console.error(error)

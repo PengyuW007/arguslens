@@ -16,6 +16,14 @@ export type Connection = {ticket:string, until:number, at:number, reading:
 type Payload = {action:'available'} | {action:'connect',provider:Provider,key?:string} |
   {action:'refresh'|'poll',ticket:string}
 
+export type SetupIssue = 'providers_disabled' | 'setup_incomplete'
+export function setupIssue(value:unknown):SetupIssue|undefined {
+  return value==='providers_disabled' || value==='setup_incomplete' ? value : undefined
+}
+export function readError(reason:unknown) {
+  return typeof reason==='number' ? reason : setupIssue(reason) ?? 502
+}
+
 export async function send(session:Session, signal:AbortSignal, body:Payload) {
   if (session.expires <= Date.now()) throw 401
   const response = await fetch(SERVICE+'/functions/v1/provider-read',{
@@ -23,6 +31,12 @@ export async function send(session:Session, signal:AbortSignal, body:Payload) {
     headers:{apikey:PUBLIC_KEY,Authorization:'Bearer '+session.access,'Content-Type':'application/json'},
     signal:AbortSignal.any([signal,AbortSignal.timeout(18000)]), body:JSON.stringify(body)
   })
+  if (response.status===503) {
+    const details = await response.json().catch(()=>null)
+    signal.throwIfAborted()
+    if (session.expires<=Date.now()) throw 401
+    throw setupIssue(details?.reason) ?? 503
+  }
   if (!response.ok) throw response.status
   const result = await response.json()
   signal.throwIfAborted()
@@ -30,10 +44,13 @@ export async function send(session:Session, signal:AbortSignal, body:Payload) {
   return result
 }
 
-export function connection(provider:Provider, value:Connection):Connection {
+export function connection(provider:Provider, value:Connection, previous?:Connection):Connection {
   const {ticket, until, at, reading} = value
+  // Refresh can rotate the ticket, never its original deadline or provider.
+  if (previous && (previous.reading.provider!==provider || previous.until!==until || at<previous.at)) throw 502
   if (typeof ticket !== 'string' || !ticket || !Number.isSafeInteger(until) || until <= Date.now() ||
-      !Number.isSafeInteger(at) || at >= until || until-at > 3600000 || reading.provider !== provider) throw 502
+      !Number.isSafeInteger(at) || !Number.isFinite(new Date(at).getTime()) ||
+      at >= until || until-at > 3600000 || reading?.provider !== provider) throw 502
   if (reading.provider === 'go' && (!Array.isArray(reading.windows) || reading.windows.length !== 3 ||
       !reading.windows.every(w => Number.isInteger(w.remaining) && w.remaining >= 0 && w.remaining <= 100 &&
         Number.isFinite(new Date(w.reset).getTime()) && Number.isSafeInteger(w.reset)))) throw 502

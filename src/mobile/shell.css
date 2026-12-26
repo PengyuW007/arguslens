@@ -153,4 +153,7 @@
 }
 @media (max-width:359px) {
   .sync-status span {display:none}
+  .al-shell > header:has(.reader-bar) .brand-trigger {font-size:16px; gap:3px; padding-inline:0}
+  .reader-bar button {padding-inline:4px; gap:3px}
+  .reader-bar .sync-status {padding-inline:2px; gap:2px}
 }
