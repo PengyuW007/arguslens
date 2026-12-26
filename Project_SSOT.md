@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Promote reviewed desktop installers to stable releases
+
+- Add an owner-only manual workflow to verify existing Apple Silicon and Windows x64 builds for one main commit, check a complete draft and publish fixed download names with SHA-256 checksums. Record the original Mac run and checkout in the hosted recovery job. Require protected main, verify workflow IDs and runner jobs, detect changes to the previous latest release and reconcile lost publication responses without repeating writes. Keep daily packaging and mobile deployment independent.
+- Document repository protections, license review, anonymous verification, recovery and the separate first mobile handoff. Test synthetic installers and simulated GitHub responses offline. Configure release protections and complete the distribution review before the first publication. No app upgrade or migration is required.
+
 ### 2026-12-26 - Guide mobile users before the first desktop sync
 
 - Open Intelligence after a successful read with no desktops and keep Quotas as the default for returning desktop users. Respect page links and manual navigation. Offer Profile from all three pages until a desktop syncs, distinguish read errors from empty results and preserve focus during updates.
