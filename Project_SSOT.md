@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Browse the public model catalog from the mobile brand menu
+
+- Add a bilingual catalog dialog for signed-in users with or without synced devices. Group Models.dev listings into compact price comparisons, suggest providers while typing and sort by input or output price. Preview two providers per model. Prioritize account pins with complete prices and fill remaining slots from the default provider order. Let users expand or collapse long lists. Fit full provider names and six values under fixed table headings on phones. Offer a table-wide toggle for original IDs. Load more models on scroll and show the collection time in the selected zone.
+- Sync ordered provider IDs through the signed-in user's Supabase Auth metadata. Pass the session through the brand menu. Offer manual import from earlier browser storage. Test cross-browser sync, account separation and retry after failed reads or writes.
+- Serve public display fields through the isolated read-only `model-catalog` Edge Function. Test request isolation, parsing, filtering, retries, narrow layouts and dismissal. Deploy this public function and renew mobile backend approval before publication. No database migration or desktop update is required.
+
 ### 2026-12-26 - Evaluate read-only mobile provider connections
 
 - Document DeepSeek and OpenRouter permissions, spending risks and revocation. Add an isolated bilingual preview of the desktop directory with no default selection, one card per provider, a plan and connection method picker, swipe gestures and search across groups. Separate supported connections from directory-only suggestions. Include local product and provider icons across the simulation and document their sources. Test simulated connections, independent disconnection and build isolation. The production mobile reader is unchanged. No upgrade is required.

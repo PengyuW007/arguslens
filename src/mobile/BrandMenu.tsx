@@ -8,14 +8,20 @@ import {type ReactNode, useEffect, useRef, useState} from 'react'
 import {AccountIcon} from './AccountIcon'
 import {LanguageSwitch, useLabels} from './language'
 import {running} from './release'
+import {ModelCatalog} from './model-catalog'
+import {labels} from './model-catalog/labels'
+import type {PinSession} from './model-catalog/account-pins'
 
-type Props = {children?:ReactNode, summary?:string, enter:()=>void, restore?:boolean}
+type Props = {pinSession?:PinSession, children?:ReactNode, summary?:string, enter:()=>void, restore?:boolean}
 
-export function BrandMenu({summary, enter, restore, children}:Props) {
+export function BrandMenu({summary, pinSession, enter, restore, children}:Props) {
   const {t, language, clock} = useLabels()
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const about = useRef<HTMLDialogElement>(null)
+  const catalog = useRef<HTMLDialogElement>(null)
+  const [showCatalog, setShowCatalog] = useState(false)
+  const returning = useRef(false)
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -27,21 +33,21 @@ export function BrandMenu({summary, enter, restore, children}:Props) {
       panel.style.setProperty('--anchor', bounds.left + 'px')
     }
     // Keep browser Back on the active monitoring page while the menu is open.
-    let returning = false
     function toggle(event:ToggleEvent) {
       if (event.newState === 'open') {
         position()
         if (!history.state?.brandMenu) history.pushState({brandMenu:true}, '')
-      } else if (history.state?.brandMenu && !returning) {
-        returning = true
-        history.back()
+      } else if (!catalog.current?.open) {
+        leaveMenu()
       }
     }
     function back() {
       // A rapid second tap can reopen the panel before history.back() finishes.
-      if (returning) {
-        returning = false
-        if (panel.matches(':popover-open')) history.pushState({brandMenu:true}, '')
+      if (returning.current) {
+        returning.current = false
+        if (panel.matches(':popover-open') || catalog.current?.open) history.pushState({brandMenu:true}, '')
+      } else if (catalog.current?.open) {
+        closeCatalog()
       } else if (panel.matches(':popover-open')) {
         panel.hidePopover()
         trigger.current?.focus()
@@ -56,6 +62,20 @@ export function BrandMenu({summary, enter, restore, children}:Props) {
       window.removeEventListener('popstate', back)
     }
   }, [])
+
+  function leaveMenu() {
+    if (history.state?.brandMenu && !returning.current) {
+      returning.current = true
+      history.back()
+    }
+  }
+
+  function closeCatalog() {
+    catalog.current?.close()
+    setShowCatalog(false)
+    trigger.current?.focus()
+    leaveMenu()
+  }
 
   function dismiss() {
     menu.current?.hidePopover()
@@ -81,6 +101,18 @@ export function BrandMenu({summary, enter, restore, children}:Props) {
       <button aria-haspopup="dialog" onClick={()=>{dismiss(); about.current?.showModal()}}>
         <AccountIcon name="info"/>{t('About ArgusLens')}
       </button>
+      {pinSession && <button aria-haspopup="dialog" aria-controls="model-catalog" onClick={()=>{
+        // The dialog takes over the popover's temporary history entry.
+        catalog.current?.showModal()
+        menu.current?.hidePopover()
+        setShowCatalog(true)
+      }}>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round">
+          <path d="m12 3 10 5-10 5L2 8ZM2 12l10 5 10-5M2 16l10 5 10-5"/>
+        </svg>
+        {labels[language].title}
+      </button>}
     </div>
     <dialog className="account-panel" ref={about} aria-labelledby="about-title"
       onClick={event=>{if(event.target===event.currentTarget) about.current?.close()}}>
@@ -90,5 +122,10 @@ export function BrandMenu({summary, enter, restore, children}:Props) {
       <Legal mobile/>
       <form method="dialog"><button>{t('Close')}</button></form>
     </dialog>
+    {pinSession && <dialog id="model-catalog" ref={catalog} aria-label={labels[language].title}
+      onCancel={event=>{event.preventDefault(); closeCatalog()}}
+      onClick={event=>{if(event.target===event.currentTarget) closeCatalog()}}>
+      {showCatalog && <ModelCatalog key={pinSession.owner} session={pinSession} close={closeCatalog}/>}
+    </dialog>}
   </header>
 }
