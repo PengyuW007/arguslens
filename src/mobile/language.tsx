@@ -2,7 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {systemZone} from '../shared/calendar'
+import {calendarIn, systemZone} from '../shared/calendar'
 import {useSystemTime, type ViewerClock} from '../shared/useSystemTime'
 import {createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode} from 'react'
 import {translate, formatters, displayValue, type Language} from '../shared/i18n'
@@ -22,7 +22,19 @@ function createLabels(language: Language, zone: string, clock?:ViewerClock) {
   const zh = language === 'zh'
   const locale = zh ? 'zh-CN' : 'en-US'
   const local = new Intl.DateTimeFormat(locale, {timeZone:zone, month:'short', day:'numeric', hour:'numeric', minute:'2-digit'})
+  const dayInZone = calendarIn(zone)
+  const monthDay = new Intl.DateTimeFormat(locale, {timeZone:zone, month:'short', day:'numeric'})
+  const relative = new Intl.RelativeTimeFormat(locale, {numeric:'auto'})
+  const today = relative.format(0, 'day')
+  const tomorrow = relative.format(1, 'day')
+  function forecastDay(at:number, now:number) {
+    const day = dayInZone(at)
+    if (day === dayInZone(now)) return today
+    if (day === dayInZone(now, 1)) return tomorrow
+    return monthDay.format(at)
+  }
   const syncTime = new Intl.DateTimeFormat(locale, {timeZone:zone, hourCycle:'h23', hour:'2-digit', minute:'2-digit'})
+  const time = zh ? syncTime : new Intl.DateTimeFormat(locale, {timeZone:zone, hour:'numeric', minute:'2-digit'})
   const full = new Intl.DateTimeFormat(locale, {
     timeZone:zone, dateStyle:'medium', timeStyle:'medium'
   })
@@ -42,6 +54,7 @@ function createLabels(language: Language, zone: string, clock?:ViewerClock) {
     return label.replace(/\{(\w+)\}/g, (match, name) => String(values[name] ?? match))
   }
   return {language, locale, t, zone, clock, local, syncTime:syncTime.format, stamp: local.format, fullStamp: full.format,
+    timeOfDay: time.format, forecastDay,
     calendarDate: (iso: string) => day.format(new Date(iso + 'T00:00:00Z')),
     number: formatters(language,zone).number, rate: (value:number) => percent.format(value / 100),
     retry: displayValue(language, 'retry')}

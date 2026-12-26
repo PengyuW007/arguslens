@@ -5,12 +5,15 @@
 import {compactCount} from '../../shared/count'
 import {subscriptions} from './aggregate'
 import {useLabels} from '../language'
-import {useState} from 'react'
+import {useLayoutEffect, useRef, useState} from 'react'
 import {translate} from '../../shared/i18n'
 import {expandedQuota} from '../../renderer/quota-view'
 import {identity} from '../identity'
 import {expired, ordered, sorts, status, type Account, type WindowReading} from './mock'
 import {QuotaSort} from './QuotaSort'
+import {useResetClock} from '../intelligence/ResetNotice'
+import {withResets, type PublicReset} from './resets'
+import {QuotaResets, ResetTime} from './ResetTime'
 import './quota.css'
 
 function countdown(ms: number, t: ReturnType<typeof useLabels>['t']) {
@@ -26,6 +29,7 @@ const statusLabels = {
 }
 
 function windowLabel(label:string, labels:ReturnType<typeof useLabels>) {
+  if (label === 'weekly') return labels.t('Weekly')
   const hours = label.match(/^(\d+) hours$/)
   return hours ? hours[1] + ' ' + translate(labels.language,'hours') : labels.t(label)
 }
@@ -40,7 +44,7 @@ function scopeLabel(scope:string, {language,t}:ReturnType<typeof useLabels>) {
   return t(scope)
 }
 
-function Meter({account, reading, now, grouped, showTime}: {grouped:boolean, showTime:boolean, account: Account, reading: WindowReading, now: number}) {
+function Meter({account, reading, now, grouped, showTime, expanded}: {expanded:boolean, grouped:boolean, showTime:boolean, account: Account, reading: WindowReading, now: number}) {
   const labels = useLabels()
   const {t, local, number, language} = labels
   const label = windowLabel(reading.label, labels)
@@ -67,9 +71,12 @@ function Meter({account, reading, now, grouped, showTime}: {grouped:boolean, sho
     {!reading.balance && <>
       <meter aria-label={t(outdated ? '{value} last seen' : '{value} remaining', {value:label})} min="0" max="100" value={reading.remaining}/>
       {detail && <div>{t(outdated ? '{value} last seen' : '{value} remaining', {value:detail})}</div>}
-      {reading.unknownReset ? <div>{language === 'zh' ? t('Official reset') + ' · ' + t('Unknown') : t('Official reset unavailable')}</div> : <div className="aq-row">{t(past ? 'Reset passed' : 'Reset')} · {local.format(reading.reset)}
+      {reading.unknownReset && <div>{language === 'zh' ? t('Official reset') + ' · ' + t('Unknown') : t('Official reset unavailable')}</div>}
+      {!reading.unknownReset && reading.detail?.state !== 'active' && <div className="aq-row">
+        {t(past ? 'Reset passed' : 'Reset')} · {local.format(reading.reset)}
         {!past && <time>{t('in {time}', {time:countdown(reading.reset - now, t)})}</time>}
       </div>}
+      <ResetTime reading={reading} now={now} expanded={expanded}/>
     </>}
     {showTime && <div className="aq-updated">{t('Updated')} · {local.format(reading.at ?? account.synced)}</div>}
     {!reading.balance && !outdated && !!reading.earlyHours && <aside>{t('Forecast · Runs out {n}h before reset', {n:number(reading.earlyHours)})}</aside>}
@@ -81,16 +88,35 @@ function cardKey(account: Account) {
     ?? JSON.stringify([account.provider, account.name, account.device, account.scope])
 }
 
-export default function Quotas({accounts,now,warned=false}: {warned?:boolean, accounts: Account[] | null, now: number}) {
+export default function Quotas({accounts,now: snapshot,notices=[],warned=false}: {
+  warned?:boolean, accounts: Account[] | null, now: number, notices?: PublicReset[]
+}) {
+  const pools = subscriptions(accounts ?? [], snapshot)
+  const deadline = Math.max(0, ...notices.map(n => n.story.plan?.at ?? 0),
+    ...pools.flatMap(a => a.windows.map(w => w.forecast?.estimate ?? 0)))
+  const now = useResetClock(snapshot, deadline)
   const labels = useLabels()
   const {t,local,language,number} = labels
   const [sort, setSort] = useState<typeof sorts[number]>(sorts[0])
-  const visible = ordered(subscriptions(accounts ?? [], now), now, sort)
+  const visible = ordered(pools.map(a => withResets(a, notices, now)), now, sort)
   const [preferences, setPreferences] = useState<Record<string,boolean>>({})
   const isOpen = (account:Account) => expandedQuota(preferences, cardKey(account), visible.length)
   function expand(list:Account[], open:boolean) {
     setPreferences(previous => ({...previous, ...Object.fromEntries(list.map(a => [cardKey(a), open]))}))
   }
+  const [destination, setDestination] = useState<string>()
+  const heading = useRef<HTMLButtonElement>(null)
+  function showAccount(account: Account) {
+    expand([account], true)
+    setDestination(cardKey(account))
+  }
+  // Wait for the expanded layout and resolve by card identity across reordering.
+  useLayoutEffect(() => {
+    if (!destination) return
+    heading.current?.focus({preventScroll:true})
+    heading.current?.closest('article')?.scrollIntoView({block:'start'})
+    setDestination(undefined)
+  }, [destination])
   const allOpen = visible.every(isOpen)
   const allExpired = (a:Account) => a.windows.every(w => expired(a,w,now))
   const historical = visible.every(allExpired)
@@ -118,6 +144,7 @@ export default function Quotas({accounts,now,warned=false}: {warned?:boolean, ac
         </button>
       </div>}
     </div>
+    <QuotaResets notices={notices} accounts={visible} now={now} onShowAccount={showAccount}/>
     {!visible.length ? <article role={accounts?.length === 0 ? 'status' : 'alert'}>
       {t(!accounts ? 'Could not load quotas.' : accounts.length ? 'No valid readings available.' : 'No subscriptions synced yet.')}
 
@@ -127,13 +154,14 @@ export default function Quotas({accounts,now,warned=false}: {warned?:boolean, ac
           {!warned && <strong>{t('Outdated')} · </strong>}{history.text}
         </div>}
         <div className="aq-grid" id="quota-accounts">{visible.map(account => {
+          const key = cardKey(account)
           const open = isOpen(account)
           const grouped = allExpired(account)
           const windows = account.windows
           const stamp = timesFor([account])
           const hidden = open ? [] : windows.slice(1)
-          return <article data-provider={account.provider} key={cardKey(account)}>
-            <h2><button aria-expanded={open} onClick={()=>expand([account],!open)}>
+          return <article data-provider={account.provider} key={key}>
+            <h2><button aria-expanded={open} ref={key === destination ? heading : undefined} onClick={()=>expand([account],!open)}>
               <i aria-hidden="true">{account.provider === "OpenAI" ? "AI" : account.provider === "OpenRouter" ? "OR" : account.provider.slice(0,2).toUpperCase()}</i>
               <span>{account.provider} <span>{account.name === 'Device account' ? t('Device') + ' · ' + t('Account') : account.name}</span></span>
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2">
@@ -153,8 +181,10 @@ export default function Quotas({accounts,now,warned=false}: {warned?:boolean, ac
               })}
             </div>
             {(open ? windows : windows.slice(0,1)).map((reading,i) =>
-              <Meter key={reading.windowId ?? i} {...{reading,account,now,grouped}}
+              <Meter expanded={open} key={reading.windowId ?? i} {...{reading,account,now,grouped}}
                 showTime={stamp.distinct || (!open && !grouped && expired(account,reading,now))}/>)}
+            {hidden.map((reading,i) => reading.detail &&
+              <ResetTime key={i} reading={reading} now={now} period={windowLabel(reading.label,labels)} expanded={false}/>)}
           </article>
         })}</div>
       </>

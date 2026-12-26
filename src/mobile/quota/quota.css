@@ -38,6 +38,8 @@
   padding: 16px;
 }
 
+.aq-grid article {scroll-margin-block-start:calc(68px + env(safe-area-inset-top))}
+.aq-grid article:has(h2 button:focus) {border-color:var(--mint)}
 .aq article a { display: flex; align-items: center; width: fit-content; min-height: 44px; }
 .aq section { font-size: 13px; color: var(--muted); }
 .aq h2, .aq strong { color: #ecf4fa; }
@@ -119,3 +121,67 @@
 .aq .aq-options button[aria-checked=true] {color:var(--mint)}
 .aq .aq-options button[aria-checked=true]::after {visibility:visible}
 .aq .aq-options button:is(:focus-visible,:active,:hover) {background:#294357; outline-offset:-3px}
+
+.quota-resets {
+  overflow-wrap:anywhere;
+  margin:8px 16px;
+  border-radius:12px;
+  background:#111b25;
+  color:#b8dbff;
+  font:600 13px/1.4 system-ui,sans-serif;
+}
+.aq .quota-resets {margin:0}
+.quota-resets button {
+  display:flex; align-items:center; min-height:44px; gap:8px;
+  width:100%; padding:6px 14px; text-align:start; cursor:pointer;
+  color:inherit; border:0; background:none; font:inherit;
+}
+.quota-resets svg {flex:none}
+.quota-resets .reset-toggle {
+  background:#162332; border-radius:12px;
+}
+.quota-resets[data-reminder] .reset-toggle {box-shadow:inset 3px 0 #93c9ff}
+.quota-resets[data-reminder=due] .reset-toggle {box-shadow:inset 3px 0 #ffcf86; background:#30291e; color:#ffda9f}
+.quota-resets .reset-toggle svg:last-child {margin-inline-start:auto}
+.quota-resets .reset-toggle[aria-expanded=true] {border-radius:12px 12px 0 0}
+.quota-resets .reset-toggle[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
+.quota-resets ul {list-style:none; margin:0; padding:0; color:#edf5fc; font-size:14px}
+.quota-resets li + li {border-top:1px solid #23313f}
+.quota-resets li button, .quota-resets .reset-info {
+  display:flex; gap:8px; align-items:center; padding:6px 14px 6px 39px; min-height:48px;
+  box-sizing:border-box;
+}
+.quota-resets .reset-name {min-width:0; margin-inline-end:auto}
+.quota-resets li time {
+  flex:none; white-space:nowrap; color:#c3dcf6; text-align:end;
+  font:600 14px/1.4 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+}
+.quota-resets li time span {font-size:12px; font-weight:400; color:#a6bdcf}
+.quota-resets li time .reset-date {
+  color:#c3d5e5; font-size:13px; font-weight:500; text-transform:capitalize;
+}
+.quota-resets:lang(zh) .reset-date {margin-inline-end:2px}
+@media (max-width:360px) {
+  .quota-resets li button, .quota-resets .reset-info {padding-inline:14px 10px; gap:5px}
+  .quota-resets li time .reset-date {font-size:12px}
+  .quota-resets li time {font-size:13px}
+}
+.quota-resets li svg {color:#a6bdcf}
+.quota-resets .reset-clock {padding:0 14px 10px; text-align:end; font-variant-numeric:tabular-nums}
+.quota-resets .reset-dismiss {
+  justify-content:center; font-weight:400; color:#a6bdcf;
+  border-top:1px solid #263747; border-radius:0 0 12px 12px;
+}
+.quota-resets .reset-providers button:is(:hover,:active) {background:#1d2d3d}
+.quota-resets button:focus-visible {outline:2px solid #84caff; outline-offset:-3px}
+@media (prefers-reduced-motion:no-preference) {
+  .quota-resets .reset-toggle svg:last-child {transition:transform 160ms ease-out}
+}
+.aq-reset {
+  display:grid; gap:4px; margin-top:8px; padding:9px 10px;
+  background:#1a2734; border-radius:9px; font-size:12px; color:var(--muted);
+}
+.aq-reset[data-reset=active] {background:#192842}
+.aq-reset[data-reset=active] .aq-row {color:#bddaff; font-weight:650; font-size:13px}
+.aq-reset .reset-clock {font-size:15px; margin-left:auto}
+.aq .aq-source a {display:inline; color:var(--blue); text-underline-offset:3px}

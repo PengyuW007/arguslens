@@ -31,6 +31,7 @@ try {
     const owner = "synthetic";
     await page.addInitScript(({ language, owner, origin }) => {
       localStorage.setItem("arguslens.mobile.language", language);
+      localStorage.setItem("arguslens.timeZone", "America/Toronto");
       sessionStorage.setItem("arguslens.mobile.auth:" + origin, JSON.stringify({ owner, token: "fixture" }));
     }, { language, owner, origin });
     let mode = "ready", reads = 0;
@@ -48,10 +49,13 @@ try {
         body: bundle.outputFiles.find(f => f.path.replaceAll("\\", "/").endsWith(path)).text,
       });
       if (path === "/192.png" || path === "/512.png") return route.fulfill({ path: "src/mobile" + path });
+      if (path === "/functions/v1/provider-read") return route.fulfill({ json: { owner, providers: ["go"] } });
       if (path === "/auth/v1/token") return route.fulfill({ json: {
         user: { id: owner }, access_token: "private-fixture", refresh_token: "fixture", expires_in: 3600,
       } });
-      const now = mode === "resets" ? Date.parse("2026-12-26T23:40Z") : Date.now();
+      const cards = ["cards", "multiple", "providers", "navigation", "overnight", "revised", "elapsed", "recovered", "cancelled", "none"].includes(mode);
+      const now = ["elapsed", "recovered"].includes(mode) ? Date.parse("2026-12-27T00:00Z") :
+        mode === "resets" || cards ? Date.parse("2026-12-26T23:40Z") : Date.now();
       if (path === "/rest/v1/rpc/read_monitor") {
         const devices = mode !== "fallback" ? [] : [{ device: "test", platform: "Mac", received: now,
           payload: { collected: now, meters: [], tasks: [], updates: [
@@ -60,6 +64,44 @@ try {
         if (mode === "resets") devices.push({ device: "test", platform: "Mac", received: now - 240000,
           payload: { tasks: [], collected: now - 240000, meters: [{ id: "codex", at: now - 240000,
             rows: [5,168].map(hours => ({ value: 30, period: "hours", hours, reset: now + hours * 3600000 })) }] } });
+        if (cards) devices.push({ device: "synthetic", platform: "Mac", received: now,
+          payload: { tasks: [], collected: now, meters: [
+            { id: "codex", at: now, rows: [
+              { value: 8, period: "hours", hours: 5, reset: now + 3600000 },
+              { value: mode === "recovered" ? 100 : 32, period: "hours", hours: 168, reset: Date.parse("2027-01-01T14:00Z") / 1000 },
+            ] },
+            { id: "go", at: now, rows: [{ value: 60, period: "weekly", reset: now + 1800000 }] },
+          ], forecasts: mode === "none" ? [] : [{ index: 0, row: 1, estimate: Date.parse("2026-12-27T00:00Z"), source: "thsottiaux", by: true,
+            at: Date.parse("2026-12-25T22:49Z") }] } });
+        if (["providers", "navigation", "revised", "overnight"].includes(mode)) {
+          const payload = devices[0].payload;
+          payload.meters[0].rows.shift();
+          payload.forecasts[0].row = 0;
+          payload.forecasts.push({ index: 1, row: 0, estimate: now + 600000, source: "opencode", at: now - 60000 });
+        }
+        if (mode === "overnight") {
+          const payload = devices[0].payload;
+          for (const [id, instant, by] of [
+            ["claude-code", "2026-12-27T14:30Z", false],
+            ["cursor", "2026-12-27T21:00Z", true],
+            ["copilot", "2026-12-28T17:15Z", false],
+            ["minimax-coding-plan", "2026-12-29T04:00Z", false],
+          ]) {
+            const index = payload.meters.length;
+            const estimate = Date.parse(instant);
+            payload.meters.push({ id, at: now, rows: [{ value: 65, period: "weekly", reset: estimate + 86400000 }] });
+            payload.forecasts.push({ index, row: 0, estimate, by, source: id, at: now - 60000 });
+          }
+        }
+        if (mode === "navigation") {
+          const payload = devices[0].payload;
+          payload.meters.push({ id: "go", account: "a".repeat(64), at: now,
+            rows: [{ value: 3, period: "weekly", reset: now + 3600000 }] });
+          payload.forecasts.push({ index: 2, row: 0, estimate: now + 1500000, source: "opencode", at: now - 30000 });
+          for (const id of ["cursor", "claude-code", "copilot", "kimi-code", "zai-coding-plan", "minimax-coding-plan"]) {
+            payload.meters.push({ id, at: now, rows: [{ value: 15, period: "weekly", reset: now + 300000 }] });
+          }
+        }
         return route.fulfill({ json: { owner, now, devices } });
       }
       if (path === "/rest/v1/rpc/read_public_intelligence") {
@@ -80,9 +122,17 @@ try {
             title: "Revised subscription pricing", description: "Sample plan details. ".repeat(24) },
         ];
         if (mode === "long") items[0].title = "LongHeadline".repeat(18);
-        const resets = mode === "resets" ? { checked: now, failed: false, posts: [{
+        const resets = mode === "resets" || cards && mode !== "none" ? { checked: now, failed: false, posts: [{
           url: "https://x.com/thsottiaux/status/2136595292728484104", reply: true, at: Date.parse("2026-12-25T22:49Z"),
-          text: "A second Codex reset tomorrow by 4pm PST." }] } : undefined;
+          text: cards ? "Codex weekly reset tomorrow by 4pm PST." : "A second Codex reset tomorrow by 4pm PST." }] } : undefined;
+        if (mode === "multiple" || mode === "cancelled") resets.posts.push({
+          url: "https://x.com/thsottiaux/status/2136595292728484105", reply: true, at: now - 10000,
+          reference: resets.posts[0].url, text: mode === "multiple" ? "Another Codex 5h reset at 4:15pm PST." : "Cancelled",
+        });
+        if (mode === "revised") resets.posts.push({
+          url: "https://x.com/thsottiaux/status/2136595292728484106", reply: true, at: now - 5000,
+          reference: resets.posts[0].url, text: "Correction: 4:10pm PST",
+        });
         return route.fulfill({ json: { now, sources, items, resets } });
       }
       return route.fulfill({ status: 404 });
@@ -102,13 +152,227 @@ try {
         if (mode === "resets") {
           await root.locator(".public-reset[data-reminder=due] button").click();
           await page.locator('nav a[href="#quota"]').click();
-          await page.locator(".quota-resets .reset-clock").waitFor();
+          await page.locator(".aq-reset .reset-clock").waitFor();
+          assert.equal(await page.locator(".quota-resets").count(), 0);
+          assert.equal(await page.locator(".aq-reset").count(), 1);
           assert.equal(await page.locator(".public-reset button").count(), 0);
           assert.equal(await page.locator(".aq meter").count(), 2);
           assert.equal(await page.locator(".aq .aq-row time").count(), 2);
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
           await page.screenshot({ path: directory + "/" + language + "-" + width + "-quota.png" });
           await page.evaluate(() => localStorage.removeItem("arguslens.mobile.dismissedResets"));
+          mode = "cards";
+          await page.reload();
+          const card = page.locator(".aq-grid article").first();
+          const early = card.locator(".aq-reset");
+          await early.waitFor();
+          const checkWidth = async () => assert.equal(await page.evaluate(() =>
+            document.documentElement.scrollWidth <= innerWidth &&
+            [...document.querySelectorAll(".aq article, .aq-reset")].every(el => el.scrollWidth <= el.clientWidth)), true);
+          assert.equal(await page.locator(".quota-resets").count(), 1);
+          assert.equal(await page.locator(".quota-resets .reset-clock, .intel-grid").count(), 0);
+          assert.equal(await page.locator(".aq-reset").count(), 1);
+          assert.equal(await card.getAttribute("data-provider"), "Codex");
+          assert.match(await early.innerText(), language === "zh" ? /12.*26.*19:00/ : /Dec 26.*7:00 PM/);
+          assert.match(await early.innerText(), language === "zh" ? /1.*1.*9:00/ : /Jan 1.*9:00 AM/);
+          assert.match(await early.innerText(), /Tibo.*thsottiaux/);
+          assert.equal(await early.locator("a").getAttribute("rel"), "noopener noreferrer");
+          assert.equal(await card.locator("meter").first().getAttribute("value"), "32");
+          await checkWidth();
+          const shot = name => page.screenshot({ animations: "disabled", path: directory + "/" + language + "-" + width + "-" + name + ".png" });
+          await page.locator(".aq").evaluate(node => node.scrollIntoView());
+          await shot("expanded");
+          await card.locator("h2 button").click();
+          assert.equal(await early.locator(".reset-clock").count(), 1);
+          assert.doesNotMatch(await early.innerText(), /Jan 1|America\/Toronto/);
+          assert.match(await early.innerText(), /Tibo/);
+          await checkWidth();
+          await page.locator(".aq").evaluate(node => node.scrollIntoView());
+          await shot("collapsed");
+          await page.locator(".aq-sort").click();
+          await page.locator(".aq-options button").last().click();
+          assert.equal(await card.locator("meter").first().getAttribute("value"), "8");
+          assert.match(await early.innerText(), /168/);
+          await checkWidth();
+          const summary = page.locator(".quota-resets");
+          const toggle = summary.locator(".reset-toggle");
+          const dismiss = summary.locator(".reset-dismiss");
+          const times = summary.locator("li time");
+          assert.equal(await dismiss.isVisible(), false);
+          await toggle.click();
+          assert.match(await times.innerText(), language === "zh" ? /19:00/ : /By 7:00 PM/);
+          const useSystemZone = async () => {
+            await page.locator(".brand-trigger").click();
+            await page.locator(".zone-picker > button").click();
+            await page.locator('.zone-results button[value=""]').click();
+            await page.locator(".brand-trigger").click();
+          };
+          await useSystemZone();
+          assert.match(await early.innerText(), language === "zh" ? /12.*27.*8:00/ : /Dec 27.*8:00 AM/);
+          assert.match(await times.innerText(), language === "zh" ? /8:00/ : /By 8:00 AM/);
+          await dismiss.click();
+          assert.equal(await summary.count(), 0);
+          assert.equal(await early.locator(".reset-clock").count(), 1);
+          await page.locator('nav a[href="#intelligence"]').click();
+          await root.locator(".public-reset").waitFor();
+          assert.equal(await root.locator(".public-reset button").count(), 0);
+          await page.evaluate(() => localStorage.removeItem("arguslens.mobile.dismissedResets"));
+          mode = "providers";
+          await page.goto(origin + "/?sample=" + reads + "#quota");
+          await page.locator(".aq-reset .reset-clock").nth(1).waitFor();
+          await summary.locator('[hidden] li').nth(1).waitFor({state:"attached"});
+          assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+          assert.match(await toggle.innerText(), /^2 /);
+          assert.doesNotMatch(await summary.innerText(), /Codex|OpenCode Go/);
+          await page.locator(".aq").evaluate(node => node.scrollIntoView());
+          await checkWidth();
+          assert.equal(await summary.locator("button:visible").count(), 1);
+          assert.equal(await summary.locator("a").count(), 0);
+          await shot("providers");
+          await toggle.click();
+          assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+          assert.deepEqual(await summary.locator(".reset-name").allInnerTexts(), ["OpenCode Go", "Codex"]);
+          await checkWidth();
+          assert.deepEqual(await times.evaluateAll(list => list.map(el => el.dateTime)),
+            ["2026-12-26T23:50:00.000Z", "2026-12-27T00:00:00.000Z"]);
+          assert.match(await times.first().innerText(), language === "zh" ? /18:50/ : /Est\. 6:50 PM/);
+          const rows = summary.locator("li button");
+          assert.equal(await rows.count(), 2);
+          assert.ok(await rows.evaluateAll(buttons => buttons.every(button =>
+            button.offsetHeight >= 44 && button.offsetWidth === button.closest(".quota-resets").clientWidth)));
+          const last = await rows.last().boundingBox();
+          assert.ok((await dismiss.boundingBox()).y >= last.y + last.height);
+          assert.ok(await rows.evaluateAll(buttons => buttons.every(button => {
+            const [name, time, arrow] = [...button.children].map(el => el.getBoundingClientRect());
+            return name.right < time.left && time.right < arrow.left && arrow.right <= button.getBoundingClientRect().right;
+          })));
+          await shot("providers-open");
+          await toggle.click();
+          assert.equal(await summary.locator("li:visible").count(), 0);
+          await toggle.click();
+          await dismiss.click();
+          assert.equal(await summary.count(), 0);
+          assert.equal(await page.locator(".aq-reset .reset-clock").count(), 2);
+          await page.locator(".aq").evaluate(node => node.scrollIntoView());
+          await shot("providers-dismissed");
+          await page.reload();
+          await page.locator(".aq-reset .reset-clock").nth(1).waitFor();
+          assert.equal(await summary.count(), 0);
+          mode = "revised";
+          await page.reload();
+          await summary.locator('[hidden] li').waitFor({state:"attached"});
+          assert.match(await toggle.innerText(), /^1 /);
+          await toggle.click();
+          assert.deepEqual(await summary.locator(".reset-name").allInnerTexts(), ["Codex"]);
+          assert.equal(await times.getAttribute("datetime"), "2026-12-27T00:10:00.000Z");
+          await page.locator('nav a[href="#intelligence"]').click();
+          await root.locator(".public-reset[data-reminder=due]").waitFor();
+          await page.evaluate(() => localStorage.removeItem("arguslens.mobile.dismissedResets"));
+          mode = "overnight";
+          await page.goto(origin + "/?sample=" + reads + "#quota");
+          await times.nth(5).waitFor({state:"attached"});
+          await toggle.click();
+          // Check the localized day labels and clock formats, including the Toronto midnight boundary.
+          const today = language === "zh" ? "\u4eca\u5929" : "Today";
+          const tomorrow = language === "zh" ? "\u660e\u5929" : "Tomorrow";
+          const later = language === "zh" ? "12\u670828\u65e5" : "Dec 28";
+          const days = summary.locator(".reset-date");
+          assert.deepEqual(await days.allInnerTexts(), [today, today, tomorrow, tomorrow, later, later]);
+          assert.match(await times.nth(2).innerText(), language === "zh" ? /09:30$/ : /Est\. 9:30 AM$/);
+          assert.match(await times.nth(3).innerText(), language === "zh" ? /16:00$/ : /By 4:00 PM$/);
+          assert.ok(await times.evaluateAll(elements => elements.every(el => {
+            const {height, right} = el.getBoundingClientRect();
+            return height <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)) &&
+              right < el.nextElementSibling.getBoundingClientRect().left &&
+              el.parentElement.scrollWidth <= el.parentElement.clientWidth;
+          })));
+          await page.locator(".aq").evaluate(node => node.scrollIntoView());
+          await checkWidth();
+          await shot("overnight");
+          await useSystemZone();
+          // In Shanghai it is already Dec 27 and the morning forecast falls on the same day.
+          assert.deepEqual((await days.allInnerTexts()).slice(0, 4), [today, today, today, tomorrow]);
+          mode = "navigation";
+          await page.goto(origin + "/?sample=" + reads + "#quota");
+          await page.locator(".aq-reset .reset-clock").nth(2).waitFor();
+          await toggle.click();
+          const jump = async (name, keyboard = false) => {
+            const button = summary.getByRole("button", { name });
+            await page.locator(".aq").evaluate(node => node.scrollIntoView());
+            if (keyboard) await button.press("Enter");
+            else await button.locator("time").click();
+            const selected = page.locator('.aq-grid article:has(h2 button:focus)');
+            await selected.waitFor();
+            assert.equal(await selected.getAttribute("data-provider"), name);
+            assert.equal(await selected.locator("h2 button").getAttribute("aria-expanded"), "true");
+            await selected.locator("h2 svg").evaluate(icon => Promise.all(icon.getAnimations().map(a => a.finished)));
+            assert.ok(await selected.evaluate(node => {
+              const top = node.querySelector("h2").getBoundingClientRect();
+              return top.top >= document.querySelector(".aq .monitor-toolbar").getBoundingClientRect().bottom &&
+                top.bottom < document.querySelector(".al-shell > nav").getBoundingClientRect().top;
+            }));
+            assert.equal(new URL(page.url()).hash, "#quota");
+            assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+            assert.equal(await summary.locator(".reset-providers").isHidden(), true);
+            assert.match(await toggle.innerText(), /^2 /);
+            assert.equal(await dismiss.isVisible(), false);
+            return selected;
+          };
+          assert.equal(await page.locator('.aq h2 button[aria-expanded=true]').count(), 0);
+          await page.locator(".aq").evaluate(node => node.scrollIntoView());
+          await shot("jump-list");
+          await jump("Codex");
+          assert.equal(await page.locator('.aq h2 button[aria-expanded=true]').count(), 1);
+          await shot("jump-codex");
+          await page.locator(".aq").evaluate(node => node.scrollIntoView());
+          await shot("jump-return");
+          await toggle.click();
+          await jump("Codex", true);
+          await page.locator(".aq-sort").click();
+          await page.locator(".aq-options button").last().click();
+          await page.locator(".aq").evaluate(node => node.scrollIntoView());
+          await toggle.click();
+          const go = await jump("OpenCode Go");
+          assert.equal(await go.locator("meter").first().getAttribute("value"), "60");
+          assert.equal(await page.locator('.aq h2 button[aria-expanded=true]').count(), 2);
+          await checkWidth();
+          await shot("jump-go");
+          if (width === 390) {
+            for (mode of ["multiple", "elapsed", "cancelled", "recovered", "none"]) {
+              await page.goto(origin + "/?sample=" + reads + "#quota");
+              const codex = page.locator('.aq article[data-provider="Codex"]');
+              await codex.waitFor();
+              if (mode === "multiple") {
+                await codex.locator(".reset-clock").nth(1).waitFor();
+                assert.equal(await page.locator(".quota-resets").count(), 1);
+                assert.match(await toggle.innerText(), /^1 /);
+                await toggle.click();
+                assert.deepEqual(await summary.locator(".reset-name").allInnerTexts(), ["Codex"]);
+                await dismiss.click();
+                assert.equal(await page.locator(".quota-resets").count(), 0);
+                assert.equal(await codex.locator(".reset-clock").count(), 2);
+                await page.context().setOffline(true);
+                await codex.locator('[data-reset=cached]').first().waitFor();
+                assert.equal(await codex.locator(".reset-clock").count(), 0);
+                await shot("offline");
+                await page.context().setOffline(false);
+                continue;
+              }
+              if (mode === "recovered" || mode === "none") assert.equal(await codex.locator(".aq-reset").count(), 0);
+              else await codex.locator('[data-reset="' + mode + '"]').waitFor();
+              assert.equal(await page.locator(".aq .reset-clock, .quota-resets[data-reminder]").count(), 0);
+              if (mode === "cancelled") {
+                await toggle.click();
+                assert.equal(await times.count(), 0);
+                await dismiss.click();
+                assert.equal(await summary.count(), 0);
+              }
+              assert.equal(await codex.locator("meter").last().getAttribute("value"), mode === "recovered" ? "100" : "32");
+              await page.locator(".aq").evaluate(node => node.scrollIntoView());
+              await shot(mode);
+            }
+            await page.evaluate(() => localStorage.removeItem("arguslens.mobile.dismissedResets"));
+          }
         } else if (mode === "ready") {
           assert.equal(await root.locator("article").count(), 3);
           const first = root.locator("article").first();

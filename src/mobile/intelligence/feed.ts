@@ -2,7 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import type { Story } from "../../shared/announcements.ts";
+import { reminder, type Story } from "../../shared/announcements.ts";
 import {identity} from "../identity.ts";
 export const topics = {
   alert: "Quota alerts",
@@ -50,6 +50,12 @@ export function status(item: Item, now: number) {
     return item.changes.length > 1 ? "Revised forecast" : "Reset forecast";
   }
   return item.topic === "plan" ? topics.plan : item.topic === "model" ? "Model release" : "Product update";
+}
+
+export function resetReminder(story: Story, now: number) {
+  const phase = reminder(story, now);
+  const key = [story.feed.author, story.date, story.plan?.at, phase].join("/");
+  return { key, phase } as const;
 }
 
 export function activeReset(item: Item, now: number) {

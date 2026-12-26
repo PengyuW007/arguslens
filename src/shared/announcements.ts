@@ -163,11 +163,16 @@ export function reminder(story:Story,now:number){
  const plan=story.plan
  if(story.date>now||plan?.history.some(p=>p.feed.failed||p.feed.paused))return 'off'
  if(plan?.cancelled)return 'off'
- if(plan?.at){
-  const left=plan.at-now
+ return reminderPhase(story.date,plan?.at,now)
+}
+
+// A synced forecast can arrive before its public post. Use the same phase for both.
+export function reminderPhase(published:number,at:number|undefined,now:number){
+ if(at){
+  const left=at-now
   if(left<=0)return 'off'
   if(left<=30*minute)return 'due'
   if(left<=day)return 'news'
  }
- return now-story.date<day?'news':'off'
+ return now-published<day?'news':'off'
 }
