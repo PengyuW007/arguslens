@@ -26,7 +26,7 @@ writeFileSync(preload,`
  let state={reviewRequired:location.search.includes('review'),syncMode:'mac',configured:true,enabled:false,devices:[],device:'91c7fa'}
  require('electron').contextBridge.exposeInMainWorld('lens',{
  language:async next=>next||'en',dashboard:async()=>({installed:innerWidth===1101,rows:[],sessions:[],events:[],meters:[],accounts:[],models:[],providers:[]}),intelligence:async()=>[],
- desktop:async({action})=>{
+ desktop:async({action,sync})=>{
    if(action==='github'&&firstBrowser){
      firstBrowser=false
      return new Promise(resolve=>{cancel=()=>resolve({...state,message:'Sign-in canceled.'})})
@@ -35,11 +35,14 @@ writeFileSync(preload,`
    if(action==='login'&&firstLogin){firstLogin=false;return {...state,message:'Check your email, password and email confirmation.'}}
    if(action==='signup')return {...state,confirmationSent:true,message:'Check your email for a confirmation link, then sign in.'}
    if(['login','github','google'].includes(action))Object.assign(state,{email:'abc'.repeat(65)+'@example.org',message:''})
-   if(action==='google')state.syncMode='read-only'
+   if(['login','github','google'].includes(action)){
+     state.syncMode=sync?'mac':'read-only'
+     if(sync)Object.assign(state,{enabled:true,devices,last:through})
+   }
    if(action==='start')Object.assign(state,{enabled:true,reviewRequired:false})
    if(action==='refresh')Object.assign(state,{devices:state.devices.length===2?[legacy]:devices,message:'Snapshot download · Offline or local storage unavailable. Check your connection and retry.',last:through})
    if(action==='stop')Object.assign(state,{enabled:false,devices:[],message:''})
-   if(action==='logout')state.email=''
+   if(action==='logout')Object.assign(state,{syncMode:'mac',email:'',enabled:false,devices:[],last:undefined,message:''})
    return state
  }})
 `)
@@ -145,6 +148,13 @@ try{
      }
      assert.equal(await run("document.querySelectorAll('.access input').length"),0)
      assert.equal(await run("document.querySelector('.desktop').ariaLabel"),t('desktopAccount'))
+     assert.ok(await run("document.querySelector('.access-scope').innerText.includes("+JSON.stringify(t('desktopSharing'))+")"))
+     assert.ok(await run("document.querySelector('.access-body').scrollHeight<=document.querySelector('.access-body').clientHeight+1"))
+     if(process.env.ARGUS_UI_CAPTURE){
+       await delay(250)
+       writeFileSync(join(process.env.ARGUS_UI_CAPTURE,width+'-consent-'+lang+'.png'),(await win.webContents.capturePage()).toPNG())
+     }
+     await click(t('loginSync'),provider('GitHub'))
      await click(provider('GitHub'),t('browserWaiting').replace('{name}','GitHub'))
      await click(t('cancel'),desktopMessage(lang,'Sign-in canceled.'))
      await click(t('createAccount'),t('createYourAccount'))
@@ -169,8 +179,10 @@ try{
      await click(t('signIn'),desktopMessage(lang,'Check your email, password and email confirmation.'))
      assert.equal(await run("document.querySelector('.access input[type=password]').value"),'')
      await credentials()
-     await click(t('signIn'),t('signedIn'))
-     await click(t('manageAccount'),t('enableSync'))
+     await click(t('signIn'),t('stopSync'))
+     assert.equal(await run("document.querySelectorAll('.desk-meter').length"),2)
+     await click(t('stopSync'),t('confirmStop'))
+     await click(t('confirmStop'),t('enableSync'))
      assert.ok((await run("document.querySelector('.desktop').innerText")).includes(t('macSigning')))
      await click(t('enableSync'),t('noReadings'))
      assert.ok((await run("document.querySelector('.desktop').innerText")).includes(t('noDailyUsage')))
@@ -278,11 +290,18 @@ try{
      await click(t('cancel'),t('retry'))
      await click(t('stopSync'),t('confirmStop'))
      await click(t('confirmStop'),t('localOnly'))
+     await click(t('signOut'),t('confirmLogout'))
+     await click(t('confirmLogout'),t('loginSync'))
+     await click(t('loginSync'),provider('GitHub'))
+     await click(provider('GitHub'),t('stopSync'))
+     await click(t('stopSync'),t('confirmStop'))
+     await click(t('confirmStop'),t('localOnly'))
      for(const method of ['GitHub','Google']){
        await click(t('signOut'),t('confirmLogout'))
-       await click(t('confirmLogout'),provider(method))
+       await click(t('confirmLogout'),t('loginSync'))
+       await click(t('signInToView'),provider(method))
        await click(provider(method),t('localOnly'))
-       await click(t('manageAccount'),t(method==='Google'?'viewSynced':'enableSync'))
+       await click(t('manageAccount'),t('viewSynced'))
      }
      await click(t('viewSynced'),t('readOnlyRefresh'))
    }

@@ -7,8 +7,8 @@ import {createHash,createPublicKey,verify} from 'node:crypto'
 import {closeSync,constants,fstatSync,openSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 
-type Session={owner:string,device:string,access:string}
-type Send=(body:object)=>Promise<any>
+type Session={intent?:string,owner:string,device:string,access:string}
+type Send=(body:{action:string,[key:string]:unknown})=>Promise<any>
 export type MacKey={url:string,device:string,publicKey:string,handle:string}
 const sha=(data:string|Buffer)=>createHash('sha256').update(data).digest()
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
@@ -68,7 +68,7 @@ export async function checkKey(helper:string,record:MacKey){
 }
 
 // Only the main process supplies a freshly collected snapshot. The renderer never signs bytes.
-export function macPublisher(record:MacKey,sign:ReturnType<typeof enclave>['sign']){
+export function macPublisher(record:MacKey,sign:ReturnType<typeof enclave>['sign'],platform:'Mac'|'Windows'='Mac'){
   const {url,handle,device}=record
   const key=fingerprint(record)
   return async <T extends object>(user:Session,collect:()=>Promise<T>,send:Send)=>{
@@ -76,13 +76,14 @@ export function macPublisher(record:MacKey,sign:ReturnType<typeof enclave>['sign
     if(device!==user.device)throw 'invalid-key'
     const {session_id:session}=JSON.parse(Buffer.from(access.split('.')[1],'base64url').toString())
     if(!uuid.test(session)||!uuid.test(owner))throw 401
-    const {nonce}=await send({action:'begin',device,key})
+    const {nonce}=await send({action:'begin',device,key,platform})
     if(!uuid.test(nonce))throw 403
     const snapshot=await collect()
     const payload=JSON.stringify(snapshot)
-    const digest=sha(JSON.stringify(['arguslens.mac.pin.v1',url,owner,session,device,key,nonce,sha(payload).toString('hex')]))
+    const domain=platform==='Windows'?'arguslens.windows.pin.v1':'arguslens.mac.pin.v1'
+    const digest=sha(JSON.stringify([domain,url,owner,session,device,key,nonce,sha(payload).toString('hex')]))
     const signature=await sign(handle,digest)
-    await send({action:'publish',device,key,nonce,payload,signature})
+    await send({action:'publish',device,key,platform,nonce,payload,signature})
     return snapshot
   }
 }
