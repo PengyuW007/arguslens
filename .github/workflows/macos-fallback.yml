@@ -66,6 +66,8 @@ jobs:
           echo 'recover=true' >> "$GITHUB_OUTPUT"
 
   hosted:
+    # Bind the recovery job to the actual checkout, independently of the observer SHA.
+    name: Recover run ${{ github.event.workflow_run.id }} at ${{ github.event.workflow_run.head_sha }}
     needs: watch
     if: needs.watch.outputs.recover == 'true'
     runs-on: macos-15

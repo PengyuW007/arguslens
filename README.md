@@ -420,6 +420,12 @@ On `main`, a new push or an owner-requested Mac build cancels older queued or ru
 
 Each workflow uses the version in `package.json` and retains its installer artifact for seven days.
 
+### Stable desktop releases
+
+Every push to `main`, including documentation changes, keeps both daily builds running. Pushes, merges and packaging never publish a GitHub Release. Follow the [stable release checklist](RELEASE.md) to promote a reviewed pair from one main commit with a separate owner dispatch. The [release workflow](.github/workflows/stable-release.yml) defaults to anonymous verification. It does not rebuild installers or enable mobile links.
+
+Published releases use `ArgusLens-macos-arm64.dmg` for Apple Silicon and `ArgusLens-windows-x64.exe` for Windows x64. Compare downloads with the release's `SHA256SUMS` and confirm the corresponding source revision in About. See [recovery and verification](RELEASE.md#recovery) if a check fails.
+
 ### Commit checks
 
 Run `npm run hooks:install` once in a new checkout to point Git at `.githooks`. If you already use custom hooks, integrate the tracked hooks into your existing setup instead. Git does not enable repository hooks when cloning.
