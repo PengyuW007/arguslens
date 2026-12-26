@@ -5,7 +5,7 @@
 // Built in memory by the loopback test. Never part of the mobile entry point.
 import {useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Monitor} from '../src/mobile/Monitor'
+import {Monitor,SyncStatus} from '../src/mobile/Monitor'
 import {useReader,type ReaderSession} from '../src/mobile/reader'
 import '../src/mobile/shell.css'
 
@@ -22,7 +22,7 @@ function Harness(){
  const reader=useReader({session,refresh:async()=>{window.refreshes++}})
  window.inject=setSession
  return <div className="al-shell">
-   <header>ArgusLens<span>Read only</span></header>
+   <header>ArgusLens{session&&<SyncStatus reader={reader}/>}</header>
    {!session?<p>Signed out</p>:<Monitor page={page} reader={reader}/>}
    <nav>{['Usage','Intelligence','Quotas'].map(label=>
      <a key={label} href={'#'+label} onClick={()=>setPage(label.toLowerCase())}>{label}</a>)}</nav>

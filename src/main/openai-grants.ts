@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {localDay} from '../shared/calendar.ts'
 import type {Grant,GrantPreview} from '../shared/openai-billing.ts'
 
 const months='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
@@ -30,8 +31,9 @@ export function parseGrants(table:unknown,at:number):GrantPreview|undefined{
   const columns=['received','state','balance','expires'].map(name=>labels.indexOf(name))
   const source=labels.indexOf('type')
   if(columns.includes(-1)||labels.length!==(source<0?4:5))return
-  const now=new Date(at)
-  const today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())
+  // Validate the source page in its own system calendar. A viewer preference
+  // must never extend the validity of a provider reading.
+  const today=localDay(at)
   const grants:Grant[]=[]
   const seen=new Set<string>()
   for(const row of rows){
@@ -45,7 +47,7 @@ export function parseGrants(table:unknown,at:number):GrantPreview|undefined{
     if(!received||!expires||expires<received||remaining==null||granted==null||remaining>granted)return
     if(!remaining)continue
     // Do not count a stale available row as spendable or forecast a future grant.
-    if(Date.parse(expires)<today||Date.parse(received)>today)return
+    if(expires<today||received>today)return
     const type=row[source]||''
     const kind=/^(Purchased|Prepaid|Purchased credits)$/i.test(type)?'Purchased':
       /^(Promotional|Free|Promotional credits|ChatGPT subscription credits)$/i.test(type)?'Promotional':'Unclassified'

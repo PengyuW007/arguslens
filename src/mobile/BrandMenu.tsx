@@ -2,16 +2,17 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {TimeZonePicker} from '../shared/TimeZonePicker'
 import {Legal} from '../shared/Legal'
-import {useEffect, useRef, useState} from 'react'
+import {type ReactNode, useEffect, useRef, useState} from 'react'
 import {AccountIcon} from './AccountIcon'
 import {LanguageSwitch, useLabels} from './language'
 import {running} from './release'
 
-type Props = {summary?:string, enter:()=>void, restore?:boolean}
+type Props = {children?:ReactNode, summary?:string, enter:()=>void, restore?:boolean}
 
-export function BrandMenu({summary, enter, restore}:Props) {
-  const {t} = useLabels()
+export function BrandMenu({summary, enter, restore, children}:Props) {
+  const {t, language, clock} = useLabels()
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const about = useRef<HTMLDialogElement>(null)
@@ -67,6 +68,7 @@ export function BrandMenu({summary, enter, restore}:Props) {
       <img width="32" height="32" src="./192.png" alt=""/>ArgusLens
       <AccountIcon name={open?'up':'down'}/>
     </button>
+    {children}
     <div id="brand-menu" popover="auto" ref={menu} onToggle={event=>setOpen(event.newState==='open')}>
       <button className="account-open" onClick={()=>{dismiss(); enter()}}>
         <span className="brand-avatar"><AccountIcon name="account"/></span>
@@ -75,6 +77,7 @@ export function BrandMenu({summary, enter, restore}:Props) {
         <AccountIcon name="right"/>
       </button>
       <div className="brand-language"><AccountIcon name="globe"/>{t('Language')}<LanguageSwitch segmented/></div>
+      {open && clock && <TimeZonePicker language={language} clock={clock}/>}
       <button aria-haspopup="dialog" onClick={()=>{dismiss(); about.current?.showModal()}}>
         <AccountIcon name="info"/>{t('About ArgusLens')}
       </button>

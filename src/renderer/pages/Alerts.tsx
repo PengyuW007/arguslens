@@ -113,7 +113,7 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
       </div>}
       {settings?<div className="foot save"><span>{icon('ok',16)}{t('savedLocally')}</span><i/>
         <button disabled={!hasMuted} onClick={restore}>{t('restoreAlerts')}</button></div>:
-        <div className="foot">{icon('refresh',15)}{t('lastCheck')} {latest?time(latest):'—'}<i/>{t('localClock')}</div>}
+        <div className="foot">{icon('refresh',15)}{t('lastCheck')} {latest?time(latest):'—'}<i/><span className="alert-zone" title={ui.clock.zone}>{ui.clock.choice || t('localClock')}</span></div>}
     </aside>
   </>
 }

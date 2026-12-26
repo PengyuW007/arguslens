@@ -29,6 +29,7 @@
   border-radius: 16px;
   padding: 16px;
 }
+.al-usage .au-excluded { margin-top: 8px; color: var(--muted); font-size: 13px; }
 .al-usage .au-totals {
   display: grid;
   grid-template-columns: 42% 58%;
@@ -85,14 +86,11 @@
   .al-usage table { font-size: 15px; }
 }
 @media (min-width: 760px) {
-  .al-usage .au-totals { grid-template-columns: 1fr 1fr; }
+  .al-usage .au-excluded { margin-top: 8px; color: var(--muted); font-size: 13px; }
+.al-usage .au-totals { grid-template-columns: 1fr 1fr; }
 }
 
-.al-usage .au-dates { color: var(--mint); font-size: 13px; text-align: center; }
 .al-usage button:disabled { opacity: .45; cursor: default; }
-@media (min-width: 760px) {
-  .al-usage .au-dates { text-align: right; }
-}
 @media (max-width:410px) {
   .monitor-tools .au-device svg:last-of-type { display: none; }
 }

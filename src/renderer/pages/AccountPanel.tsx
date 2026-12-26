@@ -10,14 +10,15 @@ import React,{useEffect,useMemo,useState} from 'react'
 import {ModelList,StatusBadge} from './ModelList'
 import {SavedKey} from './SavedKey'
 import {accountModels,connectionState,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
+import type {ViewerClock} from '../../shared/useSystemTime'
 import type {Message} from '../../shared/i18n'
 
 const empty:Discovery={configuration:[],history:[],plugin:[],warnings:[]}
 const filters=['allProviders','connected','canConnect','needsAttention','detectedOnly','localDetection','excludedMonitors','onlineCatalog'] as const
 
-export function AccountPanel({api,dashboard,busy,msg,act,t,time,number,clear}:{
+export function AccountPanel({api,dashboard,busy,msg,act,t,time,clock,number,clear}:{
   api:Lens,dashboard:any,busy:boolean,msg?:Message,act:(action:Action,input?:unknown)=>Promise<void>,
-  t:(key:Message)=>string,time:(timestamp:number)=>string,number:(value:number)=>string,clear:()=>void
+  clock:ViewerClock,t:(key:Message)=>string,time:(timestamp:number)=>string,number:(value:number)=>string,clear:()=>void
 }){
   const [data,setData]=useState(empty)
   const [catalog,setCatalog]=useState<Catalog>({at:0,providers:{}})
@@ -159,7 +160,7 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,number,clear}:{
             required={!saved} pattern=".*\S.*" placeholder={t(saved?'keepSavedKey':'enterKey')}/>
           <small>{t('keyPrivacy')}</small>
         </form>}
-        {monitor?.id==='openai-api'&&<OpenAICredits compact open={api.openBulletin} preview={api.previewGrants}/>}
+        {monitor?.id==='openai-api'&&<OpenAICredits display={{time,clock}} compact open={api.openBulletin} preview={api.previewGrants}/>}
         {!monitor&&<p>{t('noMonitor')}</p>}
         </>}
         <small>{[...Array.from(sources,t),...(item.online?['Models.dev']:[])].join(' · ')}</small>

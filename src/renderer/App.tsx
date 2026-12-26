@@ -2,6 +2,8 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {TimeZonePicker} from '../shared/TimeZonePicker'
+import {useSystemTime} from '../shared/useSystemTime'
 import {Legal} from '../shared/Legal'
 import {Desktop} from './pages/Desktop'
 import React,{useState,useEffect,useMemo} from 'react'
@@ -22,7 +24,7 @@ function glyph(path:string){
  return <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>
 }
 
-function AppMenu({api,t,languages,open}:{api:Lens,t:(key:Message)=>string,languages:React.ReactNode,open:()=>void}){
+function AppMenu({api,t,languages,zonePicker,open}:{zonePicker:React.ReactNode,api:Lens,t:(key:Message)=>string,languages:React.ReactNode,open:()=>void}){
  const trigger=React.useRef<HTMLButtonElement>(null)
  const menu=React.useRef<HTMLDivElement>(null)
  const [visible,show]=useState(false)
@@ -65,6 +67,7 @@ function AppMenu({api,t,languages,open}:{api:Lens,t:(key:Message)=>string,langua
        {glyph('M9 6l6 6-6 6')}
      </button>
      <div className="app-language">{glyph('M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18')}{t('menuLanguage')}{languages}</div>
+     {visible&&zonePicker}
      <button aria-haspopup="dialog" onClick={()=>{dismiss();info(true)}}>{glyph('M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 11v5M12 8v.2')}{t('aboutApp')}</button>
    </div>
    {about&&<dialog className="app-about" aria-label={t('aboutApp')} ref={el=>{if(el&&!el.open)el.showModal()}} onClose={()=>info(false)}>
@@ -100,7 +103,8 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  const [msg,notice]=useState<Message>(),[action,wait]=useState<Action>()
  const [syncHint,showHint]=useState(false)
  const busy=!!action,syncing=action==='sync'
- const ui=useMemo(()=>display(lang),[lang])
+ const clock=useSystemTime()
+ const ui=useMemo(()=>display(lang,clock),[lang,clock])
  const {t}=ui
  function showSettings(next:Settings){
    if(next)notice(undefined)
@@ -153,12 +157,14 @@ export function App({initial,api}:{initial:Language,api:Lens}){
      {(['zh','en'] as const).map(l=><button key={l} type="button" lang={l} aria-pressed={lang===l} onClick={()=>switchLanguage(l)}>{l==='zh'?'中文':'English'}</button>)}
    </div>
  const header=<header>
-   {desktop&&<Desktop api={api} t={t} close={()=>open(false)}/>}
-   <AppMenu api={api} t={t} languages={languages} open={()=>open(true)}/>
+   {desktop&&<Desktop ui={ui} api={api} close={()=>open(false)}/>}
+   <AppMenu zonePicker={<TimeZonePicker clock={clock} language={lang}/>} api={api} t={t} languages={languages} open={()=>open(true)}/>
    <nav>{pages.map((key,i)=><button key={key} aria-pressed={page===i} onClick={()=>nav(i)}>{t(key)}</button>)}</nav>
    <div className="header-tools">
      {d&&<div className="statusbar">
-       <b title={t('refreshRate')}><span className={d.installed?'dot active':'dot'}/>{t(d.installed?'routingOn':'monitorOnly')}</b>
+       <div className="clock-status"><b title={t('refreshRate')}><span className={d.installed?'dot active':'dot'}/>{t(d.installed?'routingOn':'monitorOnly')}</b>
+         <small title={ui.currentOffset}>{clock.zone}</small>
+       </div>
        <button aria-disabled={busy} aria-busy={syncing} aria-label={t(syncing?'busy':'sync')} aria-description={t('refreshRate')}
          onMouseEnter={()=>showHint(true)} onMouseLeave={()=>showHint(false)}
          onFocus={()=>showHint(true)} onBlur={()=>showHint(false)}

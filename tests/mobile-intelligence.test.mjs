@@ -78,23 +78,25 @@ test("Intelligence combines groups and accepts multiple values within each group
   assert.deepEqual(select({ types: ["product", "model"], states: ["Published"] }), ["model", "product"]);
   assert.deepEqual(select({ types: ["model"], providers: ["OpenAI"] }), []);
   assert.deepEqual(select({ states: ["Cancelled"] }), ["withdrawn"]);
-  assert.deepEqual(select({ range: "Today" }), ["low", "early", "model", "product", "previous"]);
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  assert.deepEqual(select({ range: "Today" }),
+    items.filter(item => item.changes[0].at >= midnight).map(item => item.id));
   assert.equal(select({ range: "Last 7 days" }).length, 6);
   assert.equal(select({ range: "Last 30 days" }).length, 7);
 });
 
-test("Date filters use the latest revision and include both UTC boundaries", () => {
+test("Date filters use the latest revision and include both local boundaries", () => {
   const { now, items } = readIntelligence();
   const filters = { ...initialFilters(now), range: "Custom", from: "2026-12-22", to: "2026-12-23" };
-  const start = Date.parse(filters.from);
-  const end = Date.parse("2026-12-24");
+  const start = Date.parse(filters.from + "T00:00:00");
+  const end = Date.parse("2026-12-24T00:00:00");
   const matches = matchesFilters(filters, now);
   const revised = at => ({ ...items[2], eventId: "revision", changes: [{ at, note: "Update" }] });
   assert.deepEqual([start - 1, start, end - 1, end].map(at => matches(revised(at))), [false, true, true, false]);
   const feed = groupFeed({ now, items: [revised(start), revised(end)] }, "all");
   assert.equal(feed.news.filter(matches).length, 0);
   assert.equal(dateError({ ...filters, from: filters.to }, now), "");
-  for (const patch of [{ from: "" }, { to: "2026-12-21" }, { to: "2026-12-25" }, { from: "2026-02-30" }]) {
+  for (const patch of [{ from: "" }, { to: "2026-12-21" }, { to: "2026-12-26" }, { from: "2026-02-30" }]) {
     assert.ok(dateError({ ...filters, ...patch }, now));
   }
 });
@@ -138,3 +140,15 @@ test("Quota and policy combines announcements and forecasts without personal ale
   assert.deepEqual(match(["plan"],["Active"]),["forecast"])
   assert.deepEqual(match(["model","product"]),["model","product"])
 })
+
+test("Revalidate an applied custom range when switching across the date line", () => {
+  const now = Date.parse("2026-12-25T01:00Z");
+  const filters = { ...initialFilters(now, "Asia/Shanghai"), range: "Custom", from: "2026-12-24" };
+  const revision = { changes: [{ at: now - 1000 }] };
+  const west = "America/New_York";
+  assert.equal(filters.to, "2026-12-25");
+  assert.ok(dateError(filters, now, west));
+  assert.equal(matchesFilters(filters, now, west)(revision), false);
+  assert.equal(matchesFilters(filters, now, "Asia/Shanghai")(revision), true);
+  assert.equal(matchesFilters(filters, Date.parse("2026-12-25T05:00Z"), west)(revision), true);
+});

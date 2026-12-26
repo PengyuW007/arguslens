@@ -6,43 +6,73 @@ import type {Item,NewsState} from './intelligence/feed.ts'
 import type {Account} from './quota/mock.ts'
 import type {Usage} from './usage/data.ts'
 import type {Snapshot} from '../shared/desktop.ts'
-import {decodeCalls,type Bucket,type TaskSnapshot} from '../shared/task-sync.ts'
+import {calendarIn,systemZone} from '../shared/calendar.ts'
+import {decodeCalls,decodeSlots,slotMillis,type Bucket,type TaskSnapshot} from '../shared/task-sync.ts'
 import type {bulletins} from '../main/monitor.ts'
 
 export type Device=Snapshot & {received:number,payload:Snapshot['payload'] & ReturnType<typeof bulletins> & TaskSnapshot & {
  collected:number,failed:string[]
 }}
 const day=86400000
-// The reader replaces the entire array on a poll. Reuse the expansion
-// between clock ticks, and recalculate UTC offsets when midnight passes.
-const cache = new WeakMap<Device[], {today:number, usage:Usage[], invalid:string[]}>()
-function taskUsage(devices:Device[],names:string[],today:number) {
+// Reuse the projection between clock ticks, but never across reporting
+// zones or calendar dates. Cache each time slot once across all devices.
+const cache = new WeakMap<Device[], {today:number, zone:string, validUntil:number, usage:Usage[], invalid:string[]}>()
+function taskUsage(devices:Device[],names:string[],now:number,zone:string) {
+ const date=calendarIn(zone)
+ const today=Date.parse(date(now))
  const previous=cache.get(devices)
- if(previous?.today===today)return previous
+ if(previous?.today===today && previous.zone===zone && now<previous.validUntil)return previous
+ let validUntil=Infinity
+ const offsets=new Map<number,number>()
+ function daysAgo(time:number){
+   let offset=offsets.get(time)
+   if(offset===undefined){
+     offset=(today-Date.parse(date(time)))/day
+     offsets.set(time,offset)
+   }
+   return offset
+ }
  const usage:Usage[]=[]
  const invalid:string[]=[]
  devices.forEach(({device,payload},index)=>{
    if(!payload.tasks)return
-   // Only a reconciled V1 stream can supply record IDs.
    let rows:(Bucket & {recordId?:string})[]=payload.tasks.map(row=>({...row,recordId:undefined}))
+   let slots=''
    if(payload.taskCallsV1!==undefined){
      try{
        const from=payload.taskCallsFrom??0
        const calls=decodeCalls(rows,payload.taskCallsV1,from)
        rows=from?[...calls,...rows.filter(row=>row.day<from)]:calls
+       // Bad timing must not discard independently reconciled IDs and totals.
+       if(payload.taskSlotsV1!==undefined)slots=decodeSlots(calls,payload.taskSlotsV1,payload.collected)
      }
      catch{invalid.push(names[index])}
    }
-   for(const row of rows){
-     usage.push({...row,device,deviceLabel:names[index],daysAgo:today-row.day})
+   const collected=Number.isSafeInteger(payload.collected)?payload.collected:now
+   const snapshotDay=payload.day??Math.floor(collected/day)
+   for(const [position,row] of rows.entries()){
+     if(!Number.isSafeInteger(row.day)||row.day<0)continue
+     const timed=row.day>0 && position<slots.length
+     const start=row.day*day+(timed?slots.charCodeAt(position)*slotMillis:0)
+     if(start>now){
+       validUntil=Math.min(validUntil,start)
+       continue
+     }
+     // A legacy or uncovered bucket may straddle midnight. Include it
+     // only when the requested range contains every possible instant.
+     const end=row.day ? start+(timed?slotMillis:day) : (snapshotDay-(slots?30:29))*day
+     const last=Math.min(end-1,now,collected)
+     if(last<start)continue
+     usage.push({...row,device,deviceLabel:names[index],daysAgo:daysAgo(last),
+       oldestDaysAgo:row.day?daysAgo(start):Infinity})
    }
  })
- const result={today,usage,invalid}
+ const result={today,zone,validUntil,usage,invalid}
  cache.set(devices,result)
  return result
 }
 
-export function readings(devices:Device[],now:number,offline:boolean,includeUsage=true){
+export function readings(devices:Device[],now:number,offline:boolean,includeUsage=true,zone=systemZone()){
  const accounts:Account[]=[]
  const states=new Set<NewsState>()
  const items=new Map<string,Item>()
@@ -126,7 +156,7 @@ export function readings(devices:Device[],now:number,offline:boolean,includeUsag
    accounts.push({provider,accountId:key,poolId:meter.id,name,device,synced:meter.at,stale:stale||payload.failed?.includes(meter.id)||now-meter.at>=60000,
      scope:scopeLabel(monitor.metric,meter.id),windows})
  }
- const {usage,invalid}=includeUsage?taskUsage(devices,names,Math.floor(now/day)):{usage:[],invalid:[]}
+ const {usage,invalid}=includeUsage?taskUsage(devices,names,now,zone):{usage:[],invalid:[]}
  for(const name of invalid)warn(name,'Invalid call details')
  const newsState:NewsState=states.has('partial')||states.has('ready')&&states.has('unavailable')?'partial':
    states.has('ready')?'ready':states.has('unavailable')?'unavailable':states.has('paused')?'paused':

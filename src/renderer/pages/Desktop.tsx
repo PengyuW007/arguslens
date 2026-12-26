@@ -3,15 +3,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import React,{useEffect,useRef,useState} from 'react'
-import type {Message} from '../../shared/i18n'
+import type {Display} from '../display'
 import type {Lens} from '../../shared/ipc'
 import {summary,type DesktopState,type Command} from '../../shared/desktop'
 import {monitors} from '../../shared/connections'
 import {resetTimestamp} from '../alerts'
 
 type Action=Command['action']
-const time=(ms:number)=>new Date(ms).toLocaleTimeString('en-US')
-const date=(ms:number)=>new Date(ms).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})
 const paths={
  refresh:'M20 11a8 8 0 1 0-2 6M20 4v7h-7',
  quota:'M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16',
@@ -21,9 +19,10 @@ function icon(name:keyof typeof paths){
  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>
 }
 
-function Readings({state,view}:{state:DesktopState,view:string}){
+function Readings({state,view,ui}:{state:DesktopState,view:string,ui:Display}){
+ const {clock:{zone},eventTime,fullTime}=ui
  const now=Date.now()
- const {meters,usage}=summary(state.devices.filter(d=>!view||view===d.device),now)
+ const {meters,usage,start,gaps,stale:staleUsage}=summary(state.devices.filter(d=>!view||view===d.device),now,zone)
  const total=usage.reduce((t,g)=>({calls:t.calls+g.calls,tokens:t.tokens+g.tokens,usd:t.usd+g.usd}),{calls:0,tokens:0,usd:0})
  function row(label:string,g:typeof total){
    return <tr key={label}><td>{label}</td><td>{g.calls.toLocaleString('en-US')}</td><td>{g.tokens.toLocaleString('en-US')}</td><td>{g.usd.toFixed(4)}</td></tr>
@@ -38,7 +37,7 @@ function Readings({state,view}:{state:DesktopState,view:string}){
        <summary>
          <span className={first?.currency?'desk-wallet':'desk-code'}>{icon(first?.currency?'balance':'quota')}</span>
          <span className="desk-fill"><b>{monitors.find(x=>x.id===m.id)?.name}</b>
-           <small>{m.source} · {time(m.at)} {stale&&<em> · Stale</em>}</small>
+           <small>{m.source} · <time title={fullTime(m.at)}>{eventTime(m.at)}</time> {stale&&<em> · Stale</em>}</small>
          </span>
          <span className="desk-value">{!first?'Connected':first.currency?
            <>{first.value===null?'Uncapped':first.currency+' '+first.value}<small>{m.id==='openrouter'?'Key limit':'Balance'}</small></>:
@@ -47,23 +46,30 @@ function Readings({state,view}:{state:DesktopState,view:string}){
          </span>
        </summary>
        <div className="desk-more">
-         {m.account?'Account · '+m.account.slice(0,8):'Unverified identity'} · {date(m.at)}
+         {m.account?'Account · '+m.account.slice(0,8):'Unverified identity'}
          {m.rows.map((r,i)=><div key={i}>{r.currency?(r.credit?'Account credit · ':'')+r.currency+' '+(r.value??'Uncapped'):
            (r.hours?r.hours+'h':r.period)+' · '+r.value+'% left'}
            {r.spent!=null&&' · Spent '+r.spent+' '+r.currency}
-           {!!r.reset&&' · Reset '+date(resetTimestamp(r.reset))}</div>)}
+           {!!r.reset&&<time title={fullTime(resetTimestamp(r.reset))}> · Reset {eventTime(resetTimestamp(r.reset))}</time>}</div>)}
        </div>
      </details>
    })}
-   <h3>Today’s usage <span>UTC</span></h3>
-   {!usage.length?<p>No usage recorded.</p>:<>
-     <table aria-label="Today’s usage in UTC">
+   <details className="desk-period">
+     <summary><h3>Today’s usage <span>{ui.shortDate(now)}</span></h3></summary>
+     <small>{ui.periodTime(start,now)}</small>
+   </details>
+   {gaps.length>0&&<p role="status"><em>Partial coverage</em> · Update and sync the source desktops. Some devices lack data for these times.
+     {gaps.map(({from,to})=><small key={from+'-'+to}>{ui.periodTime(from,to)}</small>)}
+   </p>}
+   {staleUsage&&<p role="status">Some usage is stale. Refresh the source desktop.</p>}
+   {!usage.length?(!gaps.length&&!staleUsage&&<p>No usage recorded.</p>):<>
+     <table aria-label={'Today’s usage in '+zone}>
        <thead><tr><th>Provider</th><th>Calls</th><th>Tokens</th><th>USD</th></tr></thead>
        <tbody>{usage.map(g=>row(g.provider,g))}</tbody>
-       <tfoot>{row('Total',total)}</tfoot>
+       <tfoot>{row(gaps.length?'Subtotal':'Total',total)}</tfoot>
      </table>
      <details className="desk-note"><summary>How totals are calculated</summary>
-       USD includes estimates and excludes unpriced calls. Matching hourly call and token totals per provider count once. Matching account balances use the latest reading.
+       USD includes estimates and excludes unpriced calls. Matching hourly call and token totals per provider count once across devices after filtering by local day. Matching account balances use the latest reading.
      </details>
    </>}
  </div>
@@ -75,7 +81,8 @@ const providers={
 }
 type AuthPage='methods'|'email'|'inbox'|'success'
 
-export function Desktop({api,close,t}:{api:Lens,t:(key:Message)=>string,close:()=>void}){
+export function Desktop({api,close,ui}:{api:Lens,ui:Display,close:()=>void}){
+ const {t}=ui
  const dialog=useRef<HTMLDialogElement>(null),password=useRef<HTMLInputElement>(null)
  const [state,set]=useState<DesktopState>(),[busy,wait]=useState<Action>(),[failed,error]=useState(false)
  const [email,address]=useState(''),[view,select]=useState(''),[signup,register]=useState(false)
@@ -198,7 +205,7 @@ export function Desktop({api,close,t}:{api:Lens,t:(key:Message)=>string,close:()
        <h3>Local only</h3>
        {state.syncMode==='read-only'?
          <p>View your synced readings. Set up a device key to upload from this Mac.</p>:
-         <p>Share masked accounts, balances, quotas, resets, news and today’s cost estimates. Your devices also receive full usage history by model, provider and reasoning level, with per-call token counts and account-specific fingerprints to remove duplicates. Credentials and conversations stay here. {state.syncMode==='mac'?'This Mac signs each upload automatically. The first sync links its key to this account.':'Windows requires separate approval.'}</p>}
+         <p>Share masked accounts, balances, quotas, resets, news and estimated costs by provider in 15-minute intervals for the last 26 hours. Share usage history by model, provider and reasoning level, including token counts, account-specific call fingerprints and 15-minute time slots for recent calls. Credentials and conversations stay here. {state.syncMode==='mac'?'This Mac signs each upload automatically. The first sync links its key to this account.':'Windows requires separate approval.'}</p>}
        {!confirm&&<button disabled={!!busy} className="primary" onClick={()=>run('start')}>{state.syncMode==='read-only'?'View synced data':'Enable sync'}</button>}
      </div>:<>
        {sources.length===1&&<small className="desk-source">{t('readingSource')} · {sources[0].label}</small>}
@@ -210,7 +217,7 @@ export function Desktop({api,close,t}:{api:Lens,t:(key:Message)=>string,close:()
          </select>
          <small id="source-scope">{t('sourceScope')}</small>
        </details>}
-       <Readings state={state} view={view}/>
+       <Readings ui={ui} state={state} view={view}/>
      </>)}
    {confirm?<footer>
      <div className="desk-fill">{confirm==='stop'?'Stop sync on this device?':'Sign out on this device?'}<small>Other devices can still see the last shared readings.</small></div>
@@ -218,7 +225,7 @@ export function Desktop({api,close,t}:{api:Lens,t:(key:Message)=>string,close:()
      <button onClick={()=>{ask(undefined);run(confirm)}}>{confirm==='stop'?'Confirm stop':'Confirm sign out'}</button>
    </footer>:state?.enabled&&<footer>
      <div className="desk-fill" role="status"><span className={'desk-dot'+(state.message?' issue':'')}/>
-       {busy?'Syncing…':'Last sync · '+(state.last?date(state.last):'Pending')}
+       {busy?'Syncing…':<>Last sync · {state.last?<time title={ui.fullTime(state.last)}>{ui.eventTime(state.last)}</time>:'Pending'}</>}
        <small>{state.message||(state.syncMode==='read-only'?'Read only · Refreshes every minute':'Automatically every minute')}</small>
      </div>
      <button disabled={!!busy} className="primary" onClick={()=>run('refresh')}>{icon('refresh')}{state.message?'Retry':'Refresh'}</button>

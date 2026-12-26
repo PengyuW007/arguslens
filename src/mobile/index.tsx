@@ -7,7 +7,7 @@ import {AccountIcon} from './AccountIcon'
 import {useState, useEffect, useRef} from 'react'
 import {useRelease} from './release'
 import {createRoot} from 'react-dom/client'
-import {Monitor} from './Monitor'
+import {Monitor, SyncStatus} from './Monitor'
 import {useReader} from './reader'
 import {Profile} from './Profile'
 import {LanguageProvider,useLabels} from './language'
@@ -66,7 +66,7 @@ function Shell() {
     <BrandMenu summary={summary} restore={restoreFocus.current} enter={()=>{
       restoreFocus.current = false
       openProfile(true)
-    }}/>
+    }}><SyncStatus reader={reader}/></BrandMenu>
     {update}
     <Monitor key={session.owner} page={id} reader={reader}/>
     <nav aria-label={t('Mobile pages')}>{pages.map(page =>

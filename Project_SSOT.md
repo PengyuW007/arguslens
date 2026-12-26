@@ -12,6 +12,16 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Choose a time zone on desktop and mobile
+
+- Follow the system zone by default and remember a searchable time zone choice locally on desktop and mobile. Refresh event times, Intelligence filters and spending trends on calendar changes. Recalculate account costs, calls and tokens from midnight in the selected zone, using up to 26 hours of quarter-hour provider totals. Preserve legacy hourly reads and mark gaps as partial coverage.
+- Calculate mobile task presets and custom ranges in the selected calendar using optional UTC quarter-hours and 31 retained UTC dates. Verify call details, deduplicate across devices and flag ambiguous legacy intervals. Keep server clocks and expiry rules unchanged.
+- Require renewed consent and a fresh sync on each publishing desktop. Document the optional timing stream and size limits. Existing V1 backends need no schema migration.
+- Keep trend selections by calendar date, revalidate mobile Intelligence ranges after zone changes, and show legacy coverage gaps in the selected zone. Apply the viewer calendar to grant notices and identify provider-defined OpenRouter totals separately.
+- Show the desktop zone name and keep seconds in the task timeline. Omit the date on today’s rows in the selected zone. Show the current offset on hover in the header and each event’s offset on its timestamp. Keep Intelligence and account timestamps compact, show source checks on hover and place today’s interval behind the account date. Distinguish repeated hours by offset in the details.
+- Move mobile sync details into a header popover. Keep one range control on Task usage and Intelligence, with full dates and the zone in the calendar. Preserve visible warnings, news times and screen reader updates.
+- Test manual selection, persistence, runtime zone changes, midnight, fractional offsets, daylight saving transitions, legacy data and isolated desktop-to-mobile sync.
+
 ### 2026-12-25 - Lead mobile Intelligence with public news
 
 - Use one category row and group reset forecasts with policy announcements. Keep personal quota warnings on the existing account cards. Add OpenAI, Cursor and Gemini RSS feeds, plan and pricing updates, validated original links and source status. Keep recently cached news during outages without using it for forecasts. Cover slow and failed feeds, snapshot limits, legacy posts and mobile navigation. Rebuild and restart the desktop and update the mobile site for full support. No database migration is required.

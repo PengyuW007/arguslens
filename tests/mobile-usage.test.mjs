@@ -58,7 +58,7 @@ test('Custom UTC dates include both endpoints across leap day and exclude older 
   const data = [0, 1, 2, 29, 30].map(daysAgo => ({
     ...readUsage()[0], daysAgo, recordId: String(daysAgo), calls: 1
   }))
-  const range = (start, end) => summarize(data, '', {start, end}, now)
+  const range = (start, end) => summarize(data, '', {start, end}, now, 'UTC')
   assert.equal(range('2024-02-29', '2024-03-01').calls, 2)
   assert.equal(range('2024-02-29', '2024-02-29').calls, 1)
   assert.deepEqual(range('2024-02-01', '2024-03-01'), summarize(data, '', 30))
@@ -75,7 +75,7 @@ test('Yesterday follows UTC midnight and shortcuts exclude the historical bucket
   const data = [0, 1, 2, 3, 13, 14, 29, 30].map(daysAgo => ({
     ...readUsage()[0], daysAgo, recordId: String(daysAgo), calls: 1
   }))
-  const range = days => summarize(data, '', days, now)
+  const range = days => summarize(data, '', days, now, 'UTC')
   assert.deepEqual(range('yesterday'), range({start:'2025-12-31', end:'2025-12-31'}))
   assert.deepEqual(['yesterday', 3, 14, 30, Infinity].map(days => range(days).calls), [1, 3, 5, 7, 8])
 })

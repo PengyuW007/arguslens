@@ -35,7 +35,7 @@ await build({
 
 // OpenCode loads these ES modules from its own installed package.
 for (const file of [
-  'renderer/index.html', 'renderer/ui.css', 'renderer/assets/logo.svg',
+  'renderer/index.html', 'renderer/assets/logo.svg',
   'opencode/index.js', 'opencode/policy.js', 'opencode/template.json'
 ]) {
   const target = join(out, file)

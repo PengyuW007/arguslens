@@ -151,6 +151,12 @@ try{
   const initial=await run("document.querySelector('.news-schedule strong').textContent")
   await wait("document.querySelector('.news-schedule strong').textContent!=='"+initial+"'")
   assert.ok(await run("document.body.scrollWidth<=innerWidth&&!!document.querySelector('.intel em')"))
+  assert.ok(await run(`(()=>{
+    const zone=document.querySelector('.clock-status small').textContent
+    const body=document.querySelector('.intel-detail')
+    return !body.innerText.includes(zone) && body.querySelector('.intel-byline time').title.includes(zone) &&
+      body.querySelector('.news-schedule time').title.includes(zone) && body.querySelector('.intel-account small').title.includes(zone)
+  })()`))
   await capture(lang+width)
   await click('.intel>.page-title button')
   await wait("!!document.querySelector('.intel-source')")

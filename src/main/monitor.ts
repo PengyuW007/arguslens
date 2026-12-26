@@ -5,7 +5,7 @@ import {sources} from '../shared/usage.ts'
 import type {ProviderModels} from '../shared/connections.ts'
 import type {Feed} from '../shared/ipc.ts'
 import {createHash} from 'node:crypto'
-import {appendCall,maxCallBytes,type Bucket,type TaskSnapshot} from '../shared/task-sync.ts'
+import {appendCall,archiveSlot,slotMillis,maxCallBytes,type Bucket,type TaskSnapshot} from '../shared/task-sync.ts'
 import {nativeCallId,type LocalSession} from './local-history.ts'
 import {usageFields} from './data.ts'
 import {originalLink} from '../shared/news.ts'
@@ -24,7 +24,7 @@ export function rollups(file:string,local:LocalSession[],catalog:ProviderModels,
  const tasks:Bucket[]=[]
  // Keep complete UTC days. If the stream fills up, preserve the newest
  // days and leave the older aggregates available to single-device readers.
- const streams=new Map<number,number[]>()
+ const streams=new Map<number,{bytes:number[],slots:number[]}>()
  let size=0
  let from=0
  const seen=new Set<string>()
@@ -54,7 +54,8 @@ export function rollups(file:string,local:LocalSession[],catalog:ProviderModels,
    const tier=tiers.has(row.variant)?row.variant:'Unknown'
    // Zero marks collapsed history even if a fast desktop crosses midnight first.
    const utcDay=Math.floor(row.at/day)
-   const date=utcDay<today-29?0:utcDay
+   // Thirty local dates can straddle 31 UTC days.
+   const date=utcDay<today-30?0:utcDay
    const id=JSON.stringify([date,provider,model,tier])
    const index=buckets.get(id)??tasks.length
    if(index===tasks.length){
@@ -71,14 +72,15 @@ export function rollups(file:string,local:LocalSession[],catalog:ProviderModels,
    group.reads+=totals[3]
    group.writes+=totals[4]
    if(complete&&date>=from){
-     const stream=streams.get(date)??[]
+     const stream=streams.get(date)??{bytes:[],slots:[]}
      streams.set(date,stream)
-     const before=stream.length
-     appendCall(stream,fingerprint,index,totals)
-     size+=stream.length-before
+     const before=stream.bytes.length
+     appendCall(stream.bytes,fingerprint,index,totals)
+     stream.slots.push(date ? Math.floor((row.at % day)/slotMillis) : archiveSlot)
+     size+=stream.bytes.length-before
      if(size>maxCallBytes){
        const oldest=Math.min(...streams.keys())
-       size-=streams.get(oldest)!.length
+       size-=streams.get(oldest)!.bytes.length
        streams.delete(oldest)
        from=oldest+1
      }
@@ -98,8 +100,8 @@ export function rollups(file:string,local:LocalSession[],catalog:ProviderModels,
    }
    if(Buffer.byteLength(JSON.stringify(tasks))>280000)return {tasks:null}
    if(!complete)return {tasks}
-   const bytes=Buffer.concat(Array.from(streams.values(),stream=>Buffer.from(stream)))
-   return {tasks,taskCallsV1:bytes.toString('base64'),taskCallsFrom:from||undefined}
+   const encode=(key:'bytes'|'slots')=>Buffer.concat(Array.from(streams.values(),s=>Buffer.from(s[key]))).toString('base64')
+   return {tasks,taskCallsV1:encode('bytes'),taskSlotsV1:encode('slots'),taskCallsFrom:from||undefined}
  }catch{return {tasks:null}}
 }
 

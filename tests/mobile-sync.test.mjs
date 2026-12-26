@@ -269,3 +269,93 @@ test('Reject untrusted original links in a synchronized payload and ignore malfo
  assert.equal(view.snapshot.items.length,5)
  assert.ok(view.snapshot.items.every(item=>!item.url))
 })
+
+function timedDevice(instants, collected, device='one'){
+ const rows=instants.map((at,index)=>({kind:'assistant',session:'codex:example',at,
+   provider:'openai',model:'sample',variant:'high',tokens:[index+1,2,3,4,5]}))
+ const snapshot=rollups('',[{rows}],{openai:{models:{sample:{}}}},collected,'owner')
+ return {device,platform:'Windows',received:collected,payload:{...snapshot,meters:[],collected,day:Math.floor(collected/86400000)}}
+}
+
+test('The same mobile snapshot regroups at local midnight, deduplicates devices and keeps token totals',()=>{
+ const at=Date.parse('2026-12-25T01:00:00Z')
+ const instants=['2026-12-24T15:59:59.999Z','2026-12-24T16:00Z','2026-12-24T18:15Z','2026-12-25T00:00Z'].map(Date.parse)
+ const devices=['one','two'].map(name=>timedDevice(instants,at,name))
+ for(const [zone,today,yesterday] of [
+   ['Asia/Shanghai',3,1],['UTC',1,3],['Asia/Kolkata',1,3],['Asia/Kathmandu',2,2],['America/New_York',4,0]
+ ]){
+   const {usage}=readings(devices,at,false,true,zone)
+   const result=summarize(usage,'',1,at,zone)
+   assert.equal(result.calls,today,zone)
+   assert.equal(result.missingTimes,false)
+   assert.equal(summarize(usage,'','yesterday',at,zone).calls,yesterday)
+   assert.equal(summarize(usage,'one',1,at,zone).calls,today)
+   assert.equal(summarize(usage,'',3,at,zone).calls,4)
+   assert.equal(summarize(usage,'',Infinity).calls,4)
+   if(zone==='Asia/Shanghai'){
+     assert.deepEqual(result.counts,{input:9,output:6,reasoning:9,reads:12,writes:15})
+     assert.equal(result.rate,100*12/36)
+     assert.equal(result.rows[0].tokens,51)
+     assert.equal(result.rows[0].model,'sample')
+   }
+ }
+ const later=at+15*hour
+ const refreshed=readings(devices,later,false,true,'Asia/Shanghai')
+ assert.equal(summarize(refreshed.usage,'','yesterday').calls,3)
+})
+
+test('Mobile presets and custom dates span both US daylight saving changes',()=>{
+ const zone='America/New_York'
+ for(const [date,start,hours] of [['2026-03-08','2026-03-08T05:00Z',23],['2026-11-01','2026-11-01T04:00Z',25]]){
+   const first=Date.parse(start),end=first+hours*hour
+   const devices=[timedDevice([first-1,first,first+hour,first+2*hour,end-1,end],end)]
+   const {usage}=readings(devices,end,false,true,zone)
+   const range=value=>summarize(usage,'',value,end,zone)
+   assert.equal(range(1).calls,1)
+   assert.equal(range('yesterday').calls,4)
+   assert.deepEqual(range({start:date,end:date}),range('yesterday'))
+   assert.equal(range(3).calls,6)
+ }
+})
+
+test('The 30-day local window includes the partial 31st UTC date but never counts the archive',()=>{
+ const zone='Asia/Shanghai'
+ const at=Date.parse('2026-03-31T01:00Z')
+ const instants=[at-45*24*hour]
+ for(const days of [3,7,14,30]){
+   const boundary=Date.parse('2026-03-30T16:00Z')-(days-1)*24*hour
+   instants.push(boundary-1,boundary)
+ }
+ const device=timedDevice(instants,at)
+ const {usage}=readings([device],at,false,true,zone)
+ for(const [range,count] of [[3,1],[7,3],[14,5],[30,7],[Infinity,9]]){
+   const result=summarize(usage,'',range,at,zone)
+   assert.equal(result.calls,count)
+   assert.equal(result.missingTimes,false)
+ }
+ assert.equal(summarize(usage,'',{start:'2026-03-02',end:'2026-03-02'},at,zone).calls,1)
+})
+
+test('Missing or invalid timing never splits UTC aggregates or loses verified all-time IDs',()=>{
+ const at=Date.parse('2026-03-03T20:00Z'),zone='Asia/Shanghai'
+ const current=timedDevice([at-8*hour,at],at)
+ const legacy={...current,device:'old',payload:{...current.payload,taskSlotsV1:undefined}}
+ for(const slots of [undefined,'!','AA==','YP8=','//8=',btoa(String.fromCharCode(1,95))]){
+   const source={...legacy,payload:{...legacy.payload,taskSlotsV1:slots}}
+   const {usage,warnings}=readings([source],at,false,true,zone)
+   assert.equal(warnings.some(w=>w.label==='Invalid call details'),slots!==undefined)
+   const today=summarize(usage,'',1)
+   assert.equal(today.missingTimes,true)
+   assert.deepEqual(today.excludedDays,[Math.floor(at/86400000)])
+   assert.equal(today.calls,0)
+   assert.equal(summarize(usage,'','yesterday').calls,0)
+   assert.equal(summarize(usage,'',3).calls,2)
+   assert.equal(summarize(readings([source],at,false,true,'UTC').usage,'',1).calls,2)
+   const mixed=readings([source,current],at,false,true,zone).usage
+   assert.equal(summarize(mixed,'',1).calls,1)
+   assert.equal(summarize(mixed,'',1).missingTimes,false)
+   assert.deepEqual(summarize(mixed,'',1).excludedDays,[])
+   assert.equal(summarize(mixed,'old',1).missingTimes,true)
+   assert.equal(summarize(mixed,'',Infinity).calls,2)
+ }
+})

@@ -25,5 +25,5 @@ export type Lens={
  language:(next?:Language)=>Promise<Language|'failed'>
  catalog:(refresh?:boolean)=>Promise<(Catalog & {failed:boolean})|'failed'>
  discover:()=>Promise<Discovery|'failed'>
- dashboard:(view:boolean|Interval)=>Promise<any>
+ dashboard:(view:boolean|Interval|{interval:Interval,zone:string})=>Promise<any>
 } & Record<Action,(value?:unknown)=>Promise<Message>>

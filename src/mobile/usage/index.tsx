@@ -21,7 +21,7 @@ const shortcuts = [1, 'yesterday', 3, 7, 14, 30, Infinity] as const
 type Metric = 'calls' | 'tokens'
 
 export default function UsagePage({data,now,missing}: {missing?: boolean, now?: number, data: Usage[] | null}) {
-  const {t, rate: formatRate, utcDay, locale} = useLabels()
+  const {t, rate: formatRate, calendarDate, zone, locale, stamp} = useLabels()
   const devices = useMemo(() => {
     const names = new Map<string, string>()
     for (const row of data ?? []) names.set(row.device, row.deviceLabel ?? row.device)
@@ -29,8 +29,8 @@ export default function UsagePage({data,now,missing}: {missing?: boolean, now?: 
   }, [data])
   const [device, setDevice] = useState<string>()
   const [loadedAt] = useState(Date.now)
-  const anchor = Math.floor((now ?? loadedAt) / 86400000) * 86400000
-  const dates = usageDates(anchor)
+  const dates = usageDates(now ?? loadedAt, zone)
+  const today = dates[0]
   const [days, setDays] = useState<number | Dates | 'yesterday'>(1)
   const [page, setPage] = useState(0)
   function chooseRange(range: typeof days) {
@@ -44,12 +44,14 @@ export default function UsagePage({data,now,missing}: {missing?: boolean, now?: 
     return range === 1 ? t('Today') : t('{n} days', {n:range})
   }
   const expired = custom && dateError(days, dates)
+  const bounds = custom ? days : days === 'yesterday' ? {start: dates[1], end: dates[1]} :
+    {start: dates[days - 1] ?? dates[29], end: dates[0]}
   const [sort, setSort] = useState<Metric>('calls')
   const [descending, setDescending] = useState(true)
   const selected = device && devices.has(device) ? device : ''
-  const {incomplete, counts, calls, tokens, rate, rows} = useMemo(
-    () => summarize(expired ? [] : data ?? [], selected, expired ? 1 : days, anchor),
-    [data, selected, expired, days, anchor])
+  const {incomplete, missingTimes, excludedDays, counts, calls, tokens, rate, rows} = useMemo(
+    () => summarize(expired ? [] : data ?? [], selected, expired ? 1 : days, now ?? loadedAt, zone),
+    [data, selected, expired, days, today, zone])
   const {visible, current, start, end} = modelPage(rows, sort, descending, page)
   useEffect(() => {
     if (current !== page) setPage(current)
@@ -104,21 +106,28 @@ export default function UsagePage({data,now,missing}: {missing?: boolean, now?: 
           </select>
         </label>}
         <TimePicker presets={shortcuts} value={days} label={rangeLabel} onChange={chooseRange}
-          initialDates={custom ? days : days === 'yesterday' ? {start: dates[1], end: dates[1]} :
-            {start: dates[days - 1] ?? dates[29], end: dates[0]}}
+          applied={days === Infinity ? undefined : bounds} initialDates={bounds}
           min={dates[29]} max={dates[0]} validate={draft => dateError(draft, dates)}
-          help={t('Last 30 days') + ' (UTC)'}
-          description={t('Both dates included (UTC). Available from {start} to {end}.',
-            {start:utcDay(dates[29]), end:utcDay(dates[0])})}/>
+          help={t('Last 30 days')}
+          description={t('Both dates included. Available from {start} to {end}.',
+            {start:calendarDate(dates[29]), end:calendarDate(dates[0])})}/>
       </div>}
     </div>
-    {data && custom && <div className="au-dates" role="status">{utcDay(days.start)}{days.start !== days.end && ' – ' + utcDay(days.end)} UTC</div>}
     {!data ? <article role="alert">{t('Couldn’t load usage.')}</article> :
       expired ? <article role="alert">{t(expired)}</article> :
       <>
         {missing && !selected && <article role="status">{t('Task history is unavailable on some devices. Totals may be incomplete.')}</article>}
+        {missingTimes && <article role="status">
+          {t('Some calls lack timing and were excluded. Update and sync the source desktop.')}
+          {excludedDays.length > 0 && <div className="au-excluded">
+            {excludedDays.map(day => <div key={day}>
+              {stamp(day * 86400000)} – {stamp((day + 1) * 86400000)}
+            </div>)}
+            <bdi>{zone}</bdi>
+          </div>}
+        </article>}
         {incomplete && <article role="status">{t('Some calls could not be verified and were excluded. Check desktop sync or select a device to see its full usage.')}</article>}
-        {!rows.length && !incomplete && (!missing || selected) && <article role="status">{t('No calls in this time range.')}</article>}
+        {!rows.length && !missingTimes && !incomplete && (!missing || selected) && <article role="status">{t('No calls in this time range.')}</article>}
         {rows.length > 0 &&
           <>
             <article className="au-overview">

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
-import {displayValue,formatters,translate} from '../src/shared/i18n.ts'
+import {displayValue,translate} from '../src/shared/i18n.ts'
 import {summarizeCalls} from '../src/shared/task.ts'
 
 // Include a multilingual session title to check that language changes preserve user data.
@@ -361,11 +361,12 @@ async function test(win,width,height,lang){
  await query('.timeline tbody tr:nth-child(4) .timeline-cost button','click()')
  await until("window.copied==='0.01234'")
  await load('grouped')
- const {time}=formatters(lang)
+ const timeZone=await query('.clock-status small','textContent')
+ const span=new Intl.DateTimeFormat(lang==='zh'?'zh-CN':'en-US',{timeZone,dateStyle:'medium',timeStyle:'medium'}).formatRange(now-55000,now)
  assert.equal(await run("document.querySelectorAll('.timeline tbody tr').length"),5)
  assert.equal(await query('.call-group','textContent'),'12 '+t('calls'))
  assert.equal(await query('.call-group','getAttribute("aria-expanded")'),'false')
- assert.equal(await query('.timeline-time','title'),time(now-55000)+' – '+time(now)+' · 12 '+t('calls'))
+ assert.equal(await query('.timeline-time','title'),span+' · '+timeZone+' · 12 '+t('calls'))
  assert.equal(await query('.token-summary b','textContent'),'16')
  assert.equal(await query('td.timeline-usage button','dataset.raw'),String(12*179460))
  assert.equal(await query('td.timeline-cost','textContent'),'—')
@@ -421,6 +422,29 @@ app.whenReady().then(async()=>{
    for(const [width,height] of [[924,611],[940,650],[1234,781],[1250,820],[1320,820],[1536,794],[1920,1000],[2560,1080]]){
      for(const lang of ['zh','en'])await test(win,width,height,lang)
    }
+   // Override only the hidden test renderer, leaving the host clock untouched.
+   win.setContentSize(940,650)
+   await win.loadFile('../out/renderer/index.html',{query:{lang:'en',state:'full'}})
+   const contents=win.webContents
+   contents.debugger.attach()
+   try{
+     await contents.executeJavaScript("void Object.defineProperty(document,'hidden',{value:false})")
+     const times=[]
+     for(const timezoneId of ['Asia/Shanghai','America/New_York']){
+       await contents.debugger.sendCommand('Emulation.setTimezoneOverride',{timezoneId})
+       await contents.executeJavaScript("window.dispatchEvent(new Event('pageshow'))")
+       for(let i=0;i<100;i++){
+         if(await contents.executeJavaScript("document.querySelector('.clock-status small')?.textContent")===timezoneId)break
+         await delay(25)
+       }
+       assert.equal(await contents.executeJavaScript("document.querySelector('.clock-status small').textContent"),timezoneId)
+       assert.ok((await contents.executeJavaScript("document.querySelector('.timeline-time time').title")).endsWith(timezoneId))
+       const stamp=await contents.executeJavaScript("document.querySelector('.timeline-time time').textContent")
+       assert.match(stamp,/\d{2}:\d{2}:\d{2}$/)
+       times.push(stamp)
+     }
+     assert.notEqual(times[0],times[1])
+   }finally{contents.debugger.detach()}
    // Finish painting the final offscreen frame before releasing the window.
    await win.webContents.capturePage()
  }finally{

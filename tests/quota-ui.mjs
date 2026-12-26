@@ -49,13 +49,13 @@ writeFileSync(preload,`
 
  let count=0
  let monthRequests=0
- function trend(interval){
+ function trend(interval,zone){
    if(interval==='monthly'&&++monthRequests%2)return 'failed'
    const at=Date.now()
    return {interval,at,buckets:Array.from({length:8},(_,i)=>{
      const today=new Date(at)
      const start=interval==='monthly'?new Date(today.getFullYear(),today.getMonth()+i-7,1).getTime():
-       at-(7-i)*86400000*(interval==='daily'?1:7)
+       Date.UTC(2026,11,25+i-7)-(zone==='Asia/Shanghai'?8*3600000:0)
      const model='long-model-name-'.repeat(10)
      const totals={calls:2+i,tokens:257100,recorded:i,catalogPrice:1,unpriced:1,subscription:0,usd:(i+1)*0.003}
      const groups=[{provider:'deepseek',...totals,models:[{...totals,model}],recent:[{at:start,model,tokens:1012,usd:0.001,source:'recorded'}]}]
@@ -64,7 +64,7 @@ writeFileSync(preload,`
  }
  contextBridge.exposeInMainWorld('lens',{
    previewGrants:async()=>document.querySelector('.api-credits details')?'unsupported':{at:Date.now(),grants:[
-     {kind:'Unclassified',received:'2026-11-01',expires:new Date(Date.now()+86400000).toISOString().slice(0,10),remaining:1075,granted:1850},
+     {kind:'Unclassified',received:'2026-11-01',expires:new Date(Date.now()+14*3600000).toISOString().slice(0,10),remaining:1075,granted:1850},
      {kind:'Purchased',received:'2026-11-02',expires:'2099-01-01',remaining:123400,granted:155000}
    ]},
    accountLogin:id=>id==='openrouter'?new Promise(resolve=>{cancel=()=>resolve('cancelled')}):Promise.resolve('loginFailed'),
@@ -74,7 +74,7 @@ writeFileSync(preload,`
      return action==='copy'?'copied':{key:'synthetic-'+ 'A'.repeat(240)}
    },
    language:async next=>next||'en',
-   dashboard:async view=>typeof view==='string'?trend(view):({sessions:[],rows:[],meters,savedKeys:login?{}:Object.fromEntries(more.map(m=>[m.id,true]))}),
+   dashboard:async view=>view?.interval?trend(view.interval,view.zone):({sessions:[],rows:[],meters,savedKeys:login?{}:Object.fromEntries(more.map(m=>[m.id,true]))}),
    discover:async()=>({configuration:[{provider:'openai',model:'local-model'}],history:[],plugin:[],warnings:[]}),
    catalog:async()=>({at:1,providers:{opencode:{id:'opencode',models:{
      other:{id:'other',limit:{context:1048576,output:128000},cost:{input:0.001,output:2}}
@@ -95,6 +95,15 @@ writeFileSync(preload,`
 
 async function test(win){
  const run=source=>win.webContents.executeJavaScript(source)
+ async function switchZone(zone){
+   await run(`(()=>{
+     const key='arguslens.timeZone', zone=${JSON.stringify(zone)}
+     if(zone)localStorage.setItem(key,zone)
+     else localStorage.removeItem(key)
+     window.dispatchEvent(new StorageEvent('storage',{key,storageArea:localStorage}))
+   })()`)
+   await until(`document.querySelector('.clock-status small').textContent===${zone?JSON.stringify(zone):'new Intl.DateTimeFormat().resolvedOptions().timeZone'}`)
+ }
  async function until(condition){
    for(let i=0;i<100;i++){
      if(await run(condition))return
@@ -250,6 +259,7 @@ async function test(win){
      await search('gemini',1)
      assert.ok(await run("document.querySelector('.quota-list:not(:has(.account-bulk))')"))
      await search('',10)
+     await switchZone('UTC')
      await run("scrollTo(0,0);document.querySelector('.monitor-tools button').click()")
      await until("document.querySelector('.usage-group') && !document.querySelector('.alerts')")
      await until("document.querySelector('.quota-drawer')?.getBoundingClientRect().right===innerWidth")
@@ -257,6 +267,9 @@ async function test(win){
      await capture(prefix+'-trends')
      await run("document.querySelector('.trend-chart button:nth-child(2)').click()")
      await until("document.querySelector('.trend-total').innerText.includes('0.006')")
+     await switchZone('Asia/Shanghai')
+     await until("document.querySelector('.trend-chart button:nth-child(2)[aria-pressed=true]')")
+     assert.ok(await run("document.querySelector('.trend-total').innerText.includes('0.006')"))
      await run("document.querySelectorAll('.usage-group summary').forEach(el=>el.click());document.querySelector('.trend-total').scrollIntoView()")
      assert.equal(await run("document.querySelector('.trend-total span:nth-child(3) button').textContent"),'257.1K')
      assert.equal(await run("document.querySelector('.usage-calls .usage-number').textContent"),'1.01K')
@@ -337,7 +350,11 @@ async function test(win){
      assert.ok(await run("[...document.querySelectorAll('.api-credits b')].every(el=>el.innerText==='—')"))
      await capture(prefix+'-billing')
      await press('.grant-preview .primary')
-     await until("document.querySelector('.api-credits .quotaLow')")
+     await switchZone('Pacific/Kiritimati')
+     await until("document.querySelector('.api-credits .quotaLow')?.textContent==='Expiry date is today.'")
+     await switchZone('Pacific/Honolulu')
+     await until("document.querySelector('.api-credits .quotaLow')?.textContent.includes('within seven days')")
+     assert.ok(await run("document.querySelector('.api-credits').textContent.includes('Pacific/Honolulu')"))
      await press('.api-credits summary')
      assert.ok(await run("document.querySelector('.api-credits').innerText.includes('$1244.75')"))
      await run("document.querySelector('.api-credits').scrollIntoView({block:'center'})")
@@ -346,6 +363,7 @@ async function test(win){
      await until("document.querySelector('.api-credits [role=status]')?.innerText.includes('could not be verified')")
      assert.ok(await run("!document.querySelector('.api-credits details')"))
      await capture(prefix+'-unsupported')
+     await switchZone('')
      assert.ok(await run("!document.querySelector('.account-bulk')"))
      assert.ok(await run("document.querySelectorAll('.quota-card')[3].textContent.includes('USD 34.502')"))
      assert.ok(await run("document.querySelectorAll('.quota-card')[7].textContent.includes('CNY')"))
@@ -358,6 +376,9 @@ async function test(win){
      await run("document.querySelector('.quota-card:nth-child(4) .card-more').focus();document.activeElement.click()")
      await until("document.querySelector('.card-details[open]')")
      assert.equal(await run("document.querySelectorAll('.card-details .card-period').length"),7)
+     for(const key of ['daySpend','weekSpend','monthSpend','freeRequests']){
+       assert.ok(await run(`document.querySelector('.quota-card:nth-child(4)').textContent.includes(${JSON.stringify(translate(lang,key))})`))
+     }
      await capture(prefix+'-details')
      await press('.card-details button')
      await until("!document.querySelector('.card-details')")

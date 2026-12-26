@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {project,summary} from '../src/shared/desktop.ts'
 import {desktop,desktopConfig} from '../src/main/desktop.ts'
-import {usageTrend} from '../src/main/usage.ts'
+import {syncUsage} from '../src/main/usage.ts'
 
 const now=Date.UTC(2026,11,24,3),day=now/86400000|0
 const group={hour:1,provider:'openai',calls:3,tokens:900,usd:0.2}
@@ -25,19 +25,22 @@ test('prefer latest valid balance, separate unknown identities and deduplicate p
  const data=['Mac','Windows'].map((device,i)=>({device,platform:device,payload:project([
    {...reading,at:now-i},{...reading,account:undefined},{...reading,at:now+1,rows:[]}],
    [group,{...group,hour:i+2}],day)}))
- const result=summary(data,now)
+ const result=summary(data,now,'UTC')
  assert.equal(result.meters.length,3)
  assert.equal(result.meters[0].at,now)
  assert.equal(result.meters[0].rows[0].value,12.5)
  assert.equal(result.usage[0].calls,9)
- assert.equal(summary(data,now+86400000).usage.length,0)
+ assert.equal(summary(data,now+86400000,'UTC').usage.length,0)
 })
-test('UTC usage excludes yesterday and future calls regardless of system time zone',()=>{
+test('Legacy wire totals exclude prior UTC dates and future calls regardless of the viewer zone',()=>{
  const rows=[now-4*3600000,now-1,now+1].map(at=>({at,kind:'assistant',provider:'openai',model:'test',tokens:[1]}))
- const trend=usageTrend('','daily',{},now,[{rows}],true)
- assert.equal(trend.buckets[0].start,day*86400000)
- assert.equal(trend.buckets.flatMap(b=>b.groups).length,1)
- assert.equal(trend.buckets[2].groups[0].calls,1)
+ const costs=syncUsage('',{},now,[{rows}])
+ const payload=project([],[],day,costs)
+ assert.equal(costs.groups.length,2)
+ assert.deepEqual(payload.usage,[{hour:2,provider:'openai',calls:1,tokens:1,usd:0}])
+ const devices=[{device:'demo',platform:'Mac',payload}]
+ assert.equal(summary(devices,now,'Asia/Shanghai').usage[0].calls,2)
+ assert.equal(summary(devices,now,'UTC').usage[0].calls,1)
 })
 test('normal launch offers sign-in without syncing or contacting the service',async()=>{
  const config=desktopConfig({})
@@ -213,7 +216,7 @@ test('discard obsolete uploads and replace only this device snapshot after a pau
  let revision=0
  const uploads=[]
  const app=desktop({...desktopConfig({}),platform:'Windows',revision:()=>revision,
-   read:()=>({enabled:true,callConsent:true,device:'local',expires:Date.now()+3600000}),
+   read:()=>({enabled:true,callConsent:true,slotConsent:true,device:'local',expires:Date.now()+3600000}),
    request:async(url,options)=>{
      if(url.endsWith('/read_monitor'))return Response.json({devices:['local','other'].map(device=>({
        device,platform:'Windows',payload:project([reading],[group],day)
@@ -232,4 +235,55 @@ test('discard obsolete uploads and replace only this device snapshot after a pau
  assert.equal(uploads[0].p_device,'local')
  assert.deepEqual(uploads[0].p_payload.meters,[])
  assert.equal(state.devices.find(row=>row.device==='other').payload.meters.length,1)
+})
+
+test('Existing call consent does not authorize time slots and large optional slots never block sync',async()=>{
+ let stored={owner:'sample',enabled:true,device:'test',monitorConsent:true,callConsent:true,expires:Date.now()+3600000}
+ const uploads=[]
+ const options={...desktopConfig({}),platform:'Windows',read:()=>stored,write:next=>stored=next,
+   request:async(url,init)=>{
+     if(url.endsWith('/read_monitor'))return Response.json({devices:[]})
+     uploads.push(JSON.parse(init.body).p_payload)
+     return new Response(null,{status:204})
+   },collect:async()=>({meters:[],usage:[group],day:1,taskCallsV1:'fixture',
+     usageSlotsV1:{through:86400000,groups:Array(2500).fill({...group,at:86400000})},
+     taskSlotsV1:uploads.length?'A'.repeat(180000):'AA==',other:'x'.repeat(360000)})}
+ const app=desktop(options)
+ assert.equal(app.tick(),undefined)
+ assert.equal((await app.run({action:'refresh'})).reviewRequired,true)
+ assert.equal(uploads.length,0)
+ await app.run({action:'start'})
+ assert.equal(stored.slotConsent,true)
+ assert.equal(uploads[0].taskSlotsV1,'AA==')
+ assert.equal(uploads[0].usageSlotsV1,undefined)
+ assert.deepEqual(uploads[0].usage,[group])
+ await desktop(options).tick()
+ assert.equal(uploads[1].taskSlotsV1,undefined)
+ assert.equal(uploads[1].taskCallsV1,'fixture')
+ await app.run({action:'stop'})
+ assert.equal(stored.slotConsent,false)
+})
+
+test('Legacy and invalid account details report missing times without prorating boundary hours',()=>{
+ const end=Date.parse('2026-12-24T20:00Z')
+ const base=day*86400000
+ const usage=[{...group,hour:18},{...group,hour:19}]
+ const at=base+19*3600000
+ const slot={...group,at}
+ const view=(payload,zone)=>summary([{device:'mac',platform:'Mac',payload}],end,zone)
+ for(const detail of [undefined,[{...slot,at:at+1}],[slot,slot],[{...slot,at:end+900000}],[{...slot,usd:-1}]]){
+   const payload=project([],usage,day,detail&&{through:end,groups:detail})
+   assert.equal(payload.usageSlotsV1,undefined)
+   assert.deepEqual(view(payload,'Asia/Kolkata').gaps,[{from:at-1800000,to:at}])
+   assert.equal(view(payload,'Asia/Kolkata').usage[0].usd,0.2)
+   assert.equal(view(payload,'UTC').usage[0].usd,0.4)
+   assert.deepEqual(view(payload,'UTC').gaps,[])
+ }
+ const payload=project([],[],day,{through:end,groups:[{...slot,secret:'never send'}]})
+ assert.doesNotMatch(JSON.stringify(payload),/secret|never send/)
+ const legacy=project([],[group],day)
+ const result=summary([{device:'mac',platform:'Mac',payload:legacy}],now,'Asia/Shanghai')
+ assert.deepEqual(result.gaps,[{from:base-8*3600000,to:base}])
+ assert.equal(result.usage[0].calls,3)
+ assert.equal(summary([{device:'mac',platform:'Mac',payload}],end+180001,'UTC').stale,true)
 })

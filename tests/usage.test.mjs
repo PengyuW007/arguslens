@@ -8,7 +8,8 @@ import {DatabaseSync} from 'node:sqlite'
 import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {usageTrend} from '../src/main/usage.ts'
+import {project,summary} from '../src/shared/desktop.ts'
+import {usageTrend,syncUsage} from '../src/main/usage.ts'
 import {parseCatalog} from '../src/main/catalog.ts'
 import {meter} from '../src/main/adapters.ts'
 import {combine} from '../src/shared/usage.ts'
@@ -35,7 +36,7 @@ function fixture(t){
   function add(at,providerID='deepseek',id='m',extra={},session='s201',type='assistant'){
     insert.run(session,type,at,JSON.stringify({text:'private fixture',model:{providerID,id},tokens,...extra}))
   }
-  return {add,trend:(interval='daily',end=now)=>usageTrend(file,interval,catalog,end).buckets}
+  return {file,add,trend:(interval='daily',end=now)=>usageTrend(file,interval,catalog,end).buckets}
 }
 
 test('use local calendar boundaries, include older sessions and omit orphan, planned and future calls',t=>{
@@ -161,4 +162,50 @@ test('check quota independently and include exactly 24 hours for used windows',(
   assert.deepEqual(check([low],{},preferences('{"percent":9,"reset":false}')).alerts,[])
   assert.deepEqual(check([{...plan,rows:[{value:0}]}]).alerts.map(a=>a.kind),['quota'])
   assert.deepEqual(check([{...low,rows:[{...low.rows[0],value:100}]}],muted).muted,{})
+})
+
+test('Account costs regroup the same synced SQLite history at each viewer midnight',t=>{
+  const {file,add}=fixture(t)
+  const through=Date.parse('2026-12-25T01:00Z')
+  const day=Math.floor(through/86400000)
+  const times=['2026-12-24T15:59:59.999Z','2026-12-24T16:00Z','2026-12-24T18:15Z','2026-12-24T18:30Z','2026-12-25T00:00Z']
+  times.forEach((time,i)=>add(Date.parse(time),'deepseek','m',{cost:2**i}))
+  add(through+1)
+  add(through-27*3600000)
+  const costs=syncUsage(file,catalog,through,[])
+  assert.equal(costs.groups.length,5)
+  assert.doesNotMatch(JSON.stringify(costs),/private fixture|s201|model|recent/)
+  const payload=project([],[],day,costs)
+  assert.deepEqual(payload.usage,[{hour:0,provider:'deepseek',calls:1,tokens:3e6,usd:16}])
+  const data=['Mac','Windows'].map(device=>({device,platform:device,payload}))
+  for(const [zone,calls,usd] of [
+    ['UTC',1,16],['Asia/Shanghai',4,30],['Asia/Kolkata',2,24],['Asia/Kathmandu',3,28],['America/New_York',5,31]
+  ]){
+    const result=summary(data,through,zone)
+    assert.deepEqual(result.gaps,[])
+    assert.equal(result.stale,false)
+    assert.deepEqual(result.usage,[{provider:'deepseek',calls,tokens:calls*3e6,usd}],zone)
+    assert.deepEqual(result.usage,summary(data.slice(1),through,zone).usage)
+    const trend=usageTrend(file,'daily',catalog,through,[],zone).buckets.at(-1)
+    assert.equal(result.start,trend.start)
+    assert.equal(trend.groups[0].usd,usd)
+  }
+  assert.deepEqual(summary(data,Date.parse('2026-12-25T16:00Z'),'Asia/Shanghai').usage,[])
+})
+
+test('Account costs retain both repeated hours and all calls on 23 and 25 hour days',t=>{
+  const {file,add}=fixture(t)
+  for(const [midnight,hours] of [['2026-03-08T05:00Z',23],['2026-11-01T04:00Z',25]]){
+    const start=Date.parse(midnight)
+    const through=start+hours*3600000-1
+    add(start-1)
+    for(let i=0;i<hours;i++)add(start+i*3600000)
+    add(through+1)
+    const payload=project([],[],Math.floor(through/86400000),syncUsage(file,catalog,through,[]))
+    const result=summary([{device:'Mac',platform:'Mac',payload}],through,'America/New_York')
+    assert.equal(result.start,start)
+    assert.equal(result.usage[0].calls,hours)
+    assert.equal(result.usage[0].usd,hours*5)
+    assert.deepEqual(result.gaps,[])
+  }
 })

@@ -55,9 +55,27 @@
 }
 
 .reader-bar {
-  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px; align-items:center;
-  margin:16px; color:#afc5d8; font-size:13px; overflow-wrap:anywhere;
+  display:flex; align-items:center; margin-left:auto; font:550 13px/1.4 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
 }
+.reader-bar .sync-status {color:#b7cadd; gap:5px; padding:0 6px}
+.sync-status::before {
+  content:""; width:6px; height:6px; border-radius:50%; background:#60e6c2; margin-right:3px;
+}
+.sync-status[data-stale=true] {color:#ffc59d}
+.sync-status[data-stale=true]::before {background:currentColor}
+.sync-status svg {width:16px; height:16px; color:#92a9bc}
+.reader-bar:has(:popover-open) .sync-status svg {transform:rotate(180deg)}
+#sync-details {
+  position:absolute; margin:0; inset:calc(60px + env(safe-area-inset-top)) max(12px, (100vw - 1056px)/2) auto auto;
+  width:min(270px, 100vw - 24px); box-sizing:border-box; padding:14px 16px;
+  border:1px solid #334659; border-radius:16px; background:#131f2b; color:#afc5d8;
+  box-shadow:0 14px 38px #0007; overflow-wrap:anywhere;
+}
+#sync-details div {display:flex; align-items:center; justify-content:space-between}
+#sync-details small {color:#a6bdcf; font-size:12px}
+#sync-details strong {display:block; color:#edf5fc; margin:8px 0 2px; font-size:17px}
+.reader-notice {margin:12px 16px; color:#ffc59d; font-size:13px; overflow-wrap:anywhere}
 .reader-bar button {
   display:inline-flex; align-items:center; justify-content:center; gap:6px;
   font:inherit; color:#6bedcf; border:0; background:transparent; cursor:pointer;
@@ -117,6 +135,9 @@
 .account-open small {display:block; margin-top:3px; font:500 13px/1.45 system-ui,sans-serif; color:#abc0d1}
 .account-open > svg {margin-left:auto}
 #brand-menu .brand-language {border-block:1px solid #293a4a; flex-wrap:wrap}
+#brand-menu > .zone-picker {display:block; padding:0; border-bottom:1px solid #293a4a}
+#brand-menu .zone-picker > button {padding:10px 14px}
+#brand-menu .zone-options input {font-size:16px}
 .brand-language .auth-languages {border-radius:9px}
 
 .legal{margin:14px 0;text-align:left;font:14px/1.5 system-ui;color:#c6d6e5;overflow-wrap:anywhere}
@@ -124,3 +145,12 @@
 .legal summary,.legal a{cursor:pointer;color:#88dafa;padding:5px 0}
 .legal pre,.legal input{display:block;width:100%;box-sizing:border-box;background:#09131d;color:#e0ebf4;padding:10px;border:1px solid #334c60;border-radius:6px}
 .legal pre{white-space:pre-wrap;max-height:26vh;overflow:auto;font:13px/1.5 monospace;margin:4px 0}
+
+@media (max-width:410px) {
+  .al-shell > header:has(.reader-bar) .brand-trigger {font-size:18px; gap:6px; padding-inline:4px}
+  .al-shell > header:has(.reader-bar) .brand-trigger img {width:27px; height:27px}
+  .reader-bar {font-size:12px}
+}
+@media (max-width:359px) {
+  .sync-status span {display:none}
+}

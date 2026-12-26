@@ -2,14 +2,15 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {calendarIn} from '../../shared/calendar'
 import {compactCount,UsageNumber} from './UsageNumber'
 import React,{useEffect,useState} from 'react'
 import type {Lens} from '../../shared/ipc'
 import {combine,intervals,sources,type Interval,type Totals,type Trend} from '../../shared/usage'
 import type {Display} from '../display'
 
-function useTrend(api:Lens,interval:Interval,busy:boolean,catalogAt:number){
-  const [result,setResult]=useState<Trend|null>()
+function useTrend(api:Lens,interval:Interval,busy:boolean,catalogAt:number,clock:Display['clock']){
+  const [reading,setReading]=useState<{clock:typeof clock, result:Trend|null}>()
   useEffect(()=>{
     if(busy)return
     let stopped=false
@@ -17,32 +18,35 @@ function useTrend(api:Lens,interval:Interval,busy:boolean,catalogAt:number){
     async function refresh(){
       let trend=null
       try{
-        const data=await api.dashboard(interval)
+        const data=await api.dashboard({interval,zone:clock.zone})
         if(data?.interval===interval)trend=data
       }catch{}
       if(stopped)return
-      setResult(trend)
+      setReading({clock,result:trend})
       timer=setTimeout(refresh,60000)
     }
     refresh()
     return ()=>{stopped=true;clearTimeout(timer)}
-  },[api,interval,busy,catalogAt])
+  },[api,interval,busy,catalogAt,clock])
+  const result=reading?.clock===clock?reading.result:undefined
   return result&&result.interval!==interval?undefined:result
 }
 
 export function useTrendSelection(){
   const [interval,selectInterval]=useState<Interval>('daily')
   const [provider,filter]=useState('')
-  const [selected,select]=useState<number>()
+  const [selected,select]=useState<string>()
   return {interval,selectInterval,provider,filter,selected,select}
 }
 
 export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,busy:boolean,catalogAt:number,selection:ReturnType<typeof useTrendSelection>}){
   const {lang,t,number,time}=ui
   const {interval,selectInterval,provider,filter,selected,select}=selection
-  const result=useTrend(api,interval,busy,catalogAt)
+  const result=useTrend(api,interval,busy,catalogAt,ui.clock)
   const locale=lang==='zh'?'zh-CN':'en-US'
-  const date=new Intl.DateTimeFormat(locale,interval==='monthly'?{month:'short',year:'numeric'}:{month:'short',day:'numeric'})
+  const timeZone=ui.clock.zone
+  const date=new Intl.DateTimeFormat(locale,{timeZone,month:'short',
+    year:interval==='monthly'?'numeric':undefined,day:interval==='monthly'?undefined:'numeric'})
   const dollars=new Intl.NumberFormat(locale,{maximumFractionDigits:8})
   function amount(value:number){
     return value>0&&value<1e-8?'<0.00000001':dollars.format(value)
@@ -61,16 +65,17 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
     }
   }
   if(provider&&!providers.has(provider))providers.set(provider,provider)
+  const day=calendarIn(timeZone)
   const buckets=(result?.buckets??[]).map(bucket=>{
     const groups=bucket.groups.filter(g=>!provider||g.provider===provider)
-    return {start:bucket.start,groups,...combine(groups)}
+    return {start:bucket.start,day:day(bucket.start),groups,...combine(groups)}
   })
-  const focus=buckets.find(b=>b.start===selected)??buckets.at(-1)
+  const focus=buckets.find(b=>b.day===selected)??buckets.at(-1)
   const max=Math.max(0,...buckets.map(b=>b.usd))
   const mostCalls=Math.max(0,...buckets.map(b=>b.calls))
   const next=focus&&buckets[buckets.indexOf(focus)+1]
-  const period=focus&&result&&new Date(focus.start).toLocaleDateString(locale)+
-    (interval==='daily'?'':' – '+new Date(next?next.start-1:result.at).toLocaleDateString(locale))
+  const period=focus&&result&&new Date(focus.start).toLocaleDateString(locale,{timeZone})+
+    (interval==='daily'?'':' – '+new Date(next?next.start-1:result.at).toLocaleDateString(locale,{timeZone}))
   const heading=<div className="usage-line">
     <span>{t('models')}</span><span>{t('modelCalls')}</span><span>Tokens</span><span>{t('estimateUSD')}</span>
   </div>
@@ -85,9 +90,9 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
       </div>
     </div>
     {!focus?<p className="empty">{t(result===null?'dbError':'loading')}</p>:<>
-      <div className="trend-caption"><span>{t('estimateUSD')}</span><span>{t('modelCalls')}</span><small>{t('periodHelp')}</small></div>
+      <div className="trend-caption"><span>{t('estimateUSD')}</span><span>{t('modelCalls')}</span><small>{t('periodHelp').replace('{zone}',timeZone)}</small></div>
       <div className="trend-chart">
-        {buckets.map(b=><button key={b.start} aria-pressed={focus===b} onClick={()=>select(b.start)} title={number(b.calls)+' · '+breakdown(b,number)}>
+        {buckets.map(b=><button key={b.start} aria-pressed={focus===b} onClick={()=>select(b.day)} title={number(b.calls)+' · '+breakdown(b,number)}>
           <b>{estimate(b)}</b>
           <span className="trend-bars" aria-hidden="true">
             <i style={{height:(max?100*b.usd/max:0)+'%'}}/>

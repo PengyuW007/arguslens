@@ -166,7 +166,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
        if(plan[key]!=null)cursorDetails.push([t(label),'USD '+number(plan[key]/100)])
      }
    }
-   const credits=m.id==='openai-api'&&<OpenAICredits open={api.openBulletin} preview={api.previewGrants}/>
+   const credits=m.id==='openai-api'&&<OpenAICredits display={ui} open={api.openBulletin} preview={api.previewGrants}/>
    const service=m.id==='cursor'?<div className="cursor-actions">
      {(!m.cursorEnabled||m.error)&&<button className="cursor-usage" disabled={busy} onClick={()=>act('cursorConnect')}>{t('cursorConnect')}</button>}
      <button className="cursor-usage" onClick={()=>api.openBulletin('https://cursor.com/dashboard?tab=usage')}>{t('cursorUsage')} ↗</button></div>:report?.stage&&<button className="service-report" data-stage={report.stage} title={t('incidentNote')} onClick={()=>api.openBulletin(report.url)}>
@@ -308,7 +308,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
          {settings==='accounts'&&languages}
          <button aria-label={t('close')} onClick={()=>dialog.current?.close()}>×</button>
        </div>
-       {settings==='accounts'?<AccountPanel msg={msg} api={api} dashboard={d} busy={busy} act={act} t={t} time={time} number={number} clear={clear}/>:<div><div className="panel-heading"><div><h3>{t('routing')}</h3><small>{t('routeOrder')}</small></div><span className={'tag '+(d.installed?'good':'')}>{t(d.installed?'active':'inactive')}</span></div>
+       {settings==='accounts'?<AccountPanel clock={ui.clock} msg={msg} api={api} dashboard={d} busy={busy} act={act} t={t} time={time} number={number} clear={clear}/>:<div><div className="panel-heading"><div><h3>{t('routing')}</h3><small>{t('routeOrder')}</small></div><span className={'tag '+(d.installed?'good':'')}>{t(d.installed?'active':'inactive')}</span></div>
          <p className="help-text">{t('routingHelp')}</p>
          <form onSubmit={e=>{e.preventDefault();act('enable',new FormData(e.currentTarget).has('free'))}}>
            <label className="free-option"><input name="free" type="checkbox" defaultChecked={d.free} disabled={d.installed}/> {t('free')}</label>

@@ -20,7 +20,7 @@ strong{display:flex;align-items:center;gap:9px;font-size:20px;letter-spacing:-.5
 .app-trigger>svg,#app-menu>button>svg,.app-language>svg{color:#9daec2}
 .app-trigger:hover,.app-trigger[aria-expanded=true],#app-menu>button:hover{background:#1c2a38;color:white}
 #app-menu,.app-about{background:#131e2a;color:#e3ecf4;border:1px solid #304253;border-radius:12px;box-shadow:0 15px 44px #0007}
-#app-menu{position:fixed;inset:calc(anchor(bottom) + 7px) auto auto anchor(left);margin:0;width:286px;padding:6px}
+#app-menu{max-height:calc(100dvh - 80px);overflow:auto;position:fixed;inset:calc(anchor(bottom) + 7px) auto auto anchor(left);margin:0;width:286px;padding:6px}
 #app-menu>button,.app-language{padding:11px 12px;width:100%;text-align:left}
 #app-menu .account-entry{padding:12px;font-size:14px;font-weight:600}
 .account-entry i{display:grid;place-items:center;width:36px;height:36px;background:var(--accent-dim);color:var(--accent);border-radius:50%}
@@ -158,7 +158,7 @@ main:has(.task-page){height:100vh;min-height:610px;display:flex;flex-direction:c
 .timeline tr>:first-child{position:sticky;left:0;width:1%;border-right:1px solid var(--border);white-space:nowrap}
 .timeline th:first-child{z-index:2}
 .task-controls+.timeline tr>:last-child{position:sticky;right:0;border-left:1px solid var(--border)}
-.timeline-time time{display:block;font:11px/1.6 ui-monospace,Consolas,monospace;color:#b7ccdd}
+.timeline-time time{display:block;font:11px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#b7ccdd}
 .event-meta{display:flex;align-items:center}
 .event-meta .call-group{display:inline-flex;align-items:center;padding-inline:1px 3px;border:0}
 .event-meta .call-group+.event-agent{margin-left:3px;font-size:10px}
@@ -577,6 +577,7 @@ main:has(.records-page){height:100dvh;display:flex;flex-direction:column;padding
 @media(max-width:1000px){.cap{height:54px}.pref{padding:16px 0}.help{margin:7px 0 10px 29px}}
 .inside,.prefs{overflow:auto;min-height:0;scrollbar-width:thin}
 .cap,.foot{flex:none}
+.foot .alert-zone{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .x,.back{background:none;padding:4px;display:grid}
 .copy,.row b{min-width:0;overflow-wrap:anywhere}
 .metric,.fields{flex-wrap:wrap;row-gap:4px}
@@ -638,7 +639,7 @@ main:has(.intel){padding-bottom:12px}
 .intel-detail .page-title{padding:0}
 .intel-detail .primary{padding:6px 10px}
 .intel-byline{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
-.intel-byline small:last-child{margin-left:auto}
+.intel-byline small:last-child{margin-left:auto;white-space:nowrap}
 .intel-detail p{font-size:15px;line-height:1.65;background:var(--panel2);border-left:2px solid #526879;padding:12px}
 .intel-detail h3{border-top:1px solid var(--border);padding-top:12px;margin-top:4px}
 .intel-account{display:grid;gap:7px;border-radius:5px;background:var(--panel2);padding:10px 12px}
@@ -714,6 +715,13 @@ main:has(.intel){padding-bottom:12px}
 }
 .desktop .desk-scroll{overflow:auto;min-height:0;padding:0 24px 15px;scrollbar-width:thin}
 .desktop summary{cursor:pointer}
+.desktop .desk-period summary{list-style:none}
+.desktop .desk-period h3{align-items:center;min-height:30px;margin:10px 0 4px}
+.desktop .desk-period span{display:flex;align-items:center;gap:7px;border-radius:6px;padding:5px 9px;background:var(--panel2)}
+.desktop .desk-period span::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.desktop .desk-period[open] span::after{transform:translateY(2px) rotate(225deg)}
+.desktop .desk-period summary:hover span,.desktop .desk-period[open] span{color:var(--accent);background:var(--accent-dim)}
+.desktop .desk-period small{margin-bottom:8px;overflow-wrap:anywhere}
 .desktop .desk-meter+.desk-meter{border-top:1px solid var(--border)}
 .desktop .desk-meter summary{display:flex;align-items:center;gap:12px;padding:10px 0;list-style:none}
 .desktop .desk-meter summary::after{content:"›";font-size:18px;color:#a5b8cb}
@@ -754,3 +762,4 @@ main:has(.intel){padding-bottom:12px}
 .legal summary,.legal a{cursor:pointer;color:#88dafa;padding:5px 0}
 .legal pre,.legal input{display:block;width:100%;box-sizing:border-box;background:#09131d;color:#e0ebf4;padding:10px;border:1px solid #334c60;border-radius:6px}
 .legal pre{white-space:pre-wrap;max-height:26vh;overflow:auto;font:13px/1.5 monospace;margin:4px 0}
+.clock-status small{display:block;max-width:124px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;color:#9daec2;text-align:right;font-size:11px}

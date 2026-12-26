@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import './ui.css'
 import React from 'react'
 import {createRoot} from 'react-dom/client'
 import {languageOf} from '../shared/i18n'
