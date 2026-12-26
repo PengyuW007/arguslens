@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Collect official Intelligence without a desktop
+
+- Add an isolated Supabase news migration, scheduled RSS collector and bounded read RPC for OpenAI, Cursor and Gemini. Merge official articles into mobile Intelligence with desktop fallback, duplicate suppression and source freshness labels. Test the collector, database permissions, zero-device reads and bilingual layouts with synthetic data.
+- Apply the news migration, configure the worker and Vault, enable the separate schedule and renew mobile backend approval before publication. No desktop migration or renewed sharing consent is needed.
+
 ### 2026-12-25 - Localize desktop account and device dialogs
 
 - Apply the selected interface language to sign-in, registration, browser callback messages, sharing consent, provider readings, usage totals and sync feedback. Preserve identifiers, IPC messages and usage totals in the selected time zone. Add bilingual tests for validation, language changes, device filtering and errors.

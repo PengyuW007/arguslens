@@ -46,6 +46,8 @@
   & .intel-summary {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
   }
+  & .intel-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  & .intel-notice button, & .intel-empty button { min-width: 44px; color: #84caff; }
   & .intel-shortcuts {
     grid-column: 1 / -1;
     display: flex;

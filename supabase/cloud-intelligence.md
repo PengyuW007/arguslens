@@ -1,0 +1,38 @@
+# Official Intelligence deployment
+
+This optional service reads three public RSS feeds. It does not require an enrolled desktop, a user session, or access to the monitoring tables. The mobile shell still requires sign-in. Desktop clients may reuse the same GET contract. This service does not change routing, quotas, reset estimates or the model catalog.
+
+## Read contract
+
+Call `GET /rest/v1/rpc/read_public_intelligence` on the configured Supabase project with the project publishable key in `apikey`. Send no bearer token, cookies, parameters or request body. Disable redirects and HTTP caching. Clients never call the collector or the write RPC.
+
+The response contains `now` in Unix milliseconds, `sources` keyed by `OpenAI`, `Cursor` and `Gemini`, and up to 40 `items`, newest first. Each source reports `checked` (last success in milliseconds, zero before first success) and `failed` (latest attempt failed or no success). Each item has only `source`, `topic` (`model`, `product` or `plan`), `title`, `description`, `at` (publication in milliseconds) and `url`. The title and excerpt are limited to 220 and 600 UTF-16 units. A publisher may have no matching stories. A failed check or a success at least an hour old requires an outdated label. Discard that publisher's items 24 hours after its last success.
+
+## Operator rollout
+
+1. In the configured Supabase project, review and apply [the isolated migration](migrations/20261226012946_cloud_intelligence.sql). Expose only the existing API schemas, never `argus_news`. Verify that public RPCs are available in the Data API. The migration creates no scheduled calls. No desktop re-enrollment is needed.
+2. Enable [Cron, pg_net and Vault](https://supabase.com/docs/guides/functions/schedule-functions). Generate a dedicated random 32-byte secret as 64 lowercase hex characters. Use the dashboard secret editors to store it in both the Edge Function secret `INTELLIGENCE_TOKEN` and Vault secret `argus_intelligence_token`. Set Vault secret `argus_intelligence_origin` to the same project's exact HTTPS origin, such as `https://projectref.supabase.co`, with no trailing slash. Do not use a project API key as the trigger secret. Restrict database login access because pg_net queues request headers temporarily. Rotate both copies together.
+3. Check that the runtime supplies [SUPABASE_URL and SUPABASE_SECRET_KEYS](https://supabase.com/docs/guides/functions/secrets) with a default server secret. Only the collector uses that key, solely for `POST /rest/v1/rpc/store_public_intelligence`. Keep it out of Vault jobs, browsers, mobile builds and logs. Keep the project URL under operator control.
+4. From the reviewed repository root, use Deno 2 and the Supabase CLI. The local bundle includes the shared parser outside the function directory. Use an isolated CLI working directory so deployment uploads only this worker. Replace `PROJECT_REF` with the intended project reference. Only the collector disables the gateway JWT check. Its handler checks the dedicated header before any external request.
+
+   ```sh
+   mkdir -p out/intelligence-deploy/supabase/functions/cloud-intelligence
+   deno bundle --check --no-lock --config supabase/functions/cloud-intelligence/deno.jsonc \
+     supabase/functions/cloud-intelligence/index.ts \
+     -o out/intelligence-deploy/supabase/functions/cloud-intelligence/index.ts
+   supabase functions deploy cloud-intelligence --project-ref PROJECT_REF \
+     --workdir out/intelligence-deploy --no-verify-jwt
+   ```
+
+5. Verify that a GET and an unauthorized POST to the collector return 405 and 401. Verify that anonymous and authenticated clients can call the read RPC, cannot execute the write RPC and cannot access the private schema through REST. Inspect database grants and run security advisors. Run [the schedule SQL](cloud-intelligence-schedule.sql) once as the operator. It registers one named job at minutes 7 and 37 every hour UTC. Missing or malformed Vault entries suppress the request. Inspect Cron history, HTTP responses and source timestamps after the next runs. A successful enqueue alone does not confirm ingestion. An authorized response lists failed publishers, with HTTP 502 if all failed and 503 on storage failure.
+6. Repeat the [mobile backend approval](../README.md#mobile-pages-releases) before publication. Review the worker's dependencies in `src/main/intelligence.ts`, `src/shared/news.ts` and `src/shared/connections.ts` whenever rebuilding. Confirm a signed-in account with zero devices can read the feed. To pause, run `select cron.unschedule('argus-cloud-intelligence');`, disable the function and rotate the trigger secret. Cached news expires automatically. Revoking the read RPC from both client roles immediately restores desktop-only news on the next request.
+
+## Free plan budget
+
+[Supabase Free](https://supabase.com/pricing) includes 500 MB of database space per project and 5 GB of uncached egress. Free projects may pause after a week of inactivity. A 31-day month schedules 1,488 invocations against the shared [500,000 monthly Edge Function allowance](https://supabase.com/docs/guides/platform/manage-your-usage/edge-function-invocations). This excludes retries and other functions. The [runtime limits](https://supabase.com/docs/guides/functions/limits) include 256 MB memory, 2 seconds of CPU and 150 seconds of worker lifetime on Free. Collection uses three parallel 12-second downloads capped at 3 MiB each and an 8-second write timeout. The database keeps three status rows and at most 120 articles. Check Cron history retention separately.
+
+Client reads use the Data API and consume egress. At 30 KB per response, 100,000 reads would use about 3 GB before overhead. The app reads on mount, on reconnect and every 30 minutes while visible, with five-minute backoff on failure. A publishable key is public. Monitor usage and set gateway controls for abuse as needed. Check the project's remaining allowance before rollout. No paid upgrade is required by the implementation.
+
+## Local verification
+
+Use synthetic data only. Run `node --test tests/cloud-intelligence.test.mjs` and run [the SQL checks](../tests/cloud-intelligence.sql) in a disposable, newly migrated PostgreSQL database with the Supabase roles. The checks roll back their fixtures. For isolated Chrome screenshots, set `MOBILE_BROWSER` to Playwright Core's absolute `index.mjs` path and run `node tests/cloud-intelligence-ui.mjs`. All browser requests are intercepted. Screenshots go under `out/cloud-intelligence/`.
