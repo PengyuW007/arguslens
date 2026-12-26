@@ -1,0 +1,178 @@
+/* Copyright 2026 PengyuW007 */
+/* https://github.com/PengyuW007/arguslens */
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.account-demo {
+  margin:0; background:#0b1118; color:#edf5fc; color-scheme:dark;
+  font:15px/1.5 system-ui,sans-serif; overflow-wrap:anywhere;
+  --mint:#6bedcf; --muted:#afc3d5; --edge:#2b4052;
+}
+.account-demo * {box-sizing:border-box}
+.account-demo header {
+  display:flex; align-items:center; gap:8px; font-size:18px; font-weight:680;
+  max-width:940px; margin:auto; padding:calc(12px + env(safe-area-inset-top)) 18px 12px;
+  border-bottom:1px solid var(--edge);
+}
+.account-demo [role=group] {display:flex; margin-left:auto; gap:2px}
+.account-demo button {
+  display:flex; align-items:center; justify-content:center; gap:6px; width:100%;
+  min-height:46px; border-radius:12px; border:1px solid #385067; cursor:pointer;
+  color:inherit; background:#162534; font:600 15px/1.4 system-ui,sans-serif; padding:10px;
+}
+.account-demo header button {
+  padding:0 10px; min-width:48px; min-height:44px; font-size:14px; white-space:nowrap;
+  border-color:transparent; background:transparent; color:var(--muted);
+}
+.account-demo header button[aria-pressed=true] {background:#143332; color:var(--mint)}
+@media (hover:hover) {
+  .account-demo button:hover {border-color:var(--mint)}
+}
+.account-demo button:focus-visible {outline:2px solid var(--mint); outline-offset:3px}
+.account-demo svg {
+  width:20px; height:20px; flex:none; stroke:currentColor; stroke-width:1.8;
+  fill:none; stroke-linecap:round; stroke-linejoin:round;
+}
+.account-demo main {
+  margin:auto; max-width:556px; padding:clamp(18px,3vh,36px) 18px calc(22px + env(safe-area-inset-bottom));
+}
+.account-demo :is(.demo, .notice, h1, h2, footer, .failure) {display:flex; align-items:center; gap:8px}
+.account-demo .demo, .account-demo .notice {color:var(--mint); font-size:14px}
+.account-demo h1 {margin:10px 0; font-size:clamp(24px,6vw,30px); line-height:1.2; outline:none}
+.account-demo h1 svg {color:var(--mint); width:30px; height:30px}
+.account-demo p {color:var(--muted); margin:0 0 22px}
+.account-demo .search {
+  display:flex; align-items:center; gap:10px; padding:0 6px 0 14px;
+  position:sticky; top:env(safe-area-inset-top); z-index:1; background:#121e2a;
+  border:1px solid #385067; border-radius:12px; box-shadow:0 0 0 5px #0b1118;
+  color:var(--muted);
+}
+.account-demo .search:focus-within {border-color:var(--mint)}
+.account-demo .search input {
+  flex:1; min-width:0; height:48px; border:0; background:transparent; color:inherit;
+  font:16px system-ui,sans-serif; outline:none;
+}
+.account-demo .search input::placeholder {color:#96adc3}
+.account-demo .search input::-webkit-search-cancel-button {display:none}
+.account-demo .search button {width:44px; min-height:44px; background:transparent; border:0}
+.account-demo .search button[hidden] {display:none}
+.account-demo .results {
+  display:flex; justify-content:space-between; align-items:center; gap:8px; margin:10px 0;
+  min-height:24px; font-variant-numeric:tabular-nums;
+}
+.account-demo .count {
+  display:flex; flex-wrap:wrap; gap:0 14px; color:var(--muted); font-size:13px; font-weight:600;
+}
+.account-demo .count span {white-space:nowrap}
+.account-demo .swipe-hint:not([hidden]) {
+  display:flex; align-items:center; gap:5px; margin-top:2px; font-size:12px; color:#a0b7ca;
+}
+.account-demo .swipe-hint svg {width:16px; height:16px; color:var(--mint)}
+.account-demo nav:not([hidden]) {
+  display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); border-bottom:1px solid var(--edge);
+  margin:12px 0 14px;
+}
+.account-demo nav button {
+  min-height:44px; padding:6px 2px; font-size:14px; color:var(--muted);
+  background:transparent; border:0; border-radius:8px 8px 0 0;
+}
+.account-demo nav button[aria-current] {
+  color:var(--mint); background:#102b2c; box-shadow:inset 0 -2px var(--mint);
+}
+.account-demo nav button:hover {color:var(--mint)}
+.account-demo .viewport {overflow:clip; overflow-clip-margin:5px; --row:94px}
+.account-demo nav:not([hidden]) + .viewport .list {grid-template-rows:repeat(4,minmax(var(--row),auto))}
+.account-demo .strip {position:relative; touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none}
+.account-demo .strip .list[inert] {position:absolute; top:0; width:100%}
+.account-demo .list {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; grid-auto-rows:minmax(var(--row),auto);
+}
+.account-demo .empty {grid-column:1/-1; margin:0; padding:24px 16px; text-align:center}
+.account-demo .provider {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:6px 2px; gap:5px; text-align:center; font-size:13px; line-height:1.2; font-weight:600;
+  background:#111d29; border:1px solid var(--edge); border-radius:14px; scroll-margin-top:64px;
+}
+.account-demo .provider:has(.active) {background:#10292a; border-color:#2c6460}
+.account-demo .provider strong {
+  display:flex; align-items:center; gap:4px; font-weight:550; font-size:13px; color:var(--mint);
+}
+.account-demo .provider strong svg {width:13px; height:13px; stroke-width:2.2}
+.account-demo .provider small {color:var(--muted); font-size:13px; font-weight:450}
+@media (hover:hover) {
+  .account-demo button.provider:hover {background:#1a2a39}
+}
+.account-demo .brand {
+  width:30px; height:30px; flex:none; object-fit:contain; border-radius:8px;
+  pointer-events:none;
+}
+.account-demo .brand:is([src$="claude.png"],[src$="copilot.svg"],[src$="deepseek.svg"],[src$="gemini.png"]) {
+  background:white; padding:4px;
+}
+.account-demo .brand[src$="mistral.ico"] {background:white}
+.account-demo .options {display:grid; gap:10px}
+.account-demo .options > :is(button,div) {
+  display:flex; align-items:center; gap:10px; padding:12px 15px; text-align:left;
+}
+.account-demo .options > div {color:var(--muted); justify-content:space-between}
+.account-demo .options span {flex:1}
+.account-demo .options small {display:block; font-size:13px; font-weight:400; color:var(--muted)}
+.account-demo .options :is(strong,svg) {color:var(--mint); font-size:13px}
+.account-demo .options button:disabled {cursor:default; background:transparent; border-color:var(--edge); color:var(--muted)}
+.account-demo main:has(.viewport) footer {margin-top:10px; padding-top:10px}
+.account-demo .viewport:has(.empty) .list {grid-auto-rows:auto}
+.account-demo nav[hidden] + .viewport {margin-top:14px}
+.account-demo h2 .brand {width:36px; height:36px; border-radius:10px}
+.account-demo h2 {font-size:16px; gap:12px; margin:18px 0}
+.account-demo dl {background:#111d29; border:1px solid var(--edge); border-radius:16px; margin:0 0 18px; padding:0 18px}
+.account-demo dl div {padding:12px 0}
+.account-demo dl div + div {border-top:1px solid var(--edge)}
+.account-demo dt {font-size:13px; font-weight:600; color:var(--muted)}
+.account-demo dd {margin:3px 0 0}
+.account-demo .risk dt {color:#ffd097}
+.account-demo .amount dd {color:var(--mint); font-size:26px; font-weight:650}
+.account-demo .sample {font-variant-numeric:tabular-nums}
+.account-demo .actions {display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.account-demo .primary {background:var(--mint); color:#09241e; border-color:transparent}
+.account-demo .primary:hover {background:#93ffe4}
+.account-demo .back {margin-top:6px; background:transparent; color:var(--muted); border-color:transparent}
+.account-demo .back:hover {color:var(--mint)}
+.account-demo .failure {color:#ffbcb2; background:#322327; padding:16px; border-radius:12px; gap:12px}
+.account-demo footer {
+  margin-top:22px; color:var(--muted); font-size:13px; padding-top:16px; border-top:1px solid var(--edge);
+}
+@media (max-width:370px) {
+  .account-demo .provider {font-size:11.5px}
+  .account-demo .provider .brand {width:24px; height:24px; border-radius:6px}
+  .account-demo .provider strong {font-size:12px; gap:1px}
+  .account-demo .count {font-size:12px; column-gap:8px}
+  .account-demo nav button {font-size:13px}
+  .account-demo .swipe-hint:not([hidden]) {flex:none}
+  .account-demo main:has(.list) > p {font-size:14px}
+  .account-demo header {font-size:16px; padding-inline:12px; gap:4px}
+  .account-demo main {padding-inline:14px}
+  .account-demo .actions {grid-template-columns:1fr}
+}
+@media (max-height:700px) {
+  .account-demo main {padding-top:16px}
+  .account-demo h2 {margin:12px 0}
+  .account-demo footer {margin-top:10px; padding-top:10px}
+  .account-demo .viewport {--row:72px}
+  .account-demo .provider {padding-block:3px; row-gap:3px}
+  .account-demo .provider .brand {width:26px; height:26px}
+  .account-demo .list {gap:7px}
+  .account-demo .results {margin:4px 0; min-height:18px}
+  .account-demo nav:not([hidden]) {margin-bottom:10px}
+  .account-demo main:has(.list) > p {margin-bottom:12px}
+}
+
+@media (max-height:600px) {
+  .account-demo header {padding-block:calc(5px + env(safe-area-inset-top)) 5px}
+  .account-demo main:has(.list) {padding-top:8px}
+  .account-demo main:has(.list) h1 {margin:4px 0; font-size:22px}
+  .account-demo main:has(.list) > p {margin-bottom:8px}
+  .account-demo .search input {height:44px}
+  .account-demo .viewport {--row:65px}
+  .account-demo .provider {padding-block:2px; row-gap:2px}
+  .account-demo .provider .brand {width:24px; height:24px}
+  .account-demo .list {gap:6px}
+}

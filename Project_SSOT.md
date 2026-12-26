@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Evaluate read-only mobile provider connections
+
+- Document DeepSeek and OpenRouter permissions, spending risks and revocation. Add an isolated bilingual preview of the desktop directory with no default selection, one card per provider, a plan and connection method picker, swipe gestures and search across groups. Separate supported connections from directory-only suggestions. Include local product and provider icons across the simulation and document their sources. Test simulated connections, independent disconnection and build isolation. The production mobile reader is unchanged. No upgrade is required.
+
 ### 2026-12-26 - Link Mac and Windows installations during desktop sign-in
 
 - Offer sign-in with sync, view-only access and local use. Bind each consenting computer to a fresh account login, protect the signing key locally and confirm the first matching snapshot. Retain existing Mac pins and historical readings. The protocol proves account access and key possession without hardware attestation.
