@@ -4,6 +4,7 @@
 
 import {createHash,randomBytes} from 'node:crypto'
 import {createServer} from 'node:http'
+import {translate} from '../shared/i18n.ts'
 
 const host='127.0.0.1:48929'
 const path='/auth/callback'
@@ -15,7 +16,8 @@ export function pkce(){
  }}
 }
 
-export async function browserGrant(url:string,provider:'google'|'github',open:(url:string)=>Promise<void>,signal:AbortSignal){
+export async function browserGrant(url:string,provider:'google'|'github',open:(url:string)=>Promise<void>,signal:AbortSignal,
+ t:(key:'browserInvalid'|'browserReturn')=>string=key=>translate('en',key)){
  signal.throwIfAborted()
  const {verifier,challenge}=pkce()
  const params=new URLSearchParams({provider,redirect_to:'http://'+host+path,...challenge})
@@ -36,11 +38,11 @@ export async function browserGrant(url:string,provider:'google'|'github',open:(u
        const query=new URLSearchParams(req.url.slice(path.length+1))
        const value=query.get('code')
        if(!query.has('error')&&(!value||value.length>1024||query.getAll('code').length!==1)){
-         res.writeHead(400).end('Invalid sign-in link.')
+         res.writeHead(400).end(t('browserInvalid'))
          return
        }
        done=true
-       res.end('Return to ArgusLens to check your sign-in.')
+       res.end(t('browserReturn'))
        if(query.has('error')||!value)reject(Error())
        else resolve(value)
      })

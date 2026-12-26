@@ -4,6 +4,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {desktopMessage,translate} from '../src/shared/i18n.ts'
 import {project,summary} from '../src/shared/desktop.ts'
 import {desktop,desktopConfig} from '../src/main/desktop.ts'
 import {syncUsage} from '../src/main/usage.ts'
@@ -87,10 +88,12 @@ test('browser grants bind the exact loopback callback to a fresh S256 challenge 
  const challenges=new Set()
  const callback='http://127.0.0.1:48929/auth/callback'
  for(const provider of ['github','google']){
+   const lang=provider==='github'?'zh':'en'
+   const t=key=>translate(lang,key)
    let saved,challenge,exchanges=0,valid=false
    const app=desktop({
      url:'https://local.supabase.co',key:'sb_publishable_local',installationDevice:()=> 'device',
-     read:()=>undefined,write:value=>saved=value,
+     t,read:()=>undefined,write:value=>saved=value,
      async open(target){
        const link=new URL(target)
        const params=link.searchParams
@@ -101,10 +104,12 @@ test('browser grants bind the exact loopback callback to a fresh S256 challenge 
        challenge=params.get('code_challenge')
        challenges.add(challenge)
        assert.equal((await fetch(callback+'/wrong?code=x')).status,404)
-       assert.equal((await fetch(callback+'?code=a&code=b')).status,400)
+       const invalid=await fetch(callback+'?code=a&code=b')
+       assert.equal(invalid.status,400)
+       assert.equal(await invalid.text(),t('browserInvalid'))
        assert.equal((await fetch(callback+'?code=a',{method:'POST'})).status,404)
        valid=true
-       await fetch(callback+'?code=synthetic')
+       assert.equal(await (await fetch(callback+'?code=synthetic')).text(),t('browserReturn'))
      },
      async request(url,init){
        assert.equal(url,'https://local.supabase.co/auth/v1/token?grant_type=pkce')
@@ -286,4 +291,32 @@ test('Legacy and invalid account details report missing times without prorating 
  assert.deepEqual(result.gaps,[{from:base-8*3600000,to:base}])
  assert.equal(result.usage[0].calls,3)
  assert.equal(summary([{device:'mac',platform:'Mac',payload}],end+180001,'UTC').stale,true)
+})
+
+test('Desktop feedback translates only known messages and keeps approval identifiers intact',async()=>{
+ const device='test-device',session='test-session'
+ const access='header.'+Buffer.from(JSON.stringify({session_id:session})).toString('base64url')+'.signature'
+ const app=desktop({...desktopConfig({}),platform:'Windows',
+   read:()=>({enabled:true,callConsent:true,slotConsent:true,access,device,expires:Date.now()+3600000}),
+   request:async url=>url.endsWith('/read_monitor')?Response.json({devices:[]}):new Response(null,{status:403}),
+   collect:async()=>({meters:[],usage:[],day:1})})
+ const {message}=await app.tick()
+ assert.equal(desktopMessage('en',message),'Snapshot upload · Windows approval required. Device test-device · Session test-session')
+ const localized=desktopMessage('zh',message)
+ assert.match(localized,/^\p{Script=Han}+ · Windows .*test-device · .*test-session$/u)
+ assert.doesNotMatch(localized,/approval|Device|Session|Snapshot|signature/)
+ for(const stage of ['Session renewal','Snapshot download','Local collection','Mac authorization','Mac signing','Snapshot upload']){
+   const detail=stage+' · Offline or local storage unavailable. Check your connection and retry.'
+   assert.equal(desktopMessage('en',detail),detail)
+   assert.doesNotMatch(desktopMessage('zh',detail).replace('Mac',''),/[a-z]/i)
+ }
+ for(const detail of ['Sign-in canceled.','Session expired. Sign in again.','Check your email, password and email confirmation.',
+   'Could not unlock the saved session.','Too many requests. Try again later.','Review the expanded sharing details and enable sync again.',
+   'Signed out locally. Server revocation could not be confirmed.','Mac verification key unavailable. Uploads paused.']){
+   assert.equal(desktopMessage('en',detail),detail)
+   assert.match(desktopMessage('zh',detail),/\p{Script=Han}/u)
+ }
+ for(const detail of [undefined,'','Unknown provider text','Snapshot upload · Custom response','constructor']){
+   assert.equal(desktopMessage('zh',detail),detail)
+ }
 })

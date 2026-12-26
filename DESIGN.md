@@ -32,6 +32,10 @@ The renderer is sandboxed with context isolation and no Node integration. Its co
 
 ### Desktop sync
 
+The account dialog uses the dashboard display helpers for labels, accessible names, numbers and timestamps. It renders validation errors in the selected language using the form controls’ validity states. Language changes leave the current step, input values and source selection intact. The main process reads the current language when it responds to the browser sign-in callback.
+
+Desktop IPC still returns English status strings. `desktopMessage` translates known messages and transfer stages at render time, preserving the device and session identifiers in Windows approval requests. Unknown messages pass through unchanged. Keep the translation map and bilingual tests in sync with new desktop errors.
+
 Opening the ArgusLens menu requests the current desktop status without initiating a transfer. The menu shows sign-in or account access and a localized status summary. Selecting the account entry opens the dialog without a saved device selection. The renderer shows a single source as text and offers a collapsed source filter for multiple snapshots. It filters snapshots before calculating provider readings and daily usage in the selected zone. Closing the dialog, stopping sync, losing the selected source or dropping below two sources restores the combined view. The filter never enters an IPC request.
 
 The main process bundles the ArgusLens Supabase URL and publishable key for normal launches. Authenticated clients can use two invoker RPCs. A third RPC accepts only the server verifier role. Table grants are revoked and RLS stays enabled. If either desktop environment variable is present, the main process uses only the supplied pair and disables sign-in on missing or invalid values.

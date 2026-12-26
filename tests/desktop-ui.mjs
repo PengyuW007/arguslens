@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {translate,desktopMessage} from '../src/shared/i18n.ts'
 import {app,BrowserWindow} from 'electron'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
@@ -9,6 +10,7 @@ import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
 
 const dir=mkdtempSync(join(app.getPath('temp'),'desktop-ui-'))
+app.setPath('userData',dir)
 const preload=join(dir,'mock.cjs')
 writeFileSync(preload,`
  const through=Date.parse('2026-12-25T01:00Z')
@@ -17,7 +19,7 @@ writeFileSync(preload,`
  const payload={day:Math.floor(through/86400000),usage:[],usageSlotsV1:{through,groups:[shared]},
  meters:[{id:'go',at:through-600000,rows:[{period:'weekly',value:25,reset:through+60000}]}]}
  const devices=['Mac','Windows'].map((platform,i)=>({platform,device:i?'2ed43a':'91c7fa',payload}))
- devices[0].payload={...payload,usage:[{hour:0,provider:'openai',calls:1,tokens:100,usd:0.5}],
+ devices[0].payload={...payload,meters:[{id:'codex',at:through,account:'a'.repeat(64),rows:[{period:'hours',hours:5,value:82},{period:'monthly',value:40}]}],usage:[{hour:0,provider:'openai',calls:1,tokens:100,usd:0.5}],
    usageSlotsV1:{through,groups:[{...shared,at:shared.at-900000},shared,current]}}
  const legacy={...devices[0],payload:{...devices[0].payload,usageSlotsV1:undefined}}
  let cancel,firstBrowser=true,firstLogin=true
@@ -30,12 +32,12 @@ writeFileSync(preload,`
      return new Promise(resolve=>{cancel=()=>resolve({...state,message:'Sign-in canceled.'})})
    }
    if(action==='cancel'){cancel();return {...state,message:'Sign-in canceled.'}}
-   if(action==='login'&&firstLogin){firstLogin=false;return {...state,message:'Check your password.'}}
+   if(action==='login'&&firstLogin){firstLogin=false;return {...state,message:'Check your email, password and email confirmation.'}}
    if(action==='signup')return {...state,confirmationSent:true,message:'Check your email for a confirmation link, then sign in.'}
    if(['login','github','google'].includes(action))Object.assign(state,{email:'abc'.repeat(65)+'@example.org',message:''})
    if(action==='google')state.syncMode='read-only'
    if(action==='start')Object.assign(state,{enabled:true,reviewRequired:false})
-   if(action==='refresh')Object.assign(state,{devices:state.devices.length===2?[legacy]:devices,message:'Offline. Retry later.',last:through})
+   if(action==='refresh')Object.assign(state,{devices:state.devices.length===2?[legacy]:devices,message:'Snapshot download · Offline or local storage unavailable. Check your connection and retry.',last:through})
    if(action==='stop')Object.assign(state,{enabled:false,devices:[],message:''})
    if(action==='logout')state.email=''
    return state
@@ -105,142 +107,185 @@ try{
    for(const type of ['keyDown','keyUp'])win.webContents.sendInputEvent({type,keyCode:'Space'})
    await delay(120)
    assert.ok(await run("document.querySelector('#app-menu').matches(':popover-open')"))
-   await run("document.querySelector('.account-entry').click()")
-   await delay(120)
-   async function click(label,expected){
-     await run(`[...document.querySelectorAll('dialog button')].find(b=>b.textContent.trim()==='${label}').click()`)
-     await delay(100)
-     assert.ok(await run("Array.from(document.querySelectorAll('.access-body,.access-step')).every(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight+1)"),label)
-     const content=await run("document.querySelector('dialog').innerText")
-     assert.ok(content.includes(expected),content)
-     assert.ok(await run("document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth && document.querySelector('dialog').getBoundingClientRect().bottom<=innerHeight"))
-   }
-   async function credentials(){
-     await run(`[...document.querySelectorAll('.access input')].forEach(i=>{
-       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,i.type==='email'?'demo@example.org':'synthetic-test')
-       i.dispatchEvent(new Event('input',{bubbles:true}))
-     })`)
-     await delay(60)
-   }
-   assert.equal(await run("document.querySelectorAll('.access input').length"),0)
-   await click('Continue with GitHub','Waiting for GitHub')
-   await click('Cancel','Sign-in canceled.')
-   await click('Create account','Create your account')
-   await click('Continue with email','Back to sign in')
-   await credentials()
-   await click('Show','Hide')
-   await click('Back to sign in','Sign in with email')
-   assert.equal(await run("document.querySelector('.access input[type=password]').value"),'')
-   await click('Create account','eight characters')
-   await credentials()
-   await click('Create account','confirmation link')
-   assert.equal(await run("document.querySelectorAll('.access input').length"),0)
-   await click('Back to sign in','Sign in with email')
-   assert.equal(await run("document.querySelector('.access input[type=email]').value"),'demo@example.org')
-   await credentials()
-   await click('Sign in','Check your password.')
-   assert.equal(await run("document.querySelector('.access input[type=password]').value"),'')
-   await credentials()
-   await click('Sign in','You’re signed in')
-   await click('Manage account','Enable sync')
-   assert.ok(await run("document.querySelector('.desktop').innerText.includes('This Mac signs each upload automatically. The first sync links its key to this account.')"))
-   await click('Enable sync','No readings')
-   assert.equal(await run("document.querySelector('.desk-source')"),null)
-   await click('Refresh','Stale')
-   assert.equal(await run("document.querySelector('details.desk-source').open"),false)
-   assert.ok(await run("document.querySelector('.desk-scroll').textContent.includes('Asia/Shanghai')"))
-   assert.equal(await run("document.querySelectorAll('.desk-meter').length"),2)
-   const totals=()=>run("[...document.querySelectorAll('.desktop tfoot td')].slice(1).map(td=>td.textContent)")
-   assert.deepEqual(await totals(),['3','400','1.5000'])
-   async function capture(label){
-     assert.ok(await run("document.querySelector('.desk-scroll').scrollWidth<=document.querySelector('.desk-scroll').clientWidth"))
-     if(process.env.ARGUS_UI_CAPTURE){
-       await run("document.querySelector('.desk-scroll').scrollTop=10000")
-       await delay(100)
-       writeFileSync(join(process.env.ARGUS_UI_CAPTURE,width+'-account-'+label+'.png'),(await win.webContents.capturePage()).toPNG())
+   await accountFlow('en')
+   await accountFlow('zh')
+   async function accountFlow(initial){
+     let lang=initial
+     const t=key=>translate(lang,key)
+     const provider=name=>t('continueWith').replace('{name}',name)
+     async function changeLanguage(next){
+       lang=next
+       await run(`document.querySelector('.languages [lang="${lang}"]').click()`)
+       await delay(80)
      }
-   }
-   await capture('shanghai')
-   assert.ok(await run("!document.querySelector('.desktop').innerText.includes('Asia/Shanghai')"))
-   assert.ok(await run("document.querySelector('.desktop footer time').title.includes('Asia/Shanghai')"))
-   await run("document.querySelector('.desk-period summary').click()")
-   assert.ok(await run("document.querySelector('.desk-period').innerText.includes('Asia/Shanghai')"))
-   await capture('period')
-   await run("document.querySelector('.desk-period summary').click()")
-   await run("document.querySelectorAll('.desk-meter summary').forEach(el=>el.click())")
-   await delay(60)
-   const bounds=await run(`(()=>{
-     const foot=document.querySelector('.desktop footer'),body=document.querySelector('.desk-scroll')
-     const top=foot.getBoundingClientRect().top
-     body.scrollTop=body.scrollHeight
-     return [top===foot.getBoundingClientRect().top,body.getBoundingClientRect().bottom<=top+1,
-       foot.getBoundingClientRect().bottom<=innerHeight,foot.innerText.includes('Offline')]
-   })()`)
-   assert.deepEqual(bounds,[true,true,true,true])
-   async function selectWindows(){
-     await run(`(()=>{
-       document.querySelector('.desk-source summary').click()
-       const picker=document.querySelector('.desk-source select')
-       picker.value='2ed43a'
-       picker.dispatchEvent(new Event('change',{bubbles:true}))
-     })()`)
-     await delay(80)
-   }
-   await selectWindows()
-   assert.ok(await run("document.querySelector('.desk-source summary').innerText.includes('Windows')"))
-   assert.ok(await run("!document.querySelector('#source-scope').textContent.includes('Asia/Shanghai')"))
-   assert.equal(await run("document.querySelectorAll('.desk-meter').length"),1)
-   assert.equal(await run("document.querySelector('.desktop tfoot td:nth-child(2)').textContent"),'2')
-   await run("document.querySelector('.desk-head [aria-label=Close]').click()")
-   await delay(60)
-   assert.ok(await run("document.activeElement.matches('.app-trigger')"))
-   await run("document.querySelector('.app-trigger').click()")
-   await delay(100)
-   assert.ok(await run("document.querySelector('.account-entry').innerText.includes('Check sync status')"))
-   async function chooseZone(zone){
-     await run("document.querySelector('.zone-picker > button').click()")
-     await delay(100)
-     await run(`document.querySelector('.zone-results button[value="${zone}"]').click()`)
-     await delay(100)
+     if(initial==='zh'){
+       await win.loadFile(join(process.cwd(),'out/renderer/index.html'))
+     await run("Date.now=()=>Date.parse('2026-12-25T01:00Z'); void 0")
+       await delay(300)
+       await run("document.querySelector('.app-trigger').click()")
+       await delay(100)
+       await changeLanguage('zh')
+     }
      await run("document.querySelector('.account-entry').click()")
      await delay(120)
+     async function click(label,expected){
+       await run(`[...document.querySelectorAll('dialog button')].find(b=>b.textContent.trim()===${JSON.stringify(label)}).click()`)
+       await delay(100)
+       assert.ok(await run("Array.from(document.querySelectorAll('.access-body,.access-step')).every(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight+1)"),label)
+       const content=await run("document.querySelector('dialog').innerText")
+       assert.ok(content.includes(expected),content)
+       assert.ok(await run("document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth && document.querySelector('dialog').getBoundingClientRect().bottom<=innerHeight"))
+     }
+     async function credentials(){
+       await run(`[...document.querySelectorAll('.access input')].forEach(i=>{
+         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,i.type==='email'?'demo@example.org':'synthetic-test')
+         i.dispatchEvent(new Event('input',{bubbles:true}))
+       })`)
+       await delay(60)
+     }
+     assert.equal(await run("document.querySelectorAll('.access input').length"),0)
+     assert.equal(await run("document.querySelector('.desktop').ariaLabel"),t('desktopAccount'))
+     await click(provider('GitHub'),t('browserWaiting').replace('{name}','GitHub'))
+     await click(t('cancel'),desktopMessage(lang,'Sign-in canceled.'))
+     await click(t('createAccount'),t('createYourAccount'))
+     await click(t('continueEmail'),t('backToLogin'))
+     await click(t('createAccount'),t('validEmail'))
+     await credentials()
+     await click(t('show'),t('hide'))
+     await changeLanguage(lang==='en'?'zh':'en')
+     assert.equal(await run("document.querySelector('.access-password button').ariaLabel"),t('hidePassword'))
+     assert.equal(await run("document.querySelector('.access-password input').value"),'synthetic-test')
+     await changeLanguage(initial)
+     await click(t('backToLogin'),t('emailLogin'))
+     assert.equal(await run("document.querySelector('.access input[type=password]').value"),'')
+     await click(t('createAccount'),t('passwordLength'))
+     await credentials()
+     await click(t('createAccount'),t('inboxHelp'))
+     assert.equal(await run("document.querySelectorAll('.access input').length"),0)
+     await click(t('backToLogin'),t('emailLogin'))
+     assert.equal(await run("document.querySelector('.access input[type=email]').value"),'demo@example.org')
+     await click(t('signIn'),t('requiredPassword'))
+     await credentials()
+     await click(t('signIn'),desktopMessage(lang,'Check your email, password and email confirmation.'))
+     assert.equal(await run("document.querySelector('.access input[type=password]').value"),'')
+     await credentials()
+     await click(t('signIn'),t('signedIn'))
+     await click(t('manageAccount'),t('enableSync'))
+     assert.ok((await run("document.querySelector('.desktop').innerText")).includes(t('macSigning')))
+     await click(t('enableSync'),t('noReadings'))
+     assert.ok((await run("document.querySelector('.desktop').innerText")).includes(t('noDailyUsage')))
+     assert.equal(await run("document.querySelector('.desk-source')"),null)
+     await click(t('refresh'),t('staleReading'))
+     async function checkReadings(){
+       const body=await run("document.querySelector('.desktop').textContent")
+       assert.equal(await run("document.querySelector('.desktop').ariaLabel"),t('accountDevices'))
+       assert.equal(await run("document.querySelector('.desk-head [aria-label]').ariaLabel"),t('close'))
+       assert.equal(await run("document.querySelector('.desktop table').ariaLabel"),t('usageZone').replace('{zone}','Asia/Shanghai'))
+       for(const label of ['providerReadings','todayUsage','usageProvider','usageCalls','usageTokens','usageCost',
+         'usageTotal','usageCalculation','desktopTotals','sourceScope','weekly','monthly','unverifiedIdentity','lastSync','stopSync']){
+         assert.ok(body.includes(t(label)),label+' '+body)
+       }
+       for(const text of ['openai','aaaaaaaa','5 '+t('hours'),t('quotaLeft').replace('{value}','82'),t('moreReadings').replace('{count}','1')]){
+         assert.ok(body.includes(text),text+' '+body)
+       }
+       if(lang==='zh')assert.doesNotMatch(body,/left|more|weekly|monthly|Last sync|Offline|Reset|Unverified|Stale|\b[AP]M\b/i)
+     }
+     await checkReadings()
+     assert.equal(await run("document.querySelector('details.desk-source').open"),false)
+     assert.equal(await run("document.querySelectorAll('.desk-meter').length"),2)
+     assert.equal(await run("document.querySelector('.desktop tfoot td:nth-child(2)').textContent"),'3')
+     const totals=()=>run("[...document.querySelectorAll('.desktop tfoot td')].slice(1).map(td=>td.textContent)")
+     assert.deepEqual(await totals(),['3','400','1.5000'])
+     async function capture(label){
+       assert.ok(await run("document.querySelector('.desk-scroll').scrollWidth<=document.querySelector('.desk-scroll').clientWidth"))
+       if(process.env.ARGUS_UI_CAPTURE){
+         await run("document.querySelector('.desk-scroll').scrollTop=10000")
+         await delay(100)
+         writeFileSync(join(process.env.ARGUS_UI_CAPTURE,width+'-account-'+label+'.png'),(await win.webContents.capturePage()).toPNG())
+       }
+     }
+     await capture('shanghai')
+     assert.ok(await run("!document.querySelector('.desktop').innerText.includes('Asia/Shanghai')"))
+     assert.ok(await run("document.querySelector('.desktop footer time').title.includes('Asia/Shanghai')"))
+     await run("document.querySelector('.desk-period summary').click()")
+     assert.ok(await run("document.querySelector('.desk-period').innerText.includes('Asia/Shanghai')"))
+     await capture('period')
+     await run("document.querySelector('.desk-period summary').click()")
+     await run("document.querySelectorAll('.desk-meter summary').forEach(el=>el.click())")
+     await delay(60)
+     const bounds=await run(`(()=>{
+       const foot=document.querySelector('.desktop footer'),body=document.querySelector('.desk-scroll')
+       const top=foot.getBoundingClientRect().top
+       body.scrollTop=body.scrollHeight
+       return [top===foot.getBoundingClientRect().top,body.getBoundingClientRect().bottom<=top+1,
+         foot.getBoundingClientRect().bottom<=innerHeight,foot.innerText.includes(${JSON.stringify(desktopMessage(lang,'Snapshot download · Offline or local storage unavailable. Check your connection and retry.'))})]
+     })()`)
+     assert.deepEqual(bounds,[true,true,true,true])
+     async function selectWindows(){
+       await run(`(()=>{
+         document.querySelector('.desk-source summary').click()
+         const picker=document.querySelector('.desk-source select')
+         picker.value='2ed43a'
+         picker.dispatchEvent(new Event('change',{bubbles:true}))
+       })()`)
+       await delay(80)
+     }
+     await selectWindows()
+     assert.ok(await run("document.querySelector('.desk-source summary').innerText.includes('Windows')"))
+     assert.equal(await run("document.querySelectorAll('.desk-meter').length"),1)
+     assert.equal(await run("document.querySelector('.desktop tfoot td:nth-child(2)').textContent"),'2')
+     assert.ok(await run("!document.querySelector('#source-scope').textContent.includes('Asia/Shanghai')"))
+     await changeLanguage(initial==='en'?'zh':'en')
+     assert.equal(await run("document.querySelector('.desk-source select').value"),'2ed43a')
+     assert.ok((await run("document.querySelector('.desk-meter').textContent")).includes(t('weekly')))
+     await run("document.querySelector('.desk-head [aria-label]').click()")
+     await delay(60)
+     assert.ok(await run("document.activeElement.matches('.app-trigger')"))
+     await run("document.querySelector('.app-trigger').click()")
+     await delay(100)
+     assert.ok((await run("document.querySelector('.account-entry').innerText")).includes(t('syncIssue')))
+     async function chooseZone(zone){
+       await run("document.querySelector('.zone-picker > button').click()")
+       await delay(100)
+       await run(`document.querySelector('.zone-results button[value="${zone}"]').click()`)
+       await delay(100)
+       await run("document.querySelector('.account-entry').click()")
+       await delay(120)
+     }
+     await chooseZone('UTC')
+     assert.deepEqual(await totals(),['1','100','0.5000'])
+     await capture('utc')
+     await run("document.querySelector('.desk-head [aria-label]').click()")
+     await delay(60)
+     await run("document.querySelector('.app-trigger').click()")
+     await delay(100)
+     await chooseZone('Asia/Shanghai')
+     assert.deepEqual(await totals(),['3','400','1.5000'])
+     await capture(lang)
+     assert.equal(await run("document.querySelectorAll('.desk-meter').length"),2)
+     assert.equal(await run("document.querySelector('.desk-source select').value"),'')
+     assert.equal(await run("document.querySelector('.desk-source select').ariaLabel"),t('readingSource'))
+     await checkReadings()
+     await selectWindows()
+     await click(t('retry'),'Mac')
+     const legacyText=await run("document.querySelector('.desk-scroll').textContent")
+     assert.ok(legacyText.includes(t('partialCoverage'))&&legacyText.includes(t('usageSubtotal')))
+     assert.deepEqual(await totals(),['1','100','0.5000'])
+     await capture('legacy')
+     assert.equal(await run("document.querySelectorAll('.desk-source select').length"),0)
+     assert.ok(await run("document.querySelector('.desk-meter').innerText.includes('Mac')"))
+     await click(t('stopSync'),t('confirmStop'))
+     await click(t('cancel'),t('retry'))
+     await click(t('stopSync'),t('confirmStop'))
+     await click(t('confirmStop'),t('localOnly'))
+     for(const method of ['GitHub','Google']){
+       await click(t('signOut'),t('confirmLogout'))
+       await click(t('confirmLogout'),provider(method))
+       await click(provider(method),t('localOnly'))
+       await click(t('manageAccount'),t(method==='Google'?'viewSynced':'enableSync'))
+     }
+     await click(t('viewSynced'),t('readOnlyRefresh'))
    }
-   await chooseZone('UTC')
-   assert.deepEqual(await totals(),['1','100','0.5000'])
-   await capture('utc')
-   await run("document.querySelector('.desk-head [aria-label=Close]').click()")
-   await delay(60)
-   await run("document.querySelector('.app-trigger').click()")
-   await delay(100)
-   await run("document.querySelector('.languages [lang=zh]').click()")
-   await delay(60)
-   await chooseZone('Asia/Shanghai')
-   assert.deepEqual(await totals(),['3','400','1.5000'])
-   await capture('zh')
-   await delay(120)
-   assert.ok(await run("document.querySelector('.desk-scroll').textContent.includes('Asia/Shanghai')"))
-   assert.equal(await run("document.querySelectorAll('.desk-meter').length"),2)
-   assert.equal(await run("document.querySelector('.desk-source select').value"),'')
-   // Verify the localized source label after switching to Chinese.
-   assert.equal(await run("document.querySelector('.desk-source select').getAttribute('aria-label')"),'\u6570\u636e\u6765\u6e90')
-   await selectWindows()
-   await click('Retry','Mac')
-   assert.ok(await run("document.querySelector('.desk-scroll').textContent.includes('Partial coverage')"))
-   assert.deepEqual(await totals(),['1','100','0.5000'])
-   await capture('legacy')
-   assert.equal(await run("document.querySelectorAll('.desk-source select').length"),0)
-   assert.ok(await run("document.querySelector('.desk-meter').innerText.includes('Mac')"))
-   await click('Stop sync','Confirm stop')
-   await click('Cancel','Retry')
-   await click('Stop sync','Confirm stop')
-   await click('Confirm stop','Local only')
-   for(const method of ['GitHub','Google']){
-     await click('Sign out','Confirm sign out')
-     await click('Confirm sign out','Continue with '+method)
-     await click('Continue with '+method,'Local only')
-     await click('Manage account',method==='Google'?'View synced data':'Enable sync')
-   }
-   await click('View synced data','Read only · Refreshes every minute')
    await win.loadFile(join(process.cwd(),'out/renderer/index.html'),{query:{review:'1'}})
    await delay(300)
    assert.ok(await run("document.querySelector('.sync-review').textContent.includes('Sync paused')"))

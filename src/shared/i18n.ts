@@ -248,6 +248,90 @@ export const messages = {
   collapseAll:['全部收起','Collapse all'],
   accountDevices:['账户与设备','Account & devices'],
   desktopLogin:['登录 ArgusLens','Sign in to ArgusLens'],
+  desktopAccount:['ArgusLens 账户','ArgusLens account'],
+  desktopUnavailable:['无法连接账户服务，请重试。','Could not reach the account service. Try again.'],
+  desktopLoadFailed:['无法加载账户设置。','Could not load account settings.'],
+  browserContinue:['请在浏览器中继续','Continue in your browser'],
+  browserWaiting:['正在等待 {name} 授权…','Waiting for {name} authorization…'],
+  browserReturn:['请返回 ArgusLens 查看登录结果。','Return to ArgusLens to check your sign-in.'],
+  browserInvalid:['登录链接无效。','Invalid sign-in link.'],
+  signedIn:['登录成功','You’re signed in'],
+  syncOptIn:['同步默认关闭，你可以在本机手动开启。','Sync stays off until you enable it on this desktop.'],
+  localOnly:['仅限本机','Local only'],
+  manageAccount:['管理账户','Manage account'],
+  signOut:['退出登录','Sign out'],
+  checkInbox:['请查收邮件','Check your inbox'],
+  inboxHelp:['请点击邮件中的确认链接，然后返回这里登录。','Open the confirmation link in your email, then return here to sign in.'],
+  backToLogin:['返回登录','Back to sign in'],
+  emailSignup:['使用邮箱注册','Create an account with email'],
+  emailLogin:['使用邮箱登录','Sign in with email'],
+  confirmEmail:['验证邮箱后即可完成注册。','Confirm your email to finish setup.'],
+  accountDetails:['请输入 ArgusLens 账户的邮箱和密码。','Enter your ArgusLens account details.'],
+  email:['邮箱','Email'],
+  password:['密码','Password'],
+  hidePassword:['隐藏密码','Hide password'],
+  showPassword:['显示密码','Show password'],
+  hide:['隐藏','Hide'],
+  show:['显示','Show'],
+  validEmail:['请输入有效的邮箱地址。','Enter a valid email address.'],
+  requiredPassword:['请输入密码。','Enter your password.'],
+  passwordLength:['密码至少需要 8 个字符。','Use at least eight characters.'],
+  createAccount:['创建账户','Create account'],
+  signIn:['登录','Sign in'],
+  otherMethods:['其他登录方式','Other sign-in options'],
+  createYourAccount:['创建 ArgusLens 账户','Create your account'],
+  oneAccount:['一个账户即可在多台电脑上使用。','One account for all your desktops.'],
+  accessUsage:['在多台电脑上查看用量。','Access your usage across desktops.'],
+  continueWith:['使用 {name} 继续','Continue with {name}'],
+  continueEmail:['使用邮箱继续','Continue with email'],
+  haveAccount:['已有账户？','Already have an account?'],
+  newAccount:['首次使用 ArgusLens？','New to ArgusLens?'],
+  withoutAccount:['跳过登录，仅在本机使用','Use locally without an account'],
+  configureAccount:['当前仅限本机使用。请配置 Supabase 地址和可发布密钥以启用登录。','Local only. Configure the Supabase URL and publishable key to enable sign-in.'],
+  readerSetup:['可查看已同步的数据。如需从这台 Mac 上传，请先设置设备密钥。','View your synced readings. Set up a device key to upload from this Mac.'],
+  macSigning:['这台 Mac 会自动为每次上传签名。首次同步会将设备密钥绑定到此账户。','This Mac signs each upload automatically. The first sync links its key to this account.'],
+  windowsApproval:['Windows 设备需要单独审批。','Windows requires separate approval.'],
+  viewSynced:['查看已同步的数据','View synced data'],
+  enableSync:['开启同步','Enable sync'],
+  providerReadings:['服务商读数','Provider readings'],
+  noReadings:['暂无读数。','No readings available.'],
+  staleReading:['已过期','Stale'],
+  quotaLeft:['剩余 {value}%','{value}% left'],
+  moreReadings:['另有 {count} 项','{count} more'],
+  uncapped:['不限额','Uncapped'],
+  unverifiedIdentity:['身份未验证','Unverified identity'],
+  accountCredit:['账户余额','Account credit'],
+  amountSpent:['已用 {amount}','Spent {amount}'],
+  resetsAt:['重置时间 {time}','Resets at {time}'],
+  todayUsage:['今日用量','Today’s usage'],
+  usageZone:['今日用量（{zone}）','Today’s usage in {zone}'],
+  noDailyUsage:['今日暂无用量记录。','No usage recorded.'],
+  usageProvider:['服务商','Provider'],
+  usageCalls:['调用次数','Calls'],
+  usageTokens:['词元数','Tokens'],
+  usageCost:['费用（美元）','Cost (USD)'],
+  usageTotal:['合计','Total'],
+  usageCalculation:['用量和费用如何计算？','How totals are calculated'],
+  stopQuestion:['要停止在本机同步吗？','Stop sync on this device?'],
+  logoutQuestion:['要在本机退出登录吗？','Sign out on this device?'],
+  lastShared:['其他设备仍可查看上次共享的读数。','Other devices can still see the last shared readings.'],
+  confirmStop:['确认停止','Confirm stop'],
+  confirmLogout:['确认退出登录','Confirm sign out'],
+  syncing:['正在同步…','Syncing…'],
+  lastSync:['上次同步','Last sync'],
+  syncWaiting:['等待同步','Pending'],
+  readOnlyRefresh:['只读 · 每分钟刷新一次','Read only · Refreshes every minute'],
+  autoSync:['每分钟自动同步一次','Automatically every minute'],
+  retry:['重试','Retry'],
+  refresh:['刷新','Refresh'],
+  stopSync:['停止同步','Stop sync'],
+
+  partialCoverage:['数据不完整','Partial coverage'],
+  coverageHelp:['部分设备缺少以下时段的数据。请更新来源设备上的应用并同步。','Some devices lack data for these times. Update and sync the source desktops.'],
+  staleUsage:['部分用量数据已过期，请在来源设备上刷新。','Some usage is stale. Refresh the source desktop.'],
+  usageSubtotal:['小计','Subtotal'],
+  desktopTotals:['费用包含估算值，不计入未定价的调用。按所选时区的日期筛选后，同一服务商在同一小时内的调用次数和词元总数都相同时，跨设备只计一次。同一账户的余额以最新读数为准。','Costs include estimates and exclude unpriced calls. After filtering by day in the selected time zone, matching hourly call and token totals for the same provider count once across devices. Each account uses its latest balance reading.'],
+  desktopSharing:['将共享已脱敏的账户信息、余额、额度、重置时间、资讯，以及过去 26 小时内各服务商每 15 分钟的预估费用。还会共享按模型、服务商和推理档位划分的用量历史，包括词元数、账户专属的调用指纹，以及近期调用所在的 15 分钟时段。凭据和对话仅保留在本机。','Share masked account details, balances, quotas, reset times, news and estimated costs by provider in 15-minute intervals for the last 26 hours. Share usage history by model, provider and reasoning level, including token counts, account-specific call fingerprints and 15-minute time slots for recent calls. Credentials and conversations stay here.'],
   syncAcross:['在多台设备间同步数据','Sync across devices'],
   syncReview:['同步已暂停。请确认是否共享每次调用的用量和 15 分钟时段。','Sync paused. Review sharing of call usage and 15-minute time slots.'],
   reviewSharing:['查看共享范围','Review sharing'],
@@ -419,6 +503,47 @@ export function translate(lang:Language,key:Message):string {
 }
 
 // Only localize known application values. Keep identifiers and unknown provider values intact.
+// The desktop IPC sends English status text, sometimes prefixed by a transfer stage.
+const desktopStages = new Map([
+  ['Session renewal','刷新登录会话'],
+  ['Snapshot download','下载快照'],
+  ['Local collection','采集本机数据'],
+  ['Mac authorization','Mac 授权'],
+  ['Mac signing','Mac 签名'],
+  ['Snapshot upload','上传快照']
+])
+const desktopErrors = new Map([
+  ['Enable sync to share readings with this Mac key.','请开启同步，使用这台 Mac 的密钥共享读数。'],
+  ['Review the expanded sharing details and enable sync again.','请查看新增的共享内容，然后重新开启同步。'],
+  ['Could not unlock the saved session.','无法解锁已保存的登录会话。'],
+  ['Session expired. Sign in again.','登录已过期，请重新登录。'],
+  [messages.passwordLength[1],messages.passwordLength[0]],
+  ['Check your email for a confirmation link, then sign in.',messages.inboxHelp[0]],
+  ['Signed out locally. Server revocation could not be confirmed.','已在本机退出登录，无法确认服务器是否已撤销会话。'],
+  ['Sign-in canceled.','已取消登录。'],
+  ['Read only. Set up a device key to upload from this Mac.','当前为只读模式。如需从这台 Mac 上传，请先设置设备密钥。'],
+  ['Mac verification key unavailable. Uploads paused.','Mac 验证密钥不可用，上传已暂停。'],
+  ['Session unavailable. Sign in again.','登录会话不可用，请重新登录。'],
+  ['Mac verification failed. Check the registered key and account. Upload blocked.','Mac 验证失败，已阻止上传。请检查已登记的密钥和账户。'],
+  ['Browser sign-in failed or timed out. Check that port 48929 is available and try again.','浏览器登录失败或超时。请确认端口 48929 可用后重试。'],
+  ['Too many requests. Try again later.','请求过于频繁，请稍后重试。'],
+  ['Check your email, password and email confirmation.','请检查邮箱和密码，并确认邮箱已验证。'],
+  ['Sync service unavailable. Retry later.','同步服务不可用，请稍后重试。'],
+  ['Offline or local storage unavailable. Check your connection and retry.','网络或本地存储不可用，请检查网络连接后重试。']
+])
+export function desktopMessage(lang:Language,message?:string){
+  if(lang!=='zh'||!message)return message
+  const separator=message.indexOf(' · ')
+  const stage=separator<0?undefined:desktopStages.get(message.slice(0,separator))
+  const detail=stage?message.slice(separator+3):message
+  const approval=/^Windows approval required\. Device (\S+) · Session (\S+)$/.exec(detail)
+  const translated=approval
+    ?'Windows 设备需要审批。设备 '+approval[1]+' · 会话 '+(approval[2]==='unavailable'?'不可用':approval[2])
+    :desktopErrors.get(detail)
+  if(!translated)return message
+  return stage?stage+' · '+translated:translated
+}
+
 const routingNotes:Record<string,string>={
   'Go rate limit reached':'Go 触发限流',
   'Go quota unknown':'Go 额度未知',

@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Localize desktop account and device dialogs
+
+- Apply the selected interface language to sign-in, registration, browser callback messages, sharing consent, provider readings, usage totals and sync feedback. Preserve identifiers, IPC messages and usage totals in the selected time zone. Add bilingual tests for validation, language changes, device filtering and errors.
+- Rebuild and restart the desktop app. No data migration is required. The browser callback change requires a new mobile backend approval before the next mobile publication.
+
 ### 2026-12-25 - Choose a time zone on desktop and mobile
 
 - Follow the system zone by default and remember a searchable time zone choice locally on desktop and mobile. Refresh event times, Intelligence filters and spending trends on calendar changes. Recalculate account costs, calls and tokens from midnight in the selected zone, using up to 26 hours of quarter-hour provider totals. Preserve legacy hourly reads and mark gaps as partial coverage.

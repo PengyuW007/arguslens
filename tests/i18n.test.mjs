@@ -37,6 +37,12 @@ for(const key of ['allProviders','connected','canConnect','needsAttention','dete
   assert.match(translate('zh',key),/\p{Script=Han}/u,key)
   assert.deepEqual(translate('en',key).match(/\{\w+\}/g),translate('zh',key).match(/\{\w+\}/g),key)
 }
+// Keep account substitutions and the local-day coverage labels usable in both languages.
+for(const key of ['browserWaiting','continueWith','quotaLeft','moreReadings','resetsAt','amountSpent','usageZone',
+ 'partialCoverage','coverageHelp','staleUsage','usageSubtotal','sourceScope','desktopTotals','desktopSharing']){
+ assert.match(translate('zh',key),/\p{Script=Han}/u,key)
+ assert.deepEqual(translate('zh',key).match(/\{\w+\}/g),translate('en',key).match(/\{\w+\}/g),key)
+}
 assert.equal(displayValue('en','go-save'),'Conserve Go quota')
 for(const note of ['Go rate limit reached','Go quota unknown','Go quota exhausted','No eligible Go model',
  'Codex rate limit reached','Codex quota unknown','Codex quota exhausted','Codex subscription sign-in unverified',
