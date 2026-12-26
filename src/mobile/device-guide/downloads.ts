@@ -4,8 +4,22 @@
 
 export const repo = 'https://github.com/PengyuW007/arguslens'
 
-// Enable once both latest-release links have passed an anonymous download check.
-export const stableRelease = {verified:false}
+export type SelfEnrollment = {Mac?:boolean, Windows?:boolean}
+
+// Confirm each platform against the service and the build offered by that channel.
+export const dailyBuilds:{selfEnrollment:SelfEnrollment} = {
+  selfEnrollment:{Mac:false, Windows:false}
+}
+
+// Enable only after approval and anonymous checksum verification of both installers.
+export const stableRelease:{verified:boolean, selfEnrollment:SelfEnrollment} = {
+  verified:false,
+  selfEnrollment:{Mac:false, Windows:false}
+}
+
+export function enrollmentForDownloads() {
+  return (stableRelease.verified === true ? stableRelease : dailyBuilds).selfEnrollment
+}
 
 export function downloadFor(platform:'Mac'|'Windows') {
   if (stableRelease.verified === true) {

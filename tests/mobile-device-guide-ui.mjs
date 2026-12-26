@@ -14,16 +14,19 @@ app.setPath('userData', directory)
 const shots = process.env.SHOTS
 if (shots) mkdirSync(shots, {recursive:true})
 
-// Only the existing Profile input changes. Never load a session or contact a service.
+// Simulate release settings only inside this isolated test bundle. Never load a session or contact a service.
 const entry = `
   import {createRoot} from 'react-dom/client'
   import {flushSync} from 'react-dom'
   import {LanguageProvider} from './src/mobile/language'
   import {Profile} from './src/mobile/Profile'
-  import {stableRelease} from './src/mobile/device-guide/downloads'
+  import {dailyBuilds, stableRelease} from './src/mobile/device-guide/downloads'
   window.writes = []
   window.mockClipboard = {writeText:async text=>{window.writes.push(text)}}
   stableRelease.verified = false
+  dailyBuilds.selfEnrollment = {}
+  stableRelease.selfEnrollment = {Windows:true}
+  window.enableDailyMac = () => { dailyBuilds.selfEnrollment = {Mac:true} }
   window.useRelease = () => { stableRelease.verified = true }
   import {AccountIcon} from './src/mobile/AccountIcon'
   import './src/mobile/shell.css'
@@ -78,7 +81,7 @@ async function inspect(win, width, height, language) {
   const checkSteps = async keys => {
     const steps = await run("Array.from(document.querySelectorAll('.dg-steps li strong'),e=>e.innerText)")
     assert.deepEqual(steps, keys.map(key=>label[key]))
-    assert.ok((await card()).includes(label.confirmDetails))
+    assert.equal((await card()).includes(label.confirmDetails), keys.includes('confirm'))
     assert.ok((await card()).includes(label.retry))
   }
   const click = async selector => {
@@ -105,7 +108,7 @@ async function inspect(win, width, height, language) {
   assert.equal(await run('innerHeight'), height)
   assert.ok((await card()).includes(label.connect))
   assert.equal(await run("document.querySelectorAll('.dg-heading + [aria-live] > *').length"),0)
-  assert.ok(!(await card()).includes(label.macDetails))
+  assert.ok(!(await card()).includes(label.optionsDetails))
   assert.ok(!(await card()).includes(label.received))
   assert.ok(!(await card()).includes(label.download))
   assert.ok((await card()).includes(label.github))
@@ -113,17 +116,16 @@ async function inspect(win, width, height, language) {
   await copy('actions/workflows/package-macos.yml')
   await click('.dg-card summary')
   assert.deepEqual(await links(), [link('actions/workflows/package-macos.yml'),
-    link('blob/main/supabase/mobile-read.md#mac-device-setup'), link('actions/workflows/macos-fallback.yml')])
+    link('actions/workflows/macos-fallback.yml')])
   assert.ok((await card()).includes(label.phone))
-  await checkSteps(['install','verifyMac','enable','confirm'])
-  assert.ok((await card()).includes(label.macDetails))
+  await checkSteps(['install','checkOptions'])
+  assert.ok((await card()).includes(label.optionsDetails))
   await check('help')
   await click('.dg-platform button:last-child')
-  assert.deepEqual(await links(), [link('actions/workflows/package-windows.yml'),
-    link('blob/main/supabase/mobile-read.md#windows-approval')])
-  await checkSteps(['install','approveWindows','enable','confirm'])
-  assert.ok((await card()).includes(label.winDetails))
-  assert.ok(!(await card()).includes(label.macDetails))
+  assert.deepEqual(await links(), [link('actions/workflows/package-windows.yml')])
+  await checkSteps(['install','checkOptions'])
+  assert.ok((await card()).includes(label.optionsDetails))
+  assert.ok(!(await card()).includes(label.signInDetails))
   assert.ok(!(await card()).includes(label.received))
   await click('.dg-card summary')
   await check('windows')
@@ -136,7 +138,7 @@ async function inspect(win, width, height, language) {
   assert.deepEqual(await links(), [])
   await check('received')
   await click('.dg-toggle')
-  assert.ok(!(await card()).includes(label.winDetails))
+  assert.ok(!(await card()).includes(label.optionsDetails))
   await run('show('+JSON.stringify([one,old])+', true)')
   assert.equal(await run("document.querySelectorAll('.dg-device').length"), 2)
   assert.ok((await card()).includes(label.hide))
@@ -150,27 +152,30 @@ async function inspect(win, width, height, language) {
   assert.ok((await card()).includes(label.retry))
   await check('offline')
   await click('.dg-card summary')
-  await run('show([], false, {Mac:true})')
-  assert.ok(!(await card()).includes(label.winDetails))
+  await run('enableDailyMac(); show([])')
+  assert.ok(!(await card()).includes(label.optionsDetails))
   await click('.dg-platform button:first-child')
   assert.ok(!(await card()).includes(label.signInDetails))
-  assert.ok(!(await card()).includes(label.macDetails))
+  assert.ok(!(await card()).includes(label.optionsDetails))
   assert.ok(!(await card()).includes(label.received))
   await check('auto-mac')
   assert.ok(!(await card()).includes('ArgusLens-macos-arm64'))
   await click('.dg-card summary')
   assert.ok((await card()).includes('ArgusLens-macos-arm64'))
   assert.ok((await card()).includes(label.signInDetails))
+  await click('.dg-platform button:last-child')
+  await checkSteps(['install','checkOptions'])
+  assert.ok(!(await card()).includes(label.signInDetails))
   await run('show([], false, {Mac:true,Windows:true})')
   await click('.dg-platform button:last-child')
   assert.ok((await card()).includes('ArgusLens-windows'))
   assert.ok((await card()).includes(label.signInDetails))
-  assert.ok(!(await card()).includes(label.winDetails))
+  assert.ok(!(await card()).includes(label.optionsDetails))
   assert.deepEqual(await links(), [link('actions/workflows/package-windows.yml')])
   assert.ok((await card()).includes(label.localOnly))
   await check('auto-windows')
   await click('.dg-card summary')
-  await run('useRelease(); show([],false,{Windows:true})')
+  await run('useRelease(); show([])')
   assert.deepEqual(await links(), [link('releases/latest/download/ArgusLens-windows-x64.exe')])
   assert.ok((await card()).includes(label.winDownload))
   assert.ok(!(await card()).includes(label.github))
@@ -222,7 +227,7 @@ async function inspect(win, width, height, language) {
   assert.ok(!(await card()).includes(label.expired))
   await click('.dg-card summary')
   await click('.dg-platform button:last-child')
-  await run('show('+JSON.stringify([one])+', false, {Windows:true})')
+  await run('show('+JSON.stringify([one])+')')
   assert.ok((await card()).includes(label.received))
   assert.ok(!(await card()).includes(label.signInDetails))
   await click('.dg-toggle')
@@ -230,7 +235,7 @@ async function inspect(win, width, height, language) {
   await click('.dg-card summary')
   assert.ok((await card()).includes(label.signInDetails))
   await click('.dg-platform button:first-child')
-  assert.ok((await card()).includes(label.macDetails))
+  assert.ok((await card()).includes(label.optionsDetails))
   assert.ok(!(await card()).includes(label.signInDetails))
   assert.equal((await card()).split(label.received).length,2)
 }

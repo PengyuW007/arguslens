@@ -151,10 +151,10 @@ Once both public installer links are verified and enabled, the link downloads th
 
 Until then, the address and **View builds on GitHub** button point to the selected platform’s build page. Open it on your computer and sign in to GitHub with repository read access. In the latest successful build on `main`, download and extract the ZIP under **Artifacts**. These downloads expire after seven days.
 
-- [Mac builds](https://github.com/PengyuW007/arguslens/actions/workflows/package-macos.yml) provide `ArgusLens-macos-arm64` for Apple silicon. If the run failed, check [Mac recovery builds](https://github.com/PengyuW007/arguslens/actions/workflows/macos-fallback.yml). Before uploading, arrange [device key verification](supabase/mobile-read.md#mac-device-setup) with the administrator and restart ArgusLens. A Mac without a local key can only view existing synced data.
-- [Windows builds](https://github.com/PengyuW007/arguslens/actions/workflows/package-windows.yml) provide `ArgusLens-windows` for x64. Local monitoring works without approval. Uploads require [administrator approval](supabase/mobile-read.md#windows-approval) for the installation and current session. Renew it when it expires or you sign in again.
+- [Mac builds](https://github.com/PengyuW007/arguslens/actions/workflows/package-macos.yml) provide `ArgusLens-macos-arm64` for Apple silicon. If the run failed, check [Mac recovery builds](https://github.com/PengyuW007/arguslens/actions/workflows/macos-fallback.yml).
+- [Windows builds](https://github.com/PengyuW007/arguslens/actions/workflows/package-windows.yml) provide `ArgusLens-windows` for x64.
 
-With the current setup, sign in to the same ArgusLens account as on the phone. Open **Manage account** or **Account & devices**, review sharing and choose **Enable sync** if you agree.
+If Help shows **Check sync options**, support for the selected build has not been confirmed. Check the account menu on the computer. Downloading the app alone does not link a device.
 
 When automatic setup becomes available for your platform, the second step in Help will show **Sign in and sync this computer**. Review sharing on the computer and choose that sign-in option with the same account. **Use locally only** keeps usage on that computer.
 

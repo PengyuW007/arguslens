@@ -7,7 +7,8 @@ import {running} from './release'
 import {useRef} from 'react'
 import {AuthText} from './auth'
 import {useLabels} from './language'
-import {DeviceGuide, type SelfEnrollment} from './device-guide'
+import {DeviceGuide} from './device-guide'
+import {enrollmentForDownloads, type SelfEnrollment} from './device-guide/downloads'
 import {guide} from './device-guide/copy'
 import './profile.css'
 
@@ -37,7 +38,7 @@ function DeviceIllustration() {
   </svg>
 }
 
-export function Profile({update, owner, email, devices, selfEnrollment, logout}:ProfileProps) {
+export function Profile({update, owner, email, devices, selfEnrollment = enrollmentForDownloads(), logout}:ProfileProps) {
   const {t,language,local,zone} = useLabels()
   const label = guide[language]
   const confirm = useRef<HTMLDialogElement>(null)

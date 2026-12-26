@@ -6,11 +6,10 @@ import {useEffect, useRef, useState} from 'react'
 import {AccountIcon} from '../AccountIcon'
 import {useLabels} from '../language'
 import {guide} from './copy'
-import {downloadFor, repo} from './downloads'
+import {downloadFor, repo, type SelfEnrollment} from './downloads'
 import './guide.css'
 
 const workflows = repo + '/actions/workflows/'
-const admin = repo + '/blob/main/supabase/mobile-read.md#'
 const external = {target:'_blank', rel:'noopener noreferrer'}
 
 function DownloadActions({platform,href,direct}:{platform:string,href:string,direct:boolean}) {
@@ -65,15 +64,13 @@ function DownloadActions({platform,href,direct}:{platform:string,href:string,dir
   </div>
 }
 
-export type SelfEnrollment = {Mac?:boolean, Windows?:boolean}
-
 export function DeviceGuide({hasDevices,selfEnrollment}:{hasDevices:boolean,selfEnrollment?:SelfEnrollment}) {
   const {language} = useLabels()
   const label = guide[language]
   const [adding, setAdding] = useState(false)
   const [mac, setMac] = useState(true)
   const expanded = !hasDevices || adding
-  // Only an explicit release capability can replace the manual setup steps.
+  // Only an explicit release capability can offer automatic setup.
   const platform = mac ? 'Mac' : 'Windows'
   const automatic = selfEnrollment?.[platform] === true
   const {href,direct} = downloadFor(platform)
@@ -105,23 +102,14 @@ export function DeviceGuide({hasDevices,selfEnrollment}:{hasDevices:boolean,self
             <strong>{label.signIn}</strong>
             <p>{label.signInDetails}</p>
             <p>{label.localOnly}</p>
-          </li> : <>
-            <li>
-              <strong>{mac ? label.verifyMac : label.approveWindows}</strong>
-              <p>{mac ? label.macDetails : label.winDetails}</p>
-              <a {...external} href={admin + (mac ? 'mac-device-setup' : 'windows-approval')}>
-                {mac ? label.setup : label.grant}
-              </a>
-            </li>
-            <li>
-              <strong>{label.enable}</strong>
-              <p>{label.consent} {mac ? label.macLimit : label.winLimit}</p>
-            </li>
-          </>}
-          <li>
+          </li> : <li>
+            <strong>{label.checkOptions}</strong>
+            <p>{label.optionsDetails}</p>
+          </li>}
+          {automatic && <li>
             <strong>{label.confirm}</strong>
             <p>{label.confirmDetails}</p>
-          </li>
+          </li>}
         </ol>
         <strong className="dg-trouble">{label.help}</strong>
       </>}
