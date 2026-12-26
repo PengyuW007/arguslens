@@ -113,6 +113,14 @@ Older desktops can report a Cursor failure from a local account hint alone. Upda
 
 The app checks when it returns to the foreground and every 30 seconds. A desktop snapshot older than three minutes is stale. Private readings stay in memory while the session is valid. An offline reload opens only the static shell. Open **ArgusLens → About ArgusLens** to see the running app version and short Git commit. Local previews use a random `local.` identifier. **New version available** shows the offered build separately. Choose **Later** to keep working in this tab or **Update now** to reload it. After dismissal you can still update from **Account & devices**. Other tabs keep their current screen. If installation fails, reconnect and try again. On the first upgrade from an older shell without these controls, close all tabs and installed app windows after an online visit, then reopen.
 
+### Local provider connection prototype
+
+Run `node scripts/preview-account-prototype.mjs --preview` and open [the local simulation](http://127.0.0.1:4174/). Each provider has one card with a [local icon](src/mobile/account-prototype/ASSETS.md). Select a card to choose a product, region, plan or connection method. A single choice opens the permission review directly. Search by provider, product, plan or ID to move matching options to the top of the list. Nothing is selected at startup. Tap **View only** or swipe to see providers without supported connections.
+
+Simulate success or failure after reviewing permissions. Retry returns to the review. Reopen a connected option to disconnect its sample. OpenRouter shares one sample between its two methods. Disconnect it before switching methods. Switch between English and Chinese at any step. Reload to start over. No credentials, real approvals or provider requests are involved.
+
+Omit `--preview` to build only `out/mobile-account-prototype/`. This experiment is separate from the mobile site. See the [read-only access assessment](src/mobile/account-prototype/RESEARCH.md) for the provider limitations. Run `node --test tests/mobile-account-prototype.test.mjs` for the flow and isolation checks. With Chrome installed, set `MOBILE_BROWSER` to the absolute path of Playwright Core’s `index.mjs` and run `node tests/mobile-account-prototype-ui.mjs`. Set `SHOTS` to save screenshots.
+
 ### First mobile visit
 
 After sign-in, the first successful read opens **Intelligence** if no desktop has synced. Tap **Link a desktop** there, on **Quotas** or on **Task usage** to open **Profile**. After the first sync, the prompt disappears and you stay on the page you chose. If a desktop has synced before, even if it is offline, the default page is **Quotas**. A direct page link always takes precedence.
