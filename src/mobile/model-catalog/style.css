@@ -1,0 +1,193 @@
+/* Copyright 2026 PengyuW007 */
+/* https://github.com/PengyuW007/arguslens */
+/* SPDX-License-Identifier: MPL-2.0 */
+
+#model-catalog {
+  --pad:clamp(14px, 4vw, 24px);
+  box-sizing:border-box; width:min(940px, 100% - 24px);
+  height:min(860px, 100dvh - 32px); max-height:none; max-width:none;
+  padding:0; border:1px solid #334c60; border-radius:20px;
+  background:#0d1620; color:#edf5fc; color-scheme:dark;
+  font:400 14px/1.45 system-ui,sans-serif; overflow:hidden; overflow-wrap:anywhere;
+}
+#model-catalog[open] {display:flex; flex-direction:column}
+#model-catalog::backdrop {background:#030910cf}
+#model-catalog .mc-heading {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:8px var(--pad) 4px;
+}
+#model-catalog h2 {font-size:20px; margin:0; letter-spacing:-.35px}
+#model-catalog button {
+  min-height:44px; padding:0 12px; border:1px solid #334c60; border-radius:12px;
+  font:600 14px system-ui,sans-serif; background:#172838; color:#6bedcf; cursor:pointer;
+  display:flex; align-items:center; justify-content:center; gap:5px;
+}
+#model-catalog .mc-heading button {width:44px; padding:0; background:#182736; border:0; color:#c9d8e5; border-radius:50%}
+#model-catalog :is(input,summary,button,a):focus-visible {outline:2px solid #6bedcf; outline-offset:2px}
+#model-catalog .mc-controls {
+  padding:0 var(--pad); max-height:45%; overflow:auto; flex:none;
+}
+#model-catalog .mc-toolbar {padding:8px 0 4px}
+#model-catalog .mc-search {
+  display:flex; align-items:center; min-height:48px; padding:0 2px 0 14px; border:1px solid #344c60;
+  border-radius:16px; background:#142230; color:#a9bdcf;
+}
+#model-catalog .mc-search:focus-within {border-color:#65daba; box-shadow:0 0 0 2px #65daba1f}
+#model-catalog .mc-search > svg {flex:none}
+#model-catalog .mc-search input {
+  flex:1; min-width:0; height:46px; padding:0 8px; border:0; outline:0; appearance:none;
+  font:450 16px system-ui,sans-serif; color:#edf5fc; background:transparent;
+}
+#model-catalog input::placeholder {color:#a9bdcf; opacity:1}
+#model-catalog input::-webkit-search-cancel-button {display:none}
+#model-catalog .mc-search button {
+  position:relative; flex:none; width:44px; padding:0; border:none; background:none; color:#bed1e3;
+}
+#model-catalog .mc-clear svg, #model-catalog .mc-scope svg {width:17px; height:17px; flex:none}
+#model-catalog .mc-scope {display:flex; align-items:center; min-height:48px; flex-wrap:wrap; gap:6px}
+#model-catalog .mc-scope button {
+  max-width:100%; min-width:0; padding:4px 10px; border-radius:22px; font-size:13px;
+  white-space:nowrap; color:#87ecd5; background:#143836; border:1px solid #306361;
+}
+#model-catalog .mc-scope bdi {white-space:normal; overflow-wrap:anywhere; min-width:0}
+#model-catalog .mc-count {display:grid; align-items:start; color:#aec3d6; font-size:12px; margin:0 0 2px}
+#model-catalog .mc-count > * {grid-area:1/1}
+#model-catalog .mc-count > span {display:flex; align-items:center; min-height:44px; color:#c6d7e7; font-weight:600}
+#model-catalog summary {
+  display:flex; align-items:center; justify-content:flex-end; gap:3px; width:fit-content;
+  max-width:calc(100% - 102px); min-height:44px; margin-left:auto; cursor:pointer; text-align:right;
+}
+#model-catalog summary::-webkit-details-marker {display:none}
+#model-catalog summary svg {width:16px; height:16px; flex:none}
+#model-catalog details[open] summary svg {transform:rotate(180deg)}
+#model-catalog .mc-source {padding:12px 14px; margin:0 0 12px; border-radius:12px; background:#172838; font-size:13px}
+#model-catalog .mc-source a {color:#6bedcf; margin-right:8px}
+#model-catalog .mc-source p {margin:6px 0 0}
+#model-catalog .mc-units {
+  display:flex; justify-content:space-between; align-items:center; color:#afc5d7;
+  padding:0 var(--pad); font-size:12px; margin-top:-6px;
+}
+#model-catalog .mc-units button {
+  border:none; padding:0; background:none; font-size:12px; min-height:36px; color:#b4ccde;
+}
+#model-catalog .mc-units button[aria-pressed=true] {color:#6bedcf}
+#model-catalog .mc-scroll {
+  --head:44px; overflow:auto; overscroll-behavior:contain; flex:1; container-type:inline-size;
+  margin:0 0 6px; scroll-padding-top:var(--head); scrollbar-color:#416077 #0d1620;
+}
+#model-catalog .mc-scroll:focus-visible {outline:2px solid #6bedcf; outline-offset:-2px}
+#model-catalog .mc-grid {
+  border-spacing:0; width:100%; text-align:center; font-size:13px; line-height:1.3;
+  font-variant-numeric:tabular-nums; overflow-anchor:none; background:#101d29;
+  table-layout:fixed;
+}
+#model-catalog :is(th,td) {padding:0; box-sizing:border-box}
+#model-catalog .mc-sort {position:sticky; top:0; z-index:4; background:#132433}
+#model-catalog .mc-sort th {
+  height:var(--head); font-size:12px; color:#cad9e7; font-weight:600;
+  box-shadow:inset 0 -1px #304659;
+}
+#model-catalog .mc-sort button {
+  background:none; border:0; color:inherit; font:inherit; padding:0; width:100%; gap:2px;
+}
+#model-catalog .mc-sort button[data-active=true] {color:#6bedcf}
+#model-catalog .mc-sort button[data-active=false] svg {opacity:.55}
+#model-catalog .mc-sort button:focus-visible {outline-offset:-2px}
+#model-catalog .mc-sort th:first-child {width:27%; text-align:left; padding-left:12px}
+#model-catalog tbody {clip-path:inset(0)}
+#model-catalog .mc-model {position:sticky; top:var(--head); z-index:2; background:#1c3142}
+#model-catalog .mc-model header {
+  display:flex; align-items:center; gap:10px; text-align:left; min-height:38px; padding:0 12px;
+}
+#model-catalog h3 {
+  margin:0; padding:8px 0; font-size:15px; line-height:1.3; flex:1; min-width:0;
+  max-height:18dvh; overflow:auto;
+}
+#model-catalog header button {
+  padding:0; background:none; border:none; gap:3px; font-size:12px; flex:none;
+}
+#model-catalog header svg {width:16px; height:16px}
+#model-catalog .mc-offer {color:#d0dfec}
+#model-catalog .mc-offer :is(th,td) {height:38px; border-bottom:1px solid #263747}
+#model-catalog .mc-offer th {color:#edf5fc; font-weight:550; text-align:left; padding:6px 12px}
+#model-catalog .mc-offer td:nth-child(-n+3) {color:#83ebd1; font-weight:650}
+#model-catalog .mc-offer:hover {background:#162a39}
+#model-catalog code {display:block; font:11px/1.35 ui-monospace,monospace; color:#b5ccdf}
+#model-catalog .mc-grid[data-ids=false] .mc-offer code {display:none}
+#model-catalog .mc-more {margin:18px auto 0}
+#model-catalog .mc-empty {text-align:center; padding:32px 8px; color:#b5cadc}
+#model-catalog [role=alert] {color:#ffc59d}
+#model-catalog .mc-empty button {margin:16px auto}
+/* On phones the row header spans all six measurements, leaving room for full names. */
+@container (max-width:710px) {
+  #model-catalog .mc-grid, #model-catalog .mc-grid :is(thead,tbody) {display:block}
+  #model-catalog .mc-sort tr, #model-catalog .mc-offer {
+    display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); align-items:center;
+  }
+  #model-catalog .mc-sort th:first-child {
+    position:absolute; width:1px; height:1px; padding:0; clip-path:inset(50%);
+  }
+  #model-catalog .mc-sort th {display:grid; place-items:center; overflow-wrap:normal}
+  #model-catalog .mc-model, #model-catalog .mc-model th {display:block}
+  #model-catalog .mc-offer {padding:7px 0 9px; border-bottom:1px solid #2b3e4f; row-gap:5px}
+  #model-catalog .mc-offer :is(th,td) {height:auto; border:0}
+  #model-catalog .mc-offer th {grid-column:1/-1; padding:0 12px; font-weight:600}
+  #model-catalog .mc-offer td {font-size:clamp(11.5px,3.25cqi,14px)}
+  #model-catalog .mc-offer td:nth-child(4), #model-catalog .mc-offer td:nth-child(6) {
+    border-left:1px solid #33495a;
+  }
+  #model-catalog .mc-offer td[data-digits] span {display:block}
+  #model-catalog .mc-offer td:is([data-digits="8"],[data-digits="9"],[data-digits="10"],[data-digits="11"]) span {
+    font:550 11.5px ui-monospace,monospace; letter-spacing:-.4px;
+  }
+}
+@container (max-width:450px) {
+  #model-catalog .mc-offer td:is([data-digits="10"],[data-digits="11"]) span {
+    width:125%; margin-inline:-12.5%; transform:scaleX(.8);
+  }
+}
+@container (max-width:365px) {
+  #model-catalog .mc-sort th {font-size:11px}
+  #model-catalog .mc-sort button {gap:0}
+  #model-catalog .mc-sort button svg {width:9px}
+  #model-catalog .mc-offer td {letter-spacing:-.3px}
+  #model-catalog .mc-offer td:is([data-digits="9"],[data-digits="10"],[data-digits="11"]) span {
+    width:145%; margin-inline:-22.5%; transform:scaleX(.69);
+  }
+}
+@media (max-width:560px) {
+  #model-catalog {
+    height:100dvh; width:100%; border:none; border-radius:0;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+}
+@media (min-width:561px) {
+  #model-catalog .mc-scroll {margin-inline:var(--pad); margin-bottom:var(--pad); border-radius:12px}
+}
+#model-catalog .mc-offer th {position:relative; padding-right:42px}
+#model-catalog .mc-pin {
+  position:absolute; top:50%; right:2px; transform:translateY(-50%);
+  min-height:34px; width:38px; padding:0; border:0; background:none; color:#93aabd;
+}
+#model-catalog .mc-pin:focus-visible {outline-offset:-3px}
+#model-catalog .mc-pin[aria-pressed=true], #model-catalog .mc-units .mc-manage {color:#6bedcf}
+#model-catalog .mc-offer:has(.mc-pin[aria-pressed=true]) {background:#132e34}
+#model-catalog .mc-units .mc-manage {gap:2px}
+#model-catalog .mc-manage svg, #model-catalog .mc-pins svg {width:16px; height:16px; flex:none}
+#model-catalog .mc-pins {
+  display:flex; flex-wrap:wrap; gap:6px; max-height:20dvh; overflow:auto; flex:none;
+  padding:4px var(--pad) 8px;
+}
+#model-catalog .mc-pins button {
+  max-width:100%; border-radius:18px; min-height:36px; padding:4px 10px;
+  background:#143836; color:#87ecd5; border-color:#306361; font-size:13px;
+}
+#model-catalog .mc-pins bdi {min-width:0}
+#model-catalog button:disabled {cursor:default; opacity:.55}
+#model-catalog .mc-sync {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:4px var(--pad) 8px; font-size:13px; color:#ffdc9a;
+}
+#model-catalog .mc-sync button {flex:none}
+#model-catalog .mc-import button {margin-top:8px}
+#model-catalog .mc-pins > span {width:100%; color:#afc5d7; font-size:12px}

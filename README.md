@@ -113,6 +113,22 @@ Older desktops can report a Cursor failure from a local account hint alone. Upda
 
 The app checks when it returns to the foreground and every 30 seconds. A desktop snapshot older than three minutes is stale. Private readings stay in memory while the session is valid. An offline reload opens only the static shell. Open **ArgusLens → About ArgusLens** to see the running app version and short Git commit. Local previews use a random `local.` identifier. **New version available** shows the offered build separately. Choose **Later** to keep working in this tab or **Update now** to reload it. After dismissal you can still update from **Account & devices**. Other tabs keep their current screen. If installation fails, reconnect and try again. On the first upgrade from an older shell without these controls, close all tabs and installed app windows after an online visit, then reopen.
 
+### Browse public models on mobile
+
+After signing in, open **ArgusLens → Model catalog** even if no desktop has synced. Type a model name, a provider name or both in one search, such as `Kimi K3 Wafer`. IDs work too. To see one provider, start typing its name and tap its suggestion. Remove the provider to compare the same search across providers. Searches stay in the browser. More models load as you scroll. Close the panel or use Back to return to the same page.
+
+Each model previews two providers. Tap the pin beside a provider to prioritize it across the catalog. The most recent pins with both input and output prices come first. Zero counts as a price. Remaining slots favor complete quotes from the recognized publisher and OpenRouter, then a regional publisher or another selected channel such as Vercel AI Gateway or OpenCode. Tap a pin again to remove it or open **Pinned** to manage the list. Manual price sorting temporarily overrides this order.
+
+Pins sync through your ArgusLens account. Sign in on another phone or browser and open the catalog to see them. An open catalog checks again when it returns to the foreground. If a change cannot be confirmed, tap **Retry**. Simultaneous edits on different devices can overwrite each other. Only the ordered provider IDs are saved as a preference. The catalog does not track provider usage.
+
+To import pins from an earlier browser version, tap the time next to **Models.dev**, check the listed providers and choose **Add to my account**. Other people may have used this browser. The old list stays on this device and is never imported automatically.
+
+Tap the provider count to see all offers or **Show fewer** to return to the preview. A single matching model opens with all its providers visible. On phones, the full provider name sits above six aligned values under fixed headings. Compare input and output prices, context and maximum output in tokens, and cache read and write prices without scrolling sideways. **Show IDs** adds the original provider and model IDs to every row. Tap **Input** or **Output** to sort prices within each model from low to high, again to reverse and once more to restore the original order. When every model has a single listing, these controls sort the models.
+
+Prices are base USD rates per million tokens. A dash means missing data. Zero is a reported rate and may require a subscription. Similar names can refer to different versions or plans. Check identifiers and limits before comparing. Tap the time beside [Models.dev](https://models.dev/) for the full collection date, time zone and pricing notes. A listing cannot establish access or actual charges. If loading fails, choose **Retry**.
+
+Before publishing this feature, deploy the standalone `model-catalog` Edge Function to the configured Supabase project with JWT verification disabled **only for this public function**. Verify the anonymous GET and renew the mobile backend approval. No database or desktop update is needed.
+
 ### Local provider connection prototype
 
 Run `node scripts/preview-account-prototype.mjs --preview` and open [the local simulation](http://127.0.0.1:4174/). Each provider has one card with a [local icon](src/mobile/account-prototype/ASSETS.md). Select a card to choose a product, region, plan or connection method. A single choice opens the permission review directly. Search by provider, product, plan or ID to move matching options to the top of the list. Nothing is selected at startup. Tap **View only** or swipe to see providers without supported connections.

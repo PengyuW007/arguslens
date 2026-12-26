@@ -78,7 +78,7 @@ function Shell() {
     openProfile(true)
   }
   return <div className="al-shell">
-    <BrandMenu summary={summary} restore={restoreFocus.current} enter={onOpenProfile}><SyncStatus reader={reader}/></BrandMenu>
+    <BrandMenu summary={summary} pinSession={session} restore={restoreFocus.current} enter={onOpenProfile}><SyncStatus reader={reader}/></BrandMenu>
     {update}
     <Monitor key={session.owner} page={id} reader={reader} onOpenProfile={onOpenProfile}/>
     <nav aria-label={t('Mobile pages')}>{pages.map(page =>
