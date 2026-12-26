@@ -66,7 +66,7 @@ test('only a fresh owner dispatch can promote, with a separate anonymous verific
     assert.deepEqual(Object.keys(daily.on), ['push','workflow_dispatch'])
   }
   assert.equal(workflow('macos-fallback').jobs.hosted.name,
-    'Recover run ${{ github.event.workflow_run.id }} at ${{ github.event.workflow_run.head_sha }}')
+    'Recover run ${{ inputs.source }} at ${{ github.sha }} via ${{ inputs.observer }} slot ${{ inputs.slot }}')
 })
 
 test('reject untrusted dispatches, unsafe inputs, mismatched licenses and versions', () => {
@@ -129,7 +129,18 @@ function builds(recovery = false) {
       job(10,'watch','ubuntu-latest'),job(10,'Recover run 9 at ' + sha,'macos-15')
     ]} : {total_count:1,jobs:[job(10,'macos','arguslens-mac')]}
   }
-  for (const key of [9,10,20]) {
+  if (recovery === 'scheduled') {
+    Object.assign(records['/actions/runs/10'], {event:'workflow_dispatch',actor:{login:'github-actions[bot]'}})
+    records['/actions/runs/10/attempts/1/jobs'] = {total_count:1,jobs:[
+      job(10,'Recover run 9 at ' + sha + ' via 8 slot 3','macos-15')
+    ]}
+    records['/actions/runs/8'] = {...run(8,'macos-schedule'),event:'workflow_run',
+      display_title:'Watch Mac run 9 at ' + sha}
+    records['/actions/runs/8/attempts/1/jobs'] = {total_count:2,jobs:[
+      job(8,'watch','ubuntu-latest'),job(8,'Authorize 10 slot 3 for 9 at ' + sha,'ubuntu-latest')
+    ]}
+  }
+  for (const key of recovery === 'scheduled' ? [8,9,10,20] : [9,10,20]) {
     const {workflow_id:id,path} = records['/actions/runs/' + key]
     records['/actions/workflows/' + path.split('/').at(-1)] = {id,path}
   }
@@ -147,13 +158,32 @@ function builds(recovery = false) {
 }
 
 test('reuse verified primary and recovered installers from the exact run IDs', unix, async t => {
-  for (const recovery of [false,true]) {
+  for (const recovery of [false,true,'scheduled']) {
     const {api,add} = builds(recovery)
     for (const file of release.files) add(file, archive(file))
     const root = temp(t)
     assert.equal(await prepare(api, release, root),Date.parse('2099-01-01'))
     assert.deepEqual(readFileSync(join(root,'reviewed',dmg.name)), mac)
     assert.deepEqual(readFileSync(join(root,'reviewed',installer.name)), exe)
+  }
+})
+
+test('bind a bot recovery to the winning dispatch, scheduler and original request', unix, async t => {
+  for (const change of [
+    ({run}) => { run.actor.login = 'PengyuW007' }, ({run}) => { run.event = 'workflow_run' },
+    ({job}) => { job.name = job.name.replace('slot 3','slot 4') },
+    ({watch}) => { watch.run_attempt = 2 }, ({watch}) => { watch.display_title = 'other' },
+    ({watch}) => { watch.conclusion = 'cancelled' }, ({watch}) => { watch.event = 'workflow_dispatch' },
+    ({watch}) => { watch.workflow_id = 42 }, ({watch}) => { watch.head_sha = 'b'.repeat(40) },
+    ({grant}) => { grant.name = grant.name.replace('10','11') },
+    ({grant}) => { grant.name = grant.name.replace('slot 3','slot 1') },
+    ({grant}) => { grant.run_id = 9 }, ({grant}) => { grant.conclusion = 'skipped' },
+    ({original}) => { original.conclusion = 'success' }
+  ]) {
+    const {api,records:r} = builds('scheduled')
+    change({run:r['/actions/runs/10'],job:r['/actions/runs/10/attempts/1/jobs'].jobs[0],
+      watch:r['/actions/runs/8'],grant:r['/actions/runs/8/attempts/1/jobs'].jobs[1],original:r['/actions/runs/9']})
+    await assert.rejects(prepare(api, release, temp(t)), /identity|trigger|state|recovery|checkout/)
   }
 })
 

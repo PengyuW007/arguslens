@@ -165,7 +165,7 @@ Once both public installer links are verified and enabled, the link downloads th
 
 Until then, the address and **View builds on GitHub** button point to the selected platform’s build page. Open it on your computer and sign in to GitHub with repository read access. In the latest successful build on `main`, download and extract the ZIP under **Artifacts**. These downloads expire after seven days.
 
-- [Mac builds](https://github.com/PengyuW007/arguslens/actions/workflows/package-macos.yml) provide `ArgusLens-macos-arm64` for Apple silicon. If the run failed, check [Mac recovery builds](https://github.com/PengyuW007/arguslens/actions/workflows/macos-fallback.yml).
+- [Mac builds](https://github.com/PengyuW007/arguslens/actions/workflows/package-macos.yml) provide `ArgusLens-macos-arm64` for Apple silicon. If the run failed or was cancelled, check [Mac recovery builds](https://github.com/PengyuW007/arguslens/actions/workflows/macos-fallback.yml).
 - [Windows builds](https://github.com/PengyuW007/arguslens/actions/workflows/package-windows.yml) provide `ArgusLens-windows` for x64.
 
 If Help shows **Check sync options**, support for the selected build has not been confirmed. Check the account menu on the computer. Downloading the app alone does not link a device.
@@ -483,7 +483,11 @@ Every push to `main`, including a merged pull request, automatically starts both
 - [Package ArgusLens for macOS](.github/workflows/package-macos.yml) builds an Apple Silicon DMG on the dedicated `arguslens-mac` runner. Only PengyuW007 can start a manual build. Keep the Mac signed in, awake and online. The local `package-arguslens` command checks the requested revision, builds in a temporary sandbox and verifies the app signature and disk image.
 - [Package ArgusLens for Windows](.github/workflows/package-windows.yml) builds a Windows x64 installer on a GitHub-hosted runner.
 
-On `main`, a new push or an owner-requested Mac build cancels older queued or running Mac builds. Windows builds run independently. [Recover macOS installer](.github/workflows/macos-fallback.yml) watches new Mac requests. If no runner picks up the job after about 90 seconds, the local build fails or the run stalls for 18 minutes, look for the same DMG artifact in the recovery run on GitHub-hosted Apple Silicon. The original run can still show a failure or cancellation. A successful or manually cancelled build needs no recovery. Start a fresh workflow dispatch to request recovery coverage again. GitHub does not send a new request event for a rerun.
+[Schedule macOS recovery](.github/workflows/macos-schedule.yml) gives the dedicated Mac 90 seconds from the original request. If it is still waiting, [Recover macOS installer](.github/workflows/macos-fallback.yml) joins the GitHub-hosted Apple Silicon queue. The original Mac can still pick up the job during any hosted wait. A running local build keeps its normal build timeout. Local failure or a stalled worker also qualifies for recovery.
+
+If GitHub fails a hosted queue before assigning a runner, the scheduler can try twice more. A cancelled workflow or a failed hosted build ends recovery. A newer main tip or owner request supersedes older queues. Windows runs independently.
+
+Look for `ArgusLens-macos-arm64` on the successful original or recovery run. The scheduler has no installer. The losing queue may show a cancellation. To stop a pending request, cancel the original Mac run while it is active or the active recovery run after handoff. For a separately authorized rebuild, start a fresh **Package ArgusLens for macOS** request on `main`. The scheduler accepts only first attempts and only the scheduler can authorize the recovery workflow.
 
 Each workflow uses the version in `package.json` and retains its installer artifact for seven days.
 

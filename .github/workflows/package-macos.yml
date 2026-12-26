@@ -10,20 +10,25 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  # Isolate skipped dispatches so they cannot cancel an eligible build.
-  group: package-macos-${{ github.ref }}-${{ (github.event_name == 'push' || github.actor == 'PengyuW007') && 'build' || github.run_id }}
-  cancel-in-progress: true
-
+# The observer retires its own stale request. A late event must never
+# cancel a newer SHA through a shared cancel-in-progress group.
 jobs:
   macos:
     if: >-
       github.repository == 'PengyuW007/arguslens' &&
       (github.event_name == 'push' || github.actor == 'PengyuW007') &&
-      github.ref == 'refs/heads/main'
+      github.ref == 'refs/heads/main' && github.run_attempt == '1'
     runs-on: arguslens-mac
     timeout-minutes: 15
     steps:
+      - name: Check main before starting the sandbox
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(curl --fail --silent --show-error --max-time 20 \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github.sha' \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/main")
+          test "$tip" = "$GITHUB_SHA"
       - name: Build in the local Mac sandbox
         env:
           ARGUS_RELEASE: ${{ github.sha }}
