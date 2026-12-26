@@ -26,7 +26,7 @@ test('Mobile presentation edits reuse approval while backend and reader edits in
   const ui = ['src/mobile/intelligence/style.css', 'src/mobile/Monitor.tsx',
     'src/mobile/readings.ts', 'src/mobile/polling.ts', 'src/mobile/translations.ts', 'src/mobile/reading-display.ts']
   const contract = ['supabase/migrations/example.sql', 'supabase/functions/mac-sync/index.ts',
-    'src/mobile/auth-client.ts', 'src/mobile/reader.ts', 'src/mobile/sw.js',
+    'src/mobile/direct/index.tsx', 'src/mobile/auth-client.ts', 'src/mobile/reader.ts', 'src/mobile/sw.js',
     'src/main/main.ts', 'src/preload/preload.ts', 'src/main/mac-sync.ts',
     '.github/workflows/mobile-pages.yml', 'scripts/mobile-backend.mjs',
     'src/main/desktop.ts', 'src/main/monitor.ts', 'src/shared/desktop.ts',

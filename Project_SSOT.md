@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Connect read-only providers from mobile Quotas
+
+- Add one-time loopback checks for restricted OpenCode Go keys and GitHub device authorization with optional monthly usage. Distinguish absent reports from zero usage, denied access and upstream errors. Discard tokens and keep measurements out of logs.
+- Add a desktop-independent connection flow with explicit refresh and disconnect for OpenCode Go quota windows, xAI team prepaid balance and optional GitHub Copilot personal credit usage. Keep desktop readings separate. Hide mobile connections and retain desktop onboarding when no provider is available.
+- Add an authenticated provider-read Edge Function with a default-deny provider allowlist, permission checks, fixed provider endpoints and short-lived session-bound tickets. Protect the mobile connection code in the release digest and test with synthetic accounts. Configure and verify the function and renew backend approval before publishing. No migration or desktop upgrade is required.
+
 ### 2026-12-25 - Match mobile setup help to the available desktop build
 
 - Resolve mobile Profile enrollment guidance separately for each platform and download channel. Replace obsolete approval instructions with an account menu check when support is unconfirmed. Test channel changes and mixed platform support. Keep public installer links and enrollment guidance disabled until their respective checks pass. No backend changes are required.

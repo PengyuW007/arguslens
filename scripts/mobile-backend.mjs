@@ -11,7 +11,7 @@ const protectedPaths = [
   'supabase', 'src/main/main.ts', 'src/main/desktop.ts', 'src/main/desktop-auth.ts',
   'src/main/monitor.ts', 'src/main/mac-sync.ts', 'src/main/mac-key.swift',
   'src/shared/desktop.ts', 'src/shared/task-sync.ts', 'src/preload',
-  'src/mobile/auth-client.ts', 'src/mobile/auth.tsx', 'src/mobile/reader.ts',
+  'src/mobile/direct', 'src/mobile/auth-client.ts', 'src/mobile/auth.tsx', 'src/mobile/reader.ts',
   'src/mobile/index.tsx', 'src/mobile/index.html', 'src/mobile/sw.js', 'src/mobile/release.tsx',
   'scripts/mobile*.mjs', '.github/workflows/mobile-pages.yml', ':(exclude)**/*.md'
 ]

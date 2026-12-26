@@ -113,6 +113,14 @@ Older desktops can report a Cursor failure from a local account hint alone. Upda
 
 The app checks when it returns to the foreground and every 30 seconds. A desktop snapshot older than three minutes is stale. Private readings stay in memory while the session is valid. An offline reload opens only the static shell. Open **ArgusLens → About ArgusLens** to see the running app version and short Git commit. Local previews use a random `local.` identifier. **New version available** shows the offered build separately. Choose **Later** to keep working in this tab or **Update now** to reload it. After dismissal you can still update from **Account & devices**. Other tabs keep their current screen. If installation fails, reconnect and try again. On the first upgrade from an older shell without these controls, close all tabs and installed app windows after an online visit, then reopen.
 
+### Connect providers on mobile
+
+For isolated checks with approved test accounts, see the [Copilot test](supabase/provider-read.md#local-copilot-authorization) and [OpenCode Go test](supabase/provider-read.md#local-opencode-go-check). GitHub may return no personal usage data even after successful authorization. Only a measured zero appears as zero.
+
+On a configured site, sign in and open **Quotas → Mobile connections → Connect account**. Without a desktop, you can also tap **Connect on mobile** on Intelligence. If the service is unavailable or all providers are disabled, the app hides both entry points and retains desktop onboarding. Only enabled providers appear. Choose OpenCode Go for remaining quota windows, xAI for team prepaid credit or GitHub Copilot for personal AI credits used this UTC month. Copilot requires a separate GitHub App and reports usage only. Use the provider's settings to issue a dedicated read-only key with exactly the permissions shown. Never paste a general-purpose key. ArgusLens sends the key to its Edge Function for verification and reads only supported metrics.
+
+Each provider has an independent **Refresh reading** action. Access lasts up to one hour in this tab. Reloading, signing out or disconnecting clears local access. Revoke credentials separately in provider settings. Desktop sync remains independent. See the [configuration and verification guide](supabase/provider-read.md) before rollout.
+
 ### Browse public models on mobile
 
 After signing in, open **ArgusLens → Model catalog** even if no desktop has synced. Type a model name, a provider name or both in one search, such as `Kimi K3 Wafer`. IDs work too. To see one provider, start typing its name and tap its suggestion. Remove the provider to compare the same search across providers. Searches stay in the browser. More models load as you scroll. Close the panel or use Back to return to the same page.

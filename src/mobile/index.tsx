@@ -2,6 +2,8 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {DirectAvailable,useDirectAvailability} from './direct/availability'
+import {Direct} from './direct'
 import {BrandMenu} from './BrandMenu'
 import {AccountIcon} from './AccountIcon'
 import {useState, useEffect, useRef} from 'react'
@@ -35,6 +37,7 @@ function Shell() {
   const [route, setPage] = useState(current)
   const [home, setHome] = useState<{owner:string, page:string}>()
   const owner = session?.owner
+  const available = useDirectAvailability(session,reader.offline)
   const initial = landingPage(reader)
   // Keep the first successful choice for Back, including while Profile is open.
   useEffect(() => {
@@ -59,6 +62,8 @@ function Shell() {
     platform,device:device.slice(0,8),received,
     status:!reader.offline&&!reader.message&&reader.now-received<180000?'Online' as const:'Offline' as const
   }))
+  const direct = available && <Direct key={'direct-'+session.owner} session={session} visible={!profile && id==='quota'}
+    offline={reader.offline} desktop={devices.length>0}/>
   if(profile)return <div className="al-shell auth-shell">
     <header>
       <button className="account-close" autoFocus aria-label={t('Close')} onClick={()=>{
@@ -66,6 +71,7 @@ function Shell() {
         openProfile(false)
       }}><AccountIcon name="close"/></button>
     </header>
+    {direct}
     <Profile update={update} owner={session.owner} email={session.email} devices={devices} logout={()=>{openProfile(false);logout()}}/>
   </div>
   const online = devices.filter(device=>device.status==='Online').length
@@ -80,7 +86,10 @@ function Shell() {
   return <div className="al-shell">
     <BrandMenu summary={summary} pinSession={session} restore={restoreFocus.current} enter={onOpenProfile}><SyncStatus reader={reader}/></BrandMenu>
     {update}
-    <Monitor key={session.owner} page={id} reader={reader} onOpenProfile={onOpenProfile}/>
+    {direct}
+    <DirectAvailable.Provider value={available}>
+      <Monitor key={session.owner} page={id} reader={reader} onOpenProfile={onOpenProfile}/>
+    </DirectAvailable.Provider>
     <nav aria-label={t('Mobile pages')}>{pages.map(page =>
       <a key={page.id} href={'#' + page.id} aria-current={page.id === id ? 'page' : undefined}>
         <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={page.path}/></svg>
