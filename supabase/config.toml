@@ -5,3 +5,7 @@
 # This endpoint exchanges fresh sign-in credentials before a session exists.
 [functions.desktop-login]
 verify_jwt = false
+
+# Require gateway verification in addition to the in-function Auth check.
+[functions.provider-read]
+verify_jwt = true

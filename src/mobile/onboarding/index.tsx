@@ -2,6 +2,8 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {useContext} from 'react'
+import {DirectAvailable} from '../direct/availability'
 import {AccountIcon} from '../AccountIcon'
 import {useLabels} from '../language'
 import './style.css'
@@ -9,6 +11,9 @@ import './style.css'
 const labels = {
   en: {
     link: 'Link a desktop',
+    direct: 'Connect on mobile',
+    optional: 'Desktop sync is optional',
+    optionalDetail: 'Link a computer to also see its monitored accounts here.',
     hint: 'Sync quotas and usage',
     failed: 'Couldn’t check for desktops',
     retry: 'Check your connection and tap Retry.',
@@ -22,6 +27,9 @@ const labels = {
   },
   zh: {
     link: '关联桌面端',
+    direct: '手机直连',
+    optional: '也可以同步桌面端',
+    optionalDetail: '如需查看电脑上监测的其他账号，可关联桌面端。',
     hint: '同步额度和任务统计',
     failed: '无法获取桌面设备信息',
     retry: '请检查网络连接，然后轻点“重试”。',
@@ -49,9 +57,11 @@ export function ReadStatus({notice}:{notice:string}) {
 
 export function DesktopHint({onOpenProfile}:{onOpenProfile:()=>void}) {
   const copy = labels[useLabels().language]
+  const available = useContext(DirectAvailable)
   return <aside className="desktop-hint">
+    {available && <a href="#quota"><strong>{copy.direct}<AccountIcon name="right"/></strong></a>}
     <button type="button" onClick={onOpenProfile}>
-      <span>{copy.hint}</span>
+      {!available && <span>{copy.hint}</span>}
       <strong>{copy.link}<AccountIcon name="right"/></strong>
     </button>
   </aside>
@@ -77,13 +87,14 @@ type EmptyProps = {kind:'usage'|'quota', onOpenProfile:()=>void} | {kind:'accoun
 export function DesktopEmpty({kind, onOpenProfile}:EmptyProps) {
   const {t, language} = useLabels()
   const copy = labels[language]
+  const optional = useContext(DirectAvailable) && kind==='quota'
   const usage = kind === 'usage'
   return <main className={usage ? 'al-usage' : 'aq'}>
     <div className="monitor-toolbar"><h1>{t(usage ? 'Task usage' : 'Quotas')}</h1></div>
     <article className="desktop-empty" role="status">
-      <DesktopGraphic usage={usage}/>
-      <h2>{copy[kind]}</h2>
-      <p>{kind === 'accounts' ? copy.accountDetail : usage ? copy.usageDetail : copy.quotaDetail}</p>
+      {!optional && <DesktopGraphic usage={usage}/>}
+      <h2>{optional ? copy.optional : copy[kind]}</h2>
+      <p>{optional ? copy.optionalDetail : kind === 'accounts' ? copy.accountDetail : usage ? copy.usageDetail : copy.quotaDetail}</p>
       {onOpenProfile && <button type="button" onClick={onOpenProfile}>{copy.link}<AccountIcon name="right"/></button>}
     </article>
   </main>

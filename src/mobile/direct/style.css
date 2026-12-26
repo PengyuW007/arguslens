@@ -1,0 +1,60 @@
+/* Copyright 2026 PengyuW007 */
+/* https://github.com/PengyuW007/arguslens */
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.direct {margin:14px 16px 0; overflow-wrap:anywhere; color:#edf5fc}
+.direct :is(h2,h3) {margin:0; font-size:17px; font-weight:650}
+.direct :is(button,a) {color:#6bedcf; font:600 14px/1.4 system-ui,sans-serif}
+.direct button {
+  display:inline-flex; align-items:center; justify-content:center; background:#143332; padding:8px 12px;
+  border:1px solid #28504f; border-radius:12px; min-height:44px; cursor:pointer;
+}
+.direct button:disabled {opacity:.55; cursor:default}
+.direct :focus-visible {outline:2px solid #6bedcf; outline-offset:2px}
+.direct small {display:block; color:#afc5d8; font-size:13px; font-weight:400; margin-top:4px}
+.direct-top,.direct-actions,.direct .direct-option {display:flex; align-items:center; justify-content:space-between; gap:10px}
+.direct-top button {flex:none}
+.direct>.direct-top,.direct article {
+  padding:14px; border:1px solid #2a4256; border-radius:16px; background:#111d29;
+}
+.direct-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,278px),1fr)); gap:10px}
+.direct article {margin-top:10px; font-variant-numeric:tabular-nums}
+.direct strong {display:block; margin:12px 0; font-size:24px; color:#6bedcf}
+.direct-window {display:grid; grid-template-columns:1fr auto; gap:5px; margin:12px 0}
+.direct-window b {color:#6bedcf}
+.direct-window :is(progress,small) {grid-column:1/-1}
+.direct-window progress {width:100%; height:7px; accent-color:#6bedcf}
+.direct-actions {margin-top:16px}
+.direct-actions button {flex:1}
+.direct dialog .direct-actions button:first-child,.direct-tools button:last-child,.direct .direct-option,.direct dialog .direct-top button {
+  background:#192b3c; border-color:#334c60; color:inherit;
+}
+.direct .direct-desktop {margin:20px 0 0; color:#afc5d8; font-size:14px}
+.direct dialog {
+  width:min(410px,92vw); max-height:85dvh; padding:18px; box-sizing:border-box;
+  background:#101b26; border:1px solid #355267; border-radius:20px; color:inherit;
+}
+.direct dialog::backdrop {background:#030910cc}
+.direct dialog .direct-top button {padding:0; width:44px}
+.direct dialog>small {margin-top:18px; padding-top:12px; border-top:1px solid #334c60}
+.direct .direct-option {width:100%; margin-top:12px; padding:14px; text-align:left; font-size:16px}
+.direct dialog input {
+  margin-top:6px; width:100%; box-sizing:border-box; font:16px system-ui,sans-serif; color:inherit;
+  background:#0b1118; border:1px solid #40576b; padding:12px; border-radius:10px;
+}
+.direct [role=alert] {color:#ffc7be}
+@media (max-width:370px) {
+  .direct {margin-inline:10px}
+  .direct>.direct-top {padding:10px}
+}
+
+.direct .direct-option span {flex:1}
+.direct h3 {display:flex; align-items:center; gap:10px}
+.direct i {
+  display:grid; place-items:center; width:34px; height:34px; border-radius:10px;
+  color:#7cecd1; background:#173b3e; font:700 14px system-ui,sans-serif;
+}
+.direct a.direct-manage {display:inline-flex; align-items:center; min-height:44px; font-size:13px}
+.direct-window progress {-webkit-appearance:none; appearance:none; border:0; background:#304357; border-radius:6px; overflow:hidden}
+.direct-window progress::-webkit-progress-bar {background:#304357}
+.direct-window progress::-webkit-progress-value {background:#6bedcf}
