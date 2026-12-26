@@ -36,3 +36,13 @@ Client reads use the Data API and consume egress. At 30 KB per response, 100,000
 ## Local verification
 
 Use synthetic data only. Run `node --test tests/cloud-intelligence.test.mjs` and run [the SQL checks](../tests/cloud-intelligence.sql) in a disposable, newly migrated PostgreSQL database with the Supabase roles. The checks roll back their fixtures. For isolated Chrome screenshots, set `MOBILE_BROWSER` to Playwright Core's absolute `index.mjs` path and run `node tests/cloud-intelligence-ui.mjs`. All browser requests are intercepted. Screenshots go under `out/cloud-intelligence/`.
+
+## Optional Chinese translations
+
+Review [MyMemory terms](https://mymemory.translated.net/terms-and-conditions) before enabling. Only public titles and summaries are sent to the anonymous GET endpoint. The provider and its translation partners may process those texts. Never supply an email, billing account or paid key. The [anonymous allowance](https://mymemory.translated.net/doc/usagelimits.php) is 5,000 characters per day. This worker reserves at most 4,500 UTF-8 bytes over any 24 hours and splits requests into segments of at most 500 bytes. Other traffic sharing the outbound IP can reduce availability.
+
+Apply [the translation migration](migrations/20261226021604_intelligence_translation.sql) after the original migration. Rebuild and deploy the collector as above. Set the Edge Function secret `TRANSLATE_PUBLIC_NEWS` to `true` to enable the optional step. Leave the existing schedule unchanged. Set the flag to `false` to stop further translation requests. Cached translations remain available. Renew backend approval before mobile publication.
+
+For deployments without access to project secret management, the operator can opt in for this bundle only. In the generated entrypoint only, replace `Deno.env.get("TRANSLATE_PUBLIC_NEWS")` with `(Deno.env.get("TRANSLATE_PUBLIC_NEWS") ?? "true")` before uploading. The hosted runtime does not support setting the variable at startup. An explicit project setting takes precedence. Redeploy the plain bundle to remove this default.
+
+One article per successful run is eligible, newest first. Backfill may take several days. Timeouts, quota exhaustion and invalid responses leave originals visible. An attempted article can retry after six hours. Check machine translations against the publisher before relying on them. Test [translation permissions and invalidation](../tests/intelligence-translation.sql) on a disposable database only.
