@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Guide mobile users before the first desktop sync
+
+- Open Intelligence after a successful read with no desktops and keep Quotas as the default for returning desktop users. Respect page links and manual navigation. Offer Profile from all three pages until a desktop syncs, distinguish read errors from empty results and preserve focus during updates.
+- Add bilingual rendering and browser tests with synthetic snapshots. Check the first desktop prompt before navigating to Quotas in the authentication layout test. No data migration is required. Review the new mobile backend revision before publication because the mobile entry point changed.
+
 ### 2026-12-26 - Collect official Intelligence without a desktop
 
 - Add an isolated Supabase news migration, scheduled RSS collector and bounded read RPC for OpenAI, Cursor and Gemini. Merge official articles into mobile Intelligence with desktop fallback, duplicate suppression and source freshness labels. Test the collector, database permissions, zero-device reads and bilingual layouts with synthetic data.

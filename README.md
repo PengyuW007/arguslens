@@ -109,6 +109,12 @@ Older desktops can report a Cursor failure from a local account hint alone. Upda
 
 The app checks when it returns to the foreground and every 30 seconds. A desktop snapshot older than three minutes is stale. Private readings stay in memory while the session is valid. An offline reload opens only the static shell. Open **ArgusLens → About ArgusLens** to see the running app version and short Git commit. Local previews use a random `local.` identifier. **New version available** shows the offered build separately. Choose **Later** to keep working in this tab or **Update now** to reload it. After dismissal you can still update from **Account & devices**. Other tabs keep their current screen. If installation fails, reconnect and try again. On the first upgrade from an older shell without these controls, close all tabs and installed app windows after an online visit, then reopen.
 
+### First mobile visit
+
+After sign-in, the first successful read opens **Intelligence** if no desktop has synced. Tap **Link a desktop** there, on **Quotas** or on **Task usage** to open **Profile**. After the first sync, the prompt disappears and you stay on the page you chose. If a desktop has synced before, even if it is offline, the default page is **Quotas**. A direct page link always takes precedence.
+
+If the read fails, tap **Retry**. The app checks again automatically when your phone reconnects. If a desktop has synced without any account readings, check account monitoring on that computer.
+
 ### Mobile Pages releases
 
 [Mobile Pages](.github/workflows/mobile-pages.yml) tests and builds relevant pull requests to `main` without production secrets. Mobile source, shared modules, imported desktop helpers, package and build configuration and the workflow itself trigger publication on pushes to `main`. Documentation and desktop-only UI changes do not. The workflow publishes only `out/mobile` to the existing [production site](https://arguslens-mobile.pages.dev/).

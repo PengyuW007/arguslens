@@ -12,6 +12,8 @@ import {useReader} from './reader'
 import {Profile} from './Profile'
 import {LanguageProvider,useLabels} from './language'
 import {useMobileAuth} from './auth'
+import {compactCount} from '../shared/count'
+import {landingPage} from './onboarding/landing'
 import './shell.css'
 
 const pages = [
@@ -20,7 +22,7 @@ const pages = [
   {id: 'intelligence', title: 'Intelligence', path: 'M10 4Q11 12 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 4Z M19 2v6m-3-3h6'}
 ]
 function current() {
-  return pages.find(page => '#' + page.id === location.hash) ?? pages[1]
+  return pages.find(page => '#' + page.id === location.hash)?.id
 }
 
 function Shell() {
@@ -30,7 +32,16 @@ function Shell() {
   const update=useRelease(ready && !busy && !!session && !location.search, profile)
   const reader=useReader({session,refresh})
   const {t}=useLabels()
-  const [{id}, setPage] = useState(current)
+  const [route, setPage] = useState(current)
+  const [home, setHome] = useState<{owner:string, page:string}>()
+  const owner = session?.owner
+  const initial = landingPage(reader)
+  // Keep the first successful choice for Back, including while Profile is open.
+  useEffect(() => {
+    if (!owner) setHome(undefined)
+    else if (initial && home?.owner !== owner) setHome({owner, page:initial})
+  }, [owner, initial, home])
+  const id = route ?? (home && home.owner === owner ? home.page : initial)
   useEffect(() => {
     const change = () => {
       setPage(current())
@@ -61,14 +72,15 @@ function Shell() {
   const status = reader.offline ? 'Offline' : reader.message || (!reader.data ? 'Connecting…'
     : !devices.length ? 'Waiting for a desktop' : !online ? 'Stale'
     : online < devices.length ? 'Some devices offline' : 'Synced')
-  const summary = t(status) + (reader.data ? ' · ' + t(online===1?'1 device online':'{count} devices online',{count:online}) : '')
+  const summary = t(status) + (reader.data ? ' · ' + t(online===1?'1 device online':'{count} devices online',{count:compactCount(online)}) : '')
+  function onOpenProfile() {
+    restoreFocus.current = false
+    openProfile(true)
+  }
   return <div className="al-shell">
-    <BrandMenu summary={summary} restore={restoreFocus.current} enter={()=>{
-      restoreFocus.current = false
-      openProfile(true)
-    }}><SyncStatus reader={reader}/></BrandMenu>
+    <BrandMenu summary={summary} restore={restoreFocus.current} enter={onOpenProfile}><SyncStatus reader={reader}/></BrandMenu>
     {update}
-    <Monitor key={session.owner} page={id} reader={reader}/>
+    <Monitor key={session.owner} page={id} reader={reader} onOpenProfile={onOpenProfile}/>
     <nav aria-label={t('Mobile pages')}>{pages.map(page =>
       <a key={page.id} href={'#' + page.id} aria-current={page.id === id ? 'page' : undefined}>
         <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={page.path}/></svg>

@@ -100,6 +100,9 @@ async function checkLayout() {
   find('[name=password]').value = 'test-password'
   find('.primary').click()
   await waitFor('nav')
+  await waitFor(".desktop-hint")
+  location.hash = "quota"
+  await waitFor(".aq .desktop-empty")
   const action = '.reader-refresh'
   await waitFor(action + '[aria-label="Refresh"]:enabled')
   if (find(action).textContent || !find(action + ' svg')) throw Error('Expected icon-only refresh')
