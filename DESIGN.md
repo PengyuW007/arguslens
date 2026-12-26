@@ -376,7 +376,7 @@ The mobile reader validates each link and projects only known fields into the ex
 
 ### Chinese news translation cache
 
-An optional collector step reserves one public article per run, prioritizing recent publications. A database lock serializes reservations. Attempts count against the rolling byte budget even on failure. The service role can save a translation only against unchanged source text. A revision clears the cached translation. The read RPC includes the optional Chinese pair in `zh`. Desktop readings and personal events never enter the translator.
+An optional collector step reserves one public article per run, prioritizing recent publications. A database lock serializes reservations. Attempts count against the rolling byte budget even on failure. The service role can save a translation only against unchanged source text. The collector substitutes short markers for recognized terms, checks the size against the original reservation and restores each occurrence exactly once. A missing, duplicated or unexpected marker prevents caching. A revision clears the cached translation. The read RPC includes the optional Chinese pair in `zh`. Desktop readings and personal events never enter the translator.
 
 The Chinese switch controls presentation locally. Switching language, showing an original and changing filters leave the source identity, timestamp, topic and deduplication keys intact. The phone makes no translation requests. News cards link the publisher name to the source and use the timestamp to disclose history. The language control stays beside the headline. The summary offers expansion only when the rendered text exceeds three lines.
 
