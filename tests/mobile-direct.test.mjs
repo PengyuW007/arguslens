@@ -38,7 +38,7 @@ function fixture(config={},authUser={id:owner}) {
       assert.ok(next,'Unexpected request to '+path)
       return next instanceof Response ? next : Response.json(next)
     })
-  async function run(payload,status=200,sid=session) {
+  async function run(payload,status=200,sid=session,reason) {
     const jwt = 'test.'+Buffer.from(JSON.stringify({sub:owner,session_id:sid})).toString('base64url')+'.mock'
     const response = await handler(new Request(url,{method:'POST',body:JSON.stringify(payload),
       headers:{origin,authorization:'Bearer '+jwt,'Content-Type':'application/json'}}))
@@ -46,7 +46,7 @@ function fixture(config={},authUser={id:owner}) {
     assert.equal(response.headers.get('Cache-Control'),'no-store')
     const text = await response.text()
     for (const secret of [goKey,xKey,token,device.device_code,team,'private invoice','private login']) assert.ok(!text.includes(secret))
-    if (status !== 200) assert.equal(text,'{}')
+    if (status !== 200) assert.deepEqual(JSON.parse(text),reason ? {reason} : {})
     return JSON.parse(text)
   }
   return {run,calls,responses,handler}
@@ -85,18 +85,40 @@ test('Rollout defaults to off and applies to discovery, new connections and outs
   t.mock.timers.tick(6000)
   for (const enabled of [undefined,'','*','unknown','xai']) {
     const {run,calls} = fixture({enabled,secret})
+    const reason=enabled==='xai' ? undefined : 'providers_disabled'
     if (enabled === 'xai') assert.deepEqual(await run({action:'available'}),{owner,providers:['xai']})
-    else await run({action:'available'},503)
-    await run(client.go,503)
-    await run(start,503)
-    await run({action:'poll',ticket:pending.ticket},503)
-    await run({action:'refresh',ticket:connected.ticket},503)
+    else await run({action:'available'},503,session,reason)
+    await run(client.go,503,session,reason)
+    await run(start,503,session,reason)
+    await run({action:'poll',ticket:pending.ticket},503,session,reason)
+    await run({action:'refresh',ticket:connected.ticket},503,session,reason)
     assert.deepEqual(calls,[])
   }
   const {run} = fixture({app:{slug:'',client:''},enabled:'copilot, go, go'})
   assert.deepEqual(await run({action:'available'}),{owner,providers:['go']})
   await run(start,503)
-  await fixture({secret:'bad'}).run({action:'available'},503)
+})
+
+test('Only authenticated owners receive setup guidance, without inspecting credentials or contacting providers',async()=>{
+  for (const [config,reason] of [
+    [{enabled:''},'providers_disabled'],
+    [{enabled:'copilot',app:{slug:'bad/slug',client:'example'}},'setup_incomplete'],
+    [{enabled:'copilot',app:{slug:'sample',client:' '}},'setup_incomplete'],
+    [{secret:'bad'},'setup_incomplete']
+  ]) {
+    const {run,calls,handler}=fixture(config)
+    const unauthenticated=await handler(new Request(url,{method:'POST',headers:{origin,'content-type':'application/json'}}))
+    assert.equal(unauthenticated.status,401)
+    assert.deepEqual(await unauthenticated.json(),{})
+    await fixture(config,{id:owner,is_anonymous:true}).run({action:'available'},401)
+    await run({action:'available'},401,'bad-session')
+    await run({action:'available'},503,session,reason)
+    await run({...client.go,key:'x'.repeat(5000)},503,session,reason)
+    assert.deepEqual(calls,[])
+  }
+  const mixed=fixture({enabled:'copilot,xai',app:{slug:'bad/slug',client:'example'}})
+  assert.deepEqual(await mixed.run({action:'available'}),{owner,providers:['xai']})
+  assert.deepEqual(mixed.calls,[])
 })
 
 test('Go reads only three quota windows and rechecks scopes for the same session on refresh',async ()=>{
@@ -118,6 +140,19 @@ test('Go reads only three quota windows and rechecks scopes for the same session
   responses.push({...me,scopes:['usage:read','models:request']})
   await run(refresh,403)
   assert.equal(calls.length,5)
+})
+
+test('Mobile refresh rejects older observations, provider swaps and changed ticket deadlines',()=>{
+  const at=Date.now()-5000
+  const previous={at,until:at+600000,ticket:'first',reading:{provider:'xai',cents:1499}}
+  const next={...previous,at:at+2000,ticket:'second',reading:{provider:'xai',cents:998}}
+  assert.deepEqual(connection('xai',next,previous),next)
+  for (const change of [{at:at-1},{until:next.until+1},{until:next.until-1},
+    {reading:{provider:'copilot',period:'2026-12',used:1}}]) {
+    assert.throws(()=>connection('xai',{...next,...change},previous),error=>error===502)
+  }
+  assert.equal(previous.reading.cents,1499)
+  assert.equal(previous.at,at)
 })
 
 test('Reject excess privileges, sessions, unknown scopes and malformed readings',async ()=>{

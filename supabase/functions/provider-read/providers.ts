@@ -47,9 +47,13 @@ function github(read:RequestJSON, path:string, token?:string) {
     ...(token ? {Authorization:'Bearer '+token} : {})}})
 }
 
+export function configuredApp(app:App) {
+  return !!app.client.trim() && /^[a-z0-9-]{1,100}$/.test(app.slug)
+}
+
 // Use a dedicated public GitHub App. Never reuse the app used for Supabase sign-in.
 export async function checkApp(read:RequestJSON, app:App) {
-  if (!/^[a-z0-9-]{1,100}$/.test(app.slug) || !app.client) throw 503
+  if (!configuredApp(app)) throw 503
   const {client_id, permissions} = await github(read, '/apps/'+app.slug)
   if (client_id !== app.client || permissions?.plan !== 'read' ||
       Object.entries(permissions).some(([k,v]) => !['plan','metadata'].includes(k) || v !== 'read')) throw 403

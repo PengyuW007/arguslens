@@ -44,6 +44,7 @@ export function Profile({update, owner, email, devices, selfEnrollment = enrollm
   const confirm = useRef<HTMLDialogElement>(null)
   const receipts = devices.filter(d => d.device && d.platform && Number.isSafeInteger(d.received) &&
     d.received > 0 && Number.isFinite(new Date(d.received).getTime()))
+  const recent = (status:string) => status==='Recent sync' || status==='Online'
   return <main className="mobile-auth profile">
     <h1><AuthText label="Profile"/></h1>
     <p className="profile-status">{t('Signed in')}</p>
@@ -63,8 +64,8 @@ export function Profile({update, owner, email, devices, selfEnrollment = enrollm
       </div>
       <div aria-live="polite">
         {receipts.map(d=><div key={d.device} className="dg-device">
-          <div><bdi>{d.platform} · {d.device}</bdi><span data-online={d.status==='Online'}>{t(d.status)}</span></div>
-          <p>{d.status==='Online' ? label.received : t('Last sync')} · {local.format(d.received)} · {zone}</p>
+          <div><bdi>{d.platform} · {d.device}</bdi><span data-online={recent(d.status)}>{t(d.status)}</span></div>
+          <p>{recent(d.status) ? label.received : t('Last sync')} · {local.format(d.received)} · {zone}</p>
         </div>)}
       </div>
       <DeviceGuide key={owner} hasDevices={receipts.length > 0} selfEnrollment={selfEnrollment}/>

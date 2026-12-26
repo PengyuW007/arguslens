@@ -37,7 +37,7 @@ try {
     if (path === '/') return route.fulfill({contentType:'text/html', body:html})
     if (path === '/app.js' || path === '/app.css') {
       return route.fulfill({contentType:path.endsWith('js')?'text/javascript':'text/css',
-        body:outputFiles.find(file => file.path.endsWith(path)).text})
+        body:outputFiles.find(file => file.path.endsWith(path.slice(1))).text})
     }
     if (['/192.png','/512.png'].includes(path)) return route.fulfill({path:'src/mobile'+path})
     if (path === '/auth/v1/token') return route.fulfill({json:{

@@ -2,6 +2,20 @@
 
 The signed-in mobile Quotas page sends JSON POST requests to `/functions/v1/provider-read`. This stateless Edge Function does not use a service-role key, access database tables or change desktop grants. Its only provider writes are GitHub's device authorization and token exchange. It never submits inference requests or buys credits.
 
+## Browser and proxy boundaries
+
+The mobile CSP allows connections to the site itself and the configured Supabase origin. The three adapters below require the proxy for authorization or permission checks. The browser never switches a local credential to a proxy after a failed request. There is no local credential store, browser-only provider adapter or scheduled cloud reader. A valid Supabase session is required for discovery, provider calls and desktop reads. The latter two can succeed or fail independently.
+
+On December 26, 2026, credential-free OPTIONS checks used the production mobile origin and the authorization header for GET routes. These are point-in-time observations. They do not establish entitlement or prove what authenticated responses will contain.
+
+| Provider | Observed browser constraint | Decision |
+| --- | --- | --- |
+| OpenCode Go | The usage route allowed any origin. The required Console `/v2/me` permission check allowed only `https://opencode.ai`. | Verify the exact grant and read usage together in the proxy on every check. |
+| xAI | Both management key validation and the prepaid balance route with a synthetic team ID returned 204 without an allowed origin. | Keep team and ACL validation together with the balance request in the proxy. |
+| GitHub Copilot | [REST supports CORS](https://docs.github.com/en/rest/using-the-rest-api/using-cors-and-jsonp-to-make-cross-origin-requests). The device code and token exchange routes on github.com returned 404 for OPTIONS with no allowed origin. This alone cannot establish the behavior of a simple POST. | Keep the verified Plan-only app, device exchange and user token in the function. Do not accept personal tokens or expose the GitHub token to the browser. |
+
+For other credentials, see the [DeepSeek and OpenRouter assessment](../src/mobile/account-prototype/RESEARCH.md). Allowing a browser request cannot establish read-only access. Keep the CSP unchanged until a complete least-privilege flow can be verified.
+
 ## Configuration and release
 
 1. Use a separate staging project and a trusted HTTPS origin. Set `PROVIDER_MOBILE_ORIGIN` to that exact origin without a trailing slash. Production uses `https://arguslens-mobile.pages.dev`. The function uses the project's built-in `SUPABASE_URL` and `SUPABASE_ANON_KEY`. It validates bearer tokens with the project's Auth server before processing any provider input. Anonymous sessions are denied. Keep [gateway JWT verification](https://supabase.com/docs/guides/functions/auth-headers) enabled. The additional Auth check rejects requests made with only a publishable key.
@@ -21,6 +35,19 @@ The signed-in mobile Quotas page sends JSON POST requests to `/functions/v1/prov
 ## Deployment checks
 
 With operator approval, run `node tests/mobile-direct-smoke.mjs --production` from the repository root. It checks preflight, origin restrictions and rejection of unauthenticated requests using the built-in project URL and publishable key. It also checks the [public GitHub App](https://github.com/apps/arguslens-quota-reader) against the expected owner, app ID, public OAuth client ID, Plan read permission and empty event list. It never starts authorization. It cannot verify a signed-in user's access or prove that provider scopes work. Compare the deployed sources with the reviewed checkout and confirm the enable list separately.
+
+If **Provider checks** shows an unavailable list, use **Check again**. With a disposable signed-in staging account, verify that the `available` action returns only approved IDs for the current owner. Check the exact origin, ticket key format, explicit allowlist and optional GitHub settings above. An authenticated 503 can indicate an empty allowlist, missing configuration or an outage. Never infer a particular cause from that status alone. After configuration changes, retry discovery without reloading the tab. The client update is compatible with the existing function contract and requires renewed mobile backend approval.
+
+### Diagnosing a 503 response
+
+The earlier function returns an empty error object. To enable the additional guidance, review and deploy the updated `provider-read` and renew mobile backend approval before publishing the matching client. Older clients still receive HTTP 503. No database change or key rotation is necessary for this update.
+
+Only after verifying the user and session can the function return one of these reasons. Both checks run before parsing the request body.
+
+- `providers_disabled` means the allowlist contains no recognized provider. Confirm that the intended provider passed staging checks before enabling it.
+- `setup_incomplete` means the ticket key cannot provide 32 bytes or the only requested provider is Copilot and its app settings are missing or malformed. Check the secret manager and public app registration. The response contains no setting values.
+
+For other 503 responses, check service health, Auth and the deployed revision. A status code alone cannot establish whether provider access was revoked.
 
 ## Local verification
 

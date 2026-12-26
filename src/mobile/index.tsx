@@ -4,6 +4,8 @@
 
 import {DirectAvailable,useDirectAvailability} from './direct/availability'
 import {Direct} from './direct'
+import {useProviderReads} from './direct/readings'
+import type {Session} from './auth-client'
 import {BrandMenu} from './BrandMenu'
 import {AccountIcon} from './AccountIcon'
 import {useState, useEffect, useRef} from 'react'
@@ -30,21 +32,34 @@ function current() {
 function Shell() {
   const {session,refresh,form,signIn,logout,ready,busy}=useMobileAuth()
   const [profile,openProfile]=useState(false)
-  const restoreFocus = useRef(false)
   const update=useRelease(ready && !busy && !!session && !location.search, profile)
+  if(!session)return <div className="al-shell auth-shell">
+    <BrandMenu key="login" enter={signIn}/>
+    <img className="auth-logo" src="./512.png" alt=""/>
+    {form}
+  </div>
+  return <SignedIn key={session.owner} session={session} refresh={refresh} logout={logout}
+    profile={profile} openProfile={openProfile} update={update}/>
+}
+
+function SignedIn({session,refresh,logout,profile,openProfile,update}:{
+  session:Session,refresh:()=>Promise<void>,logout:()=>void,
+  profile:boolean,openProfile:(open:boolean)=>void,update:React.ReactNode
+}) {
+  const restoreFocus = useRef(false)
   const reader=useReader({session,refresh})
   const {t}=useLabels()
   const [route, setPage] = useState(current)
-  const [home, setHome] = useState<{owner:string, page:string}>()
-  const owner = session?.owner
-  const available = useDirectAvailability(session,reader.offline)
+  const [home, setHome] = useState<string>()
+  const availability = useDirectAvailability(session,reader.offline)
+  const reads = useProviderReads(session)
+  const available = !!availability.enabled?.length || reads.connected.length>0
   const initial = landingPage(reader)
   // Keep the first successful choice for Back, including while Profile is open.
   useEffect(() => {
-    if (!owner) setHome(undefined)
-    else if (initial && home?.owner !== owner) setHome({owner, page:initial})
-  }, [owner, initial, home])
-  const id = route ?? (home && home.owner === owner ? home.page : initial)
+    if (initial && !home) setHome(initial)
+  }, [initial, home])
+  const id = route ?? home ?? initial
   useEffect(() => {
     const change = () => {
       setPage(current())
@@ -53,17 +68,12 @@ function Shell() {
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
   }, [])
-  if(!session)return <div className="al-shell auth-shell">
-    <BrandMenu key="login" enter={signIn}/>
-    <img className="auth-logo" src="./512.png" alt=""/>
-    {form}
-  </div>
   const devices=(reader.data?.devices??[]).map(({platform,device,received})=>({
     platform,device:device.slice(0,8),received,
-    status:!reader.offline&&!reader.message&&reader.now-received<180000?'Online' as const:'Offline' as const
+    status:!reader.offline&&!reader.message&&reader.now-received<180000?'Recent sync':'No recent sync'
   }))
-  const direct = available && <Direct key={'direct-'+session.owner} session={session} visible={!profile && id==='quota'}
-    offline={reader.offline} desktop={devices.length>0}/>
+  const direct = <Direct key="providers" session={session} visible={!profile && (id==='quota' || (!id && !!reader.message))}
+    offline={reader.offline} desktop={devices.length>0} availability={availability} reads={reads}/>
   if(profile)return <div className="al-shell auth-shell">
     <header>
       <button className="account-close" autoFocus aria-label={t('Close')} onClick={()=>{
@@ -74,17 +84,24 @@ function Shell() {
     {direct}
     <Profile update={update} owner={session.owner} email={session.email} devices={devices} logout={()=>{openProfile(false);logout()}}/>
   </div>
-  const online = devices.filter(device=>device.status==='Online').length
+  const recent = devices.filter(device=>device.status==='Recent sync').length
   const status = reader.offline ? 'Offline' : reader.message || (!reader.data ? 'Connecting…'
-    : !devices.length ? 'Waiting for a desktop' : !online ? 'Stale'
-    : online < devices.length ? 'Some devices offline' : 'Synced')
-  const summary = t(status) + (reader.data ? ' · ' + t(online===1?'1 device online':'{count} devices online',{count:compactCount(online)}) : '')
+    : !devices.length ? 'Waiting for a desktop' : !recent ? 'No recent sync'
+    : recent < devices.length ? 'Some snapshots are old' : 'Synced')
+  const summary = t(status) + (reader.data ? ' · ' + t(recent===1?'1 recent sync':'{count} recent syncs',{count:compactCount(recent)}) : '')
+  function refreshAll() {
+    if (!reader.pending) reader.retry()
+    reads.refreshAll()
+    if (!availability.checking) availability.recheck()
+  }
   function onOpenProfile() {
     restoreFocus.current = false
     openProfile(true)
   }
   return <div className="al-shell">
-    <BrandMenu summary={summary} pinSession={session} restore={restoreFocus.current} enter={onOpenProfile}><SyncStatus reader={reader}/></BrandMenu>
+    <BrandMenu summary={summary} pinSession={session} restore={restoreFocus.current} enter={onOpenProfile}>
+      <SyncStatus reader={reader} onRefresh={refreshAll} connected={!!reads.connected.length} reading={reads.pending}/>
+    </BrandMenu>
     {update}
     {direct}
     <DirectAvailable.Provider value={available}>

@@ -89,7 +89,7 @@ export function readings(devices:Device[],now:number,offline:boolean,includeUsag
    names.push(device)
    const aged=now-received>180000||now-payload.collected>180000
    const stale=offline||aged
-   if(aged)warn(device,'Stale snapshot. Open ArgusLens on this desktop and check sync and the system clock.',received)
+   if(aged)warn(device,'Stale snapshot. This computer may be off. Open ArgusLens there to upload new data.',received)
    if(!payload.tasks)warn(device,'Task history unavailable')
    const state:NewsState=!Array.isArray(payload.updates)?'waiting':
      payload.newsState==='paused'||payload.newsState==='unconfigured'||payload.newsState==='waiting'||

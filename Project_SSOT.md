@@ -12,6 +12,14 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Refresh mobile providers independently and explain setup issues
+
+- Distinguish a disabled provider list from incomplete proxy setup after session verification. Reject both before accepting credentials and preserve available providers when Copilot settings are invalid. Keep older server errors generic.
+- Test authenticated and anonymous requests, bilingual guidance and retry with synthetic accounts. Deploy the updated provider-read function for detailed diagnostics and renew mobile backend approval before publication. No migration or desktop update is required.
+
+- Run explicit mobile refreshes for connected OpenCode Go, xAI and GitHub Copilot accounts alongside desktop reads. Keep provider checks available without a desktop or after failed discovery. Show the Supabase proxy, individual check times, historical results and reconnection actions separately from uploaded data. Describe device activity by recent delivery.
+- Document browser access limits and proxy configuration. Test offline desktops, missing or delayed uploads, partial failures, expiry and bilingual layouts with synthetic accounts. Verify and enable each provider separately before publication.
+
 ### 2026-12-26 - Connect read-only providers from mobile Quotas
 
 - Add one-time loopback checks for restricted OpenCode Go keys and GitHub device authorization with optional monthly usage. Distinguish absent reports from zero usage, denied access and upstream errors. Discard tokens and keep measurements out of logs.

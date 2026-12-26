@@ -17,7 +17,7 @@
 .direct>.direct-top,.direct article {
   padding:14px; border:1px solid #2a4256; border-radius:16px; background:#111d29;
 }
-.direct-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,278px),1fr)); gap:10px}
+.direct-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,278px),1fr)); gap:10px; align-items:start}
 .direct article {margin-top:10px; font-variant-numeric:tabular-nums}
 .direct strong {display:block; margin:12px 0; font-size:24px; color:#6bedcf}
 .direct-window {display:grid; grid-template-columns:1fr auto; gap:5px; margin:12px 0}
@@ -30,6 +30,10 @@
   background:#192b3c; border-color:#334c60; color:inherit;
 }
 .direct .direct-desktop {margin:20px 0 0; color:#afc5d8; font-size:14px}
+@media (max-height:700px) {
+  .direct ~ .aq .desktop-graphic {display:none}
+  .direct ~ .aq .desktop-empty {padding-block:14px}
+}
 .direct dialog {
   width:min(410px,92vw); max-height:85dvh; padding:18px; box-sizing:border-box;
   background:#101b26; border:1px solid #355267; border-radius:20px; color:inherit;
@@ -43,6 +47,12 @@
   background:#0b1118; border:1px solid #40576b; padding:12px; border-radius:10px;
 }
 .direct [role=alert] {color:#ffc7be}
+@media (max-width:460px) {
+  .direct>.direct-top {display:grid; grid-template-columns:1fr auto; gap:4px 8px}
+  .direct>.direct-top>div {display:contents}
+  .direct>.direct-top small {grid-area:2/1/3/-1}
+  .direct>.direct-top button {grid-area:1/2; padding-inline:8px}
+}
 @media (max-width:370px) {
   .direct {margin-inline:10px}
   .direct>.direct-top {padding:10px}

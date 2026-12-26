@@ -97,13 +97,13 @@ Mobile counts use the same K, M, B and T suffixes as desktop in both languages. 
 
 Run `npm run mobile:preview` and open [ArgusLens Mobile](http://127.0.0.1:4173/). Set `PORT` to change the port. The build uses the desktop project and publishable key, including paired environment overrides. Run `npm run mobile:build` to generate the static site in `out/mobile/`. Deploy only after completing the [reader migration and desktop upgrade](supabase/mobile-read.md).
 
-Open [ArgusLens Mobile](https://arguslens-mobile.pages.dev/) and sign in with the same Google, GitHub or email account as the desktop. The account panel lists connected devices and lets you sign out. Reloading restores the session in the same browser tab. Tap the refresh icon to read the server snapshot. It spins during a read and shows **Retry** only after a failed read. Offline, it stays disabled until the browser reconnects and refreshes automatically. Refreshing cannot trigger desktop activity.
+Open [ArgusLens Mobile](https://arguslens-mobile.pages.dev/) and sign in with the same Google, GitHub or email account as the desktop. The account panel lists connected devices and lets you sign out. Reloading restores the session in the same browser tab. Tap the refresh icon on any monitoring page to check authorized providers and fetch desktop snapshots in parallel. The icon spins during reads. **Retry** indicates a desktop read error. Each provider reports its own errors on **Quotas**. Offline, the button stays disabled. Reconnecting checks desktop data automatically. Refreshing cannot wake a computer or request an upload.
 
 - **Quotas** shows the most recent reading per known account, shared windows, original currencies and reset times in the selected zone. A passed reset needs a fresh reading. Unknown identities remain separate.
 - **Usage** opens on the current day in your selected time zone across all devices. Shared calls count once, even when only part of a history was copied. The overview and breakdown include subsessions. The model breakdown shows localized reasoning levels in Chinese. Tap **Calls** or **Total tokens** to sort, then tap again to reverse the order.
 - **Intelligence** opens on news about model launches, feature updates, plans and pricing. Open **Quota and policy** for matched early reset forecasts. Times use the selected zone. An estimate never confirms recovery.
 
-Open **Sync notices** to identify the desktop behind a warning. If a snapshot is stale, open ArgusLens on that computer, check its network and clock, and confirm sync is enabled in **Account & devices**. An older device can still have a warning while another is current. A failed mobile refresh keeps the last sync time visible.
+Open **Sync notices** to see the source of an older snapshot and its last delivery time. A computer may simply be off. One older snapshot says nothing about the other devices or a provider check. To update local task history and desktop-only readings such as a local Codex login, open ArgusLens on that computer and let it sync. If expected uploads are missing, check its network, clock and sync settings. Tap the header sync time or **Old sync** to inspect the last delivery.
 
 After an upgrade expands sharing, **Review sharing** opens the account dialog. Read the per-call scope and choose **Enable sync** only if you agree. The toolbar refresh button checks local quotas. It cannot grant upload permission.
 
@@ -111,15 +111,21 @@ Automatic desktop uploads wait up to 25 seconds for the current round of quota c
 
 Older desktops can report a Cursor failure from a local account hint alone. Update the desktop and let it sync again. If you use Cursor quota monitoring, refresh Cursor on that desktop and sign in again if prompted. A retained quota shows the time of its last successful reading. Other accounts continue syncing independently.
 
-The app checks when it returns to the foreground and every 30 seconds. A desktop snapshot older than three minutes is stale. Private readings stay in memory while the session is valid. An offline reload opens only the static shell. Open **ArgusLens → About ArgusLens** to see the running app version and short Git commit. Local previews use a random `local.` identifier. **New version available** shows the offered build separately. Choose **Later** to keep working in this tab or **Update now** to reload it. After dismissal you can still update from **Account & devices**. Other tabs keep their current screen. If installation fails, reconnect and try again. On the first upgrade from an older shell without these controls, close all tabs and installed app windows after an online visit, then reopen.
+The app checks for desktop uploads when it returns to the foreground and every 30 seconds. A desktop snapshot older than three minutes is stale. Private readings stay in memory while the session is valid. An offline reload opens only the static shell. Open **ArgusLens → About ArgusLens** to see the running app version and short Git commit. Local previews use a random `local.` identifier. **New version available** shows the offered build separately. Choose **Later** to keep working in this tab or **Update now** to reload it. After dismissal you can still update from **Account & devices**. Other tabs keep their current screen. If installation fails, reconnect and try again. On the first upgrade from an older shell without these controls, close all tabs and installed app windows after an online visit, then reopen.
 
 ### Connect providers on mobile
 
 For isolated checks with approved test accounts, see the [Copilot test](supabase/provider-read.md#local-copilot-authorization) and [OpenCode Go test](supabase/provider-read.md#local-opencode-go-check). GitHub may return no personal usage data even after successful authorization. Only a measured zero appears as zero.
 
-On a configured site, sign in and open **Quotas → Mobile connections → Connect account**. Without a desktop, you can also tap **Connect on mobile** on Intelligence. If the service is unavailable or all providers are disabled, the app hides both entry points and retains desktop onboarding. Only enabled providers appear. Choose OpenCode Go for remaining quota windows, xAI for team prepaid credit or GitHub Copilot for personal AI credits used this UTC month. Copilot requires a separate GitHub App and reports usage only. Use the provider's settings to issue a dedicated read-only key with exactly the permissions shown. Never paste a general-purpose key. ArgusLens sends the key to its Edge Function for verification and reads only supported metrics.
+Sign in and open **Quotas → Provider checks**. With no desktop, **Provider checks** on Intelligence opens the same page. Use **Check again** if the server list is empty or unavailable. Only enabled providers accept connections. You can check an authorized provider even when no computer has ever synced, both computers are off or a desktop read fails.
 
-Each provider has an independent **Refresh reading** action. Access lasts up to one hour in this tab. Reloading, signing out or disconnecting clears local access. Revoke credentials separately in provider settings. Desktop sync remains independent. See the [configuration and verification guide](supabase/provider-read.md) before rollout.
+If the site has no enabled providers or the proxy needs setup, the site operator must finish configuration. You can check again in the same tab afterwards. A generic availability error can also come from an older server or a temporary outage. Turning on a computer cannot fix proxy configuration.
+
+Choose **Connect account** to authorize one account per provider. OpenCode Go shows remaining quota windows. xAI shows a team’s prepaid USD balance. GitHub Copilot shows personal AI credits used this UTC month. It cannot infer remaining allowance. These cards may refer to different accounts from the desktop snapshots below. They never replace or add to those readings.
+
+All three checks use the ArgusLens proxy on Supabase. No browser-to-provider route is enabled. Use a dedicated Go or xAI key with exactly the displayed read permission. The proxy receives the key when you connect. For Copilot, approve the separate GitHub App on GitHub. The proxy exchanges the code and handles the provider token. Never paste a desktop credential, a general-purpose key or a model key.
+
+Use **Refresh reading** for one provider or the header refresh for all connections. Each card shows its own check time. Temporary failures keep the last reading with its original time. Use **Reconnect** after expiry or denial and check the required permissions. Access lasts up to one hour in this tab. Reloading, signing out or disconnecting clears local access. Revoke credentials separately in provider settings. There is no unattended cloud monitoring. Checks require valid Supabase sign-in and a reachable, enabled proxy. See the [configuration and verification guide](supabase/provider-read.md) before rollout.
 
 ### Browse public models on mobile
 
@@ -166,7 +172,7 @@ If Help shows **Check sync options**, support for the selected build has not bee
 
 When automatic setup becomes available for your platform, the second step in Help will show **Sign in and sync this computer**. Review sharing on the computer and choose that sign-in option with the same account. **Use locally only** keeps usage on that computer.
 
-Leave the app open. Profile shows each device and the time its data arrived. Open the help section for download or sync issues. Refreshing the phone only checks for data that the desktop has already uploaded.
+Leave the app open. Profile shows each device and the time its data arrived. Open the help section for download or sync issues. The desktop section on the phone can only show data the computer has already uploaded.
 
 ### Mobile Pages releases
 

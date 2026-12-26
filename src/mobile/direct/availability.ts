@@ -4,28 +4,40 @@
 
 import {createContext, useEffect, useState} from 'react'
 import type {Session} from '../auth-client'
-import {providers, send} from './client'
+import {providers, send, setupIssue, type SetupIssue, type Provider} from './client'
 
 export const DirectAvailable = createContext(false)
+export const ids = Object.keys(providers) as Provider[]
 
-// Keep desktop onboarding intact until this session has a supported provider.
-export function useDirectAvailability(session:Session|null, offline:boolean) {
-  const [available,setAvailable]=useState<string>()
+export async function discover(session:Session, signal:AbortSignal) {
+  const result = await send(session,signal,{action:'available'})
+  if (!Array.isArray(result.providers)) throw 502
+  return ids.filter(id=>result.providers.includes(id))
+}
+
+// Discovery controls new authorizations only. The server rechecks each ticket.
+export function useDirectAvailability(session:Session, offline:boolean) {
+  const [enabled,setEnabled]=useState<Provider[]>()
+  const [issue,setIssue]=useState<SetupIssue>()
+  const [checking,setChecking]=useState(false)
+  const [attempt,retry]=useState(0)
   useEffect(()=>{
-    if (!session) {
-      setAvailable(undefined)
-      return
-    }
     if (offline) return
     const controller=new AbortController()
     const {signal}=controller
-    send(session,signal,{action:'available'}).then(result=>{
-      if (!signal.aborted) setAvailable(Array.isArray(result.providers) &&
-        Object.keys(providers).some(id=>result.providers.includes(id)) ? session.owner : undefined)
-    }).catch(()=>{
-      if (!signal.aborted) setAvailable(undefined)
+    setChecking(true)
+    discover(session,signal).then(result=>{
+      if (signal.aborted) return
+      setIssue(undefined)
+      setEnabled(result)
+    }).catch(reason=>{
+      if (signal.aborted) return
+      setIssue(setupIssue(reason))
+      setEnabled(undefined)
+    }).finally(()=>{
+      if (!signal.aborted) setChecking(false)
     })
     return ()=>controller.abort()
-  },[session,offline])
-  return !!session && session.owner===available
+  },[session,offline,attempt])
+  return {enabled,issue,checking:checking&&!offline,recheck:()=>retry(n=>n+1)}
 }
