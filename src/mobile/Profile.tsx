@@ -7,9 +7,18 @@ import {running} from './release'
 import {useRef} from 'react'
 import {AuthText} from './auth'
 import {useLabels} from './language'
+import {DeviceGuide, type SelfEnrollment} from './device-guide'
+import {guide} from './device-guide/copy'
 import './profile.css'
 
-type ProfileProps = {update?:React.ReactNode, owner:string, devices:{platform:string,device:string,status:string,received:number}[], email?:string, logout:()=>void}
+type ProfileProps = {
+  update?:React.ReactNode
+  owner:string
+  devices:{platform:string,device:string,status:string,received:number}[]
+  selfEnrollment?:SelfEnrollment
+  email?:string
+  logout:()=>void
+}
 
 function DeviceIllustration() {
   return <svg className="profile-devices" viewBox="0 0 180 96" aria-hidden="true">
@@ -28,9 +37,12 @@ function DeviceIllustration() {
   </svg>
 }
 
-export function Profile({update, owner, email, devices, logout}:ProfileProps) {
-  const {t,local,zone} = useLabels()
+export function Profile({update, owner, email, devices, selfEnrollment, logout}:ProfileProps) {
+  const {t,language,local,zone} = useLabels()
+  const label = guide[language]
   const confirm = useRef<HTMLDialogElement>(null)
+  const receipts = devices.filter(d => d.device && d.platform && Number.isSafeInteger(d.received) &&
+    d.received > 0 && Number.isFinite(new Date(d.received).getTime()))
   return <main className="mobile-auth profile">
     <h1><AuthText label="Profile"/></h1>
     <p className="profile-status">{t('Signed in')}</p>
@@ -43,11 +55,18 @@ export function Profile({update, owner, email, devices, logout}:ProfileProps) {
         <bdi>{email || owner}</bdi>
       </div>
     </section>
-    <section className="profile-card profile-connection">
-      <h2><AuthText label="Desktop devices"/></h2>
-      {!devices.length && <><DeviceIllustration/><p>{t('No devices to show.')}</p></>}
-      {devices.map(d=><p key={d.device}>{d.platform} · {d.device} · {t(d.status)}<br/>
-        {t('Last sync')} · {local.format(d.received)} · {zone}</p>)}
+    <section className="profile-card profile-connection dg-card">
+      <div className="dg-heading">
+        <h2>{receipts.length ? t('Desktop devices') : label.connect}</h2>
+        {!receipts.length && <DeviceIllustration/>}
+      </div>
+      <div aria-live="polite">
+        {receipts.map(d=><div key={d.device} className="dg-device">
+          <div><bdi>{d.platform} · {d.device}</bdi><span data-online={d.status==='Online'}>{t(d.status)}</span></div>
+          <p>{d.status==='Online' ? label.received : t('Last sync')} · {local.format(d.received)} · {zone}</p>
+        </div>)}
+      </div>
+      <DeviceGuide key={owner} hasDevices={receipts.length > 0} selfEnrollment={selfEnrollment}/>
     </section>
     <button className="profile-exit" onClick={() => confirm.current?.showModal()}>
       <AccountIcon name="exit"/>

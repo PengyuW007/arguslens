@@ -115,6 +115,23 @@ After sign-in, the first successful read opens **Intelligence** if no desktop ha
 
 If the read fails, tap **Retry**. The app checks again automatically when your phone reconnects. If a desktop has synced without any account readings, check account monitoring on that computer.
 
+### Connect a computer from mobile Profile
+
+Open **ArgusLens → Account & devices** on your phone. The guide opens when there are no desktop records. Otherwise, choose **Add another computer**. Select **Mac** or **Windows**. Choose **Copy** next to the address and send the link to your computer. Tap the address to select the full URL for manual copying. Expand **Installation and sync help** for numbered steps to install the app, sign in with the same account, sync and check the new computer on your phone.
+
+Once both public installer links are verified and enabled, the link downloads the latest stable installer without a GitHub account. The button below the link, **Download for Mac · DMG** or **Download for Windows · EXE**, downloads the file on the current device.
+
+Until then, the address and **View builds on GitHub** button point to the selected platform’s build page. Open it on your computer and sign in to GitHub with repository read access. In the latest successful build on `main`, download and extract the ZIP under **Artifacts**. These downloads expire after seven days.
+
+- [Mac builds](https://github.com/PengyuW007/arguslens/actions/workflows/package-macos.yml) provide `ArgusLens-macos-arm64` for Apple silicon. If the run failed, check [Mac recovery builds](https://github.com/PengyuW007/arguslens/actions/workflows/macos-fallback.yml). Before uploading, arrange [device key verification](supabase/mobile-read.md#mac-device-setup) with the administrator and restart ArgusLens. A Mac without a local key can only view existing synced data.
+- [Windows builds](https://github.com/PengyuW007/arguslens/actions/workflows/package-windows.yml) provide `ArgusLens-windows` for x64. Local monitoring works without approval. Uploads require [administrator approval](supabase/mobile-read.md#windows-approval) for the installation and current session. Renew it when it expires or you sign in again.
+
+With the current setup, sign in to the same ArgusLens account as on the phone. Open **Manage account** or **Account & devices**, review sharing and choose **Enable sync** if you agree.
+
+When automatic setup becomes available for your platform, the second step in Help will show **Sign in and sync this computer**. Review sharing on the computer and choose that sign-in option with the same account. **Use locally only** keeps usage on that computer.
+
+Leave the app open. Profile shows each device and the time its data arrived. Open the help section for download or sync issues. Refreshing the phone only checks for data that the desktop has already uploaded.
+
 ### Mobile Pages releases
 
 [Mobile Pages](.github/workflows/mobile-pages.yml) tests and builds relevant pull requests to `main` without production secrets. Mobile source, shared modules, imported desktop helpers, package and build configuration and the workflow itself trigger publication on pushes to `main`. Documentation and desktop-only UI changes do not. The workflow publishes only `out/mobile` to the existing [production site](https://arguslens-mobile.pages.dev/).

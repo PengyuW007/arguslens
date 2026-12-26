@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Guide desktop setup in mobile Profile
+
+- Show the bilingual Mac and Windows guide when no devices are visible and let users reopen it to add another computer. Link to official installer workflows, explain Mac key verification and Windows session approval, and distinguish recent deliveries from offline records.
+- Keep sign-in instructions, numbered setup steps and troubleshooting inside Help. Use fixed latest-release links for the Mac arm64 DMG and Windows x64 EXE once both anonymous downloads are verified and enabled. Show the selectable public link beside Copy and place the primary download button underneath. Omit the waiting message. Use the GitHub Actions page until launch. Select the full address for manual copying if clipboard access fails. Keep manual instructions until both the service and installer support automatic setup and the shell supplies the capability. Ignore invalid receipts and test partial rollout, troubleshooting, language, receipt times and narrow layouts with synthetic devices. Rebuild the mobile site to expose the guide.
+
 ### 2026-12-26 - Offer Chinese translations for mobile news
 
 - Cache optional Chinese headlines and summaries for public articles. Limit anonymous translation requests to 4,500 UTF-8 bytes per rolling day. Keep original text available and invalidate translations after revisions.
