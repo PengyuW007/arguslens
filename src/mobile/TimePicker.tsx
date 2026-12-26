@@ -14,6 +14,7 @@ type Props<T> = {
   presets: readonly T[]
   value: T | Dates
   label: (preset: T) => string
+  applied?: Dates
   initialDates: Dates
   min?: string
   max: string
@@ -24,9 +25,9 @@ type Props<T> = {
 }
 
 export function TimePicker<T extends string | number>({
-  presets, value, label, initialDates, min, max, help, description, validate, onChange
+  presets, value, label, applied, initialDates, min, max, help, description, validate, onChange
 }: Props<T>) {
-  const {t, locale} = useLabels()
+  const {t, locale, calendarDate, zone} = useLabels()
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -60,16 +61,23 @@ export function TimePicker<T extends string | number>({
   const [draft, setDraft] = useState(initialDates)
   const error = editing ? validate(draft) : ''
   const current = typeof value === 'object' ? t('Custom') : label(value)
+  // Both supported locales use month/day. Leave other years explicit in the picker.
+  const shortDate = (date:string) => Number(date.slice(5, 7)) + '/' + Number(date.slice(8))
+  const compact = typeof value === 'object' && [value.start, value.end].every(date => date.slice(0, 4) === max.slice(0, 4))
+    ? shortDate(value.start) + (value.start === value.end ? '' : '–' + shortDate(value.end))
+    : current
+  const period = applied ? calendarDate(applied.start) +
+    (applied.start === applied.end ? '' : ' – ' + calendarDate(applied.end)) : t('All available history')
   return <>
     <button ref={trigger} className="time-trigger" type="button" aria-haspopup="dialog"
-      aria-label={t('Time range') + ', ' + current} onClick={() => {
+      aria-label={t('Time range') + ', ' + current + ', ' + period + ', ' + zone} onClick={() => {
         setEditing(typeof value === 'object')
         setDraft(initialDates)
         dialog.current?.showModal()
         if (!history.state?.timePicker) history.pushState({timePicker:true}, '')
       }}>
       <CalendarIcon/>
-      <span>{current}</span>
+      <span>{compact}</span>
     </button>
     <dialog className="time-dialog" ref={dialog} aria-labelledby={id}
       onCancel={event => { event.preventDefault(); dismiss() }}>
@@ -85,6 +93,10 @@ export function TimePicker<T extends string | number>({
             <AccountIcon name="close"/>
           </button>
         </div>
+        <div className="time-context">
+          {!editing && <strong>{period}</strong>}
+          <bdi>{zone}</bdi>
+        </div>
         <div className="time-ranges" role="group" aria-label={t('Time range')}>
           {presets.map(range => <button key={range} type="button" aria-pressed={!editing && value === range}
             onClick={() => {
@@ -92,7 +104,11 @@ export function TimePicker<T extends string | number>({
               dismiss()
             }}>{label(range)}</button>)}
           <button type="button" aria-expanded={editing} aria-controls={id + '-custom'} aria-pressed={editing}
-            onClick={() => setEditing(true)}>{t('Custom')}</button>
+            onClick={() => {
+              // The day or zone may have changed while the presets were open.
+              if (!editing) setDraft(initialDates)
+              setEditing(true)
+            }}>{t('Custom')}</button>
         </div>
         <div id={id + '-custom'} className="time-custom" hidden={!editing} role="group" aria-label={t('Custom range')} aria-describedby={id + (description ? '-description' : '-help')}>
           <p id={id + '-help'}>{help}</p>

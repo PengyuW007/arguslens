@@ -54,9 +54,9 @@ const bundle = buildSync({
   format:'cjs', bundle:true, write:false
 }).outputFiles[0].text
 
-function preview(language, saved, search = '') {
+function preview(language, saved, search = '', zone) {
   const module = {}
-  const storage = {getItem: () => saved}
+  const storage = {getItem: key => key === 'arguslens.timeZone' ? zone : saved}
   if (saved === false) storage.getItem = () => { throw Error('Blocked') }
   new Function('module', 'require', 'navigator', 'localStorage', 'location', bundle)(
     module, createRequire(import.meta.url), {language}, storage, {search})
@@ -99,7 +99,7 @@ test('Mobile views localize controls and preserve provider and source text', () 
   for (const key of ['Updated', 'Task usage', 'Quick categories', 'Source & history', 'Quota and policy', 'Reset forecasts']) {
     assert.ok(html.includes(chinese[key]), key)
   }
-  for (const value of ['OpenAI', 'MacBook Pro', 'gpt-6.3-astra', 'Atlas Mini launches', 'UTC']) {
+  for (const value of ['OpenAI', 'MacBook Pro', 'gpt-6.3-astra', 'Atlas Mini launches']) {
     assert.ok(html.includes(value), value)
   }
   assert.match(preview('de').render(), /Task usage/)
@@ -135,10 +135,14 @@ test('Mobile error and empty states follow the current language', () => {
   assert.match(error, /Original/)
 })
 
-test('Custom range labels follow the language while UTC input boundaries stay fixed', () => {
+test('Usage calendar bounds follow the selected zone independently of language', () => {
   const now = Date.UTC(2024, 2, 1, 0, 1)
   for (const language of ['en', 'zh']) {
-    const html = preview(language).render(undefined, undefined, now)
+    const html = preview(language,undefined,'','UTC').render(undefined, undefined, now)
+    const west = preview(language,undefined,'','America/New_York').render(undefined, undefined, now)
+    assert.equal(west.match(/min="2024-01-31" max="2024-02-29"/g)?.length, 2)
+    assert.doesNotMatch(west, /au-dates|<time dateTime=/)
+    assert.equal(west.match(/<bdi>America\/New_York<\/bdi>/g)?.length, 2)
     assert.equal(html.split('<dialog')[0].includes('time-ranges'), false)
     const dialogs = [...html.matchAll(/<dialog class="time-dialog"[^>]*>(.*?)<\/dialog>/g)]
     assert.equal(dialogs.length, 2)
@@ -160,7 +164,7 @@ test('Custom range labels follow the language while UTC input boundaries stay fi
     assert.ok(html.includes(day.format(now)))
     assert.equal(html.match(/min="2024-02-01" max="2024-03-01"/g)?.length, 2)
   }
-  const dates = usageDates(now)
+  const dates = usageDates(now, 'UTC')
   for (const start of ['', '2024-03-02', '2024-01-31', '2024-03-01']) {
     const error = dateError({start, end:'2024-02-29'}, dates)
     assert.ok(chinese[error], error)
@@ -247,5 +251,20 @@ test('News distinguishes empty, offline, unconfigured, paused and filtered sourc
     const html=render(()=>[],{...sample,newsState}).split('class="mobile-intelligence"')[1]
     assert.ok(html.includes(label),label)
     assert.doesNotMatch(html,/Private label|intel-active|data-section="alert"|intel-risk/)
+  }
+})
+
+test('Excluded legacy calls show only the selected zone and both local bounds on a DST day', () => {
+  const now = Date.parse('2026-03-08T06:45Z')
+  const day = Math.floor(now / 86400000)
+  const usage = () => [{...readUsage()[0], day, daysAgo:0, oldestDaysAgo:1}]
+  for (const [lang,locale] of [['zh','zh-CN'],['en','en-US']]) {
+    const timeZone = 'America/New_York'
+    const html = preview(lang,undefined,'',timeZone).render(usage, {now,items:[]}, now)
+    const stamp = new Intl.DateTimeFormat(locale, {timeZone, month:'short', day:'numeric', hour:'numeric', minute:'2-digit'})
+    const start = stamp.format(day*86400000)
+    const end = stamp.format((day+1)*86400000)
+    assert.ok(html.includes(start+' – '+end+'</div><bdi>'+timeZone+'</bdi>'))
+    assert.doesNotMatch(html,/UTC/)
   }
 })

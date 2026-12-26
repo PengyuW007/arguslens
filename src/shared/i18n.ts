@@ -28,7 +28,6 @@ export const messages = {
   resetReported:['来源称已重置，已停止倒计时。请核对实际额度。','Source reports a reset. Countdown stopped. Check actual quota.'],
   resetHistory:['关联公告与更正','Announcement history'],
   resetLead:['进入最后 30 分钟时，铃铛会再次提醒。','The bell reminds you again in the final 30 minutes.'],
-  localReset:['本地时间','Local time'],
   intelligence:['情报中心','Intelligence'],
   newsSources:['来源管理','Sources'],
   posts:['动态','Posts'],
@@ -89,6 +88,10 @@ export const messages = {
   quotaHelp:['按周期分别检查剩余额度。','Check remaining quota for each subscription window.'],
   resetIn:['距重置','Resets in'],
   savedLocally:['设置保存在本机','Settings stored locally'],
+  timeZone:['时区','Time zone'],
+  followSystem:['跟随系统','Follow system'],
+  zoneSearch:['搜索城市或时区','Search cities or time zones'],
+  noZone:['未找到匹配的时区','No matching time zones'],
   localClock:['本地时间','Local time'],
   suggested:['建议值','Suggested'],
   emptyCenter:['暂无提醒','No active alerts'],
@@ -102,7 +105,7 @@ export const messages = {
   catalogPrice:['API 目录估算','API catalog estimate'],
   unpriced:['未定价','Unpriced'],
   noUsage:['此时段没有符合条件的调用','No matching calls in this period.'],
-  periodHelp:['按本地时间统计，周一开始。选择时段查看明细。','Local time. Weeks start on Monday. Select a period for details.'],
+  periodHelp:['{zone} · 每周从周一开始。选择时段查看明细。','{zone} · Weeks start on Monday. Select a period for details.'],
   periodTotal:['时段合计','Period total'],
   lastCalls:['最近 20 次调用','Latest 20 calls'],
   estimateHelp:['仅合计有价格的调用，优先使用 OpenCode 记录，否则按当前 Models.dev 单价估算。订阅和未定价调用不计入金额。','Totals include priced calls only. OpenCode costs take priority over current Models.dev estimates. Subscription and unpriced calls are excluded from spend.'],
@@ -194,11 +197,11 @@ export const messages = {
   mcpQuota:['MCP 调用','MCP calls'],
   unlimitedWindow:['无上限','No limit'],
   keySpend:['密钥累计消费','Key spend to date'],
-  daySpend:['今日消费','Spent today'],
-  weekSpend:['本周消费','Spent this week'],
-  monthSpend:['本月消费','Spent this month'],
+  daySpend:['平台日消费','Provider daily spend'],
+  weekSpend:['平台周消费','Provider weekly spend'],
+  monthSpend:['平台月消费','Provider monthly spend'],
   effectiveBudget:['生效预算剩余','Effective budget left'],
-  freeRequests:['今日剩余免费请求','Free requests left today'],
+  freeRequests:['平台每日剩余免费请求','Provider daily free requests left'],
   accountSpend:['账户累计消费','Account spend to date'],
   listedModels:['密钥可见模型','Models visible to this key'],
   modelUnverified:['未验证','Unverified'],
@@ -246,7 +249,7 @@ export const messages = {
   accountDevices:['账户与设备','Account & devices'],
   desktopLogin:['登录 ArgusLens','Sign in to ArgusLens'],
   syncAcross:['在多台设备间同步数据','Sync across devices'],
-  syncReview:['同步已暂停。请确认新增的逐次调用数据共享范围。','Sync paused. Review sharing of per-call usage details.'],
+  syncReview:['同步已暂停。请确认是否共享每次调用的用量和 15 分钟时段。','Sync paused. Review sharing of call usage and 15-minute time slots.'],
   reviewSharing:['查看共享范围','Review sharing'],
   syncIssue:['请检查同步状态','Check sync status'],
   syncOff:['同步未开启','Sync off'],
@@ -261,7 +264,7 @@ export const messages = {
   readingSource:['数据来源','Source'],
   allDevices:['全部设备','All devices'],
   thisDevice:['本机','This device'],
-  sourceScope:['仅筛选服务商读数和今日用量（UTC），不影响同步。','Filters provider readings and today’s usage (UTC) only. Sync stays unchanged.'],
+  sourceScope:['仅筛选服务商读数和今日用量，不影响同步。','Filters provider readings and today’s usage only. Sync stays unchanged.'],
   accountLabel:['账户','Account'],
   available:['剩余 / 模型数','Remaining / Models'],
   periodReset:['类型 / 周期','Type / Period'],
@@ -465,9 +468,9 @@ export function quotaStatus(lang:Language,state?:string|null){
   return displayValue(lang,state||'ok')
 }
 
-export function formatters(lang:Language){
+export function formatters(lang:Language,timeZone?:string){
   const locale=lang==='zh'?'zh-CN':'en-US'
-  const date=new Intl.DateTimeFormat(locale,{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})
+  const date=new Intl.DateTimeFormat(locale,{timeZone,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})
   const number=new Intl.NumberFormat(locale,{maximumFractionDigits:20})
   return {
     time:(x:number|string)=>{

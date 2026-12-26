@@ -19,7 +19,7 @@ type AccountProps = {devices: Device[]} & (
 )
 
 export function AccountPanel(props: AccountProps) {
-  const {t, locale} = useLabels()
+  const {t, fullStamp, zone} = useLabels()
   const dialog = useRef<HTMLDialogElement>(null)
   return <>
     <button className="account-open" onClick={() => dialog.current?.showModal()}
@@ -37,7 +37,7 @@ export function AccountPanel(props: AccountProps) {
           <strong>{platform}</strong> · {t(status ?? 'Unknown')}
           {device !== platform && <small>{device}</small>}
           <small>{t('Last sync')} · {received && received > 0 && Number.isFinite(new Date(received).getTime())
-            ? new Date(received).toLocaleString(locale) : t('Unknown')}</small>
+            ? fullStamp(received) + ' · ' + zone : t('Unknown')}</small>
         </section>)}
       {!props.demo && <button onClick={props.logout}><AccountIcon name="exit"/>{t('Sign out')}</button>}
     </dialog>

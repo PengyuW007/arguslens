@@ -29,7 +29,7 @@ function DeviceIllustration() {
 }
 
 export function Profile({update, owner, email, devices, logout}:ProfileProps) {
-  const {t,local} = useLabels()
+  const {t,local,zone} = useLabels()
   const confirm = useRef<HTMLDialogElement>(null)
   return <main className="mobile-auth profile">
     <h1><AuthText label="Profile"/></h1>
@@ -47,7 +47,7 @@ export function Profile({update, owner, email, devices, logout}:ProfileProps) {
       <h2><AuthText label="Desktop devices"/></h2>
       {!devices.length && <><DeviceIllustration/><p>{t('No devices to show.')}</p></>}
       {devices.map(d=><p key={d.device}>{d.platform} · {d.device} · {t(d.status)}<br/>
-        {t('Last sync')} · {local.format(d.received)}</p>)}
+        {t('Last sync')} · {local.format(d.received)} · {zone}</p>)}
     </section>
     <button className="profile-exit" onClick={() => confirm.current?.showModal()}>
       <AccountIcon name="exit"/>

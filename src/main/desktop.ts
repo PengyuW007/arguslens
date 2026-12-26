@@ -11,7 +11,7 @@ export function desktopConfig(env:NodeJS.ProcessEnv){
  }
 }
 
-type Session={callConsent?:boolean,readerConsent?:boolean,monitorConsent?:boolean,owner:string,email:string,access:string,refresh:string,expires:number,enabled:boolean,device:string}
+type Session={slotConsent?:boolean,callConsent?:boolean,readerConsent?:boolean,monitorConsent?:boolean,owner:string,email:string,access:string,refresh:string,expires:number,enabled:boolean,device:string}
 type Options={
  revision?:()=>number,
  macDevice?:string,
@@ -19,7 +19,7 @@ type Options={
  open:(url:string)=>Promise<void>,
  installationDevice:(owner:string)=>string,url:string,key:string,platform:string,request:typeof fetch,
  read:()=>Session|undefined,write:(session?:Session)=>void,
- collect:(owner:string)=>Promise<Snapshot['payload'] & {failed?:string[]}>
+ collect:(owner:string)=>Promise<Snapshot['payload'] & {failed?:string[],taskCallsV1?:string,taskSlotsV1?:string}>
 }
 export function desktop(options:Options){
  const {url,key,request,platform,read,write,collect}=options
@@ -35,10 +35,11 @@ export function desktop(options:Options){
    try{
      session=read()
      if(session&&syncMode==='mac'&&options.macDevice&&session.device!==options.macDevice){
-       session={...session,enabled:false,device:options.macDevice,monitorConsent:false,callConsent:false,readerConsent:false}
+       session={...session,enabled:false,device:options.macDevice,monitorConsent:false,callConsent:false,slotConsent:false,readerConsent:false}
        message='Enable sync to share readings with this Mac key.'
      }
-     if(session?.enabled&&(syncMode==='read-only'?!(session.readerConsent||session.monitorConsent):!session.callConsent)){
+     const consent=syncMode==='read-only' ? session?.readerConsent||session?.monitorConsent : session?.callConsent&&session?.slotConsent
+     if(session?.enabled&&!consent){
        session.enabled=false
        reviewRequired=true
        message='Review the expanded sharing details and enable sync again.'
@@ -68,7 +69,7 @@ export function desktop(options:Options){
  }
  function save(data:any,previous?:Session){
    if(!data?.user?.id||!data.user.email||!data.access_token||!data.refresh_token||previous&&previous.owner!==data.user.id)throw Error()
-   const next={callConsent:previous?.callConsent,readerConsent:previous?.readerConsent,monitorConsent:previous?.monitorConsent,owner:data.user.id,email:data.user.email,access:data.access_token,refresh:data.refresh_token,
+   const next={slotConsent:previous?.slotConsent,callConsent:previous?.callConsent,readerConsent:previous?.readerConsent,monitorConsent:previous?.monitorConsent,owner:data.user.id,email:data.user.email,access:data.access_token,refresh:data.refresh_token,
      expires:Date.now()+data.expires_in*1000,enabled:previous?.enabled??false,device:previous?.device??options.macDevice??options.installationDevice(data.user.id)}
    write(next)
    session=next
@@ -87,7 +88,7 @@ export function desktop(options:Options){
    stage='Snapshot download'
    const {devices:rows}=await call('/rest/v1/rpc/read_monitor',undefined,access)
    const snapshots:Snapshot[]=rows.map(({device,platform,payload}:Snapshot)=>({
-     device,platform,payload:project(payload.meters,payload.usage,payload.day)
+     device,platform,payload:project(payload.meters,payload.usage,payload.day,payload.usageSlotsV1)
    }))
    if(syncMode==='read-only'){
      devices=snapshots
@@ -110,7 +111,16 @@ export function desktop(options:Options){
        }
      }
      if(platform==='Mac')stage='Mac signing'
-     return {...payload,collected:Date.now()}
+     const snapshot={...payload,collected:Date.now()}
+     // The 512 KiB limit excludes the V1 call stream. Allow for jsonb spaces
+     // and keep the legacy hourly summary if optional detail does not fit.
+     function oversized(){
+       const base=JSON.stringify({...snapshot,taskCallsV1:undefined})
+       return Buffer.byteLength(base)+(base.match(/[,:]/g)?.length??0)>524288
+     }
+     if(snapshot.usageSlotsV1&&oversized())delete snapshot.usageSlotsV1
+     if(snapshot.taskSlotsV1&&oversized())delete snapshot.taskSlotsV1
+     return snapshot
    }
    // Check the Mac registration before reading local history for export.
    let payload
@@ -128,7 +138,7 @@ export function desktop(options:Options){
      await call('/rest/v1/rpc/publish_desktop',{p_device:device,p_platform:platform,p_payload:payload},access)
    }else throw 'unsupported-mac'
    verifySnapshot()
-   devices=[{device,platform,payload:project(payload.meters,payload.usage,payload.day)},...snapshots.filter(row=>row.device!==device)]
+   devices=[{device,platform,payload:project(payload.meters,payload.usage,payload.day,payload.usageSlotsV1)},...snapshots.filter(row=>row.device!==device)]
    last=Date.now()
  }
  async function run(input:Command){
@@ -167,7 +177,7 @@ export function desktop(options:Options){
      }else if(action==='stop'||action==='start'){
        const enabled=action==='start'
        const next={...session,enabled,readerConsent:enabled&&syncMode==='read-only',
-         callConsent:enabled&&syncMode!=='read-only',monitorConsent:enabled&&syncMode!=='read-only'}
+         slotConsent:enabled&&syncMode!=='read-only',callConsent:enabled&&syncMode!=='read-only',monitorConsent:enabled&&syncMode!=='read-only'}
        write(next)
        session=next
        reviewRequired=false

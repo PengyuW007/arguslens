@@ -73,7 +73,10 @@ function client(platform,value,open,publishMac){
      return fetch(path,init)
    },
    collect:async owner=>({...project(failed?[]:[{id:'go',account,at:day*86400000+value,rows:[{period:'weekly',value}]}],
-     [{hour:0,provider:'openai',calls:3,tokens:42,usd:1}],day),
+     [],day,{through:Date.now(),groups:[
+       {at:day*86400000,provider:'openai',calls:3,tokens:42,usd:1},
+       {at:day*86400000-900000,provider:'openai',calls:1,tokens:8,usd:0.5}
+     ]}),
      failed:failed?['go']:[],
      ...rollups('',[{rows:['shared',platform].map(session=>({
        kind:'assistant',session:'codex:'+session,at:day*86400000,provider:'openai',model:'model'.repeat(20),
@@ -150,7 +153,9 @@ mac.restore()
 const both=await mac.tick()
 assert.equal(both.devices.length,2,both.message)
 assert.equal(summary(both.devices,Date.now()).meters[0].rows[0].value,20)
-assert.equal(summary(both.devices,Date.now()).usage.length,1)
+assert.equal(summary(both.devices,Date.now(),'UTC').usage[0].usd,1)
+assert.ok(both.devices.every(d=>d.payload.usageSlotsV1.groups.length===2))
+assert.equal(summary(both.devices,day*86400000+3600000,'Asia/Shanghai').usage[0].usd,1.5)
 mac.offline(true)
 const cached=await mac.tick()
 assert.match(cached.message,/Offline/)
@@ -200,6 +205,7 @@ assert.equal((await edge({...begin,key:Buffer.alloc(32).toString('base64')},read
 assert.equal((await edge({...begin,device:randomUUID()},'bad')).status,401)
 const snapshot=await (await rest('rpc/read_monitor')).json()
 assert.equal(snapshot.devices.length,2)
+assert.ok(snapshot.devices.every(d=>d.payload.taskSlotsV1))
 const mobile=readings(snapshot.devices,snapshot.now,false)
 const combined=summarize(mobile.usage,'',Infinity)
 assert.equal(combined.incomplete,false)

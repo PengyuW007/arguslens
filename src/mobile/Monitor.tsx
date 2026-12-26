@@ -4,6 +4,7 @@
 
 import {OpenAICredits} from '../shared/OpenAICredits'
 import {compactCount} from '../shared/count'
+import {AccountIcon} from './AccountIcon'
 import {useLabels} from './language'
 import {readings} from './readings'
 import type {useReader} from './reader'
@@ -12,28 +13,47 @@ import Usage from './usage'
 import Intelligence from './intelligence'
 import Quotas from './quota'
 
-export function Monitor({page,reader}:{page:string,reader:ReturnType<typeof useReader>}){
- const {t,locale,retry:retryText}=useLabels()
+type Reader = ReturnType<typeof useReader>
+
+export function SyncStatus({reader}:{reader:Reader}){
+ const {t,zone,fullStamp,syncTime,retry:retryText}=useLabels()
  const {data,message,now,retry,pending,offline}=reader
  const failed=!!message&&!offline&&!pending
  const label=offline?t('Offline'):pending?t('Refreshing…'):failed?retryText:t('Refresh')
- const view=data&&readings(data.devices,now,!!message||offline,page==='usage')
- const quota=page==='quota'
  const last=data?.devices.reduce((time,d)=>Math.max(time,d.received),0)
- const warnings=view?.warnings??[]
- const stamp=(at:number)=>new Date(at).toLocaleString(locale)
- return <>
-   <div className="reader-bar">
-     <span role="status">{t('Read only')} · {message?t(message)+(last?' · '+t('Last sync')+' · '+stamp(last):''):(!data?t('Connecting…'):!last?t('Waiting for a desktop'):
-       t(now-last>180000?'Stale':'Last sync')+' · '+stamp(last))}</span>
-     <button onClick={retry} disabled={pending||offline} aria-busy={pending} aria-label={label} title={label}>
+ const stale=!!message||offline||!!last&&now-last>=180000
+ return <div className="reader-bar">
+   {!!last && <>
+     <button className="sync-status" popoverTarget="sync-details" data-stale={stale}
+       aria-label={t(stale?'Stale':'Last sync')+' · '+fullStamp(last)+' · '+zone}>
+       {stale?t('Stale'):<><span>{t('Last sync')}</span><time dateTime={new Date(last).toISOString()}>{syncTime(last)}</time></>}
+       <AccountIcon name="down"/>
+     </button>
+     <div id="sync-details" popover="auto">
+       <div>{t('Last sync')}<small>{t('Read only')}</small></div>
+       <strong>{fullStamp(last)}</strong>
+       <bdi>{zone}</bdi>
+     </div>
+   </>}
+   <button className="reader-refresh" onClick={retry} disabled={pending||offline} aria-busy={pending} aria-label={label} title={label}>
        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none"
          stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
          <path d="M20 10a8 8 0 0 0-14-3L3 10m0-5v5h5m-4 4a8 8 0 0 0 14 3l3-3m0 5v-5h-5"/>
        </svg>
        {failed&&retryText}
-     </button>
-   </div>
+   </button>
+ </div>
+}
+
+export function Monitor({page,reader}:{page:string,reader:Reader}){
+ const {t,zone,fullStamp:stamp}=useLabels()
+ const {data,message,now,offline}=reader
+ const view=data&&readings(data.devices,now,!!message||offline,page==='usage',zone)
+ const quota=page==='quota'
+ const warnings=view?.warnings??[]
+ const notice=message||(!data?'Connecting…':!data.devices.length?'Waiting for a desktop':'')
+ return <>
+   {notice&&<p className="reader-notice" role="status">{t(notice)}</p>}
    {view&&<>
      {warnings.length>0&&<details className="reader-warnings"><summary>{t(warnings.length===1?'1 sync notice':'{count} sync notices',{count:compactCount(warnings.length)})}</summary>
        {warnings.map(({device,label,provider,at},index)=><div key={index}>

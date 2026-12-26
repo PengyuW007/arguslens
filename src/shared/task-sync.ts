@@ -1,11 +1,14 @@
 // V1 uses a 128-bit owner-scoped call fingerprint followed by the bucket
 // index and five unsigned base-128 integers. Only the final byte has bit 7 clear.
 export const maxCallBytes = 3 * 1024 * 1024
+// One UTC quarter-hour per retained call. Never export times for the archive.
+export const slotMillis = 15 * 60000
+export const archiveSlot = 255
 export const fields = ['input', 'output', 'reasoning', 'reads', 'writes'] as const
 export type Bucket = Record<typeof fields[number], number> & {
   day: number, provider: string, model: string, tier: string, calls: number
 }
-export type TaskSnapshot = {tasks: Bucket[] | null, taskCallsV1?: string, taskCallsFrom?: number}
+export type TaskSnapshot = {tasks: Bucket[] | null, taskCallsV1?: string, taskCallsFrom?: number, taskSlotsV1?: string}
 
 export function appendCall(bytes: number[], id: Uint8Array, index: number, totals: number[]) {
   bytes.push(...id)
@@ -54,4 +57,23 @@ export function decodeCalls(tasks: Bucket[], encoded: string, from = 0) {
     throw Error('Usage totals differ')
   }
   return calls
+}
+
+// Validate the whole parallel stream before using any position. Even a
+// zero-token call needs a 16-byte ID and six one-byte integers in V1.
+export function decodeSlots(calls: Bucket[], encoded: string, collected: number) {
+  if (typeof encoded !== 'string' || calls.length > Math.floor(maxCallBytes / 22) ||
+      encoded.length !== 4 * Math.ceil(calls.length / 3) || !Number.isSafeInteger(collected)) {
+    throw Error('Invalid usage times')
+  }
+  const slots = atob(encoded)
+  if (slots.length !== calls.length) throw Error('Missing usage times')
+  for (const [index, call] of calls.entries()) {
+    const slot = slots.charCodeAt(index)
+    if (call.day === 0 ? slot !== archiveSlot :
+        slot >= 96 || call.day * 86400000 + slot * slotMillis > collected) {
+      throw Error('Invalid usage time')
+    }
+  }
+  return slots
 }

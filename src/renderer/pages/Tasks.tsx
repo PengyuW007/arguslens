@@ -78,10 +78,10 @@ type Selection={id:string,turn:string,search:string}
 function TimelineRow({row,ui,session,child,detail=false}:{
  row:TimelineEntry,ui:Display,session?:React.ReactNode,child?:React.ReactNode,detail?:boolean
 }){
- const {lang,t,value,time,number}=ui
+ const {lang,t,value,number}=ui
  const [open,setOpen]=useState(false)
  const calls=row.calls
- const range=calls&&time(calls.at(-1)!.at)+' – '+time(row.at)+' · '+number(calls.length)+' '+t('calls')
+ const range=calls&&ui.periodTime(calls.at(-1)!.at,row.at)+' · '+number(calls.length)+' '+t('calls')
  const call=row.kind==='assistant',planned=row.kind==='route'
  const tokens=call?tokenLabels.map((_,i)=>Number(row.tokens?.[i])||0):[]
  const cost=row.priceSource==='subscription'?<span title={t('subscription')}>{lang==='en'?'Plan':t('subscription')}</span>:
@@ -92,7 +92,7 @@ function TimelineRow({row,ui,session,child,detail=false}:{
  const tier=call||row.variant?<Tier ui={ui} variant={row.variant}/>:'—'
  return <><tr className={detail?'call-detail':undefined}>
    <td className="timeline-time" title={range}>
-     <time>{time(row.at)}</time>
+     <time title={ui.fullTime(row.at)}>{ui.taskTime(row.at)}</time>
      <div className="event-meta">
        {calls?<button type="button" className="kind kind-assistant call-group" aria-expanded={open}
          aria-label={range} onClick={()=>setOpen(!open)}>
@@ -134,7 +134,7 @@ function TimelineRow({row,ui,session,child,detail=false}:{
 export function Tasks({d,ui,selection,onChange}:{
  d:any,ui:Display,selection:Selection,onChange:(next:Selection)=>void
 }){
- const {lang,t,number,time}=ui
+ const {lang,t,number}=ui
  const {id,turn,search}=selection
  const [collapsed,setCollapsed]=useState(()=>{
    try{return savedBranches(localStorage.getItem('collapsedSessions'))}catch{return new Set<string>()}
@@ -241,7 +241,7 @@ export function Tasks({d,ui,selection,onChange}:{
          <div className="task-controls">
            <label>{t('turn')}<select aria-label={t('turn')} value={selectedTurn} onChange={e=>{onChange({id:s.id,search,turn:e.target.value})}}>
              <option value="" title={number(sessionCalls)}>{t('allTurns')} · {compactCount(sessionCalls)} {t(sessionCalls===1?'call':'calls')}</option>
-             {rows.filter((x:any)=>x.kind==='user').map((x:any)=><option key={x.turn} value={x.turn}>{time(x.at)} {x.text}</option>)}
+             {rows.filter((x:any)=>x.kind==='user').map((x:any)=><option key={x.turn} value={x.turn}>{ui.turnTime(x.at)} {x.text}</option>)}
            </select></label>
            <div className="task-meta"><SessionStatus lang={lang} state={sessionStatus(s)} outcome={s.idle_outcome}/><span>{t('session')} <b>{s.id.slice(-8)}</b></span></div>
          </div></>}

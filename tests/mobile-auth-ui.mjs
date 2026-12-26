@@ -48,6 +48,15 @@ async function checkLayout() {
         panel.bottom > innerHeight) throw Error('Menu outside viewport')
   }
   await expand()
+  find('.zone-picker > button').click()
+  await waitFor('.zone-options input')
+  const zoneSearch = find('.zone-options input')
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(zoneSearch, 'new york')
+  zoneSearch.dispatchEvent(new Event('input',{bubbles:true}))
+  await waitFor('.zone-results button[value="America/New_York"]:only-child')
+  if (find('#brand-menu').scrollWidth > find('#brand-menu').clientWidth) throw Error('Zone menu overflow')
+  find('.zone-results button').click()
+  await waitFor('.zone-picker > button[aria-expanded=false]')
   find('.account-open').click()
   if (document.activeElement !== find('[name=email]')) throw Error('Missing sign-in focus')
   await waitFor('.brand-trigger[aria-expanded=false]')
@@ -91,9 +100,29 @@ async function checkLayout() {
   find('[name=password]').value = 'test-password'
   find('.primary').click()
   await waitFor('nav')
-  const action = '.reader-bar button'
+  const action = '.reader-refresh'
   await waitFor(action + '[aria-label="Refresh"]:enabled')
   if (find(action).textContent || !find(action + ' svg')) throw Error('Expected icon-only refresh')
+  function checkSync(zone) {
+    const button = find('.sync-status')
+    const details = find('#sync-details')
+    if (find('.al-shell > header').offsetHeight > 70 || !button?.querySelector('time') ||
+        button.innerText.includes(zone) || details.matches(':popover-open'))
+      throw Error('Expected compact sync status')
+    button.click()
+    if (!details.matches(':popover-open') || !details.innerText.includes(zone) || !details.innerText.includes('Read only'))
+      throw Error('Incorrect sync details')
+    details.hidePopover()
+  }
+  if (find('.zone-picker')) throw Error('Unexpected open menu')
+  if (localStorage.getItem('arguslens.timeZone') !== 'America/New_York') throw Error('Lost manual zone during login')
+  await expand()
+  find('.zone-picker > button').click()
+  await waitFor('.zone-results button[value=""]')
+  find('.zone-results button[value=""]').click()
+  await waitFor('.zone-picker > button[aria-expanded=false]')
+  find('.brand-trigger').click()
+  await waitFor('.brand-trigger[aria-expanded=false]')
   const success = window.fetch
   let finish
   window.fetch = () => new Promise(resolve => {finish = resolve})
@@ -119,6 +148,7 @@ async function checkLayout() {
     throw Error('Expected only the fresh device')
   find('.brand-trigger').click()
   await waitFor('.brand-trigger[aria-expanded=false]')
+  checkSync(new Intl.DateTimeFormat().resolvedOptions().timeZone)
   await waitFor('.api-credits')
   const links=document.querySelectorAll('.api-credits a')
   if(links.length!==2||!Array.from(links).every(a=>a.rel.includes('noreferrer')&&a.hostname==='platform.openai.com'))

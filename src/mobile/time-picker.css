@@ -32,6 +32,10 @@ dialog.time-dialog {
 dialog.time-dialog::backdrop { background: #03070cbc; }
 .time-dialog .time-dialog-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 dialog.time-dialog h2 { margin: 0; padding: 0; font-size: 20px; }
+.time-dialog .time-context {
+  display: grid; gap: 3px; color: var(--muted); overflow-wrap: anywhere; font-size: 13px;
+}
+.time-dialog .time-context strong { color: #ecf4fa; font-size: 15px; font-weight: 550; }
 dialog.time-dialog p { margin: 6px 0 16px; color: var(--muted); }
 dialog.time-dialog label {
   display: grid;

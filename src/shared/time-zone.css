@@ -1,0 +1,22 @@
+/* Copyright 2026 PengyuW007 */
+/* https://github.com/PengyuW007/arguslens */
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.zone-picker button {
+  display:flex; align-items:center; gap:10px; width:100%; text-align:left;
+  padding:8px 12px; background:transparent; color:inherit; font:inherit;
+  border:0; cursor:pointer; white-space:normal; box-sizing:border-box;
+}
+.zone-picker button span {flex:1; min-width:0; overflow-wrap:anywhere}
+.zone-picker svg {color:#a4b8cc}
+.zone-picker small {display:block; color:#a6bacb; margin-top:2px; font-size:12px}
+.zone-picker button:hover, .zone-picker button[aria-pressed=true] {color:#65e4c2; background:#173b39}
+.zone-picker button:focus-visible {outline:2px solid #65e4c2; outline-offset:-2px}
+.zone-options {padding:4px 8px 10px}
+.zone-options input[type=search] {
+  width:100%; box-sizing:border-box; padding:9px; border:1px solid #425b71; color:inherit;
+  background:#0e161f; border-radius:8px; font:inherit; outline-color:#65e4c2;
+}
+.zone-results {max-height:min(28dvh,185px); overflow:auto; margin-top:6px; scrollbar-width:thin}
+.zone-results button {border-radius:7px; padding:8px; min-height:44px; font-size:13px}
+.zone-results p {margin:8px}

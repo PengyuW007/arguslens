@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import React,{useEffect,useState} from 'react'
+import type {ViewerClock} from './useSystemTime'
 import {billingPages,type Grant,type GrantPreview,type GrantResult} from './openai-billing'
 
 const messages={
@@ -14,11 +15,13 @@ const messages={
   stale:'Preview cleared after five minutes. Sign in again for a new reading.'
 }
 const usd=(cents:number)=>'$'+(cents/100).toFixed(2)
-const date=(value:Date)=>Date.UTC(value.getFullYear(),value.getMonth(),value.getDate())
+type GrantDisplay={time:(at:number)=>string,clock:Pick<ViewerClock,'day'|'zone'>}
 
-function Preview({reading}:{reading:GrantPreview}){
+function Preview({reading,display}:{reading:GrantPreview,display:GrantDisplay}){
   const {grants,at}=reading
-  const today=date(new Date())
+  const {time,clock}=display
+  // Provider dates have no time of day. Only the viewer's reference day changes.
+  const today=Date.parse(clock.day)
   const next=grants[0]?.expires
   const days=next?(Date.parse(next)-today)/86400000:undefined
   function subtotal(kind?:Grant['kind']){
@@ -26,13 +29,14 @@ function Preview({reading}:{reading:GrantPreview}){
     return rows.length?usd(rows.reduce((sum,row)=>sum+row.remaining,0)):'—'
   }
   return <>
-    <p>Visible rows only · {new Date(at).toLocaleTimeString('en-US')}. This organization may differ from the API key’s organization.</p>
+    <p>Visible rows only · {time(at)} · {clock.zone}. This organization may differ from the API key’s organization.</p>
     {!grants.length?<p>No available grant with a positive displayed balance.</p>:<>
       <div className="card-period">Visible subtotal<b>{subtotal()}</b></div>
       {(['Purchased','Promotional','Unclassified'] as const).map(kind=>
         <div className="card-period" key={kind}>{kind}<b>{subtotal(kind)}</b></div>)}
       <div className="card-period">Earliest expiry<b>{next}</b></div>
-      {days!=null&&days<=7&&<div className="quotaLow">{days===0?'Expiry date is today.':'A grant expires within seven days.'}</div>}
+      {days!=null&&days<=7&&<div className="quotaLow">{days<0?'The listed expiry date has passed in this time zone.':
+        days===0?'Expiry date is today.':'A grant expires within seven days.'}</div>}
       <details><summary>Grant details ({grants.length})</summary>
         {grants.map((row,i)=><p key={i}>{row.kind} · {usd(row.remaining)} left of {usd(row.granted)}
           <br/>Received {row.received} · Expires {row.expires}</p>)}
@@ -41,7 +45,7 @@ function Preview({reading}:{reading:GrantPreview}){
   </>
 }
 
-export function OpenAICredits({open,preview,compact=false}:{compact?:boolean,open?:(url:string)=>Promise<unknown>,preview?:()=>Promise<GrantResult>}){
+export function OpenAICredits({open,preview,display,compact=false}:{display?:GrantDisplay,compact?:boolean,open?:(url:string)=>Promise<unknown>,preview?:()=>Promise<GrantResult>}){
   const [failed,setFailed]=useState(false)
   const [result,setResult]=useState<GrantResult|'stale'|'pending'>()
   useEffect(()=>{
@@ -60,7 +64,7 @@ export function OpenAICredits({open,preview,compact=false}:{compact?:boolean,ope
   }
   return <div className="api-credits">
     <strong>OpenAI API credits</strong>
-    {typeof result==='object'?<Preview reading={result}/>:!compact&&<>
+    {typeof result==='object'&&display?<Preview reading={result} display={display}/>:!compact&&<>
       <p>API keys cannot show balances or expiry dates. No background alerts.</p>
       {['Total remaining','Purchased remaining','Free remaining','Next expiry'].map(label=>
         <div className="card-period" key={label}>{label}<b aria-label="Unavailable">—</b></div>)}

@@ -6,7 +6,7 @@ import {compactCount} from '../../shared/count'
 import {useLabels} from "../language";
 import React, { useState } from "react";
 import { forecastLead, groupFeed, status, type Item, type Snapshot } from "./feed";
-import { initialFilters, matchesCategory } from "./filters";
+import { dateError, initialFilters, matchesCategory } from "./filters";
 import { FilterBar, FilterPanel } from "./FilterPanel";
 
 import "./style.css";
@@ -98,18 +98,19 @@ function Forecasts({live, past, now}:{
 }
 
 export default function Intelligence({ snapshot }: { snapshot: Snapshot }) {
-  const {t, stamp} = useLabels();
+  const {t, zone} = useLabels();
 
-  const [filters,apply] = useState(() => initialFilters(snapshot.now));
+  const [filters,apply] = useState(() => initialFilters(snapshot.now, zone));
+  const rangeError = dateError(filters, snapshot.now, zone);
   const quota = filters.types.length===1 && filters.types[0]==="plan";
   const feed = groupFeed({...snapshot,items:snapshot.items.filter(item=>item.topic!=="alert")}, "all");
-  const matches = matchesCategory(filters,snapshot.now);
+  const matches = matchesCategory(filters,snapshot.now,zone);
   const items = [...feed.news,...feed.active,...feed.history];
   const news = feed.news.filter(matches);
   const active = feed.active.filter(matches);
   const history = feed.history.filter(matches);
   const count = news.length+active.length+history.length;
-  const reset = () => apply(initialFilters(snapshot.now));
+  const reset = () => apply(initialFilters(snapshot.now, zone));
   const events = <Forecasts live={active} past={history} now={snapshot.now}/>;
   const state = snapshot.newsState;
   const notice = state==="waiting" ? t("Waiting for a desktop") :
@@ -127,11 +128,11 @@ export default function Intelligence({ snapshot }: { snapshot: Snapshot }) {
     </div>
     <FilterBar now={snapshot.now} filters={filters} activeCount={feed.active.length}
       apply={apply} />
-    {snapshot.error ? <p role="alert">{t("Could not load updates.")} {snapshot.error}</p> : <>
-      {!!count && <div className="intel-summary">
-        <small aria-live="polite">{t(count === 1 ? "{n} update" : "{n} updates", {n:compactCount(count)})}</small>
-        <small>{t("As of")} <time dateTime={new Date(snapshot.now).toISOString()}>{stamp(snapshot.now)}</time></small>
-      </div>}
+    {snapshot.error ? <p role="alert">{t("Could not load updates.")} {snapshot.error}</p> :
+      rangeError ? <p role="alert">{t(rangeError)} <bdi>{zone}</bdi></p> : <>
+      <small className="intel-summary" aria-live="polite">
+        {t(count === 1 ? "{n} update" : "{n} updates", {n:compactCount(count)})}
+      </small>
       {quota && events}
       {notice && !!news.length && <small role="status">{notice}</small>}
       {announcements}

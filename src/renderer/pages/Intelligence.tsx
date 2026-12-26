@@ -7,6 +7,7 @@ import {monitors,type Monitor} from '../../shared/connections'
 import type {Feed,Lens} from '../../shared/ipc'
 import {stories,countdown,reminder,type Article,type Story} from '../announcements'
 import type {Display} from '../display'
+import {resetTimestamp} from '../alerts'
 import {quotaLevel} from '../quota-view'
 
 type Item=Story
@@ -31,11 +32,9 @@ export function Schedule({item,ui}:{item:Story,ui:Display}){
  const {t}=ui
  if(plan.cancelled)return <small>{t(plan.reportedComplete?'resetReported':'resetStopped')}</small>
  if(!at)return <small>{t('resetUnknown')}</small>
- const local=new Date(at).toLocaleString(ui.lang==='zh'?'zh-CN':'en-US',{
-  year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'})
  return <span className="news-schedule">
-  <b>{t(plan.by?'resetDeadline':'announcedReset')} · {t('localReset')}</b>
-  <span>{local}</span>
+  <b>{t(plan.by?'resetDeadline':'announcedReset')}</b>
+  <time title={ui.fullTime(at)}>{ui.eventTime(at)}</time>
   {at>now?<strong>{countdown(at,now)}</strong>:<small>{t('resetElapsed')}</small>}
  </span>
 }
@@ -117,12 +116,12 @@ export function useNews(api:Lens,accounts:string){
 export type News=ReturnType<typeof useNews>
 
 function AccountReading({monitor,meter,ui}:{monitor:Monitor,meter:any,ui:Display}){
- const {t,time}=ui
+ const {t,eventTime,fullTime}=ui
  const now=Date.now()
  const fresh=Number.isSafeInteger(meter?.at)&&meter.at<=now&&now-meter.at<60000
  return <div className="intel-account">
   <div className="panel-heading">
-   <b>{monitor.name}</b><small>{t('lastCheck')} {time(meter?.at)}</small>
+   <b>{monitor.name}</b><small title={fullTime(meter?.at)}>{t('lastCheck')} {eventTime(meter?.at)}</small>
   </div>
   {meter?.error?<em>{t('checkFailed')}</em>:monitor.metric==='connectionOnly'?<small>{t('connectionOnly')}</small>:
    !fresh||!meter.rows?.length?'—':meter.rows.map((row:any,index:number)=>{
@@ -137,7 +136,7 @@ function AccountReading({monitor,meter,ui}:{monitor:Monitor,meter:any,ui:Display
       <span className="progress-track"><span style={{width:row.value+'%'}}/></span>
       <b>{ui.lang==='zh'?t('remaining')+' '+row.value+'%':row.value+'% '+t('remaining')}</b>
      </span>}
-     <small>{row.reset?t('reset')+' '+time(row.reset):null}</small>
+     <small>{row.reset?<time title={fullTime(resetTimestamp(row.reset))}>{t('reset')} {eventTime(resetTimestamp(row.reset))}</time>:null}</small>
     </div>
    })}
  </div>
@@ -159,8 +158,7 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
  const selected=useRef<HTMLButtonElement>(null)
  useEffect(()=>{selected.current?.scrollIntoView({block:'nearest'})},[current?.url,manage,only,kind,account,term])
  function open(item:Item){n.open(item);limit(false);fail(false)}
- const stamp=useMemo(()=>new Intl.DateTimeFormat(ui.lang==='zh'?'zh-CN':'en-US',{dateStyle:'medium',timeStyle:'short'}).format,[ui.lang])
- const brief=useMemo(()=>new Intl.DateTimeFormat(ui.lang==='zh'?'zh-CN':'en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}).format,[ui.lang])
+ const {stamp,eventTime:brief,fullTime}=ui
  const warning=n.feeds?.some(f=>f.failed&&!n.disabled.list.includes(f.id))
  return <section className="intel">
   <div className="page-title">
@@ -198,7 +196,7 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
      <div className="intel-list">{list.map(i=><button key={key(i)} ref={i===current?selected:null} aria-pressed={i===current} onClick={()=>open(i)}>
       <small className="news-meta">
        <NewsLabel item={i} ui={ui}/>{i.reply&&t('newsReply')}
-       <span title={stamp(i.date)}>{brief(i.date)} {n.unread(i)&&<span className="news-unread" role="img" aria-label={t('unreadItem')} title={t('unreadItem')}>●</span>}</span>
+       <span title={fullTime(i.date)}>{brief(i.date)} {n.unread(i)&&<span className="news-unread" role="img" aria-label={t('unreadItem')} title={t('unreadItem')}>●</span>}</span>
       </small>
       <b>{i.text}</b><small>{source(i.feed)} · {names(i.feed)}</small>
      </button>)}</div>
@@ -207,10 +205,11 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
      <div className="page-title"><h2><NewsLabel item={current} ui={ui}/> {current.reply&&' · '+t('newsReply')}</h2>
       <button className="primary" onClick={async()=>{n.open(current);fail(await api.openBulletin(current.url).catch(()=>false)!==true)}}>{t('newsOriginal')} ↗</button></div>
      <div className="intel-byline">
-      <b>{source(feed)}</b><small>{feed.official?'RSS':(feed.mirror?'Bluesky':'X')+' · '+t('newsMirror')}</small>
-      <small>{feed.failed?<em>{t('newsStale')}</em>:t('lastCheck')} {feed.at?stamp(feed.at):'—'}</small>
+      <b>{source(feed)}</b>
+      <small title={t('lastCheck')+' · '+fullTime(feed.at)}>{feed.official?'RSS':(feed.mirror?'Bluesky':'X')+' · '+t('newsMirror')}</small>
+      {feed.failed&&<em>{t('newsStale')} {feed.at?brief(feed.at):'—'}</em>}
+      <small>{t('newsTime')} <time title={fullTime(current.date)}>{brief(current.date)}</time></small>
      </div>
-     <small>{t('newsTime')} · {stamp(current.date)} · {new Date(current.date).toISOString().slice(0,16).replace('T',' ')} UTC</small>
      <p>{current.text}</p>
      {current.kind==='featureNews'&&<div className="page-title intel-follow"><small>{t('newsNotify')}</small><button className="primary" onClick={()=>n.following.toggle(source(feed))}>{t(n.following.list.includes(source(feed))?'newsFollowing':'newsFollow')}</button></div>}
      <Schedule item={current} ui={ui}/>
@@ -218,7 +217,7 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
      {current.plan&&current.plan.history.length>1&&<div className="news-history">
       <h3>{t('resetHistory')}</h3>
       {current.plan.history.slice(0,-1).map(h=><button key={h.url} onClick={async()=>fail(await api.openBulletin(h.url).catch(()=>false)!==true)}>
-       <small>{stamp(h.date)} ↗</small>{h.text}
+       <small title={fullTime(h.date)}>{stamp(h.date)} ↗</small>{h.text}
       </button>)}
      </div>}
      <h3>{t('newsScope')} · {t('quotaSnapshot')}</h3>
@@ -229,7 +228,7 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
       <h3>{t('newsScope')} · {t('posts')}</h3>
       {related.map(item=><button key={key(item)} onClick={()=>open(item)}>
        <small className="news-meta">
-        <NewsLabel item={item} ui={ui}/>{source(item.feed)}<span>{brief(item.date)}</span>
+        <NewsLabel item={item} ui={ui}/>{source(item.feed)}<span title={fullTime(item.date)}>{brief(item.date)}</span>
        </small>
        <span>{item.text}</span>
       </button>)}

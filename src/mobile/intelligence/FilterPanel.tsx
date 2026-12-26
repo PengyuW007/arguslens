@@ -2,12 +2,13 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import { localDay } from "../../shared/calendar.ts";
 import {compactCount} from '../../shared/count'
 import {useLabels} from "../language";
 import {TimePicker} from "../TimePicker";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { topics, type Item } from "./feed";
-import { dateError, initialFilters, matchesCategory, providerOf, presets, states, utcDay, type Filters } from "./filters";
+import { dateBounds, dateError, initialFilters, matchesCategory, providerOf, presets, states, type Filters } from "./filters";
 
 const topicKeys = ["model","product","plan"] as const;
 
@@ -131,12 +132,12 @@ type Props = {
 };
 
 export function FilterPanel({ now, items, filters, apply, quota=false }: Props) {
-  const {t, utcDay:displayDate} = useLabels();
+  const {t, zone} = useLabels();
   const dialog = useRef<HTMLDialogElement>(null);
   const fields = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState(filters);
   const providers = [...new Set(items.map(providerOf))].sort();
-  const count = items.filter(matchesCategory(draft, now)).length;
+  const count = items.filter(matchesCategory(draft, now, zone)).length;
   const update = (patch: Partial<Filters>) => setDraft({ ...draft, ...patch });
   function open(next: Filters) {
     setDraft(next);
@@ -145,19 +146,20 @@ export function FilterPanel({ now, items, filters, apply, quota=false }: Props) 
   }
   return <>
     <div className="monitor-tools">
-      <TimePicker presets={presets} label={range => t(range)} max={utcDay(now)}
+      <TimePicker applied={dateBounds(filters, now, zone)} presets={presets} label={range => t(range)} max={localDay(now, 0, zone)}
         value={filters.range === "Custom" ? {start: filters.from, end: filters.to} : filters.range}
-        initialDates={{start: filters.from, end: filters.to}}
-        help={t("UTC · through {date}", {date:displayDate(utcDay(now))})}
-        validate={({start, end}) => dateError({...filters, range: "Custom", from: start, to: end}, now)}
+        initialDates={filters.range === "Custom" ? {start: filters.from, end: filters.to} :
+          {start: localDay(now, -6, zone), end: localDay(now, 0, zone)}}
+        help={t("Choose dates on or before the snapshot date.")}
+        validate={({start, end}) => dateError({...filters, range: "Custom", from: start, to: end}, now, zone)}
         onChange={range => apply(typeof range === "string" ? {...filters, range} :
           {...filters, range: "Custom", from: range.start, to: range.end})}/>
-      <button className="intel-open" aria-haspopup="dialog" onClick={() => open(filters)}>
+      <button className="intel-open" aria-label={t("Filters")} aria-haspopup="dialog" onClick={() => open(filters)}>
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <path d="M3 7h4m6 0h8M3 17h9m6 0h3" />
           <circle cx="10" cy="7" r="3" /><circle cx="15" cy="17" r="3" />
         </svg>
-        {t("Filters")}
+        <span>{t("Filters")}</span>
       </button>
     </div>
     <dialog className="intel-dialog" ref={dialog} aria-labelledby="intel-filter-title" onClick={e => {
@@ -192,8 +194,8 @@ export function FilterPanel({ now, items, filters, apply, quota=false }: Props) 
 }
 
 export function FilterBar({ now, filters, apply, activeCount=0 }: Omit<Props, "items"|"quota"> & {activeCount?:number}) {
-  const {t, language, utcDay:displayDate} = useLabels();
-  const { types, providers, states, range, from, to } = filters;
+  const {t, language, zone} = useLabels();
+  const { types, providers, states } = filters;
   const shortLabels = {
     model: language === "zh" ? "New models" : "Models", product: "Products", plan:topics.plan,
   };
@@ -204,10 +206,6 @@ export function FilterBar({ now, filters, apply, activeCount=0 }: Omit<Props, "i
     })) : []),
     ...providers.map(provider => ({ label: provider, patch: { providers: toggle(providers, provider) } })),
     ...states.map(state => ({ label: t(state), patch: { states: toggle(states, state) } })),
-    ...(range === "All time" ? [] : [{
-      label: range === "Custom" ? displayDate(from) + (from === to ? "" : " – " + displayDate(to)) : t(range),
-      patch: { range: "All time" as const },
-    }]),
   ];
   return <>
     <div className="intel-shortcuts" role="group" aria-label={t("Quick categories")}>
@@ -221,7 +219,7 @@ export function FilterBar({ now, filters, apply, activeCount=0 }: Omit<Props, "i
     {chips.length > 0 && <div className="intel-chips">
       {chips.map(({ label, patch }, index) => <button key={index} aria-label={t("Remove {label}", {label})}
         onClick={() => apply({ ...filters, ...patch })}>{label}<span aria-hidden="true">×</span></button>)}
-      <button onClick={() => apply(initialFilters(now))}>{t("Clear all")}</button>
+      <button onClick={() => apply(initialFilters(now, zone))}>{t("Clear all")}</button>
     </div>}
   </>;
 }

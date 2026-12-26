@@ -15,7 +15,9 @@ async function checkTimeDismissal(page) {
   const dialog = page.locator('.time-dialog')
   const start = dialog.locator('input').first()
   const custom = dialog.locator('[aria-expanded]')
+  assert.equal(await page.locator('.au-dates, .intel-summary time').count(),0)
   await trigger.click()
+  assert.equal(await dialog.locator('.time-context bdi').innerText(),'UTC')
   await custom.click()
   const bounds = await dialog.boundingBox()
   for (const input of await dialog.locator('input').all()) {
@@ -86,7 +88,7 @@ export async function check(first,other,empty,email,password){
  await new Promise(resolve=>server.listen(49371,'127.0.0.1',resolve))
  const browser=await chromium.launch({channel:'chrome'})
  try{
-   const live=await browser.newContext({viewport:{width:390,height:844}})
+   const live=await browser.newContext({timezoneId:'UTC',viewport:{width:390,height:844}})
    const ui=await live.newPage()
    ui.setDefaultTimeout(7000)
    await ui.goto(origin)
@@ -114,7 +116,7 @@ export async function check(first,other,empty,email,password){
    console.log('Integrated sign-in, restore, three pages and logout passed')
    integrated=false
    requests.length=0
-   const context=await browser.newContext({viewport:{width:375,height:812}})
+   const context=await browser.newContext({timezoneId:'UTC',viewport:{width:375,height:812}})
    const page=await context.newPage()
    page.setDefaultTimeout(6000)
    const errors=[]
@@ -158,6 +160,8 @@ export async function check(first,other,empty,email,password){
          await page.locator('.time-custom input').first().waitFor()
          await page.keyboard.press('Escape')
          assert.equal(await range.innerText(),'Last 7 days')
+         assert.equal(await page.locator('.intel-chips').count(),0)
+         assert.ok(await range.locator('span').evaluate(node=>node.scrollWidth<=node.clientWidth))
          await bar.locator('.intel-open').click()
          const filters=page.locator('.intel-dialog')
          assert.equal(await filters.locator('fieldset').count(),2)
@@ -165,6 +169,17 @@ export async function check(first,other,empty,email,password){
          await filters.getByText('Reset filters').click()
          await filters.locator('.intel-apply').click()
          assert.equal(await range.innerText(),'Last 7 days')
+         await range.click()
+         await options.getByText('Last 30 days').click()
+         assert.ok(await range.locator('span').evaluate(node=>node.scrollWidth<=node.clientWidth))
+         await range.click()
+         await options.getByText('Custom').click()
+         const fields=page.locator('.time-custom input')
+         const year=(await fields.last().getAttribute('max')).slice(0,4)
+         await fields.first().fill(year+'-01-01')
+         await fields.last().fill(year+'-01-01')
+         await page.locator('.time-dialog [type=submit]').click()
+         assert.equal(await range.innerText(),'1/1')
          await range.click()
          await options.getByText('All time').click()
        }

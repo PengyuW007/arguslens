@@ -2,20 +2,27 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {costWindowStart} from '../shared/desktop.ts'
+import {slotMillis} from '../shared/task-sync.ts'
+import {calendarIn,calendarStart} from '../shared/calendar.ts'
 import type {LocalSession} from './local-history.ts'
 import {existsSync} from 'node:fs'
 import {DatabaseSync} from 'node:sqlite'
 import type {ProviderModels} from '../shared/connections.ts'
 import {sources,combine,totals,type Interval,type Trend,type Estimate,type ModelUsage,type Call} from '../shared/usage.ts'
 
-function boundaries(interval:Interval,now:number){
-  const today=new Date(now)
-  const year=today.getFullYear(),month=today.getMonth(),day=today.getDate()
-  const monday=day-(today.getDay()+6)%7
+function boundaries(interval:Interval,now:number,zone?:string){
+  const dayInZone=calendarIn(zone)
+  const today=new Date(dayInZone(now))
+  const monday=today.getUTCDate()-(today.getUTCDay()+6)%7
   return Array.from({length:8},(_,i)=>{
     const offset=i-7
-    return interval==='monthly'?new Date(year,month+offset,1).getTime():
-      new Date(year,month,interval==='weekly'?monday+7*offset:day+offset).getTime()
+    // Do calendar arithmetic on plain dates, then find the first instant
+    // of each period, including zones where midnight repeats or is skipped.
+    const date=new Date(today)
+    if(interval==='monthly')date.setUTCMonth(today.getUTCMonth()+offset,1)
+    else date.setUTCDate(interval==='weekly'?monday+7*offset:today.getUTCDate()+offset)
+    return calendarStart(date,dayInZone)
   })
 }
 
@@ -66,8 +73,23 @@ function preview(recent:Call[],call:Call){
   if(recent.length>20)recent.pop()
 }
 
-export function usageTrend(file:string,interval:Interval,catalog:ProviderModels,now=Date.now(),local:LocalSession[]=[],utcToday=false):Trend{
-  const starts=utcToday?Array.from({length:24},(_,hour)=>now-now%86400000+hour*3600000):boundaries(interval,now)
+export function usageTrend(file:string,interval:Interval,catalog:ProviderModels,now=Date.now(),local:LocalSession[]=[],zone?:string):Trend{
+  const starts=boundaries(interval,now,zone)
+  return aggregate(file,interval,catalog,now,local,starts)
+}
+
+// Keep enough quarters for the longest recent civil days in every viewer zone.
+// The projection also rebuilds today's UTC hours for earlier desktop releases.
+export function syncUsage(file:string,catalog:ProviderModels,now:number,local:LocalSession[]){
+  const first=costWindowStart(now)
+  const starts=Array.from({length:Math.floor((now-first)/slotMillis)+1},(_,i)=>first+i*slotMillis)
+  const {buckets}=aggregate(file,'daily',catalog,now,local,starts)
+  const groups=buckets.flatMap(({start,groups})=>groups.filter(g=>sources.has(g.provider))
+    .map(({provider,calls,tokens,usd})=>({at:start,provider,calls,tokens,usd})))
+  return {through:now,groups}
+}
+
+function aggregate(file:string,interval:Interval,catalog:ProviderModels,now:number,local:LocalSession[],starts:number[]):Trend{
   const periods=starts.map(()=>new Map<string,{models:Map<string,ModelUsage>,recent:Call[]}>())
   function add(at:number,provider:string,model:string,counts:number[],cost?:unknown){
     if(!provider||at<starts[0]||at>now)return

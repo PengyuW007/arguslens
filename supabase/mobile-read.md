@@ -38,15 +38,25 @@ Revoke with `delete from argus_private.writers where session_id = '<session-uuid
 
 ## Current snapshot API
 
-The only business read is `GET /rest/v1/rpc/read_monitor`. The database verifies the JWT subject against a live Auth session, then returns that owner, server time and all of that owner's approved snapshots in one read. Times are Unix milliseconds except UTC day numbers and provider resets converted at display time. Each device carries its UUID, platform, receipt time and the desktop projection. The projection includes meters, hourly desktop totals, UTC task buckets, optional call details, feed summaries, matched forecasts and availability flags. Treat approved desktops as trusted producers. No mobile command endpoint exists.
+The only business read is `GET /rest/v1/rpc/read_monitor`. The database verifies the JWT subject against a live Auth session, then returns that owner, server time and all of that owner's approved snapshots in one read. Times are Unix milliseconds except UTC day numbers and provider resets converted at display time. Each device carries its UUID, platform, receipt time and the desktop projection. The projection includes meters, desktop cost summaries, UTC task buckets, optional call details, feed summaries, matched forecasts and availability flags. Treat approved desktops as trusted producers. No mobile command endpoint exists.
 
 Windows publishes through `POST /rest/v1/rpc/publish_desktop` with `p_device`, `p_platform` and `p_payload`. A private function derives the owner, verifies the session-specific writer grant, checks collection time within two minutes of database time and rejects older revisions. Neither an owner field nor an editable claim can authorize it. A live session is a bearer credential. Keep desktop refresh and access tokens inside the desktop. Treat a stolen approved Windows session as a compromised installation.
+
+### Desktop cost summaries
+
+The optional `usageSlotsV1` object holds a `through` Unix millisecond timestamp and sparse `groups` of provider calls, tokens and estimated USD. Each `at` value starts a UTC quarter-hour. Coverage begins at the first quarter-hour boundary at or after `through` minus 26 hours. Only the final slot can be partial. The viewer selects its own calendar day from this window. Reject malformed, duplicate or out-of-window entries as a unit and fall back to the legacy `day` and `usage` hours. When part of a local day cannot be reconstructed, show the missing interval and exclude ambiguous hours.
+
+The publisher derives the old UTC hours from the same data. It drops the optional cost window before dropping task timing if the 512 KiB base budget is exceeded. Existing V1 readers and database functions need no upgrade to accept these fields. Publishing requires renewed desktop consent.
 
 ### Task call details
 
 Upgrade the database and Mac verifier first, then both desktop clients and the mobile site. Each writer must opt in again and upload one fresh snapshot. Existing snapshots remain readable. Neither a new grant for an already approved Windows session nor a new Mac pin is needed solely for this change.
 
 The optional `taskCallsV1` string is standard base64. Each entry contains 16 fingerprint bytes followed by six unsigned base-128 integers, least significant group first, with the high bit set on continuation bytes. The integers are the zero-based index into `tasks`, input, output, reasoning, cache reads and cache writes. Each entry represents one call. The stream is part of the signed Mac payload and the approved Windows snapshot. No raw source identifiers or message text are sent.
+
+The optional `taskSlotsV1` string contains one standard base64-encoded byte per call in the same order as `taskCallsV1`. Encode the full byte array once. Values 0 through 95 identify a UTC quarter-hour within the referenced day. Day zero requires 255 and carries no time of day. Publishers retain 31 UTC dates to support 30 local dates and require renewed consent before sharing slots. Timing counts against the 512 KiB base limit and can be omitted to preserve the existing call stream. No schema or RPC change is needed on a backend supporting V1 details.
+
+Readers reject timing with mismatched lengths, invalid slots or slots starting after collection. Missing or rejected timing leaves the verified call stream usable for deduplication. Count a bucket only if its entire possible interval falls in the selected range. Flag unresolved overlaps and offer UTC or all-time reporting.
 
 The database retains the 512 KiB limit for the rest of each snapshot. Call details can use up to 4 MiB encoded. When necessary, the desktop removes whole days from oldest to newest and sets `taskCallsFrom` to the inclusive lower UTC day number for the remaining details. Omission means full coverage. Day zero holds all activity older than the exact window. Older aggregates remain available individually. Invalid, incomplete or duplicate details cause fallback to the source aggregates. The mobile reader flags any aggregates excluded from a multi-device result.
 

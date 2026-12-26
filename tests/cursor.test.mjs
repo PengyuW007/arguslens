@@ -93,7 +93,7 @@ test('The first automatic upload after Cursor recovery replaces the retained fai
  const uploads=[]
  const app=desktop({
    platform:'Windows',url:'https://local.supabase.co',key:'sb_publishable_mock',
-   read:()=>({enabled:true,device:'test',owner:'mock',access:'mock',expires:Date.now()+3600000,callConsent:true}),
+   read:()=>({enabled:true,device:'test',owner:'mock',access:'mock',expires:Date.now()+3600000,callConsent:true,slotConsent:true}),
    request:async(url,options)=>{
      if(url.endsWith('/read_monitor'))return Response.json({devices:uploads.slice(-1)})
      assert.ok(url.endsWith('/publish_desktop'))

@@ -22,7 +22,8 @@ import {homedir} from 'node:os'
 import type {Channel} from '../shared/ipc'
 import {localHistory} from './local-history.ts'
 import {snapshot} from './data.ts'
-import {usageTrend} from './usage.ts'
+import {usageTrend,syncUsage} from './usage.ts'
+import {validZone} from '../shared/calendar.ts'
 import {intervals} from '../shared/usage.ts'
 import {languageOf,translate,type Language,type Message} from '../shared/i18n.ts'
 import {read,userFiles} from './storage.ts'
@@ -68,9 +69,16 @@ function enable(free:boolean){
  return routing.enable(free)
 }
 async function dashboard(view:unknown,catalog:ReturnType<typeof createCatalog>){
+ let zone:string|undefined
+ if(view && typeof view==='object'){
+   if(!('zone' in view) || !validZone(view.zone) || !('interval' in view))return 'failed'
+   zone=view.zone
+   view=view.interval
+ }
  const interval=intervals.find(value=>value===view)
+ if(!interval && (zone || typeof view!=='boolean'))return 'failed'
  const local=await history()
- if(interval)return usageTrend(database,interval,catalog.read().providers,Date.now(),local.sessions)
+ if(interval)return usageTrend(database,interval,catalog.read().providers,Date.now(),local.sessions,zone)
  const data=snapshot(database,view===true,local.sessions,catalog.read().providers)
  let events=[]
  try{events=read(path('decisions.jsonl')).trim().split('\n').slice(-200).map(x=>JSON.parse(x))}catch{}
@@ -126,8 +134,7 @@ app.whenReady().then(async()=>{
      const sources=await news.snapshot()
      const local=await history()
      const now=Date.now()
-     const groups=usageTrend(database,'daily',catalog.read().providers,now,local.sessions,true).buckets
-       .flatMap((bucket,hour)=>bucket.groups.map(({provider,calls,tokens,usd})=>({hour,provider,calls,tokens,usd})))
+     const costs=syncUsage(database,catalog.read().providers,now,local.sessions)
      const {meters,savedKeys}=status()
      const payload=project(meters.map(m=>{
        if(!savedKeys[m.id])return m
@@ -138,7 +145,7 @@ app.whenReady().then(async()=>{
        const rows=m.id==='openrouter'&&m.account&&m.rows?
          [...m.rows,{currency:'USD',value:m.account.balance,credit:true}]:m.rows
        return {...m,account,rows}
-     }),groups,Math.floor(now/86400000))
+     }),[],Math.floor(now/86400000),costs)
      const historyPayload=local.errors.length?{tasks:null}:rollups(database,local.sessions,catalog.read().providers,now,owner)
      const failed=failedReadings(meters,payload.meters)
      return {...payload,...historyPayload,failed,...bulletins(sources,payload.meters,now)}
