@@ -96,7 +96,7 @@ test('Mobile usage localizes synced reasoning tiers without changing source valu
 
 test('Mobile views localize controls and preserve provider and source text', () => {
   const html = preview('zh-CN').render()
-  for (const key of ['Updated', 'Task usage', 'Quick categories', 'Source & history']) {
+  for (const key of ['Updated', 'Task usage', 'Quick categories', 'Source & history', 'Quota and policy', 'Reset forecasts']) {
     assert.ok(html.includes(chinese[key]), key)
   }
   for (const value of ['OpenAI', 'MacBook Pro', 'gpt-6.3-astra', 'Atlas Mini launches', 'UTC']) {
@@ -126,7 +126,7 @@ test('Mobile intelligence marks a single shortcut or exposes a combination as re
 test('Mobile error and empty states follow the current language', () => {
   const empty = preview('zh', null, '?demo=empty').render(() => [], {now:1, items:[]})
   const error = preview('zh', null, '?demo=error').render(() => { throw Error() }, {now:1, items:[], error:'Original'})
-  for (const key of ['No subscriptions synced yet.', 'No calls in this time range.', 'No matching updates']) {
+  for (const key of ['No subscriptions synced yet.', 'No calls in this time range.', 'Latest updates']) {
     assert.ok(empty.includes(chinese[key]), key)
   }
   for (const key of ['Could not load quotas.', 'Couldn’t load usage.', 'Could not load updates.']) {
@@ -151,7 +151,7 @@ test('Custom range labels follow the language while UTC input boundaries stay fi
     const grids = [...html.matchAll(/class="time-ranges"[^>]*>(.*?)<\/div>/g)]
     assert.deepEqual(grids.map(grid => grid[1].match(/<button/g).length), [8, 5])
     const filters = html.split('class="intel-dialog"')[1].split('</dialog>')[0]
-    assert.equal(filters.match(/<fieldset/g).length, 3)
+    assert.equal(filters.match(/<fieldset/g).length, 2)
     assert.doesNotMatch(filters, /time-ranges|type="date"/)
     for (const key of ['Time range', 'Today', 'Yesterday', 'Custom range', 'Start date', 'End date', 'Close']) {
       assert.ok(html.includes(language === 'zh' ? chinese[key] : key), key)
@@ -233,5 +233,19 @@ test('Outdated mobile balances retain currency without implying current funds', 
     const fresh = preview(language).quotas([{...account,stale:false}],now)
     assert.ok(fresh.includes(language === 'en' ? 'USD 12 <span>remaining</span>' : '<span>' + chinese.left + '</span> USD 12'))
     assert.doesNotMatch(html,/USD 12 remaining|<meter/)
+  }
+})
+
+test('News distinguishes empty, offline, unconfigured, paused and filtered sources from account events',()=>{
+  const {render}=preview('en')
+  const sample={now:123456,items:[{id:'active',title:'Private label',topic:'alert',period:'5h',
+    remaining:4,official:234567,source:'Sample',changes:[{at:123456,note:'Active'}]}]}
+  for(const [newsState,label] of Object.entries({
+    ready:'Latest updates',waiting:'Waiting for a desktop',unconfigured:'Connect an account',
+    paused:'Sources · Paused',unavailable:'News · Unavailable',partial:'Some news sources unavailable'
+  })){
+    const html=render(()=>[],{...sample,newsState}).split('class="mobile-intelligence"')[1]
+    assert.ok(html.includes(label),label)
+    assert.doesNotMatch(html,/Private label|intel-active|data-section="alert"|intel-risk/)
   }
 })

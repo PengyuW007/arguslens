@@ -104,7 +104,7 @@ export function stories(items:Article[]):Story[]{
  for(const item of [...items].sort((a,b)=>a.date-b.date)){
   const author=item.feed.author
   const put=()=>result.set(item.url,item)
-  if(!author||/\b(?:password reset|reset (?:your |the )?(?:password|settings)|factory reset)\b/i.test(item.text)){put();continue}
+  if(item.feed.official||!author||/\b(?:password reset|reset (?:your |the )?(?:password|settings)|factory reset)\b/i.test(item.text)){put();continue}
   const text=item.text
   const linked=item.reference&&roots.get(item.reference)
   if(/^[^.!]*\?|not cancel|never reset|already reset/i.test(text)){put();continue}

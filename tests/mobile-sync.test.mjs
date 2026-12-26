@@ -204,3 +204,68 @@ test('Automatic uploads use the current quota round and a stalled provider canno
  assert.equal(sent.length,4)
  assert.equal(rounds.length,5)
 })
+
+test('Official posts survive an outage without stale forecasts or paused sources',async()=>{
+ const {createIntelligence}=await import('../src/main/intelligence.ts')
+ let time=now
+ const rss='<rss><channel><item><title>Introducing Atlas model</title>'+
+   '<description>More details https://example.test/private</description>'+
+   '<link>https://cursor.com/changelog/atlas</link><pubDate>'+new Date(now).toUTCString()+
+   '</pubDate></item></channel></rss>'
+ const service=createIntelligence(async url=>{
+   assert.equal(url,'https://cursor.com/changelog/rss.xml')
+   return time===now?new Response(rss):new Response('',{status:429})
+ },()=>time)
+ const state={meters:[{id:'cursor',rows:[{}]}],savedKeys:{}}
+ const collect=async disabled=>bulletins(await service.read(state,disabled),[],time)
+ const latest=await collect([])
+ assert.equal(latest.newsState,'ready')
+ assert.equal(latest.updates[0].topic,'model')
+ assert.equal(latest.updates[0].description,'More details')
+ assert.equal(latest.updates[0].url,'https://cursor.com/changelog/atlas')
+ time+=hour*2
+ const outage=await collect([])
+ assert.equal(outage.newsState,'unavailable')
+ assert.equal(outage.updates[0].cached,true)
+ const device=payload=>({device:'test',received:time,platform:'Mac',payload:{...payload,meters:[],collected:time,tasks:[]}})
+ const view=readings([device(outage)],time,false)
+ assert.equal(view.snapshot.items[0].cachedAt,now)
+ assert.equal(view.snapshot.items[0].description,'More details')
+ for(const pair of [[outage,latest],[latest,outage]]){
+   const combined=readings(pair.map(device),time,false)
+   assert.equal(combined.snapshot.items.length,1)
+   assert.equal(combined.snapshot.items[0].cachedAt,undefined)
+ }
+ const paused=await collect(['*'])
+ assert.equal(paused.newsState,'paused')
+ assert.deepEqual(paused.updates,[])
+ time+=23*hour
+ assert.deepEqual((await collect([])).updates,[])
+ assert.equal(bulletins(undefined,[],time).newsState,'waiting')
+ assert.equal(bulletins([],[],time).newsState,'unconfigured')
+})
+
+test('Keep plan announcements and cap unique news without letting cached resets create forecasts',()=>{
+ const meters=[{id:'codex',rows:[{period:'hours',hours:5,value:4,reset:(now+4*hour)/1000}]}]
+ const items=Array.from({length:45},(_,i)=>({kind:'featureNews',text:'Product '+i,url:'post'+i,date:now-i-5}))
+ const feed={ids:['codex'],author:'OpenAIDevs',at:now,items:[
+   {kind:'resetNews',url:'a',date:now-1,text:'Codex reset moved from 12:00 to 11:00 UTC'},
+   {kind:'resetNews',url:'b',date:now-2,text:'Pro subscription price increased'},
+   {...items[0],url:'mirror'},...items]}
+ const result=bulletins([{...feed,failed:true}],meters,now)
+ assert.equal(result.updates.length,40)
+ assert.equal(result.updates[0].topic,'plan')
+ assert.equal(result.updates.at(-1).title,'Product 38')
+ assert.equal(result.forecasts.length,0)
+ assert.equal(bulletins([feed],meters,now).forecasts.length,1)
+})
+
+test('Reject untrusted original links in a synchronized payload and ignore malformed entries',()=>{
+ const updates=['javascript:alert(1)','https://cursor.com.evil.test/changelog/a','https://cursor.com/changelog/a?secret',
+   'https://cursor.com/changelog/../account','https://x.com/other/status/1234567890123456789']
+   .map((url,i)=>({source:'Cursor',topic:'product',at:now,title:'Product '+i,url}))
+ const payload={meters:[],updates:[null,...updates,{topic:'model',title:'invalid'}],collected:now}
+ const view=readings([{device:'demo',platform:'Mac',received:now,payload}],now,false)
+ assert.equal(view.snapshot.items.length,5)
+ assert.ok(view.snapshot.items.every(item=>!item.url))
+})

@@ -50,3 +50,10 @@ export function matchesFilters(filters: Filters, now: number) {
       (!states.length || states.includes(eventState(item, now)));
   };
 }
+
+// The policy category includes forecasts and public plan announcements.
+export function matchesCategory(filters: Filters, now: number) {
+  return matchesFilters(filters.types.includes("plan")
+    ? {...filters, types:[...filters.types, "forecast"]}
+    : filters, now);
+}

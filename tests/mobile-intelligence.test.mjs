@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { forecastLead, groupFeed, status } from "../src/mobile/intelligence/feed.ts";
-import { dateError, initialFilters, matchesFilters } from "../src/mobile/intelligence/filters.ts";
+import { dateError, initialFilters, matchesCategory, matchesFilters } from "../src/mobile/intelligence/filters.ts";
 import { readIntelligence } from "../src/mobile/intelligence/mock.ts";
 
 test("Mobile intelligence prioritizes alerts and separates revised forecasts from history", () => {
@@ -128,3 +128,13 @@ test("Mobile forecast leads round before splitting hours and minutes", () => {
     [7200000, "2h early"], [8117000, "2h 15m early"], [10799999, "3h early"],
   ]) assert.equal(forecastLead(ms, translate), expected, String(ms));
 });
+
+test("Quota and policy combines announcements and forecasts without personal alerts",()=>{
+  const {items,now}=readIntelligence()
+  const rows=[...items,{...items.find(i=>i.topic==="product"),topic:"plan"}]
+  const match=(types,states=[])=>rows.filter(matchesCategory({...initialFilters(now),types,states},now)).map(i=>i.topic)
+  assert.deepEqual([...new Set(match(["plan"]))],["forecast","plan"])
+  assert.deepEqual(match(["plan"],["Published"]),["plan"])
+  assert.deepEqual(match(["plan"],["Active"]),["forecast"])
+  assert.deepEqual(match(["model","product"]),["model","product"])
+})

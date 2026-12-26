@@ -6,7 +6,6 @@ import {platformPreview} from './openai-window.ts'
 import {isBillingPage} from '../shared/openai-billing.ts'
 import {enclave,loadKey,macPublisher} from './mac-sync.ts'
 import {rollups,bulletins,failedReadings} from './monitor.ts'
-import type {Feed} from '../shared/ipc.ts'
 import {desktop,desktopConfig} from './desktop.ts'
 import {project} from '../shared/desktop.ts'
 import {createHmac,randomUUID} from 'node:crypto'
@@ -101,7 +100,7 @@ app.whenReady().then(async()=>{
      // Unprovisioned installations can still read their account.
    }
  }
- let feeds:Feed[]=[]
+ const news=createIntelligence()
  let revision=0
  const cloud=desktop({
    revision:()=>revision,
@@ -123,6 +122,8 @@ app.whenReady().then(async()=>{
      put('desktop.json',{url,data:safeStorage.encryptString(JSON.stringify(session)).toString('base64')})
    },
    async collect(owner){
+     // Use the current preference-filtered read, including the first poll on startup.
+     const sources=await news.snapshot()
      const local=await history()
      const now=Date.now()
      const groups=usageTrend(database,'daily',catalog.read().providers,now,local.sessions,true).buckets
@@ -140,11 +141,10 @@ app.whenReady().then(async()=>{
      }),groups,Math.floor(now/86400000))
      const historyPayload=local.errors.length?{tasks:null}:rollups(database,local.sessions,catalog.read().providers,now,owner)
      const failed=failedReadings(meters,payload.meters)
-     return {...payload,...historyPayload,failed,...bulletins(feeds,payload.meters,now)}
+     return {...payload,...historyPayload,failed,...bulletins(sources,payload.meters,now)}
    }
  })
  w.once('closed',()=>void cloud.run({action:'cancel'}))
- const news=createIntelligence()
  const keys=savedKeyAccess(files,safeStorage,clipboard)
  app.once('will-quit',keys.clearCopy)
  let login:AbortController|undefined
@@ -156,7 +156,7 @@ app.whenReady().then(async()=>{
      const result=monitoring(input)
      if(result==='monitorUpdated'){
        revision++
-       feeds=[]
+       news.invalidate()
        void cloud.republish()
      }
      return result
@@ -168,7 +168,6 @@ app.whenReady().then(async()=>{
      const started=revision
      const result=await news.read(status(),disabled)
      if(started!==revision)return []
-     feeds=result
      return result
    },
    openBulletin:async value=>{

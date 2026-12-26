@@ -2,16 +2,18 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {originalLink,publishers} from '../shared/news.ts'
 import {XMLParser} from 'fast-xml-parser'
 import {monitors,type Monitor} from '../shared/connections.ts'
 import type {Bulletin,Feed,IncidentStage} from '../shared/ipc.ts'
 
-type Source={url:string,author?:string,mirror?:boolean,incidents?:boolean}
+type Source={url:string,author?:string,official?:boolean,mirror?:boolean,incidents?:boolean}
 const status=(host:string,format='rss'):Source=>({url:'https://'+host+'/history.'+format})
 const social=(author:string,replies=false):Source[]=>[false,...(replies?[true]:[])].map(reply=>({
  author,url:'https://teapawt.net/'+author+(reply?'/with_replies':'')+'/rss'
 }))
-const openai=[status('status.openai.com'),...social('OpenAIDevs'),...social('sama')]
+const publisher=(author:keyof typeof publishers):Source=>({author,url:publishers[author],official:true})
+const openai=[publisher('OpenAI'),status('status.openai.com'),...social('OpenAIDevs'),...social('sama')]
 const opencode=[...social('opencode'),...social('thdxr',true)]
 const kimi=[...social('Kimi_Moonshot'),...social('KimiDevs')]
 const cn=[status('status.minimaxi.com'),...social('MiniMax__AI')]
@@ -20,10 +22,10 @@ export const sources:Record<Monitor['id'],Source[]>={
  codex:[...social('thsottiaux',true),...openai],
  'openai-api':openai,go:opencode,zen:opencode,
  anthropic:[status('status.claude.com','atom'),...social('AnthropicAI'),...social('bcherny',true)],
- gemini:[...social('GoogleAI'),...social('OfficialLoganK',true)],
+ gemini:[publisher('Gemini'),...social('GoogleAI'),...social('OfficialLoganK',true)],
  'kimi-code':kimi,'claude-code':[status('status.claude.com','atom'),...social('AnthropicAI')],
  copilot:[status('www.githubstatus.com'),...social('github')],
- cursor:[status('status.cursor.com')],
+ cursor:[status('status.cursor.com'),publisher('Cursor')],
  harness:[status('status.deepseek.com'),...social('DeepSeek_AI')],
  deepseek:[status('status.deepseek.com'),...social('DeepSeek_AI')],
  openrouter:[status('status.openrouter.ai'),...social('OpenRouter')],
@@ -35,14 +37,19 @@ export const sources:Record<Monitor['id'],Source[]>={
 const backup:Source={author:'thsottiaux',mirror:true,
  url:'https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=thsottiaux-bot.eurosky.social&limit=40'}
 
+export function planChange(text:string){
+ const pricing=/pric(?:e|ing)|per month|\/month|\u4ef7\u683c|\u964d\u4ef7/i.test(text)
+ if(pricing&&/\b(?:subscription|plans?|plus|pro|monthly)\b|\u5957\u9910|\u8ba2\u9605/i.test(text)&&!/tokens?|discount|promo|\u4fc3\u9500/i.test(text))return true
+ return /\b(?:pricing (?:changes?|updates?)|price (?:cuts?|changes?|increases?|drops?|reductions?|updates?)|(?:new|updated|changing|introducing) (?:\w+ ){0,2}(?:subscription|plans?|usage limits?)|(?:increas\w*|doubl\w*|reduc\w*|higher) (?:\w+ ){0,3}(?:quota|limits?))\b|\u8c03\u4ef7|\u964d\u4ef7|\u5957\u9910\u8c03\u6574/i.test(text)
+}
+
 export function classify(text:string):Bulletin['kind']{
  // Recognize Chinese announcements as well as English posts.
  if(/\b(?:password reset|reset (?:your |the )?(?:password|settings)|factory reset)\b/i.test(text))return 'posts'
  if(/\b(?:usage limits?|rate limits?|quotas?|back to 100%|double usage|(?:double|2x|increased|higher) (?:your )?(?:weekly |daily )?limits?)\b|\breset(?:s|ting)?\b(?!\s+(?:password|settings))|\u91cd\u7f6e|\u989d\u5ea6/i.test(text))
   return /cancel|withdraw|correction|postponed|\u53d6\u6d88|\u66f4\u6b63/i.test(text)?'correction':'resetNews'
+ if(planChange(text))return 'resetNews'
  if(/outage|degraded|incident|disruption|resolved|\u6545\u969c/i.test(text))return 'incident'
- const pricing=/pric(?:e|ing)|per month|\/month|\u4ef7\u683c|\u964d\u4ef7/i.test(text)
- if(pricing&&/\b(?:subscription|plans?|plus|pro|monthly)\b|\u5957\u9910|\u8ba2\u9605/i.test(text)&&!/tokens?|discount|promo|\u4fc3\u9500/i.test(text))return 'resetNews'
  const launch=/introducing|launch(?:ed|ing)?\b|releas(?:e|ed|ing)\b|now (?:available|live|open|supports?|in|on)|rolling out|available to|\u4e0a\u7ebf|\u53d1\u5e03|\u5f00\u653e/i.test(text)
  if(/context (?:window|length)|\d[km] context|reasoning (?:level|effort|mode)|fast mode|agent mode|multi.agent|subagents?|\u4e0a\u4e0b\u6587|\u63a8\u7406\u6a21\u5f0f|\u5feb\u901f\u6a21\u5f0f/i.test(text)&&(launch||/doubl|increas|expand|\u6269\u5c55/i.test(text)))return 'featureNews'
  if(launch&&/\bmodels?\b|\bgpt[- ]?\d|\b(?:claude|gemini|opus|sonnet|haiku|deepseek|kimi|glm|minimax)[ -]+(?:v?\d|[rmk]\d)|\u6a21\u578b/i.test(text)&&!/model picker|model selector|bug fix|price cuts?|pricing update/i.test(text))return 'releaseNews'
@@ -95,6 +102,20 @@ export function parseFeed(source:Source,body:string,now:number):Bulletin[]{
   let url:string,reference:string|undefined
   const title=plain(entry.title?.['#text']??entry.title)
   let text=title
+  if(source.official&&author){
+   const link=originalLink(author,entry.link)
+   if(!link||!title)continue
+   const summary=plain(entry.description)
+   text=summary&&summary!==title?title+' — '+summary:title
+   const category=plain(entry.category)
+   const classified=classify(text)
+   const product=author==='Cursor'||author==='OpenAI'&&category==='Product'||
+    author==='Gemini'&&/introducing|new |now |launch|rolling out|bringing|updates? to/i.test(title)
+   const kind=classified==='releaseNews'||classified==='featureNews'||planChange(text)?classified:
+     product?'featureNews':'posts'
+   result.push({url:link,date,text,headline:title,kind,reply:false})
+   continue
+  }
   if(mirror){
    const key=/^at:\/\/did:plc:rcelwndiefenpjvnm6uood4t\/app\.bsky\.feed\.post\/([a-z0-9]+)$/.exec(post?.uri)
    if(!key)continue
@@ -161,6 +182,20 @@ export function createIntelligence(request=fetch,now=Date.now){
    cache.set(src.url,{items:last?.items??[],at:last?.at??0,failed:true,next:now()+(last?.failed?900000:300000)})
   }
  }
+ // Cloud uploads share the latest source selection. A slow mirror must not stall quota sync.
+ let current:(()=>Feed[])|undefined
+ const initial=Promise.withResolvers<void>()
+ async function snapshot(){
+  const first=current?.()
+  if(first?.some(feed=>feed.at)||first?.every(feed=>feed.paused))return first
+  let timer:ReturnType<typeof setTimeout>|undefined
+  try{
+   await Promise.race([initial.promise,new Promise<void>(resolve=>{timer=setTimeout(resolve,1500)})])
+  }finally{clearTimeout(timer)}
+  const result=current?.()
+  if(result?.some(feed=>!feed.paused)&&!result.some(feed=>cache.has(feed.id)))return undefined
+  return result
+ }
  const checks=new Map<string,{at:number,count:number,incident?:string,resolved?:number}>()
  async function read(state:{savedKeys:Record<string,boolean>,meters:any[]},disabled:unknown):Promise<Feed[]>{
   const selected=new Map<Source,string[]>()
@@ -194,13 +229,20 @@ export function createIntelligence(request=fetch,now=Date.now){
    pending.set(src.url,job)
    return job
   }
-  const queue=[...list]
+  function entry(src:Source,ids:string[]):Feed{
+   const data=cache.get(src.url)
+   return {id:src.url,ids,author:src.author,official:src.official,paused:!enabled(src),mirror:src.mirror,
+    at:data?.at??0,failed:data?.failed??true,items:enabled(src)?data?.items??[]:[]}
+  }
+  current=()=>Array.from(selected).flatMap(([src,ids])=>src.author?[entry(src,ids)]:[])
+  const queue=[...list].sort((a,b)=>Number(!!b.official)-Number(!!a.official))
   async function worker(){while(queue.length)await refresh(queue.shift()!)}
   await Promise.all([worker(),worker(),worker(),worker()])
   if(list.some(x=>x.author==='thsottiaux'&&cache.get(x.url)?.failed)){
    selected.set(backup,['codex'])
    if(enabled(backup))await refresh(backup)
   }
+  initial.resolve()
   const feeds:Feed[]=[]
   for(const [src,ids] of selected){
    const data=cache.get(src.url)
@@ -224,13 +266,12 @@ export function createIntelligence(request=fetch,now=Date.now){
     }
     continue
    }
-   feeds.push({id:src.url,ids,author:src.author,mirror:src.mirror,at:data?.at??0,failed:data?.failed??true,
-    items:enabled(src)?data?.items??[]:[]})
+   feeds.push(entry(src,ids))
   }
   return feeds
  }
  function link(url:unknown){
   for(const data of cache.values())for(const item of data.items)if(item.url===url)return item.url
  }
- return {read,link}
+ return {read,link,snapshot,invalidate(){current=undefined}}
 }

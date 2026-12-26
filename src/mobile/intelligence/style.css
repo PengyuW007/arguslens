@@ -7,7 +7,7 @@
   --line: #263747;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: 10px;
   background: #0b1118;
   color: #ecf4fa;
   color-scheme: dark;
@@ -21,6 +21,24 @@
   & * { box-sizing: border-box; }
   & :is(h1, h2, h3, p, ol) { margin: 0; }
   & small, & span { color: var(--muted); font-size: 12px; font-weight: 500; }
+  & .intel-events > button {
+    width: 100%; display: flex; align-items: center; gap: 9px; padding: 0 14px;
+    min-height: 50px; font-size: 14px; border: 1px solid var(--line);
+    background: #111b25; color: #ecf4fa; border-radius: 12px;
+  }
+  & .intel-events > button::after {
+    content: ""; width: 7px; height: 7px; border: solid var(--muted);
+    border-width: 0 2px 2px 0; transform: rotate(45deg); margin: -3px 2px 0 5px;
+  }
+  & .intel-events > button[aria-expanded=true]::after { transform: rotate(225deg); margin-top: 4px; }
+  & .intel-events > button span { margin-left: auto; font-weight: 650; }
+  & .intel-events > :is(h2,.intel-grid) { margin-top: 10px; }
+  & [data-section=forecast] :is(svg,span) { color: #93c9ff; }
+  & .intel-badge { margin-left: 4px; background: #25394b; border-radius: 8px; padding: 2px 5px; font-size: 11px; color: #cde1f1; }
+  & .intel-links { display: flex; gap: 18px; align-items: center; }
+  & .intel-links a { color: #84caff; text-decoration: none; font-size: 13px; line-height: 44px; }
+  & header b { font-weight: 500; color: #cedce9; }
+  & header small { flex: none; max-width: 40%; }
   & .intel-summary { display: flex; justify-content: space-between; gap: 6px; }
   & .intel-summary small:last-child { text-align: right; }
   & time { display: inline-block; color: #c0d2e2; }
@@ -75,7 +93,7 @@
     padding: 16px;
     min-width: 0;
   }
-  & [data-topic=alert], & [role=alert] { --accent: #ffb581; }
+  & [role=alert] { --accent: #ffb581; }
   & [role=alert] { color: var(--accent); }
   & [data-topic=forecast] { --accent: #84caff; }
   & [data-topic=model] { --accent: #bcaaff; }
@@ -197,6 +215,7 @@
 @media (max-width: 375px) {
   .mobile-intelligence .intel-options button { padding: 0 4px; }
   .mobile-intelligence .intel-shortcuts button { font-size: 13px; }
+  .mobile-intelligence:lang(en) .intel-shortcuts button { min-width: 36px; font-size: 12px; }
 }
 @media (min-width: 760px) {
   .mobile-intelligence .intel-dialog { margin: auto; border-radius: 20px; }
@@ -205,7 +224,7 @@
 .mobile-intelligence {
   & .intel-states .intel-options {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
     gap: 2px;
     background: #0b141e;
     border: 1px solid #253546;
@@ -293,24 +312,9 @@
 .mobile-intelligence:lang(en) {
   & .intel-types .intel-options {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  & .intel-states .intel-options {
-    position: relative;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    row-gap: 7px;
-  }
-  & .intel-states .intel-options::after {
-    content: "";
-    position: absolute;
-    inset-inline: 12px;
-    top: calc(50% - .5px);
-    height: 1px;
-    background: var(--line);
-  }
-  & .intel-states button { grid-column: span 2; min-height: 44px; }
-  & .intel-states button:nth-child(n+4) { grid-column: span 3; }
-  & .intel-states button:nth-child(4)::before { display: none; }
+  & .intel-types button { padding: 0 3px; }
 
   @media (max-height: 700px) {
     & .intel-fields { padding-block: 10px; }

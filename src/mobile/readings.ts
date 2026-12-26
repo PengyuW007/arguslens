@@ -1,7 +1,8 @@
 import {balanceLabel,publishedPost,scopeLabel,windowLabel} from './reading-display.ts'
 import {monitors} from '../shared/connections.ts'
 import {assess,defaults,resetTimestamp} from '../renderer/alerts.ts'
-import type {Item} from './intelligence/feed.ts'
+import {originalLink} from '../shared/news.ts'
+import type {Item,NewsState} from './intelligence/feed.ts'
 import type {Account} from './quota/mock.ts'
 import type {Usage} from './usage/data.ts'
 import type {Snapshot} from '../shared/desktop.ts'
@@ -43,6 +44,7 @@ function taskUsage(devices:Device[],names:string[],today:number) {
 
 export function readings(devices:Device[],now:number,offline:boolean,includeUsage=true){
  const accounts:Account[]=[]
+ const states=new Set<NewsState>()
  const items=new Map<string,Item>()
  const warnings:{device:string,label:string,provider?:string,at?:number}[]=[]
  function warn(device:string,label:string,at?:number,provider?:string){
@@ -59,17 +61,30 @@ export function readings(devices:Device[],now:number,offline:boolean,includeUsag
    const stale=offline||aged
    if(aged)warn(device,'Stale snapshot. Open ArgusLens on this desktop and check sync and the system clock.',received)
    if(!payload.tasks)warn(device,'Task history unavailable')
-   if(payload.partial||!payload.updates)warn(device,'Some news sources unavailable')
+   const state:NewsState=!Array.isArray(payload.updates)?'waiting':
+     payload.newsState==='paused'||payload.newsState==='unconfigured'||payload.newsState==='waiting'||
+     payload.newsState==='unavailable'?payload.newsState:payload.partial?'partial':'ready'
+   states.add(state)
+   if(state==='partial'||state==='unavailable')warn(device,'Some news sources unavailable')
    for(const failed of new Set(payload.failed??[])){
      const meter=payload.meters.find(m=>m.id===failed&&m.at<=now&&m.rows.length)
      warn(device,failed==='cursor'?
        'Cursor reading failed. Update ArgusLens on this desktop, refresh Cursor and sign in if prompted.':
        '{provider} reading failed. Refresh this account on the desktop.',meter?.at,monitors.find(m=>m.id===failed)?.name??'Account')
    }
-   for(const update of payload.updates??[]){
+   for(const update of Array.isArray(payload.updates)?payload.updates:[]){
+     if(!update||typeof update.source!=='string'||typeof update.title!=='string'||!update.title.trim()||
+       !Number.isFinite(update.at)||update.at>now||!['model','product','plan'].includes(update.topic))continue
      const key=JSON.stringify([update.source,update.at,update.title])
-     if(!items.has(key))items.set(key,publishedPost(key,update.title,update.source!,update.at,
-       update.topic==='model'?'model':'product'))
+     const prior=items.get(key)
+     const url=originalLink(update.source,update.url)
+     const cachedAt=update.cached&&Number.isFinite(update.checked)?update.checked:undefined
+     if(prior&&!('official' in prior)&&(!prior.cachedAt&&(cachedAt||prior.url||!url)||
+       prior.cachedAt&&cachedAt&&prior.cachedAt>=cachedAt))continue
+     const topic=update.topic==='model'?'model':update.topic==='plan'?'plan':'product'
+     const description=typeof update.description==='string'?update.description:undefined
+     const post=publishedPost(key,update.title,update.source,update.at,topic)
+     items.set(key,{...post,url,cachedAt,description,post:!description})
    }
    payload.meters.forEach((meter,index)=>{
      if(!meter.rows.length||monitors.find(m=>m.id===meter.id)?.metric==='connectionOnly')return
@@ -113,5 +128,8 @@ export function readings(devices:Device[],now:number,offline:boolean,includeUsag
  }
  const {usage,invalid}=includeUsage?taskUsage(devices,names,Math.floor(now/day)):{usage:[],invalid:[]}
  for(const name of invalid)warn(name,'Invalid call details')
- return {names,accounts,usage,snapshot:{items:[...items.values()],now},warnings}
+ const newsState:NewsState=states.has('partial')||states.has('ready')&&states.has('unavailable')?'partial':
+   states.has('ready')?'ready':states.has('unavailable')?'unavailable':states.has('paused')?'paused':
+   states.has('unconfigured')?'unconfigured':'waiting'
+ return {names,accounts,usage,snapshot:{newsState,items:[...items.values()],now},warnings}
 }

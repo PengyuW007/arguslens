@@ -8,6 +8,8 @@ import {createHash} from 'node:crypto'
 import {appendCall,maxCallBytes,type Bucket,type TaskSnapshot} from '../shared/task-sync.ts'
 import {nativeCallId,type LocalSession} from './local-history.ts'
 import {usageFields} from './data.ts'
+import {originalLink} from '../shared/news.ts'
+import {planChange} from './intelligence.ts'
 import {stories} from '../renderer/announcements.ts'
 import {earlyResets} from '../renderer/early-resets.ts'
 import type {Snapshot} from '../shared/desktop.ts'
@@ -101,21 +103,43 @@ export function rollups(file:string,local:LocalSession[],catalog:ProviderModels,
  }catch{return {tasks:null}}
 }
 
-export function bulletins(feeds:Feed[],meters:Snapshot['payload']['meters'],now:number){
- const active=feeds.filter(f=>f.author&&!f.failed&&f.at<=now&&now-f.at<3600000)
- const posts=active.flatMap(feed=>feed.items.map(item=>({...item,feed})))
- const items=stories([...new Map(posts.map(p=>[p.url,p])).values()])
- const updates=items.flatMap(item=>{
-   if(item.plan||!['releaseNews','featureNews'].includes(item.kind)||item.date>now)return []
-   const title=item.text.replace(/https?:\/\/\S+/gi,'').trim().slice(0,220).toWellFormed()
-   return title?[{title,source:item.feed.author,at:item.date,topic:item.kind==='releaseNews'?'model':'product'}]:[]
+function extract(feeds:Feed[]){
+ const posts=feeds.flatMap(feed=>feed.items.map(item=>({...item,feed})))
+ return stories([...new Map(posts.map(p=>[p.url,p])).values()])
+}
+
+const clean=(value:string)=>value.replace(/https?:\/\/\S+/gi,'').trim()
+export function bulletins(feeds:Feed[]|undefined,meters:Snapshot['payload']['meters'],now:number){
+ const selected=feeds?.filter(f=>f.author)??[]
+ const enabled=selected.filter(f=>!f.paused)
+ const active=enabled.filter(f=>!f.failed&&f.at<=now&&now-f.at<3600000)
+ const cached=enabled.filter(f=>!active.includes(f)&&f.at>0&&f.at<=now&&now-f.at<day)
+ const items=extract(active)
+ // Stale posts are for reading only. They cannot create or revise a forecast.
+ const seen=new Set<string>()
+ const updates=[...items,...extract(cached)].flatMap(item=>{
+   const source=item.feed.author!
+   const plan=item.kind==='resetNews'&&planChange(item.text)
+   if(item.plan||(!plan&&!['releaseNews','featureNews'].includes(item.kind))||item.date>now)return []
+   const text=clean(item.text)
+   const headline=item.headline?clean(item.headline):text.match(/^.{12,115}?[.!?](?=\s)/u)?.[0]
+   const title=(headline||text).slice(0,220).toWellFormed()
+   const key=JSON.stringify([source,item.date,title])
+   if(!title||seen.has(key))return []
+   seen.add(key)
+   const body=text.slice(title.length).replace(/^ — /,'').trim()
+   const description=body?body.slice(0,600).toWellFormed():undefined
+   return [{title,description,source,at:item.date,topic:plan?'plan':item.kind==='releaseNews'?'model':'product',
+     url:originalLink(source,item.url),checked:item.feed.at,cached:item.feed.failed||now-item.feed.at>=3600000}]
  }).sort((a,b)=>b.at-a.at).slice(0,40)
  const forecasts=meters.flatMap((meter,index)=>{
    const matches=earlyResets(meter.id,meter.rows,items,now)
    return [...matches].map(([row,plan])=>({index,row:meter.rows.indexOf(row as typeof meter.rows[number]),
      estimate:plan.at,by:plan.by,source:plan.story.feed.author,at:plan.story.date}))
  })
- return {updates,forecasts,partial:!active.length||feeds.some(f=>f.failed)}
+ const newsState=!feeds?'waiting':!selected.length?'unconfigured':!enabled.length?'paused':
+   !active.length?'unavailable':active.length<enabled.length?'partial':'ready'
+ return {updates,forecasts,newsState,partial:newsState==='partial'||newsState==='unavailable'}
 }
 
 type Observation={id:string,cursorEnabled?:boolean,notice?:string,error?:string,at?:number,rows?:unknown[]}

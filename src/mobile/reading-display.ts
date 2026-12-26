@@ -5,7 +5,7 @@
 import type {Item} from './intelligence/feed.ts'
 
 // Format already decoded values here. Keep snapshot access and validation in readings.ts.
-export function publishedPost(id:string, title:string, source:string, at:number, topic:'model'|'product'):Item {
+export function publishedPost(id:string, title:string, source:string, at:number, topic:'model'|'product'|'plan'):Extract<Item,{topic:'model'|'product'|'plan'}> {
   return {id, title, source, provider:source, topic, post:true, changes:[{at, note:'Published'}]}
 }
 
