@@ -10,7 +10,9 @@ import {readings} from './readings'
 import type {useReader} from './reader'
 import './toolbar.css'
 import Usage from './usage'
-import Intelligence, {QuotaResets} from './intelligence'
+import Intelligence from './intelligence'
+import {QuotaResets} from './quota/ResetTime'
+import {publicResets} from './quota/resets'
 import {usePublicFeed} from './intelligence/usePublicFeed'
 import Quotas from './quota'
 import {DesktopEmpty, DesktopHint, ReadStatus} from './onboarding'
@@ -56,17 +58,19 @@ export function Monitor({page,reader,onOpenProfile}:{page?:string,reader:Reader,
  const notice=message||(offline?'Offline':!data?'Connecting…':'')
  const publicFeed=usePublicFeed(page==='quota'||page==='intelligence')
  const cloud={...publicFeed,failed:publicFeed.failed||offline}
+ const quota=page==='quota'
+ const notices=quota?publicResets(now,cloud.feed,cloud.failed):[]
+ const summary=quota&&<QuotaResets notices={notices} now={now}/>
  const empty=data?.devices.length===0
  if(!data || !page || (empty && notice && page!=='intelligence')){
    return <>
      {onOpenProfile ? <ReadStatus notice={notice}/> : <p className="reader-notice" role="status">{t(notice)}</p>}
-     {page==='quota'&&<QuotaResets cloud={cloud} now={now}/>}
+     {summary}
      {page==='intelligence'&&cloud.feed&&<Intelligence snapshot={{now,items:[]}} cloud={cloud}/>}
    </>
  }
  const view=readings(data.devices,now,!!message||offline,page==='usage',zone)
  const {warnings}=view
- const quota=page==='quota'
  const link=empty&&!notice&&onOpenProfile
  const noAccounts=quota&&!empty&&!notice&&
    data.devices.every(({payload})=>!payload.meters.length&&!payload.failed?.length)
@@ -79,7 +83,7 @@ export function Monitor({page,reader,onOpenProfile}:{page?:string,reader:Reader,
    if(link)return <DesktopEmpty kind={page==='usage'?'usage':'quota'} onOpenProfile={link}/>
    if(noAccounts)return <DesktopEmpty kind="accounts"/>
    return page==='usage'?<Usage data={view.usage} now={now} missing={data?.devices.some(d=>!d.payload.tasks)}/>:
-     <Quotas key={data?.owner} warned={message.endsWith(' · stale')} accounts={view.accounts} now={now}/>
+     <Quotas key={data?.owner} warned={message.endsWith(' · stale')} accounts={view.accounts} notices={notices} now={now}/>
  }
  return <>
    {notice&&<p className="reader-notice" role="status">{t(notice)}</p>}
@@ -91,7 +95,7 @@ export function Monitor({page,reader,onOpenProfile}:{page?:string,reader:Reader,
      </div>)}</details>}
    {quota&&data.devices.some(({payload})=>payload.meters.some(m=>m.id==='openai-api')||
      payload.failed?.includes('openai-api'))&&<OpenAICredits/>}
-   {quota&&<QuotaResets cloud={cloud} now={now}/>}
+   {(link||noAccounts)&&summary}
    {content()}
  </>
 }

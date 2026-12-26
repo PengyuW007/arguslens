@@ -2,12 +2,18 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import type {ResetDetail} from './resets.ts'
+
 export const hour = 3600000
 export type WindowReading = {
   unknownReset?: boolean
   balance?: boolean
   stale?: boolean
   windowId?: string
+  period?: string
+  hours?: number
+  forecast?: {estimate: number, by?: boolean, source: string, at: number}
+  detail?: ResetDetail
   at?: number
   label: string
   remaining: number
@@ -83,7 +89,7 @@ export function ordered(accounts: Account[], now: number, sort: typeof sorts[num
   return accounts.filter(account => account.windows.length).map(account => {
     const rank = (w: WindowReading) => {
       if (w.balance || w.unknownReset || w.reset <= now) return Infinity
-      if (sort === 'Soonest reset') return w.reset
+      if (sort === 'Soonest reset') return w.detail?.state === 'active' && w.detail.at > now ? w.detail.at : w.reset
       return status(account, w, now) === 'Stale' ? Infinity : w.remaining
     }
     const windows = account.windows.toSorted((a, b) => rank(a) - rank(b))

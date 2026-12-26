@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Show earlier reset times on mobile quota cards
+
+- Count providers with pending reset forecasts on Quotas. Tap the count to compare each provider’s earliest matching estimate or deadline in the selected time zone. Show Today, Tomorrow or a later date beside the time on one line in both languages. Place dismissal below the full-width rows. Keep Intelligence in the bottom navigation. Selecting a provider collapses the list and scrolls to its expanded account card. Show the matching forecast, source, countdown and recovery status inside each account card. Order by the earlier time and keep the original cycle visible when expanded. Preserve account readings, dismissal phases and Intelligence history.
+- Test provider counts, overnight forecasts, time zone changes, card navigation across sort orders, shared dismissals, account and window isolation, corrections, cancellations, offline readings and elapsed estimates. Replay a Toronto deadline in both languages at four viewport sizes. Refresh the mobile build to use the display. No desktop or backend upgrade is required.
+
 ### 2026-12-26 - Keep the local Mac available during bounded hosted recovery
 
 - Give the dedicated Mac 90 seconds of priority and keep its queue open during up to three hosted waits. Check the latest main request before recovery, distinguish unclaimed capacity failures from cancellation or build errors and authorize one hosted checkout after local work stops.

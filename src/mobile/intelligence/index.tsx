@@ -156,15 +156,6 @@ const translationKey = "arguslens.mobile.intelligence.translate";
 
 type Cloud = ReturnType<typeof usePublicFeed>;
 
-export function QuotaResets({cloud, now}: {cloud: Cloud; now: number}) {
-  const snapshot = mergeIntelligence({now, items: []}, cloud.feed, cloud.failed);
-  const active = snapshot.items.filter(item => activeReset(item, now));
-  if (!active.length) return null;
-  return <section className="mobile-intelligence quota-resets"><div className="intel-grid">
-    {active.map(item => <Card key={item.id} item={item} now={now} past={false}/>)}
-  </div></section>;
-}
-
 export default function Intelligence({ snapshot: desktop, cloud = { enabled: false, failed: false, feed: undefined, retry() {} } }: { snapshot: Snapshot; cloud?: Cloud }) {
   const {t, zone, locale, language, retry} = useLabels();
   const newsDate = useMemo(() => new Intl.DateTimeFormat(locale, {

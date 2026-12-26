@@ -136,11 +136,15 @@ export function readings(devices:Device[],now:number,offline:boolean,includeUsag
    const windows=meter.rows.map((row,i)=>{
      const label=windowLabel(!!row.currency,row.credit,monitor.metric,row.hours,row.period)
      const reset=resetTimestamp(row.reset)
-     const forecast=payload.forecasts?.find(f=>f.index===index&&f.row===i)
      const fresh=!stale&&now-meter.at<60000&&!payload.failed?.includes(meter.id)
+     // Bind only to the selected device, meter and row, before aggregation or sorting.
+     const forecast=fresh&&!row.currency&&Number.isFinite(reset)?payload.forecasts?.find(f=>
+       f.index===index&&f.row===i&&typeof f.source==='string'&&f.source.trim()&&
+       Number.isSafeInteger(f.at)&&f.at>0&&f.at<=now&&Number.isSafeInteger(f.estimate)&&
+       f.estimate>f.at&&f.estimate<reset):undefined
      const base={provider,accountId:key,poolId:meter.id,windowId:String(i),device,period:label,remaining:row.value,official:reset,title:provider+' '+name}
      const id=key+':'+i
-     if(fresh&&forecast&&forecast.estimate>now&&forecast.estimate<reset){
+     if(forecast&&forecast.estimate>now){
        items.set(id,{...base,id,topic:'forecast',estimate:forecast.estimate,by:forecast.by,
          source:forecast.source!,changes:[{at:forecast.at,note:'Announced early reset'}]})
      }
@@ -150,7 +154,9 @@ export function readings(devices:Device[],now:number,offline:boolean,includeUsag
        items.set(id+'-low',{...base,id:id+'-low',topic:'alert',source:device,currency:row.currency,
          changes:[{at:meter.at,note:row.value<=0?'Exhausted':'Below the warning threshold'}]})
      }
-     return {label,windowId:String(i),balance:!!row.currency,unknownReset:!Number.isFinite(reset),remaining:row.value,reset,amount:row.currency?
+     return {label,windowId:String(i),period:row.period,hours:row.hours,
+       forecast:forecast&&{source:forecast.source!,at:forecast.at,estimate:forecast.estimate,by:forecast.by},
+       balance:!!row.currency,unknownReset:!Number.isFinite(reset),remaining:row.value,reset,amount:row.currency?
        balanceLabel(row.currency,row.value,row.spent):undefined}
    })
    accounts.push({provider,accountId:key,poolId:meter.id,name,device,synced:meter.at,stale:stale||payload.failed?.includes(meter.id)||now-meter.at>=60000,

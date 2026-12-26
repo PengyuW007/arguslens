@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {resetTimestamp} from './alerts.ts'
-import type {Article,Story} from '../shared/announcements.ts'
+import type {Story} from '../shared/announcements.ts'
 
 type Window={period?:string,hours?:number,value:number|null,reset?:unknown}
 export type EarlyReset={story:Story,at:number,by:boolean}
@@ -24,7 +24,10 @@ function matchesProduct(id:string,author:string,text:string){
 
 // Use the most recent explicit scope, including Chinese period names. A delay
 // such as "in 2 hours" describes the announcement time, not a two-hour window.
-function targets(history:Article[],windows:Window[]){
+export function resetTargets<T extends Pick<Window,'period'|'hours'|'reset'>>(plan:NonNullable<Story['plan']>,rows:T[]):T[]{
+ const {history,originalAt}=plan
+ const windows=originalAt===undefined?rows:rows.filter(row=>
+  Math.floor(resetTimestamp(row.reset)/60000)===Math.floor(originalAt/60000))
  for(const post of [...history].reverse()){
   const text=post.text.replace(/\bin\s+\d+\s*(?:hours?|hrs?)\b|\b\d+\s*(?:hours?|hrs?)\s+(?:early|earlier|later)\b/gi,'')
   if(/\b(?:some|select|eligible|certain|affected|only (?:pro|plus)|pro only|plus only)\b/i.test(text))return []
@@ -53,10 +56,7 @@ export function earlyResets(id:string,rows:Window[],items:Story[],now:number){
   if(!plan?.at||plan.cancelled||plan.at<=now||story.date>now||!feed.author||!feed.ids.includes(id))continue
   if(plan.history.some(post=>post.feed.failed||!post.feed.ids.includes(id)))continue
   if(!matchesProduct(id,feed.author,plan.history.map(post=>post.text).join(' ')))continue
-  const {originalAt}=plan
-  const matching=originalAt===undefined?windows:windows.filter(row=>
-   Math.floor(resetTimestamp(row.reset)/60000)===Math.floor(originalAt/60000))
-  for(const row of targets(plan.history,matching)){
+  for(const row of resetTargets(plan,windows)){
    const previous=result.get(row)
    if(previous&&(previous.at!==plan.at||previous.by!==plan.by))conflicts.add(row)
    else if(!previous)result.set(row,{story,at:plan.at,by:plan.by})
