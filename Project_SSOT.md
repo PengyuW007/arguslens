@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Keep the local Mac available during bounded hosted recovery
+
+- Give the dedicated Mac 90 seconds of priority and keep its queue open during up to three hosted waits. Check the latest main request before recovery, distinguish unclaimed capacity failures from cancellation or build errors and authorize one hosted checkout after local work stops.
+- Verify the winning recovery ID, scheduler, original request and revision before stable publication. Preserve earlier recovery checks and document which run supplies the DMG. Simulate queue failures, returning runners, cancellation races and release evidence offline. No app update, runner change or manual dispatch is required.
+
 ### 2026-12-26 - Track independent public Codex resets across desktop and mobile
 
 - Collect Tibo’s timeline and replies with a pinned fallback, bounded public history and separate source health. Validate publisher identities and timestamps. Include collector dependencies in the mobile backend review.

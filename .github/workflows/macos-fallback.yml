@@ -4,88 +4,104 @@
 
 name: Recover macOS installer
 on:
-  workflow_run:
-    workflows: [Package ArgusLens for macOS]
-    branches: [main]
-    types: [requested]
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Original Mac run ID
+        type: string
+        required: true
+      sha:
+        description: Requested main commit
+        type: string
+        required: true
+      observer:
+        description: Scheduler run ID
+        type: string
+        required: true
+      slot:
+        description: Hosted queue number (1 to 3)
+        type: string
+        required: true
 permissions: {}
 
-# Keep the observer independent of the local runner and its concurrency group.
-concurrency:
-  group: macos-recovery-${{ (github.event.workflow_run.event == 'push' || github.event.workflow_run.actor.login == 'PengyuW007') && 'main' || github.run_id }}
-  cancel-in-progress: true
-
 jobs:
-  watch:
-    if: >-
-      github.repository == 'PengyuW007/arguslens' &&
-      github.event.workflow_run.path == '.github/workflows/package-macos.yml' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      (github.event.workflow_run.event == 'push' ||
-       (github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.actor.login == 'PengyuW007'))
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      actions: write
-    outputs:
-      recover: ${{ steps.monitor.outputs.recover }}
-    steps:
-      # This job can cancel the originating run. Never check out code here.
-      - id: monitor
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN: ${{ github.event.workflow_run.id }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          run="repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN"
-          for attempt in {0..72}; do
-            state=$(gh api "$run" --jq '.conclusion // .status')
-            echo "Local run $SOURCE_RUN is $state"
-            case "$state" in
-              success|cancelled|skipped|neutral) exit 0 ;;
-              failure|timed_out|startup_failure|stale|action_required) break ;;
-            esac
-            if (( attempt >= 6 )); then
-              assigned=$(gh api "$run/jobs" --jq 'any(.jobs[]; .runner_id != null and .runner_id != 0)')
-              if [[ "$assigned" == false || "$attempt" == 72 ]]; then
-                # Release an unclaimed job or a worker that lost its lease.
-                if ! gh api --method POST "$run/cancel" --silent; then
-                  state=$(gh api "$run" --jq '.conclusion // .status')
-                  case "$state" in
-                    success|cancelled|skipped) exit 0 ;;
-                    failure|timed_out) break ;;
-                    *) exit 1 ;;
-                  esac
-                fi
-                break
-              fi
-            fi
-            sleep 15
-          done
-          echo 'recover=true' >> "$GITHUB_OUTPUT"
-
   hosted:
-    # Bind the recovery job to the actual checkout, independently of the observer SHA.
-    name: Recover run ${{ github.event.workflow_run.id }} at ${{ github.event.workflow_run.head_sha }}
-    needs: watch
-    if: needs.watch.outputs.recover == 'true'
+    if: >-
+      github.repository == 'PengyuW007/arguslens' && github.ref == 'refs/heads/main' &&
+      github.actor == 'github-actions[bot]' && github.triggering_actor == github.actor &&
+      github.run_attempt == '1' && inputs.sha == github.sha
+    name: Recover run ${{ inputs.source }} at ${{ github.sha }} via ${{ inputs.observer }} slot ${{ inputs.slot }}
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 42
     permissions:
+      actions: read
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - name: Wait for the scheduler to release this exact build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source }}
+          OBSERVER: ${{ inputs.observer }}
+          SLOT: ${{ inputs.slot }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {setTimeout as sleep} from 'node:timers/promises'
+          const {GITHUB_REPOSITORY: repo, GITHUB_SHA: sha, GITHUB_RUN_ID: id,
+            GH_TOKEN, SOURCE_RUN: source, OBSERVER: observer, SLOT: slot} = process.env
+          if (![source,observer].every(n => /^[1-9][0-9]{0,15}$/.test(n)) || !/^[123]$/.test(slot)) {
+            throw Error('Invalid recovery request.')
+          }
+          async function api(path) {
+            const response = await fetch('https://api.github.com/repos/' + repo + path, {
+              headers:{Authorization:'Bearer ' + GH_TOKEN}, redirect:'error', signal:AbortSignal.timeout(15000)
+            })
+            if (!response.ok) throw Error('Cannot verify the recovery request.')
+            return response.json()
+          }
+          const path = '/actions/runs/' + observer
+          const grant = 'Authorize ' + id + ' slot ' + slot + ' for ' + source + ' at ' + sha
+          const deadline = Date.now() + 21 * 60000
+          while (true) {
+            const run = await api(path)
+            if (run.event !== 'workflow_run' || run.path !== '.github/workflows/macos-schedule.yml' ||
+                run.head_branch !== 'main' || run.head_sha !== sha || run.head_repository.full_name !== repo ||
+                run.display_title !== 'Watch Mac run ' + source + ' at ' + sha || run.run_attempt !== 1 ||
+                Date.now() >= deadline) throw Error('Invalid or expired scheduler.')
+            if (run.status === 'completed') {
+              const {jobs,total_count} = await api(path + '/attempts/1/jobs')
+              if (run.conclusion !== 'success' || total_count !== 2 ||
+                  !jobs.some(job => job.name === grant && job.conclusion === 'success')) {
+                throw Error('No authorization for this recovery.')
+              }
+              const {workflow_runs} = await api('/actions/workflows/package-macos.yml/runs?branch=main&per_page=100')
+              const original = workflow_runs.find(run => String(run.id) === source)
+              if (original?.head_sha !== sha || original.run_attempt !== 1 || original.status !== 'completed' ||
+                  original.path !== '.github/workflows/package-macos.yml' || original.head_repository.full_name !== repo ||
+                  !(original.event === 'push' ||
+                    (original.event === 'workflow_dispatch' && original.actor.login === 'PengyuW007')) ||
+                  !['cancelled','failure','timed_out','startup_failure','stale','action_required'].includes(original.conclusion) ||
+                  workflow_runs.some(run => run.head_sha === sha &&
+                    run.run_number > original.run_number && (run.event === 'push' ||
+                      (run.event === 'workflow_dispatch' && run.actor.login === 'PengyuW007'))) ||
+                  (await api('/git/ref/heads/main')).object.sha !== sha) throw Error('Superseded recovery.')
+              break
+            }
+            await sleep(15000)
+          }
+          NODE
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 24
+          package-manager-cache: false
       - run: npm install --no-audit --no-fund
       - run: bash scripts/package-hosted-macos.sh
         env:
-          ARGUS_RELEASE: ${{ github.event.workflow_run.head_sha }}
+          ARGUS_RELEASE: ${{ github.sha }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ArgusLens-macos-arm64
