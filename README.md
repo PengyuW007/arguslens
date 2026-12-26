@@ -425,7 +425,7 @@ The app combines official articles with synced news, keeps one copy of matching 
 
 ### Chinese news translations
 
-In the Chinese mobile interface, automatic translation starts on. Use the switch above the news list to show originals across the feed. This browser remembers the setting when storage is available. Use the language button beside a headline to compare that story with its original. Expand a long summary below the text. Tap the time for publication history or the publisher name with an arrow to open the source. English always uses the publisher's wording. Missing translations and desktop-only posts retain their original text. Check the source link for exact pricing and policy terms. Operators can enable [free translation](supabase/cloud-intelligence.md#optional-chinese-translations).
+In the Chinese mobile interface, automatic translation starts on. Use the switch above the news list to show originals across the feed. This browser remembers the setting when storage is available. Use the language button beside a headline to compare that story with its original. Expand a long summary below the text. Tap the time for publication history or the publisher name with an arrow to open the source. English always uses the publisher's wording. Recognized model names, product names and technical terms keep their original spelling. Missing translations and desktop-only posts retain their original text. Check the source link for exact pricing and policy terms. Operators can enable [free translation](supabase/cloud-intelligence.md#optional-chinese-translations).
 
 ## Development
 

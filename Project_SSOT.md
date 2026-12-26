@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Preserve names and technical terms in mobile news
+
+- Protect product names, model identifiers and technical phrases before anonymous translation. Restore original spelling after reordering and reject damaged markers without increasing the byte budget. Cover the collector with regression tests and redeploy it with the existing translation option. No mobile or database upgrade is required.
+
 ### 2026-12-26 - Browse the public model catalog from the mobile brand menu
 
 - Add a bilingual catalog dialog for signed-in users with or without synced devices. Group Models.dev listings into compact price comparisons, suggest providers while typing and sort by input or output price. Preview two providers per model. Prioritize account pins with complete prices and fill remaining slots from the default provider order. Let users expand or collapse long lists. Fit full provider names and six values under fixed table headings on phones. Offer a table-wide toggle for original IDs. Load more models on scroll and show the collection time in the selected zone.

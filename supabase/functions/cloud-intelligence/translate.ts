@@ -2,6 +2,8 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import { protectTerms } from "./terms.ts";
+
 type Config = { url: string; key: string };
 const encoder = new TextEncoder();
 
@@ -38,9 +40,10 @@ export async function translateNext(config: Config, request: typeof fetch) {
   const original = await (await rpc("claim_news_translation", {})).json();
   if (!original) return;
   async function translate(text: string) {
-    if (!/[a-z]/i.test(text)) return text;
+    const { masked, restore, needsTranslation } = protectTerms(text);
+    if (!needsTranslation) return text;
     const result = [];
-    for (const part of segments(text)) {
+    for (const part of segments(masked)) {
       const params = new URLSearchParams({ q: part, langpair: "en|zh-CN" });
       const response = await request("https://api.mymemory.translated.net/get?" + params, options);
       if (!response.ok) throw Error("Translation unavailable");
@@ -51,7 +54,7 @@ export async function translateNext(config: Config, request: typeof fetch) {
         throw Error("No usable translation");
       result.push(value.trim());
     }
-    return result.join("");
+    return restore(result.join(""));
   }
   const headline = await translate(original.title);
   const summary = await translate(original.description);

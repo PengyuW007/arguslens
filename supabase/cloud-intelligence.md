@@ -45,4 +45,6 @@ Apply [the translation migration](migrations/20261226021604_intelligence_transla
 
 For deployments without access to project secret management, the operator can opt in for this bundle only. In the generated entrypoint only, replace `Deno.env.get("TRANSLATE_PUBLIC_NEWS")` with `(Deno.env.get("TRANSLATE_PUBLIC_NEWS") ?? "true")` before uploading. The hosted runtime does not support setting the variable at startup. An explicit project setting takes precedence. Redeploy the plain bundle to remove this default.
 
+The collector uses a local glossary and identifier patterns in `functions/cloud-intelligence/terms.ts`. Add new names there and rebuild the worker. It skips translation requests for fields made entirely of protected terms. Do not clear the entire cache for glossary changes. Correct existing translations only after verifying the URL, original text and previous translation still match.
+
 One article per successful run is eligible, newest first. Backfill may take several days. Timeouts, quota exhaustion and invalid responses leave originals visible. An attempted article can retry after six hours. Check machine translations against the publisher before relying on them. Test [translation permissions and invalidation](../tests/intelligence-translation.sql) on a disposable database only.
