@@ -13,6 +13,7 @@ export function desktopConfig(env:NodeJS.ProcessEnv){
 
 type Session={slotConsent?:boolean,callConsent?:boolean,readerConsent?:boolean,monitorConsent?:boolean,owner:string,email:string,access:string,refresh:string,expires:number,enabled:boolean,device:string}
 type Options={
+ t?:(key:'browserInvalid'|'browserReturn')=>string,
  revision?:()=>number,
  macDevice?:string,
  publishMac?:ReturnType<typeof import('./mac-sync.ts').macPublisher>,
@@ -152,7 +153,7 @@ export function desktop(options:Options){
        if(action==='google'||action==='github'){
          browser=new AbortController()
          const signal=AbortSignal.any([browser.signal,AbortSignal.timeout(180000)])
-         const grant=await browserGrant(url,action,options.open,signal)
+         const grant=await browserGrant(url,action,options.open,signal,options.t)
          const data=await call('/auth/v1/token?grant_type=pkce',grant,undefined,signal)
          signal.throwIfAborted()
          save(data)

@@ -111,6 +111,7 @@ app.whenReady().then(async()=>{
  const news=createIntelligence()
  let revision=0
  const cloud=desktop({
+   t,
    revision:()=>revision,
    open:target=>shell.openExternal(target),
    url,key,publishMac,macDevice,platform:process.platform==='win32'?'Windows':'Mac',request:fetch,
