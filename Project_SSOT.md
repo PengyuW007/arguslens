@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Match mobile setup help to the available desktop build
+
+- Resolve mobile Profile enrollment guidance separately for each platform and download channel. Replace obsolete approval instructions with an account menu check when support is unconfirmed. Test channel changes and mixed platform support. Keep public installer links and enrollment guidance disabled until their respective checks pass. No backend changes are required.
+
 ### 2026-12-26 - Preserve names and technical terms in mobile news
 
 - Protect product names, model identifiers and technical phrases before anonymous translation. Restore original spelling after reordering and reject damaged markers without increasing the byte budget. Cover the collector with regression tests and redeploy it with the existing translation option. No mobile or database upgrade is required.
