@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Offer Chinese translations for mobile news
+
+- Cache optional Chinese headlines and summaries for public articles. Limit anonymous translation requests to 4,500 UTF-8 bytes per rolling day. Keep original text available and invalidate translations after revisions.
+- Separate mobile news actions by placing source links on publisher names, history on timestamps and language controls beside headlines. Show an expansion button only for summaries longer than three lines.
+- Add a persistent Chinese interface switch and per-story original view. Test language defaults, preference storage, API isolation, budget exhaustion and cache invalidation. Apply the translation migration, enable the collector option and renew mobile backend approval before rollout.
+
 ### 2026-12-26 - Promote reviewed desktop installers to stable releases
 
 - Add an owner-only manual workflow to verify existing Apple Silicon and Windows x64 builds for one main commit, check a complete draft and publish fixed download names with SHA-256 checksums. Record the original Mac run and checkout in the hosted recovery job. Require protected main, verify workflow IDs and runner jobs, detect changes to the previous latest release and reconcile lost publication responses without repeating writes. Keep daily packaging and mobile deployment independent.

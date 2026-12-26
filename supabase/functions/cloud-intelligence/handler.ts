@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import { translateNext } from "./translate.ts";
 import { timingSafeEqual } from "node:crypto";
 import { parseFeed, planChange } from "../../../src/main/intelligence.ts";
 import { publishers } from "../../../src/shared/news.ts";
@@ -49,7 +50,7 @@ export function announcements(author: Publisher, xml: string, now: number) {
   return items;
 }
 
-type Config = { url: string; key: string; token: string };
+type Config = { url: string; key: string; token: string; translate?: boolean };
 
 export function collector(config: Config, request = fetch, now = Date.now) {
   return async (incoming: Request) => {
@@ -78,6 +79,8 @@ export function collector(config: Config, request = fetch, now = Date.now) {
         body: JSON.stringify({ checked, feeds: Object.fromEntries(sources.map((s, i) => [s, results[i]])) }),
       });
       if (!saved.ok) throw Error("Write failed");
+      // Translation is optional and must never invalidate a successful collection.
+      if (config.translate) await translateNext(config, request).catch(() => console.warn("News translation deferred"));
       const failed = sources.filter((_, i) => results[i] === null);
       return Response.json({ failed }, { status: failed.length === sources.length ? 502 : 200 });
     } catch {

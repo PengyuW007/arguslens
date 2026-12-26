@@ -11,4 +11,5 @@ Deno.serve(collector({
   url: (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, ""),
   key: JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}").default ?? "",
   token: Deno.env.get("INTELLIGENCE_TOKEN") ?? "",
+  translate: Deno.env.get("TRANSLATE_PUBLIC_NEWS") === "true",
 }));

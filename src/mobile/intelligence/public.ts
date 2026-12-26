@@ -35,7 +35,7 @@ export function decodePublicFeed(data: unknown): PublicFeed {
   }
   const news = items.map(row => {
     if (!row || typeof row !== "object") throw invalid();
-    const { source, topic, url, title, description, at } = row as Record<string, unknown>;
+    const { source, topic, url, title, description, at, zh } = row as Record<string, unknown>;
     if (typeof source !== "string" || !Object.hasOwn(checks, source) ||
         typeof url !== "string" || !originalLink(source, url) ||
         new URL(url).origin !== new URL(publishers[source as keyof typeof publishers]).origin ||
@@ -43,7 +43,12 @@ export function decodePublicFeed(data: unknown): PublicFeed {
         typeof description !== "string" || description.length > 600 ||
         typeof at !== "number" || !Number.isSafeInteger(at) || at <= 0 || at > checks[source].checked ||
         (topic !== "model" && topic !== "product" && topic !== "plan")) throw invalid();
-    return { ...publishedPost("public:" + url, title, source, at, topic), url, description, post: false };
+    const translation = zh && typeof zh === "object" && "title" in zh && "description" in zh &&
+      typeof zh.title === "string" && zh.title.trim() && zh.title.length <= 440 &&
+      typeof zh.description === "string" && zh.description.length <= 1200 &&
+      Boolean(zh.description.trim()) === Boolean(description.trim()) ?
+      { title: zh.title, description: zh.description } : undefined;
+    return { ...publishedPost("public:" + url, title, source, at, topic), url, description, zh: translation, post: false };
   });
   return { items: news, sources: checks };
 }

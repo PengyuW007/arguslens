@@ -340,6 +340,12 @@ The collector uses the desktop RSS parser, publisher URLs and plan classifier. I
 
 The mobile reader validates each link and projects only known fields into the existing Item shape. It merges by URL or publisher, time and title before filtering, preferring fresh official posts, then fresh desktop posts, then the newest cached copy. A forecast takes precedence over a policy item from the same source and publication instant. Personal alerts remain on Quotas. Publication times follow the viewer calendar. The page keeps public data in memory and cancels its request on unmount.
 
+### Chinese news translation cache
+
+An optional collector step reserves one public article per run, prioritizing recent publications. A database lock serializes reservations. Attempts count against the rolling byte budget even on failure. The service role can save a translation only against unchanged source text. A revision clears the cached translation. The read RPC includes the optional Chinese pair in `zh`. Desktop readings and personal events never enter the translator.
+
+The Chinese switch controls presentation locally. Switching language, showing an original and changing filters leave the source identity, timestamp, topic and deduplication keys intact. The phone makes no translation requests. News cards link the publisher name to the source and use the timestamp to disclose history. The language control stays beside the headline. The summary offers expansion only when the rendered text exceeds three lines.
+
 ### In-app alerts
 
 `renderer/alerts.ts` evaluates normalized meters on dashboard updates. It rejects errors, future readings and readings at least 60 seconds old. Low balances use the reported amount per monitor and currency, including team credit and authorized OpenRouter account credit. Key limits, effective budgets and lifetime spend cannot trigger balance alerts. Subscription windows need remaining quota below 100% and a reset strictly after now and at most 24 hours away for reset alerts. Low quota is evaluated separately at or below the configured percentage (10% by default), even without a reset timestamp. Unlimited and expired windows do not qualify. The list uses 320 px above 1000 px window width and 290 px otherwise, with a 60 vh height limit. Settings retain their respective 440 px and 410 px widths. The global header bell groups balance and quota alerts before upcoming resets, which are ordered by time.
