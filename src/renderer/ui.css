@@ -693,6 +693,7 @@ main:has(.intel){padding-bottom:12px}
 .access-step{max-width:332px;margin:auto}
 .access-step h2{font-size:27px;font-weight:620;letter-spacing:-1px;line-height:1.22}
 .access-step p{margin:9px 0 24px;font-size:13px}
+.access-step .access-scope{line-height:1.45;text-align:left;margin:16px 0}
 .access-step [role=alert]{margin:10px 0 0}
 .access-step button,.access-step input:not([type=checkbox]){
  width:100%;min-height:45px;padding:10px 12px;border:1px solid #35414c;border-radius:11px;

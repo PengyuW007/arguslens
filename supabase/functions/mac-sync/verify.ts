@@ -1,7 +1,7 @@
 import {Buffer} from 'node:buffer'
 import {createHash} from 'node:crypto'
 
-export type Binding={project:string,owner:string,session:string,device:string,key:string,nonce:string}
+export type Binding={platform?:string,project:string,owner:string,session:string,device:string,key:string,nonce:string}
 const sha=(data:string|Buffer)=>createHash('sha256').update(data).digest()
 
 // Never use a request-supplied public key. Only the service RPC can supply the pin.
@@ -12,7 +12,8 @@ export async function verifyUpload(binding:Binding, stored:string,
     typeof proof.signature!=='string'||!/^[A-Za-z0-9+/]{86}==$/.test(proof.signature))throw 403
   const spki=Buffer.from(stored,'base64')
   if(spki.length!==91||sha(spki).toString('base64')!==key)throw 403
-  const digest=sha(JSON.stringify(['arguslens.mac.pin.v1',project,owner,session,device,key,nonce,sha(proof.payload).toString('hex')]))
+  const domain=binding.platform==='Windows'?'arguslens.windows.pin.v1':'arguslens.mac.pin.v1'
+  const digest=sha(JSON.stringify([domain,project,owner,session,device,key,nonce,sha(proof.payload).toString('hex')]))
   const pin=await crypto.subtle.importKey('spki',new Uint8Array(spki),{name:'ECDSA',namedCurve:'P-256'},false,['verify'])
   const valid=await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},pin,
     new Uint8Array(Buffer.from(proof.signature,'base64')),new Uint8Array(digest))

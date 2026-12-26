@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Link Mac and Windows installations during desktop sign-in
+
+- Offer sign-in with sync, view-only access and local use. Bind each consenting computer to a fresh account login, protect the signing key locally and confirm the first matching snapshot. Retain existing Mac pins and historical readings. The protocol proves account access and key possession without hardware attestation.
+- Apply the desktop enrollment migration and deploy desktop-login and mac-sync before releasing supporting installers. The migration retires Windows session grants. Advertise each platform only after its installer is available. Test both platforms with synthetic keys, isolated Auth and PostgREST, reader isolation, replay and revocation checks and bilingual desktop dialogs.
+
 ### 2026-12-26 - Guide desktop setup in mobile Profile
 
 - Show the bilingual Mac and Windows guide when no devices are visible and let users reopen it to add another computer. Link to official installer workflows, explain Mac key verification and Windows session approval, and distinguish recent deliveries from offline records.

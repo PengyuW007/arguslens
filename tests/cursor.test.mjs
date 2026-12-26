@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import test from 'node:test'
+import {mockPublisher} from './enrollment-fixture.mjs'
 import assert from 'node:assert/strict'
 import {cursorReading,cursorPlan} from '../src/main/cursor-reading.ts'
 import {createQuotas} from '../src/main/quotas.ts'
@@ -92,12 +93,12 @@ test('The first automatic upload after Cursor recovery replaces the retained fai
  const quotas=createQuotas(userFiles(home),{},()=>assert.fail(),{clients:{home,appData:home,env:{}},cursor})
  const uploads=[]
  const app=desktop({
-   platform:'Windows',url:'https://local.supabase.co',key:'sb_publishable_mock',
-   read:()=>({enabled:true,device:'test',owner:'mock',access:'mock',expires:Date.now()+3600000,callConsent:true,slotConsent:true}),
+   platform:'Windows',publishDevice:mockPublisher,url:'https://local.supabase.co',key:'sb_publishable_mock',
+   read:()=>({enabled:true,signed:true,device:'test',owner:'mock',access:'mock',expires:Date.now()+3600000,callConsent:true,slotConsent:true}),
    request:async(url,options)=>{
-     if(url.endsWith('/read_monitor'))return Response.json({devices:uploads.slice(-1)})
-     assert.ok(url.endsWith('/publish_desktop'))
-     const payload=JSON.parse(options.body).p_payload
+     if(url.endsWith('/read_monitor'))return Response.json({owner:'mock',devices:uploads.slice(-1)})
+     assert.ok(url.endsWith('/mac-sync'))
+     const payload=JSON.parse(options.body).payload
      uploads.push({platform:'Windows',device:'test',received:Date.now(),payload})
      return new Response(null,{status:204})
    },

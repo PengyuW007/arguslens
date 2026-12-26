@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import test from 'node:test'
+import {mockPublisher} from './enrollment-fixture.mjs'
 import assert from 'node:assert/strict'
 import {desktopMessage,translate} from '../src/shared/i18n.ts'
 import {project,summary} from '../src/shared/desktop.ts'
@@ -75,7 +76,7 @@ test('local mode rejects missing configuration and privileged keys without acces
  }
 })
 test('expired refresh grants clear the session and never expose credentials to IPC',async()=>{
- let stored={access:'private',refresh:'private',expires:0,monitorConsent:true,enabled:true,device:'test'}
+ let stored={access:'private',refresh:'private',expires:0,readerConsent:true,enabled:true,device:'test'}
  const app=desktop({url:'https://local.supabase.co',key:'sb_publishable_local',
    read:()=>stored,write:value=>stored=value,request:async()=>new Response('',{status:400})})
  assert.doesNotMatch(JSON.stringify(await app.run({action:'status'})),/private/)
@@ -155,13 +156,13 @@ test('Viewing synced data on an unsupported Mac cannot opt into uploads after an
  const options={...desktopConfig({}),platform:'Mac',read:()=>stored,write:value=>stored=value,
    collect:()=>assert.fail('Read-only mode collected private data'),request:async url=>{
      assert.ok(url.endsWith('/rpc/read_monitor'))
-     return Response.json({devices:[]})
+     return Response.json({owner:stored.owner,devices:[]})
    }}
  const view=desktop(options)
  assert.equal((await view.run({action:'start'})).syncMode,'read-only')
  assert.equal(stored.monitorConsent,false)
  assert.equal((await desktop(options).tick()).enabled,true)
- const release=desktop({...options,publishMac:()=>assert.fail()})
+ const release=desktop({...options,publishDevice:()=>assert.fail()})
  assert.equal(release.tick(),undefined)
  assert.equal((await release.run({action:'status'})).enabled,false)
 })
@@ -174,11 +175,11 @@ test('A newly configured Mac key requires consent and a challenge before local c
  const access='test.'+Buffer.from(JSON.stringify({session_id:randomUUID()})).toString('base64url')+'.test'
  let stored={owner:randomUUID(),device:randomUUID(),enabled:true,monitorConsent:true,
    access,expires:Date.now()+3600000}
- const app=desktop({...desktopConfig({}),platform:'Mac',macDevice:record.device,
+ const app=desktop({...desktopConfig({}),platform:'Mac',keyDevice:record.device,
    read:()=>stored,write:next=>stored=next,
-   publishMac:macPublisher(record,()=>assert.fail('Unregistered key signed')),
+   publishDevice:macPublisher(record,()=>assert.fail('Unregistered key signed')),
    collect:()=>assert.fail('Unregistered key started collection'),
-   request:async url=>url.endsWith('/rpc/read_monitor')?Response.json({devices:[]}):
+   request:async url=>url.endsWith('/rpc/read_monitor')?Response.json({owner:stored.owner,devices:[]}):
      new Response(null,{status:403})})
  assert.equal(app.tick(),undefined)
  assert.equal((await app.run({action:'status'})).device,record.device)
@@ -187,7 +188,7 @@ test('A newly configured Mac key requires consent and a challenge before local c
 })
 
 test('A prior aggregate sharing grant cannot enable per-call uploads',async()=>{
- const app=desktop({...desktopConfig({}),platform:'Windows',
+ const app=desktop({...desktopConfig({}),platform:'Windows',publishDevice:mockPublisher,
    read:()=>({enabled:true,device:'test',monitorConsent:true}),request:()=>assert.fail()})
  assert.equal(app.tick(),undefined)
  const status=await app.run({action:'status'})
@@ -196,12 +197,13 @@ test('A prior aggregate sharing grant cannot enable per-call uploads',async()=>{
 })
 
 test('Reviewing the expanded scope never uploads until explicit consent and keeps the last success on failure',async()=>{
- let denied=false,uploads=0
- const app=desktop({...desktopConfig({}),platform:'Windows',write:()=>{},
+ let denied=false,uploads=0,receipt
+ const app=desktop({...desktopConfig({}),platform:'Windows',publishDevice:mockPublisher,write:()=>{},
    read:()=>({enabled:true,monitorConsent:true,device:'test',expires:Date.now()+3600000}),
-   request:async url=>{
+   request:async (url,init)=>{
      if(denied)return new Response(null,{status:403})
-     if(url.endsWith('/read_monitor'))return Response.json({devices:[]})
+     if(url.endsWith('/read_monitor'))return Response.json({devices:receipt?[receipt]:[]})
+     receipt={...JSON.parse(init.body),platform:'Windows',received:Date.now()}
      uploads++
      return new Response(null,{status:204})
    },collect:async()=>({meters:[],usage:[],day:1})})
@@ -209,6 +211,7 @@ test('Reviewing the expanded scope never uploads until explicit consent and keep
  assert.equal(uploads,0)
  const started=await app.run({action:'start'})
  assert.equal(started.reviewRequired,false)
+ assert.ok(started.last)
  assert.equal(uploads,1)
  denied=true
  const failed=await app.tick()
@@ -220,8 +223,8 @@ test('Reviewing the expanded scope never uploads until explicit consent and keep
 test('discard obsolete uploads and replace only this device snapshot after a pause',async()=>{
  let revision=0
  const uploads=[]
- const app=desktop({...desktopConfig({}),platform:'Windows',revision:()=>revision,
-   read:()=>({enabled:true,callConsent:true,slotConsent:true,device:'local',expires:Date.now()+3600000}),
+ const app=desktop({...desktopConfig({}),platform:'Windows',publishDevice:mockPublisher,revision:()=>revision,
+   read:()=>({enabled:true,signed:true,callConsent:true,slotConsent:true,device:'local',expires:Date.now()+3600000}),
    request:async(url,options)=>{
      if(url.endsWith('/read_monitor'))return Response.json({devices:['local','other'].map(device=>({
        device,platform:'Windows',payload:project([reading],[group],day)
@@ -237,18 +240,18 @@ test('discard obsolete uploads and replace only this device snapshot after a pau
  assert.equal(uploads.length,0)
  const state=await app.republish()
  assert.equal(uploads.length,1)
- assert.equal(uploads[0].p_device,'local')
- assert.deepEqual(uploads[0].p_payload.meters,[])
+ assert.equal(uploads[0].device,'local')
+ assert.deepEqual(uploads[0].payload.meters,[])
  assert.equal(state.devices.find(row=>row.device==='other').payload.meters.length,1)
 })
 
 test('Existing call consent does not authorize time slots and large optional slots never block sync',async()=>{
  let stored={owner:'sample',enabled:true,device:'test',monitorConsent:true,callConsent:true,expires:Date.now()+3600000}
  const uploads=[]
- const options={...desktopConfig({}),platform:'Windows',read:()=>stored,write:next=>stored=next,
+ const options={...desktopConfig({}),platform:'Windows',publishDevice:mockPublisher,read:()=>stored,write:next=>stored=next,
    request:async(url,init)=>{
-     if(url.endsWith('/read_monitor'))return Response.json({devices:[]})
-     uploads.push(JSON.parse(init.body).p_payload)
+     if(url.endsWith('/read_monitor'))return Response.json({owner:stored.owner,devices:[]})
+     uploads.push(JSON.parse(init.body).payload)
      return new Response(null,{status:204})
    },collect:async()=>({meters:[],usage:[group],day:1,taskCallsV1:'fixture',
      usageSlotsV1:{through:86400000,groups:Array(2500).fill({...group,at:86400000})},
@@ -293,19 +296,16 @@ test('Legacy and invalid account details report missing times without prorating 
  assert.equal(summary([{device:'mac',platform:'Mac',payload}],end+180001,'UTC').stale,true)
 })
 
-test('Desktop feedback translates only known messages and keeps approval identifiers intact',async()=>{
- const device='test-device',session='test-session'
- const access='header.'+Buffer.from(JSON.stringify({session_id:session})).toString('base64url')+'.signature'
- const app=desktop({...desktopConfig({}),platform:'Windows',
-   read:()=>({enabled:true,callConsent:true,slotConsent:true,access,device,expires:Date.now()+3600000}),
+test('Desktop feedback translates device failures without exposing approval identifiers',async()=>{
+ const app=desktop({...desktopConfig({}),platform:'Windows',publishDevice:mockPublisher,write:()=>{},
+   read:()=>({enabled:true,signed:true,callConsent:true,slotConsent:true,device:'test',expires:Date.now()+3600000}),
    request:async url=>url.endsWith('/read_monitor')?Response.json({devices:[]}):new Response(null,{status:403}),
    collect:async()=>({meters:[],usage:[],day:1})})
- const {message}=await app.tick()
- assert.equal(desktopMessage('en',message),'Snapshot upload · Windows approval required. Device test-device · Session test-session')
- const localized=desktopMessage('zh',message)
- assert.match(localized,/^\p{Script=Han}+ · Windows .*test-device · .*test-session$/u)
- assert.doesNotMatch(localized,/approval|Device|Session|Snapshot|signature/)
- for(const stage of ['Session renewal','Snapshot download','Local collection','Mac authorization','Mac signing','Snapshot upload']){
+ const {message,enabled}=await app.tick()
+ assert.equal(enabled,false)
+ assert.equal(desktopMessage('en',message),'Snapshot upload · Device verification failed. Upload blocked. Sign in again with the linked account.')
+ assert.doesNotMatch(desktopMessage('zh',message),/[a-z]/i)
+ for(const stage of ['Session renewal','Snapshot download','Local collection','Mac authorization','Mac signing','Device authorization','Device registration','Device signing','Snapshot upload']){
    const detail=stage+' · Offline or local storage unavailable. Check your connection and retry.'
    assert.equal(desktopMessage('en',detail),detail)
    assert.doesNotMatch(desktopMessage('zh',detail).replace('Mac',''),/[a-z]/i)

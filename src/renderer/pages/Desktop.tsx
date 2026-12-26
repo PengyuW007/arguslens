@@ -87,14 +87,15 @@ const providers={
  github:{name:'GitHub',icon:<svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 0 0-2.5 15.6c.4.1.5-.2.5-.4v-1.5c-2.2.5-2.7-1-2.7-1-.4-.9-1-1.1-1-1.1-.7-.5.1-.5.1-.5.8 0 1.3.9 1.3.9.7 1.3 2 1 2.4.8.1-.5.3-.9.6-1.1-1.8-.2-3.7-.9-3.7-4 0-.9.3-1.6.8-2.2-.1-.2-.4-1 .1-2.2 0 0 .7-.2 2.2.8a8 8 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.5 1.2.2 2 .1 2.2.5.6.8 1.3.8 2.2 0 3.1-1.9 3.8-3.7 4 .4.3.6.8.6 1.6v1.9c0 .2.1.5.5.4A8 8 0 0 0 8 0"/></svg>},
  google:{name:'Google',icon:<svg width="18" height="18" viewBox="0 0 20 20" fill="none" strokeWidth="3.6"><path stroke="#ea4335" d="M3 6A8 8 0 0 1 15.5 4"/><path stroke="#fbbc05" d="M3 6Q1 10 3 14"/><path stroke="#34a853" d="M3 14A8 8 0 0 0 15.5 16"/><path stroke="#4285f4" d="M15.5 16Q18 14 18 10H10"/></svg>}
 }
-type AuthPage='methods'|'email'|'inbox'|'success'
+type AuthPage='scope'|'methods'|'email'|'inbox'|'success'
 
 export function Desktop({api,close,ui}:{api:Lens,ui:Display,close:()=>void}){
  const {t}=ui
  const dialog=useRef<HTMLDialogElement>(null),password=useRef<HTMLInputElement>(null)
  const [state,set]=useState<DesktopState>(),[busy,wait]=useState<Action>(),[failed,error]=useState(false)
  const [email,address]=useState(''),[view,select]=useState(''),[signup,register]=useState(false)
- const [page,setPage]=useState<AuthPage>('methods')
+ const [page,setPage]=useState<AuthPage>('scope')
+ const [sync,consent]=useState(false)
  const [validation,validate]=useState<Message>()
  const [visible,reveal]=useState(false)
  const [confirm,ask]=useState<'stop'|'logout'>()
@@ -124,7 +125,9 @@ export function Desktop({api,close,ui}:{api:Lens,ui:Display,close:()=>void}){
    if(action!=='status')wait(action)
    try{
      const credentials=action==='login'||action==='signup'
-     const request=api.desktop(credentials?{action,email:email.trim(),password:password.current?.value}:{action})
+     const share=sync&&['login','github','google'].includes(action)
+     const request=api.desktop({action,...(share?{sync:true}:{}),
+       ...(credentials?{email:email.trim(),password:password.current?.value}:{})})
      if(action!=='status'&&password.current)password.current.value=''
      if(credentials)reveal(false)
      const result=await request
@@ -135,8 +138,11 @@ export function Desktop({api,close,ui}:{api:Lens,ui:Display,close:()=>void}){
      select(current=>result.enabled&&result.devices.length>1&&result.devices.some(d=>d.device===current)?current:'')
      if(result.email||action==='logout')address('')
      if(result.confirmationSent)setPage('inbox')
-     else if(result.email&&(action==='login'||action==='github'||action==='google'))setPage('success')
-     else if(action==='logout'||action==='status'&&!result.email)setPage('methods')
+     else if(result.email&&(action==='login'||action==='github'||action==='google'))setPage(share?'methods':'success')
+     else if(action==='logout'||action==='status'&&!result.email){
+       consent(false)
+       setPage(result.syncMode==='read-only'?'methods':'scope')
+     }
      if(result.email||result.confirmationSent)register(false)
    }catch{error(true)}finally{if(action!=='status')wait(undefined)}
  }
@@ -150,7 +156,7 @@ export function Desktop({api,close,ui}:{api:Lens,ui:Display,close:()=>void}){
    return ()=>clearInterval(timer)
  },[busy,state?.enabled])
  function dismiss(){
-   if(browser)void api.desktop({action:'cancel'})
+   if(browser||busy==='login'&&sync)void api.desktop({action:'cancel'})
    dialog.current?.close()
    close()
  }
@@ -172,9 +178,15 @@ export function Desktop({api,close,ui}:{api:Lens,ui:Display,close:()=>void}){
            <h2>{t('browserContinue')}</h2>
            <p>{t('browserWaiting').replace('{name}',provider.name)}</p>
            <button onClick={()=>run('cancel')}>{t('cancel')}</button>
+         </>:page==='scope'?<>
+           <h2>{t('reviewSharing')}</h2>
+           <p className="access-scope">{t('desktopSharing')} {t('deviceSigning')}</p>
+           <button className="access-main" onClick={()=>{consent(true);navigate('methods')}}>{t('loginSync')}</button>
+           <button onClick={()=>{consent(false);navigate('methods')}}>{t('signInToView')}</button>
+           <button className="desk-quiet" onClick={dismiss}>{t('withoutAccount')}</button>
          </>:page==='success'?<>
            <h2>{t('signedIn')}</h2>
-           <p>{t('syncOptIn')}</p>
+           <p>{t(state.syncMode==='read-only'?'readerSetup':'syncOptIn')}</p>
            <div className="access-detail">{state.email}<small>{t('localOnly')}</small></div>
            <button className="access-main" onClick={()=>navigate('methods')}>{t('manageAccount')}</button>
            <button className="desk-quiet" disabled={!!busy} onClick={()=>{navigate('methods');ask('logout')}}>{t('signOut')}</button>
@@ -185,7 +197,7 @@ export function Desktop({api,close,ui}:{api:Lens,ui:Display,close:()=>void}){
            <button className="access-main" onClick={()=>navigate('email')}>{t('backToLogin')}</button>
          </>:page==='email'?<>
            <h2>{t(signup?'emailSignup':'emailLogin')}</h2>
-           <p>{t(signup?'confirmEmail':'accountDetails')}</p>
+           <p>{t(signup?'confirmEmail':sync?'loginSync':'accountDetails')}</p>
            <form noValidate onSubmit={submit} onInput={()=>validate(undefined)} autoComplete="off">
              <label>{t('email')}<input type="email" required maxLength={254} disabled={!!busy} autoComplete="off" value={email} onChange={e=>address(e.target.value)}/></label>
              <div className="access-password">
@@ -199,7 +211,7 @@ export function Desktop({api,close,ui}:{api:Lens,ui:Display,close:()=>void}){
            <button className="access-link" disabled={!!busy} onClick={()=>navigate('email',!signup)}>{t(signup?'backToLogin':'createAccount')}</button>
          </>:<>
            <h2>{t(signup?'createYourAccount':'desktopLogin')}</h2>
-           <p>{t(signup?'oneAccount':'accessUsage')}</p>
+           <p>{t(signup?'oneAccount':sync?'loginSync':state.syncMode==='read-only'?'signInToView':'accessUsage')}</p>
            {(['github','google'] as const).map(id=><button key={id} className={id==='github'?'access-main':''} disabled={!!busy} onClick={()=>run(id)}>
              {providers[id].icon}{t('continueWith').replace('{name}',providers[id].name)}
            </button>)}
@@ -208,7 +220,8 @@ export function Desktop({api,close,ui}:{api:Lens,ui:Display,close:()=>void}){
              {t('continueEmail')}
            </button>
            <div className="access-switch">{t(signup?'haveAccount':'newAccount')} <button className="access-link" onClick={()=>navigate('methods',!signup)}>{t(signup?'signIn':'createAccount')}</button></div>
-           <button className="desk-quiet" onClick={dismiss}>{t('withoutAccount')} →</button>
+           {state.syncMode!=='read-only'?<button className="desk-quiet" disabled={!!busy} onClick={()=>{consent(false);navigate('scope')}}>{t('reviewSharing')}</button>:
+             <button className="desk-quiet" onClick={dismiss}>{t('withoutAccount')}</button>}
          </>}
          {!browser&&page!=='inbox'&&message&&<p role="alert">{message}</p>}
        </div>
@@ -228,7 +241,7 @@ export function Desktop({api,close,ui}:{api:Lens,ui:Display,close:()=>void}){
        <h3>{t('localOnly')}</h3>
        {state.syncMode==='read-only'?
          <p>{t('readerSetup')}</p>:
-         <p>{t('desktopSharing')} {t(state.syncMode==='mac'?'macSigning':'windowsApproval')}</p>}
+         <p>{t('desktopSharing')} {t(state.syncMode==='mac'?'macSigning':'deviceSigning')}</p>}
        {!confirm&&<button disabled={!!busy} className="primary" onClick={()=>run('start')}>{t(state.syncMode==='read-only'?'viewSynced':'enableSync')}</button>}
      </div>:<>
        {sources.length===1&&<small className="desk-source">{t('readingSource')} · {sources[0].label}</small>}

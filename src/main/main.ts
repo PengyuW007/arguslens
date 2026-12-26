@@ -4,7 +4,7 @@
 
 import {platformPreview} from './openai-window.ts'
 import {isBillingPage} from '../shared/openai-billing.ts'
-import {enclave,loadKey,macPublisher} from './mac-sync.ts'
+import {desktopKeys} from './desktop-auth.ts'
 import {rollups,bulletins,failedReadings} from './monitor.ts'
 import {desktop,desktopConfig} from './desktop.ts'
 import {project} from '../shared/desktop.ts'
@@ -96,17 +96,11 @@ app.whenReady().then(async()=>{
  void catalog.refresh()
  setInterval(()=>void catalog.refresh(),60*60*1000)
  const {url,key}=desktopConfig(env)
- let publishMac,macDevice
- if(process.platform==='darwin'){
-   try{
-     const helper=join(app.isPackaged?process.resourcesPath:__dirname,'mac-key')
-     fs.accessSync(helper,fs.constants.X_OK)
-     const record=loadKey(home,url)
-     publishMac=macPublisher(record,enclave(helper).sign)
-     macDevice=record.device
-   }catch{
-     // Unprovisioned installations can still read their account.
-   }
+ let keysForSync:ReturnType<typeof desktopKeys>={}
+ try{
+   keysForSync=desktopKeys(home,app.getPath('userData'),app.isPackaged?process.resourcesPath:__dirname,url,safeStorage)
+ }catch{
+   // Locked, missing or damaged keys never authorize a replacement.
  }
  const news=createIntelligence()
  let revision=0
@@ -114,7 +108,7 @@ app.whenReady().then(async()=>{
    t,
    revision:()=>revision,
    open:target=>shell.openExternal(target),
-   url,key,publishMac,macDevice,platform:process.platform==='win32'?'Windows':'Mac',request:fetch,
+   url,key,...keysForSync,platform:process.platform==='win32'?'Windows':'Mac',request:fetch,
    installationDevice(owner){
      const name='desktop-'+owner+'.json'
      const id=get(name).id??randomUUID()

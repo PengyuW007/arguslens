@@ -286,11 +286,13 @@ export const messages = {
   continueEmail:['使用邮箱继续','Continue with email'],
   haveAccount:['已有账户？','Already have an account?'],
   newAccount:['首次使用 ArgusLens？','New to ArgusLens?'],
-  withoutAccount:['跳过登录，仅在本机使用','Use locally without an account'],
+  withoutAccount:['仅在本机使用','Use locally only'],
+  signInToView:['登录后仅查看','Sign in to view only'],
+  loginSync:['登录并同步此电脑','Sign in and sync this computer'],
+  deviceSigning:['登录后自动关联此电脑。设备密钥由本机生成并保管。','Signing in links this computer automatically. Its private key stays here.'],
   configureAccount:['当前仅限本机使用。请配置 Supabase 地址和可发布密钥以启用登录。','Local only. Configure the Supabase URL and publishable key to enable sign-in.'],
-  readerSetup:['可查看已同步的数据。如需从这台 Mac 上传，请先设置设备密钥。','View your synced readings. Set up a device key to upload from this Mac.'],
+  readerSetup:['本次登录仅查看其他设备的数据。如需共享本机数据，请退出后选择“登录并同步此电脑”。','This sign-in lets you view synced data only. To share readings, sign out and choose Sign in and sync this computer when available.'],
   macSigning:['这台 Mac 会自动为每次上传签名。首次同步会将设备密钥绑定到此账户。','This Mac signs each upload automatically. The first sync links its key to this account.'],
-  windowsApproval:['Windows 设备需要单独审批。','Windows requires separate approval.'],
   viewSynced:['查看已同步的数据','View synced data'],
   enableSync:['开启同步','Enable sync'],
   providerReadings:['服务商读数','Provider readings'],
@@ -331,7 +333,7 @@ export const messages = {
   staleUsage:['部分用量数据已过期，请在来源设备上刷新。','Some usage is stale. Refresh the source desktop.'],
   usageSubtotal:['小计','Subtotal'],
   desktopTotals:['费用包含估算值，不计入未定价的调用。按所选时区的日期筛选后，同一服务商在同一小时内的调用次数和词元总数都相同时，跨设备只计一次。同一账户的余额以最新读数为准。','Costs include estimates and exclude unpriced calls. After filtering by day in the selected time zone, matching hourly call and token totals for the same provider count once across devices. Each account uses its latest balance reading.'],
-  desktopSharing:['将共享已脱敏的账户信息、余额、额度、重置时间、资讯，以及过去 26 小时内各服务商每 15 分钟的预估费用。还会共享按模型、服务商和推理档位划分的用量历史，包括词元数、账户专属的调用指纹，以及近期调用所在的 15 分钟时段。凭据和对话仅保留在本机。','Share masked account details, balances, quotas, reset times, news and estimated costs by provider in 15-minute intervals for the last 26 hours. Share usage history by model, provider and reasoning level, including token counts, account-specific call fingerprints and 15-minute time slots for recent calls. Credentials and conversations stay here.'],
+  desktopSharing:['将共享已脱敏的账户信息、余额、额度、重置时间、资讯，以及过去 26 小时内各服务商每 15 分钟的预估费用。还会共享按模型、服务商和推理档位划分的用量历史，包括词元数、账户专属的调用指纹，以及近期调用所在的 15 分钟时段。服务商密钥和对话仅保留在本机。','Share masked account details, balances, quotas, reset times, news and estimated costs by provider in 15-minute intervals for the last 26 hours. Share usage history by model, provider and reasoning level, including token counts, account-specific call fingerprints and 15-minute time slots for recent calls. Provider keys and conversations stay here.'],
   syncAcross:['在多台设备间同步数据','Sync across devices'],
   syncReview:['同步已暂停。请确认是否共享每次调用的用量和 15 分钟时段。','Sync paused. Review sharing of call usage and 15-minute time slots.'],
   reviewSharing:['查看共享范围','Review sharing'],
@@ -510,9 +512,14 @@ const desktopStages = new Map([
   ['Local collection','采集本机数据'],
   ['Mac authorization','Mac 授权'],
   ['Mac signing','Mac 签名'],
+  ['Device authorization','设备授权'],
+  ['Device registration','设备注册'],
+  ['Device signing','设备签名'],
   ['Snapshot upload','上传快照']
 ])
 const desktopErrors = new Map([
+  ['Device verification failed. Upload blocked. Sign in again with the linked account.','设备验证失败，已阻止上传。请使用关联的账户重新登录。'],
+  ['Device key unavailable. Uploads paused.','设备密钥不可用，上传已暂停。'],
   ['Enable sync to share readings with this Mac key.','请开启同步，使用这台 Mac 的密钥共享读数。'],
   ['Review the expanded sharing details and enable sync again.','请查看新增的共享内容，然后重新开启同步。'],
   ['Could not unlock the saved session.','无法解锁已保存的登录会话。'],
@@ -536,10 +543,7 @@ export function desktopMessage(lang:Language,message?:string){
   const separator=message.indexOf(' · ')
   const stage=separator<0?undefined:desktopStages.get(message.slice(0,separator))
   const detail=stage?message.slice(separator+3):message
-  const approval=/^Windows approval required\. Device (\S+) · Session (\S+)$/.exec(detail)
-  const translated=approval
-    ?'Windows 设备需要审批。设备 '+approval[1]+' · 会话 '+(approval[2]==='unavailable'?'不可用':approval[2])
-    :desktopErrors.get(detail)
+  const translated=desktopErrors.get(detail)
   if(!translated)return message
   return stage?stage+' · '+translated:translated
 }
