@@ -81,7 +81,7 @@ Open [ArgusLens Mobile](https://arguslens-mobile.pages.dev/) and sign in with th
 
 - **Quotas** shows the most recent reading per known account, shared windows, original currencies and local reset times. A passed reset needs a fresh reading. Unknown identities remain separate.
 - **Usage** opens on today across all devices. Shared calls count once, even when only part of a history was copied. The overview and breakdown include subsessions. The model breakdown shows localized reasoning levels in Chinese. Tap **Calls** or **Total tokens** to sort, then tap again to reverse the order.
-- **Intelligence** shows low or exhausted quota and balance alerts, matched early reset forecasts, model launches and feature updates. Times use UTC. An estimate never confirms recovery.
+- **Intelligence** opens on news about model launches, feature updates, plans and pricing. Open **Quota and policy** for matched early reset forecasts. Times use UTC. An estimate never confirms recovery.
 
 Open **Sync notices** to identify the desktop behind a warning. If a snapshot is stale, open ArgusLens on that computer, check its network and clock, and confirm sync is enabled in **Account & devices**. An older device can still have a warning while another is current. A failed mobile refresh keeps the last sync time visible.
 
@@ -210,7 +210,7 @@ While the desktop app is running, it automatically checks public sources about e
 
 **Quota and plans** covers resets, changes to usage limits and subscription pricing. **Model releases** covers launches and access changes. **Major features** covers selected capabilities such as larger context windows and reasoning modes. The bell includes the first two topics by default. Select **Follow source** on a feature to include unread features from that source for 24 hours. Existing follows still apply. Selecting an item marks it read.
 
-Public posts come from unofficial X mirrors. Selected reply feeds include Tibo, with a Bluesky mirror on failure. Mirrors may miss replies, edits or image-only announcements. Topic matching can miss or misclassify announcements. Check the original before relying on an update.
+Connected OpenAI or Codex, Cursor and Gemini monitors also check the corresponding OpenAI News, Cursor Changelog and Google Gemini RSS feeds. Each appears under **Sources** with its own pause control. Social posts come from unofficial X mirrors. Selected reply feeds include Tibo, with a Bluesky mirror on failure. Mirrors may miss replies, edits or image-only announcements. Topic matching can miss or misclassify announcements. Check the original before relying on an update.
 
 **Quota** shows dated official incident reports next to affected accounts in both views. Two distinct failed readings trigger a check where a status source is available. A report may concern a different product. Open it for details. A successful reading stops checks. A matching resolution stops checks and remains visible for up to five minutes while the account still fails. Pausing all sources also pauses status requests.
 
@@ -339,13 +339,14 @@ ArgusLens refuses to overwrite a configuration that changed after setup. If this
 
 ### Mobile intelligence
 
-The feed combines duplicate announcements and identified quota events across devices. Tap **Alerts**, **Forecasts**, **Models** or **Products** above the feed to show one type. A short underline marks the current choice. **All** clears only the type selection. When you combine types in **Filters**, removable chips show the selected types in place of an underline. Tapping a shortcut replaces the combination and keeps the provider, status and date filters.
+**All** opens first. Read model launches, product updates and changes to plans, pricing or limits in publication order, newest first. **Models**, **Products** and **Quota and policy** narrow the feed. Changing categories clears provider and status selections and keeps the time range. Tap **Expand all** on a long excerpt to read the rest of the synced text. **Open original** opens a supported publisher or social post in your browser. This contacts the publisher.
 
+      <p>
 Active alerts and forecasts appear in cards. When a forecast precedes the official reset, the card shows how early it is in hours and minutes. A lead under one minute appears as “Less than 1 min early”. Announcements and past events appear in a list. Synced announcements show the supplied post as a single paragraph. Tap the source row to expand the announcement history. When a separate headline and summary are available, they appear on separate lines.
 
 Tap the calendar beside **Filters** to open the same time picker used in **Task usage**. **Today**, **Last 7 days**, **Last 30 days** and **All time** take effect immediately. Choose **Custom**, enter both dates and tap **Apply** to include both endpoints in UTC. Dates apply to the latest revision of each thread. **Today** refers to the snapshot date.
 
-Open **Filters** to combine types, providers and statuses. Providers come from the updates and quota events in the feed. When names take more than one row, tap **Expand all** to search or scroll through the list. A fading third row indicates more providers below. Selected providers appear first and stay selected when you search or collapse the list. Tap any combination of statuses. English groups the four types in two columns and the five statuses in rows of three and two. Simplified Chinese keeps each group on one row. Mint highlights mark your selections. Leave a group empty to include every value. Check the result count and tap **Show results** to apply. Closing the panel discards edits. **Reset filters** clears these three groups and keeps the selected time range. Remove individual chips or tap **Clear all** to restore the full feed.
+Open **Filters** to combine providers with news types or event statuses. Tap **Expand all** to search a long provider list. Leave a group empty to include every value. Check the result count and tap **Show results** to apply. Closing the panel discards edits. **Reset filters** inside the panel keeps the selected time range. Remove individual chips or tap **Clear all** to restore the full tab.
 
 On quota cards and past events, expand **Source & history** for revisions in reverse chronological order and past reset times. Compare estimated and official times in UTC. An elapsed estimate does not confirm recovery. This preview is separate from the desktop app.
 

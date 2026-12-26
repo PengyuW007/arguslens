@@ -105,6 +105,7 @@ export const chinese: Record<string, string> = {
 
   Now: '刚刚', '{n}m ago': '{n} 分钟前', '{n}h ago': '{n} 小时前',
   'Sample data': '示例数据', 'Filter by category': '按类别筛选',
+  'Quota and policy': '额度与政策',
   'Quota alerts': '额度预警', 'Reset forecasts': '重置预测', 'New models': '新模型', 'Product updates': '产品更新',
   All: '全部', Alerts: '预警', Forecasts: '预测', Models: '模型', Products: '产品',
   Filters: '筛选', 'Close filters': '关闭筛选', 'Quick categories': '快捷分类', News: '资讯',

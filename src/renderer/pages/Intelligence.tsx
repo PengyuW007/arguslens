@@ -11,7 +11,7 @@ import {quotaLevel} from '../quota-view'
 
 type Item=Story
 const names=(feed:Feed)=>monitors.filter(m=>feed.ids.includes(m.id)).map(m=>m.name).join(' · ')
-const source=(f:Feed)=>'@'+f.author
+const source=(f:Feed)=>(f.official?'':'@')+f.author
 const key=(item:Item)=>item.url+'|'+item.date+(item.plan?'|'+(item.plan.at??'')+'|'+item.plan.cancelled:'')
 
 export function NewsLabel({item,ui}:{item:Story,ui:Display}){
@@ -174,7 +174,7 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
     const off=paused||n.disabled.list.includes(f.id)
     const state=off?'newsOff':f.failed?'newsStale':'connected'
     return <label className="intel-source" key={f.id}>
-     <b>{names(f)}</b><span>{source(f)}<small>{(f.mirror?'Bluesky':'X')+' · '+t('newsMirror')} {f.id.includes('with_replies')&&t('newsReplies')}</small></span>
+     <b>{names(f)}</b><span>{source(f)}<small>{f.official?'RSS':(f.mirror?'Bluesky':'X')+' · '+t('newsMirror')} {f.id.includes('with_replies')&&t('newsReplies')}</small></span>
      <span data-sync={state}>
       {t(state)}<small>{f.at?stamp(f.at):'—'}</small>
      </span>
@@ -207,7 +207,7 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
      <div className="page-title"><h2><NewsLabel item={current} ui={ui}/> {current.reply&&' · '+t('newsReply')}</h2>
       <button className="primary" onClick={async()=>{n.open(current);fail(await api.openBulletin(current.url).catch(()=>false)!==true)}}>{t('newsOriginal')} ↗</button></div>
      <div className="intel-byline">
-      <b>{source(feed)}</b><small>{feed.mirror?'Bluesky':'X'} · {t('newsMirror')}</small>
+      <b>{source(feed)}</b><small>{feed.official?'RSS':(feed.mirror?'Bluesky':'X')+' · '+t('newsMirror')}</small>
       <small>{feed.failed?<em>{t('newsStale')}</em>:t('lastCheck')} {feed.at?stamp(feed.at):'—'}</small>
      </div>
      <small>{t('newsTime')} · {stamp(current.date)} · {new Date(current.date).toISOString().slice(0,16).replace('T',' ')} UTC</small>

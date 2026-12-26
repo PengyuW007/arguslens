@@ -185,16 +185,56 @@ async function checkLayout() {
   monitorDevices[0].payload.updates = Array.from({length:30}, (_, index) => ({
     source:'Provider ' + (index + 1), at:now, title:'Model update', topic:'model'
   }))
+  const payload = monitorDevices[0].payload
+  payload.meters[0].rows = Array.from({length:20}, (_,index)=>({
+    period:'hours',hours:5,value:index?4:0,reset:now+3600000
+  }))
+  payload.forecasts=[{index:0,row:1,estimate:now+1200000,at:now,source:'Test'}]
+  payload.updates[0]={source:'Cursor', topic:'product', title:'Changelog', at:now,
+    description:'Long text '.repeat(45),url:'https://cursor.com/changelog/test'}
   find(action).click()
   location.hash = 'intelligence'
   await waitFor('.intel-open')
+  await waitFor('.intel-links a')
+  const tab = name => find('[data-section='+name+']')
+  const categories = [...document.querySelectorAll('.intel-shortcuts button')]
+  if (categories.length!==4 || new Set(categories.map(x=>x.offsetTop)).size!==1 ||
+      find('.intel-sections') || find('.intel-badge').textContent!=='1') throw Error('Expected one category row')
+  if (tab('alert') || find('.intel-risk') || find('.quota-badge') || find('.intel-active') ||
+      find('.intel-grid p').getBoundingClientRect().top > innerHeight - 70 ||
+      !find('.intel-links a[rel~=noreferrer]')) throw Error('Expected news before twenty alerts')
+  find('.intel-links button').click()
+  await waitFor('.intel-links button[aria-expanded=true]')
+  categories[3].click()
+  await waitFor('.intel-shortcuts button:last-child[aria-current=true]')
+  if (tab('alert') || !tab('forecast')) throw Error('Expected forecasts without personal alerts')
+  find('.intel-open').click()
+  await waitFor('.intel-states button')
+  const states = Array.from(document.querySelectorAll('.intel-states button'))
+  states[0].click()
+  await waitFor('.intel-states button:first-child[aria-pressed=true]')
+  states.at(-1).click()
+  await waitFor('.intel-states button:last-child[aria-pressed=true]')
+  if (states[0].getAttribute('aria-pressed') !== 'true') throw Error('Lost the first selected status')
+  find('.intel-apply').click()
+  await waitFor('.intel-chips')
+  tab('forecast').click()
+  await waitFor('.intel-estimate')
+  if (find('.intel-active article[data-topic=alert]') || !find('.intel-active meter')) throw Error('Expected forecast meter only')
+  categories[1].click()
+  await waitFor('article[data-topic=model]')
+  if (tab('alert') || tab('forecast') || find('.intel-chips')) throw Error('Expected only model announcements')
+  categories[3].click()
+  await waitFor('[data-section=forecast]')
+  if (find('article[data-topic=model]') || tab('alert')) throw Error('Expected quota events')
+  categories[0].click()
+  await waitFor('.intel-grid p')
   find('.intel-open').click()
   const toggle = '.intel-provider-heading button'
   await waitFor(toggle + '[aria-expanded=false]')
   const names = '#intel-provider-list button'
   const visible = Array.from(document.querySelectorAll(names)).filter(b => getComputedStyle(b).visibility === 'visible')
   if (new Set(visible.map(b => b.offsetTop)).size !== 1) throw Error('Expected one visible provider row')
-  const states = Array.from(document.querySelectorAll('.intel-states button'))
   function checkRows(selector, expected) {
     const rows = new Map()
     for (const button of document.querySelectorAll(selector)) {
@@ -208,13 +248,7 @@ async function checkLayout() {
     if (Array.from(rows.values(), row => row.length).join() !== expected.join())
       throw Error('Unexpected filter layout in ' + selector)
   }
-  checkRows('.intel-types button', [2, 2])
-  checkRows('.intel-states button', [3, 2])
-  states[0].click()
-  await waitFor('.intel-states button:first-child[aria-pressed=true]')
-  states[4].click()
-  await waitFor('.intel-states button:last-child[aria-pressed=true]')
-  if (states[0].getAttribute('aria-pressed') !== 'true') throw Error('Lost the first selected status')
+  checkRows('.intel-types button', [3])
   find(toggle).click()
   await waitFor('.intel-search input')
   const list = find('#intel-provider-list')
@@ -241,9 +275,14 @@ async function checkLayout() {
   await waitFor('.intel-chips')
   location.hash = 'quota'
   await waitFor('.aq-grid')
+  if (tab('forecast') || tab('alert') || find('.aq .intel-events') || find('.quota-badge'))
+    throw Error('Unexpected duplicate quota warning or navigation badge')
+  if (!find('.aq-grid meter') || document.documentElement.scrollWidth>innerWidth)
+    throw Error('Missing account quota meter or overflow')
   window.fetch = success
   find(action).click()
   await waitFor('.aq article[role=status]')
+  if (find('.quota-badge') || tab('alert')) throw Error('Alert survived an empty refresh')
   function checkIcon(selector, label) {
     const button = find(selector)
     if (button.textContent || button.getAttribute('aria-label') !== label ||

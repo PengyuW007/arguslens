@@ -6,10 +6,11 @@ import {compactCount} from '../../shared/count'
 import {useLabels} from "../language";
 import {TimePicker} from "../TimePicker";
 import React, { useLayoutEffect, useRef, useState } from "react";
-import { topics, type Item, type Topic } from "./feed";
-import { dateError, initialFilters, matchesFilters, providerOf, presets, states, utcDay, type Filters } from "./filters";
+import { topics, type Item } from "./feed";
+import { dateError, initialFilters, matchesCategory, providerOf, presets, states, utcDay, type Filters } from "./filters";
 
-const topicKeys = Object.keys(topics) as Topic[];
+const topicKeys = ["model","product","plan"] as const;
+
 
 function toggle<T>(values: T[], value: T) {
   return values.includes(value) ? values.filter(v => v !== value) : [...values, value];
@@ -122,19 +123,20 @@ function ProviderChoices({options, selected, onChange}: {
 }
 
 type Props = {
+  quota?: boolean;
   now: number;
   items: Item[];
   filters: Filters;
   apply: (filters: Filters) => void;
 };
 
-export function FilterPanel({ now, items, filters, apply }: Props) {
+export function FilterPanel({ now, items, filters, apply, quota=false }: Props) {
   const {t, utcDay:displayDate} = useLabels();
   const dialog = useRef<HTMLDialogElement>(null);
   const fields = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState(filters);
   const providers = [...new Set(items.map(providerOf))].sort();
-  const count = items.filter(matchesFilters(draft, now)).length;
+  const count = items.filter(matchesCategory(draft, now)).length;
   const update = (patch: Partial<Filters>) => setDraft({ ...draft, ...patch });
   function open(next: Filters) {
     setDraft(next);
@@ -169,15 +171,16 @@ export function FilterPanel({ now, items, filters, apply }: Props) {
           </button>
         </div>
         <div className="intel-fields" ref={fields}>
-          <Choices className="intel-types" title={t("Type")} options={topicKeys} label={type => t(topics[type])}
-            selected={draft.types} onChange={types => update({ types })} />
+          {!quota && <Choices className="intel-types" title={t("Type")} options={topicKeys} label={type => t(topics[type])}
+            selected={draft.types} onChange={types => update({ types })} />}
           <ProviderChoices options={providers} selected={draft.providers}
             onChange={providers => update({ providers })} />
-          <Choices className="intel-states" title={t("Status")} options={states} label={value => t(value)}
-            selected={draft.states} onChange={states => update({ states })} />
+          {quota && <Choices className="intel-states" title={t("Status")}
+            options={states.filter(state=>state!=="Recovered")} label={value => t(value)}
+            selected={draft.states} onChange={states => update({ states })} />}
         </div>
         <footer>
-          <button onClick={() => update({types: [], providers: [], states: []})}>{t("Reset filters")}</button>
+          <button onClick={() => update({types: quota ? ["plan"] : [], providers: [], states: []})}>{t("Reset filters")}</button>
           <button className="intel-apply" aria-live="polite" onClick={() => {
             apply(draft);
             dialog.current?.close();
@@ -188,11 +191,11 @@ export function FilterPanel({ now, items, filters, apply }: Props) {
   </>;
 }
 
-export function FilterBar({ now, filters, apply }: Omit<Props, "items">) {
+export function FilterBar({ now, filters, apply, activeCount=0 }: Omit<Props, "items"|"quota"> & {activeCount?:number}) {
   const {t, language, utcDay:displayDate} = useLabels();
   const { types, providers, states, range, from, to } = filters;
   const shortLabels = {
-    alert: "Alerts", forecast: "Forecasts", model: language === "zh" ? "New models" : "Models", product: "Products",
+    model: language === "zh" ? "New models" : "Models", product: "Products", plan:topics.plan,
   };
   const current = types.length === 0 ? "all" : types.length === 1 ? types[0] : null;
   const chips = [
@@ -208,10 +211,12 @@ export function FilterBar({ now, filters, apply }: Omit<Props, "items">) {
   ];
   return <>
     <div className="intel-shortcuts" role="group" aria-label={t("Quick categories")}>
-      <button aria-current={current === "all" ? "true" : undefined} onClick={() => apply({ ...filters, types: [] })}>{t("All")}</button>
+      <button aria-current={current === "all" ? "true" : undefined} onClick={() => apply({ ...filters, types: [], states: [], providers: [] })}>{t("All")}</button>
       {topicKeys.map(type =>
         <button key={type} aria-current={current === type ? "true" : undefined} title={t(topics[type])}
-          onClick={() => apply({ ...filters, types: [type] })}>{t(shortLabels[type])}</button>)}
+          onClick={() => apply({ ...filters, types: [type], states: [], providers: [] })}>
+          {t(shortLabels[type])}
+          {type==="plan" && activeCount>0 && <span className="intel-badge" aria-label={t("Active")}>{compactCount(activeCount)}</span>}</button>)}
     </div>
     {chips.length > 0 && <div className="intel-chips">
       {chips.map(({ label, patch }, index) => <button key={index} aria-label={t("Remove {label}", {label})}

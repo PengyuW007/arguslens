@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-25 - Lead mobile Intelligence with public news
+
+- Use one category row and group reset forecasts with policy announcements. Keep personal quota warnings on the existing account cards. Add OpenAI, Cursor and Gemini RSS feeds, plan and pricing updates, validated original links and source status. Keep recently cached news during outages without using it for forecasts. Cover slow and failed feeds, snapshot limits, legacy posts and mobile navigation. Rebuild and restart the desktop and update the mobile site for full support. No database migration is required.
+
 ### 2026-12-25 - Control desktop monitoring by connection source
 
 - Pair localized status labels with distinct icons and colors in connection rows and details. Show model visibility and distinguish unknown capabilities from unsupported ones.

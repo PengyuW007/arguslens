@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {createContext, useContext, useLayoutEffect, useState, type ReactNode} from 'react'
-import {formatters, displayValue, type Language} from '../shared/i18n'
+import {translate, formatters, displayValue, type Language} from '../shared/i18n'
 import {chinese} from './translations'
 
 const preference = 'arguslens.mobile.language'
@@ -25,8 +25,16 @@ function createLabels(language: Language) {
   })
   const day = new Intl.DateTimeFormat(locale, {timeZone:'UTC', dateStyle:'medium'})
   const percent = new Intl.NumberFormat(locale, {style:'percent', minimumFractionDigits:2})
+  const news:Record<string,string> = {
+    'Open original':translate(language,'newsOriginal'),
+    'Connect an account to match public sources automatically.':translate(language,'newsConnect'),
+    'Unavailable':displayValue(language,'unavailable'),
+    'Sources':translate(language,'newsSources'),
+    'Paused':translate(language,'newsOff'),
+    'Expand all':translate(language,'expandAll'),
+  }
   const t = (key: string, values: Record<string, string | number> = {}) => {
-    const label = zh && Object.hasOwn(chinese, key) ? chinese[key] : key
+    const label = zh && Object.hasOwn(chinese, key) ? chinese[key] : Object.hasOwn(news,key) ? news[key] : key
     return label.replace(/\{(\w+)\}/g, (match, name) => String(values[name] ?? match))
   }
   return {language, locale, t, local, stamp: (time:number) => utc.format(time) + ' UTC',

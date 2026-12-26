@@ -121,3 +121,39 @@ test('check status only after distinct failures and stop on matching resolution'
  assert.deepEqual(await read(),[])
  assert.equal(calls,2)
 })
+
+test('Bound the first sync wait and expose available official news before mirrors finish',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']})
+ const pending=Promise.withResolvers()
+ const news=createIntelligence(async url=>{
+   if(url!=='https://openai.com/news/rss.xml')return pending.promise
+   return new Response('<rss><channel><item><title>New workspace tools</title><category>Product</category>'+
+     '<link>https://openai.com/index/workspace</link><pubDate>'+date+'</pubDate></item></channel></rss>')
+ },()=>now)
+ const before=news.snapshot()
+ t.mock.timers.tick(1500)
+ assert.equal(await before,undefined)
+ const loading=news.read(state,[])
+ await new Promise(resolve=>setImmediate(resolve))
+ const feeds=await news.snapshot()
+ assert.equal(feeds.find(f=>f.official).items[0].kind,'featureNews')
+ await news.read(state,['*'])
+ pending.resolve(new Response('',{status:429}))
+ await loading
+ assert.ok((await news.snapshot()).every(f=>f.paused&&!f.items.length))
+ news.invalidate()
+ assert.equal(await news.snapshot(),undefined)
+})
+
+test('Accept publisher articles only at approved destinations and classify plan updates',()=>{
+ const src=sources.gemini.find(s=>s.official)
+ const body='<rss><channel><item><title>New Pro plan</title>'+
+   '<link>https://blog.google/innovation-and-ai/new-plan/</link><pubDate>'+date+'</pubDate></item></channel></rss>'
+ assert.equal(parseFeed(src,body,now)[0].kind,'resetNews')
+ assert.throws(()=>parseFeed(src,body.replace('blog.google','blog.google.example'),now))
+ assert.throws(()=>parseFeed(src,body.replace('innovation-and-ai','redirect'),now))
+ assert.equal(classify('Updated pricing for monthly subscriptions'),'resetNews')
+ assert.equal(classify('Double weekly limits'),'resetNews')
+ // Chinese pricing change announcements should also appear in the plan channel.
+ assert.equal(classify('\u964d\u4ef7'),'resetNews')
+})

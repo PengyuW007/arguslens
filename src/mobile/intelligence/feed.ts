@@ -8,6 +8,7 @@ export const topics = {
   forecast: "Reset forecasts",
   model: "New models",
   product: "Product updates",
+  plan: "Quota and policy",
 } as const;
 
 export type Topic = keyof typeof topics;
@@ -32,9 +33,10 @@ type Window = {
 export type Item = Base & (
   | (Window & { topic: "alert"; currency?:string; recovered?: boolean })
   | (Window & { topic: "forecast"; estimate: number; by?:boolean; cancelled?: boolean })
-  | { topic: "model" | "product"; description?: string; post?: boolean }
+  | { topic: "model" | "product" | "plan"; description?: string; post?: boolean; url?:string; cachedAt?:number }
 );
-export type Snapshot = { now: number; items: Item[]; error?: string };
+export type NewsState = "waiting" | "unconfigured" | "paused" | "unavailable" | "partial" | "ready";
+export type Snapshot = { newsState?: NewsState; now: number; items: Item[]; error?: string };
 
 export function status(item: Item, now: number) {
   if (item.topic === "alert") {
@@ -46,11 +48,11 @@ export function status(item: Item, now: number) {
     if (item.estimate <= now) return "Expired";
     return item.changes.length > 1 ? "Revised forecast" : "Reset forecast";
   }
-  return item.topic === "model" ? "Model release" : "Product update";
+  return item.topic === "plan" ? topics.plan : item.topic === "model" ? "Model release" : "Product update";
 }
 
 export function eventState(item: Item, now: number) {
-  if (item.topic === "model" || item.topic === "product") return "Published";
+  if (!("official" in item)) return "Published";
   const state = status(item, now);
   return state === "Recovered" || state === "Expired" || state === "Cancelled" ? state : "Active";
 }
