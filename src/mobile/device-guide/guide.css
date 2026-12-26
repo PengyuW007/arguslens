@@ -1,0 +1,81 @@
+/* Copyright 2026 PengyuW007 */
+/* https://github.com/PengyuW007/arguslens */
+/* SPDX-License-Identifier: MPL-2.0 */
+
+.mobile-auth.profile:has(.dg-card) {margin-top:16px}
+.dg-card .dg-heading, .dg-card .dg-device > div, .dg-card .dg-toggle, .dg-card summary {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+}
+.dg-card .profile-devices {width:76px; margin:-8px 0 0}
+.dg-card .dg-heading h2 {font-size:19px}
+@media (max-width:360px) {
+  .dg-card .profile-devices {width:55px; margin:0}
+  .dg-card .dg-heading h2 {font-size:16px}
+}
+.profile .dg-card p {text-align:left; color:#b6c8da; margin-top:5px; line-height:1.5}
+.dg-card .dg-device {margin:14px 0}
+.dg-card .dg-device > div {flex-wrap:wrap; gap:4px; font-weight:600}
+.dg-card .dg-device span {font-size:13px; color:#ffc59d}
+.dg-card .dg-device [data-online=true] {color:var(--accent)}
+.dg-card .dg-toggle, .dg-card summary {
+  border-top:1px solid #304054; color:var(--accent); width:100%;
+  min-height:48px; font-size:14px; font-weight:600; cursor:pointer;
+}
+.dg-card summary {color:#d9e7f7; list-style:none}
+.dg-card summary::-webkit-details-marker {display:none}
+.dg-card details {margin-bottom:-8px}
+.dg-card details[open] {margin-bottom:0}
+.dg-card details[open] svg {transform:rotate(180deg)}
+.dg-card .dg-steps {margin:4px 0 16px; padding-inline-start:22px}
+.dg-card .dg-steps li + li {margin-top:16px}
+.dg-card .dg-steps li::marker {color:var(--accent); font-weight:650}
+.dg-card details strong {font-size:15px; font-weight:600}
+.dg-card .dg-trouble {display:block; padding-top:14px; border-top:1px solid #304054}
+.dg-card .dg-platform {
+  display:grid; grid-template-columns:1fr 1fr; gap:4px;
+  padding:3px; margin:14px 0 12px; border-radius:14px; background:#091522;
+}
+.dg-card .dg-toggle + .dg-platform {margin-top:0}
+.dg-card .dg-platform button {font-size:14px; color:#b6c8da; border-radius:11px}
+.dg-card .dg-platform small {font-size:12px; font-weight:500}
+.dg-card .dg-platform [aria-pressed=true] {background:#204343; color:var(--accent)}
+.dg-card a {
+  display:inline-flex; align-items:center; min-height:44px; color:var(--accent);
+  font-size:14px; font-weight:550; text-underline-offset:3px;
+}
+.dg-card .dg-actions {margin-bottom:16px}
+.dg-card .dg-link-row {
+  display:flex; align-items:center; background:#091522; border:1px solid #34485c; border-radius:12px;
+}
+.dg-card .dg-link-row:focus-within {border-color:var(--accent)}
+.dg-card .dg-link-row input {
+  flex:1; min-width:0; height:46px; padding:0 12px; border:0; outline:none; background:transparent;
+  font:400 14px system-ui,sans-serif; color:#d9e7f7; text-overflow:ellipsis; -webkit-user-select:text; user-select:text;
+}
+.dg-card .dg-link-row input:focus {text-overflow:clip}
+.dg-card .dg-copy, .dg-card .dg-download {
+  display:flex; align-items:center; justify-content:center; gap:6px; border-radius:12px;
+}
+.dg-card .dg-copy {
+  position:relative; width:88px; min-height:46px; font-size:14px; color:var(--accent);
+}
+.dg-card .dg-copy::before {
+  content:''; position:absolute; left:0; height:22px; border-left:1px solid #34485c;
+}
+.dg-card .dg-download {
+  margin-top:10px; min-height:46px; font-size:15px; font-weight:650; text-decoration:none;
+  color:#06241f; background:var(--accent);
+}
+.dg-card .dg-actions svg, .dg-card summary svg, .dg-card .dg-toggle svg {flex:none}
+.dg-card :is(a,summary):focus-visible {outline:2px solid var(--accent); outline-offset:3px}
+.dg-card code {font:600 13px/1.6 ui-monospace,monospace; color:#deedf7; user-select:all}
+.dg-card .dg-requires {display:block; text-align:center; color:#b6c8da; font-size:12px; margin-top:6px}
+@media (min-width:850px) {
+  .auth-shell .mobile-auth.profile:has(.dg-card) {
+    display:grid; width:min(100%,980px); grid-template-columns:minmax(0, 4fr) minmax(0, 6fr);
+    grid-template-rows:auto auto auto auto auto 1fr; column-gap:28px; align-self:start;
+  }
+  .profile:has(.dg-card) > :not(.dg-card) {grid-column:1}
+  .profile .dg-card {grid-column:2; grid-row:1/7; margin:0; align-self:start}
+  .profile:has(.dg-card) .profile-exit {margin-top:16px; align-self:start}
+}
