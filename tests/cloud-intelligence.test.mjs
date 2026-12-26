@@ -4,7 +4,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { announcements, collector } from "../supabase/functions/cloud-intelligence/handler.ts";
+import { announcements, collector, resetPosts } from "../supabase/functions/cloud-intelligence/handler.ts";
 import { publishers } from "../src/shared/news.ts";
 import { decodePublicFeed, mergeIntelligence, readPublicFeed } from "../src/mobile/intelligence/public.ts";
 import { groupFeed } from "../src/mobile/intelligence/feed.ts";
@@ -28,7 +28,7 @@ const config = { url: "https://local.example", token: "a".repeat(64), key: "sb_s
 const trigger = (token = config.token, method = "POST") =>
   new Request("https://local.example/collect?url=https://untrusted.example", { method, headers: { "x-intelligence-token": token } });
 
-test("The collector follows only the three fixed RSS sources and isolates failures and credentials", async () => {
+test("The collector follows only fixed publishers and mirrors and isolates failures and credentials", async () => {
   const calls = [];
   const collect = collector(config, async (url, init) => {
     calls.push({ url, init });
@@ -41,17 +41,19 @@ test("The collector follows only the three fixed RSS sources and isolates failur
   assert.equal((await collect(trigger(config.token, "GET"))).status, 405);
   assert.equal((await collector({ ...config, token: "" })(trigger(""))).status, 401);
   assert.deepEqual(calls, []);
-  assert.deepEqual(await (await collect(trigger())).json(), { failed: ["Cursor", "Gemini"] });
-  assert.deepEqual(calls.map(c => c.url), [...Object.values(publishers), config.url + "/rest/v1/rpc/store_public_intelligence"]);
+  assert.deepEqual(await (await collect(trigger())).json(), { failed: ["Cursor", "Gemini", "thsottiaux"] });
+  assert.deepEqual(calls.map(c => c.url), ["https://teapawt.net/thsottiaux/rss",
+    "https://teapawt.net/thsottiaux/with_replies/rss", ...Object.values(publishers),
+    "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=thsottiaux-bot.eurosky.social&limit=40", config.url + "/rest/v1/rpc/store_public_intelligence"]);
   for (const { init } of calls) {
     assert.equal(init.credentials, "omit");
     assert.equal(init.redirect, "error");
     assert.ok(init.signal);
   }
-  assert.ok(calls.slice(0, 3).every(c => !c.init.headers && !c.init.body));
-  assert.equal(calls[3].init.headers.apikey, config.key);
+  assert.ok(calls.slice(0, -1).every(c => !c.init.headers && !c.init.body));
+  assert.equal(calls.at(-1).init.headers.apikey, config.key);
   const { source, ...expected } = article;
-  assert.deepEqual(JSON.parse(calls[3].init.body), { checked: now, feeds: { OpenAI: [expected], Cursor: null, Gemini: null } });
+  assert.deepEqual(JSON.parse(calls.at(-1).init.body), { checked: now, feeds: { OpenAI: [expected], Cursor: null, Gemini: null, resets: { partial: true, posts: null } } });
   assert.equal((await collector(config, async () => { throw Error("offline"); })(trigger())).status, 503);
 });
 
@@ -132,4 +134,29 @@ test("A failed or hour-old source stays marked for less than a day and cannot cr
   assert.equal(read(1).newsState, "partial");
   assert.equal(read(1).items[0].cachedAt, now);
   assert.deepEqual(groupFeed(read(1), "all").active, []);
+});
+
+test("Timeline and reply copies retain the parent and publication date, with a pinned fallback", async () => {
+  const first = "2136547424890200433", second = "2136595292728484104";
+  const link = "https://teapawt.net/thsottiaux/status/";
+  const post = (id, text, date = at) => '<item><dc:creator>@thsottiaux</dc:creator><title>R to @thsottiaux</title><link>' +
+    link + id + '</link><pubDate>' + new Date(date).toUTCString() + '</pubDate><updated>' + new Date(now).toUTCString() +
+    '</updated><description><![CDATA[' + text + ']]></description></item>';
+  const sample = rss(post(first, "Codex reset by 1pm PST"), post(second, "Cancelled<blockquote>" + link + first + "</blockquote>", at + 1000),
+    post("2136595292728484105", "Reset", now + 1000), post("2136595292728484106", "Reset").replace("@thsottiaux", "@fake"));
+  const result = await resetPosts(async () => new Response(sample), now);
+  assert.equal(result.posts.length, 2);
+  assert.equal(result.posts[0].reference, result.posts[1].url);
+  assert.equal(result.posts[1].at, at);
+  assert.equal(result.posts[0].reply, true);
+  const completion = await resetPosts(async () => new Response(rss(post(first, "Back to 100%."))), now);
+  assert.equal(completion.posts.length, 1);
+  const mirror = await resetPosts(async url => {
+    if (!url.startsWith("https://public.api.bsky.app/")) throw Error("Unavailable");
+    return Response.json({ feed: ["fake", "rcelwndiefenpjvnm6uood4t"].map(id => ({ post: {
+      uri: "at://did:plc:" + id + "/app.bsky.feed.post/abc", record: { text: "Reset", createdAt: new Date(at).toISOString() }
+    }})) });
+  }, now);
+  assert.equal(mirror.partial, true);
+  assert.equal(mirror.posts.length, 1);
 });

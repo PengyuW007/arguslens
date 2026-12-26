@@ -8,11 +8,11 @@ import { readPublicFeed, type PublicFeed } from "./public.ts";
 declare const SERVICE: string;
 declare const PUBLIC_KEY: string;
 
-export function usePublicFeed() {
+export function usePublicFeed(active = true) {
   const [feed, setFeed] = useState<PublicFeed>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const enabled = typeof SERVICE !== "undefined" && typeof PUBLIC_KEY !== "undefined";
+  const enabled = active && typeof SERVICE !== "undefined" && typeof PUBLIC_KEY !== "undefined";
 
   useEffect(() => {
     if (!enabled) return;

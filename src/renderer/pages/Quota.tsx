@@ -11,7 +11,8 @@ import React,{useEffect,useRef,useState} from 'react'
 import {Trends,useTrendSelection} from './Trends'
 import {resetTimestamp,type Options} from '../alerts'
 import {earlyResets,type EarlyReset} from '../early-resets'
-import type {News} from './Intelligence'
+import {publicCodexReset} from '../../shared/announcements'
+import {Schedule,type News} from './Intelligence'
 import {quotaStatus,type Message} from '../../shared/i18n'
 import {expandedQuota,quotaLevel} from '../quota-view'
 import type {useQuotaPreferences} from '../hooks/useQuotaPreferences'
@@ -79,7 +80,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
  function resetTime(value:unknown,early?:EarlyReset,view:'card'|'summary'|'detail'='detail'){
    const card=view==='card'
    const original=resetTimestamp(value)
-   const at=early?.at??original
+   const at=early?.story.feed.author==='thsottiaux'?original:early?.at??original
    if(!Number.isFinite(at)||at<=0)return card?null:'—'
    const seconds=Math.ceil((at-now)/1000)
    const days=Math.floor(seconds/86400),hours=Math.floor(seconds/3600)%24,minutes=Math.floor(seconds/60)%60
@@ -87,7 +88,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
    const title=span?(lang==='zh'?t('remaining')+' '+span:span+' '+t('remaining')):undefined
    if(!early)return <time title={title}>{card&&t('reset')+' '}{time(at)}</time>
    const label=t(early.by?'resetDeadline':'announcedReset')
-   const hint=[label+' · @'+early.story.feed.author,title,t('newsChecks')+' · '+time(original)].join('\n')
+   const hint=[label+' · @'+early.story.feed.author,time(early.at),t('newsChecks')+' · '+time(original)].join('\n')
    return <span className="early-reset" title={hint}>
      <time title={hint}>{card&&t('reset')+' '}{time(at)}</time>
      {view==='summary'?<span className="reset-dot" role="img" aria-label={hint}/>:
@@ -276,6 +277,13 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
          </button>)}
        </div>
      </div>
+     {!news.failed&&visible.some(m=>m.id==='codex')&&news.items.filter(item=>publicCodexReset(item)&&
+       item.plan?.at&&item.plan.at>now&&item.date<=now&&!item.plan.cancelled&&
+       !item.plan.history.some(p=>p.feed.failed||p.feed.at>now||now-p.feed.at>=3600000)).map(item=>
+       <button key={item.url} className="quota-announcement" onClick={()=>{news.open(item);navigate()}}>
+         <span>Codex · @thsottiaux · {t('newsMirror')}</span>
+         <Schedule item={item} ui={ui}/><small>{t('newsSafe')}</small>
+       </button>)}
      {trends&&<dialog ref={drawer} className="quota-drawer" aria-label={t('trends')} onClose={()=>showTrends(false)}
        onClick={e=>{if(e.target===e.currentTarget&&e.clientX<e.currentTarget.getBoundingClientRect().left)e.currentTarget.close()}}>
        <output className="number-hint" hidden/>

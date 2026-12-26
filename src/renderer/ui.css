@@ -329,6 +329,8 @@ dialog.settings{width:min(540px,94vw);padding:20px;background:var(--panel);color
 .connections .dialog-message{margin:0 auto 0 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .connections .form-actions button{flex:none;white-space:nowrap}
 .settings .panel-heading{padding-bottom:11px;border-bottom:1px solid #202e39}
+/* Keep the dialog centered when a quota refresh changes page height. */
+html:has(dialog.connections[open]){scrollbar-gutter:stable}
 dialog.connections[open]{display:flex;flex-direction:column;width:min(820px,94vw);height:min(680px,90vh);overflow:hidden}
 .connection-tools,.connection-filters{display:flex;align-items:center;gap:8px}
 .connection-tools input,.connection-tools b{flex:1;min-width:0}
@@ -653,6 +655,8 @@ main:has(.intel){padding-bottom:12px}
 .intel-source{display:grid;grid-template-columns:1.3fr 1fr 1fr auto;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--border)}
 .intel input{accent-color:var(--accent)}
 .intel em{color:#ffca79;font-style:normal}
+.quota-announcement{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;text-align:left;background:var(--panel);padding:8px 12px}
+.quota-announcement .news-schedule{flex:1 0 auto;min-width:0;max-width:100%}
 .news-schedule{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;padding:10px 12px;background:#30291e;color:#ffcf86;border-radius:5px;font-variant-numeric:tabular-nums}
 .news-schedule strong{margin-left:auto;font-size:17px;letter-spacing:.3px}
 .news-link .news-schedule{margin-top:6px;font-size:12px}

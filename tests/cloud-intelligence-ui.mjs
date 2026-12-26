@@ -45,18 +45,21 @@ try {
       if (path === "/") return route.fulfill({ contentType: "text/html", body: html });
       if (path === "/app.js" || path === "/app.css") return route.fulfill({
         contentType: path.endsWith(".css") ? "text/css" : "application/javascript",
-        body: bundle.outputFiles.find(f => f.path.endsWith(path)).text,
+        body: bundle.outputFiles.find(f => f.path.replaceAll("\\", "/").endsWith(path)).text,
       });
       if (path === "/192.png" || path === "/512.png") return route.fulfill({ path: "src/mobile" + path });
       if (path === "/auth/v1/token") return route.fulfill({ json: {
         user: { id: owner }, access_token: "private-fixture", refresh_token: "fixture", expires_in: 3600,
       } });
-      const now = Date.now();
+      const now = mode === "resets" ? Date.parse("2026-12-26T23:40Z") : Date.now();
       if (path === "/rest/v1/rpc/read_monitor") {
         const devices = mode !== "fallback" ? [] : [{ device: "test", platform: "Mac", received: now,
           payload: { collected: now, meters: [], tasks: [], updates: [
             { topic: "product", source: "Desktop", title: "Legacy news", at: now - 900000 },
           ] } }];
+        if (mode === "resets") devices.push({ device: "test", platform: "Mac", received: now - 240000,
+          payload: { tasks: [], collected: now - 240000, meters: [{ id: "codex", at: now - 240000,
+            rows: [5,168].map(hours => ({ value: 30, period: "hours", hours, reset: now + hours * 3600000 })) }] } });
         return route.fulfill({ json: { owner, now, devices } });
       }
       if (path === "/rest/v1/rpc/read_public_intelligence") {
@@ -77,23 +80,36 @@ try {
             title: "Revised subscription pricing", description: "Sample plan details. ".repeat(24) },
         ];
         if (mode === "long") items[0].title = "LongHeadline".repeat(18);
-        return route.fulfill({ json: { now, sources, items } });
+        const resets = mode === "resets" ? { checked: now, failed: false, posts: [{
+          url: "https://x.com/thsottiaux/status/2136595292728484104", reply: true, at: Date.parse("2026-12-25T22:49Z"),
+          text: "A second Codex reset tomorrow by 4pm PST." }] } : undefined;
+        return route.fulfill({ json: { now, sources, items, resets } });
       }
       return route.fulfill({ status: 404 });
     });
     for (const [width, height] of [[320, 640], [390, 844], [940, 650], [1250, 820]]) {
       await page.setViewportSize({ width, height });
-      for (mode of ["ready", "long", "empty", "partial", "fallback", "error"]) {
+      for (mode of ["ready", "long", "empty", "partial", "fallback", "error", "resets"]) {
         const calls = reads;
         await page.goto(origin + "/?sample=" + calls + "#intelligence");
         const root = page.locator(".mobile-intelligence");
-        await root.locator(({ empty: ".intel-empty p", error: ".intel-empty button", fallback: ".intel-notice button",
+        await root.locator(({ resets: ".public-reset", empty: ".intel-empty p", error: ".intel-empty button", fallback: ".intel-notice button",
           partial: "article > small" })[mode] ?? "article[data-topic=plan]").waitFor();
         assert.equal(reads, calls + 1);
         assert.doesNotMatch(await root.innerText(), /Waiting for a desktop/);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         await page.screenshot({ path: directory + "/" + language + "-" + width + "-" + mode + ".png" });
-        if (mode === "ready") {
+        if (mode === "resets") {
+          await root.locator(".public-reset[data-reminder=due] button").click();
+          await page.locator('nav a[href="#quota"]').click();
+          await page.locator(".quota-resets .reset-clock").waitFor();
+          assert.equal(await page.locator(".public-reset button").count(), 0);
+          assert.equal(await page.locator(".aq meter").count(), 2);
+          assert.equal(await page.locator(".aq .aq-row time").count(), 2);
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+          await page.screenshot({ path: directory + "/" + language + "-" + width + "-quota.png" });
+          await page.evaluate(() => localStorage.removeItem("arguslens.mobile.dismissedResets"));
+        } else if (mode === "ready") {
           assert.equal(await root.locator("article").count(), 3);
           const first = root.locator("article").first();
           const source = first.locator("header a");

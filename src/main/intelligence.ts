@@ -34,7 +34,7 @@ export const sources:Record<Monitor['id'],Source[]>={
  'zhipuai-coding-plan':social('zai_org'),'zai-coding-plan':social('zai_org'),
  'minimax-cn':cn,'minimax-cn-coding-plan':cn,minimax:globalMini,'minimax-coding-plan':globalMini
 }
-const backup:Source={author:'thsottiaux',mirror:true,
+export const backup:Source={author:'thsottiaux',mirror:true,
  url:'https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=thsottiaux-bot.eurosky.social&limit=40'}
 
 export function planChange(text:string){
@@ -97,7 +97,8 @@ export function parseFeed(source:Source,body:string,now:number):Bulletin[]{
  const result:Bulletin[]=[]
  for(const entry of [entries].flat().slice(0,100)){
   const post=entry?.post
-  const date=Date.parse(mirror?post?.record?.createdAt:entry?.updated||entry?.pubDate||entry?.published)
+  const date=Date.parse(mirror?post?.record?.createdAt:author&&!source.official?
+   entry?.pubDate||entry?.published||entry?.updated:entry?.updated||entry?.pubDate||entry?.published)
   if(!Number.isFinite(date)||date>now+60000)continue
   let url:string,reference:string|undefined
   const title=plain(entry.title?.['#text']??entry.title)
@@ -121,7 +122,7 @@ export function parseFeed(source:Source,body:string,now:number):Bulletin[]{
    if(!key)continue
    url='https://bsky.app/profile/did:plc:rcelwndiefenpjvnm6uood4t/post/'+key[1]
    text=plain(post.record.text)
-   const parent=post.record.reply?.parent?.uri
+   const parent=post.record.reply?.parent?.uri??post.record.embed?.record?.uri
    if(typeof parent==='string'&&/^at:\/\/did:plc:rcelwndiefenpjvnm6uood4t\/app\.bsky\.feed\.post\/[a-z0-9]+$/.test(parent)){
     reference='https://bsky.app/profile/did:plc:rcelwndiefenpjvnm6uood4t/post/'+parent.split('/').pop()
    }
@@ -131,7 +132,7 @@ export function parseFeed(source:Source,body:string,now:number):Bulletin[]{
    url='https://x.com/'+author+'/status/'+match[2]
    // A quoted post may contain someone else's reset claim.
    const body=typeof entry.description==='string'?entry.description.split(/<blockquote\b/i,1)[0]:''
-   text=plain(body)||title
+   text=plain(body)||(body===entry.description||!entry.description?title:"")
    const raw=typeof entry.description==='string'?entry.description:''
    const quoted=/https:\/\/(?:teapawt\.net|(?:www\.)?x\.com|twitter\.com)\/(\w+)\/status\/(\d{15,20})\b/i.exec(raw||text)
    if(quoted)reference='https://x.com/'+(quoted[1].toLowerCase()===author.toLowerCase()?author:quoted[1])+'/status/'+quoted[2]

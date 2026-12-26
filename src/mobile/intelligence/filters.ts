@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { calendarIn, localDay } from "../../shared/calendar.ts";
-import { eventState, type Item, type Topic } from "./feed.ts";
+import { activeReset, eventState, type Item, type Topic } from "./feed.ts";
 
 export const states = ["Active", "Recovered", "Expired", "Cancelled", "Published"] as const;
 export const presets = ["Today", "Last 7 days", "Last 30 days", "All time"] as const;
@@ -57,7 +57,7 @@ export function matchesFilters(filters: Filters, now: number, zone?: string) {
     }
     return (!types.length || types.includes(item.topic)) &&
       (!providers.length || providers.includes(providerOf(item))) &&
-      (!states.length || states.includes(eventState(item, now)));
+      (!states.length || states.includes(activeReset(item, now) ? "Active" : eventState(item, now)));
   };
 }
 

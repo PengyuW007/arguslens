@@ -12,14 +12,19 @@ declare
     'description','','url','https://openai.com/index/sample','device','omit');
   batch jsonb := jsonb_build_object('OpenAI',jsonb_build_array(sample),'Cursor','[]'::jsonb,'Gemini',null);
 begin
+  batch := batch || jsonb_build_object('resets',jsonb_build_object('partial',false,'posts',
+    jsonb_build_array(jsonb_build_object('url','https://x.com/thsottiaux/status/2136547424890200433',
+      'at',stamp,'text','Codex reset','reply',false,'account','omit'))));
   perform public.store_public_intelligence(stamp,batch);
   perform public.store_public_intelligence(stamp+2,
     jsonb_set(batch,'{OpenAI,0,title}','"Correction"'));
   perform public.store_public_intelligence(stamp+1,batch);
   perform public.store_public_intelligence(stamp+3,jsonb_set(batch,'{OpenAI}','null'));
+  perform public.store_public_intelligence(stamp+5,jsonb_set(jsonb_set(batch,'{OpenAI}','null'),'{resets,posts}','null'));
+  perform public.store_public_intelligence(stamp+4,jsonb_set(batch,'{resets,posts,0,text}','"Older"'));
   assert (select count(*) = 1 from argus_news.articles);
   begin
-    perform public.store_public_intelligence(stamp+4,
+    perform public.store_public_intelligence(stamp+6,
       jsonb_set(batch,'{OpenAI,0,url}','"https://example.test/index/sample"'));
     raise exception 'Accepted unsupported source';
   exception when check_violation then null;
@@ -32,6 +37,9 @@ do $$
 declare
   feed jsonb := public.read_public_intelligence();
 begin
+  assert feed #>> '{resets,posts,0,text}' = 'Codex reset';
+  assert feed #>> '{resets,failed}' = 'true';
+  assert not (feed #> '{resets,posts,0}' ? 'account');
   assert feed #>> '{items,0,title}' = 'Correction';
   assert feed #>> '{sources,OpenAI,failed}' = 'true';
   assert not (feed->'items'->0 ? 'device');

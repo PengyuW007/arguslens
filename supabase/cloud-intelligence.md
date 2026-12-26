@@ -1,6 +1,6 @@
 # Official Intelligence deployment
 
-This optional service reads three public RSS feeds. It does not require an enrolled desktop, a user session, or access to the monitoring tables. The mobile shell still requires sign-in. Desktop clients may reuse the same GET contract. This service does not change routing, quotas, reset estimates or the model catalog.
+This optional service reads three publisher feeds and unofficial Tibo mirrors. It does not require an enrolled desktop, a user session, or access to the monitoring tables. The mobile shell still requires sign-in. Desktop clients may reuse the same GET contract. This service does not change routing, quotas, reset estimates or the model catalog.
 
 ## Read contract
 
@@ -8,7 +8,11 @@ Call `GET /rest/v1/rpc/read_public_intelligence` on the configured Supabase proj
 
 The response contains `now` in Unix milliseconds, `sources` keyed by `OpenAI`, `Cursor` and `Gemini`, and up to 40 `items`, newest first. Each source reports `checked` (last success in milliseconds, zero before first success) and `failed` (latest attempt failed or no success). Each item has only `source`, `topic` (`model`, `product` or `plan`), `title`, `description`, `at` (publication in milliseconds) and `url`. The title and excerpt are limited to 220 and 600 UTF-16 units. A publisher may have no matching stories. A failed check or a success at least an hour old requires an outdated label. Discard that publisher's items 24 hours after its last success.
 
+The optional resets field carries checked, failed (including partial failures) and up to 80 posts with url, reference, at, text and reply. Only canonical Tibo and pinned Bluesky links qualify. Treat these as public claims. They carry no entitlement or recovery information. The collector also makes two parallel timeline requests and at most one fallback, each limited to six seconds and 3 MiB. Allow for the additional response size and monitor egress.
+
 ## Operator rollout
+
+Apply the original and translation migrations in order, then [public resets](migrations/20261226113500_public_resets.sql) before replacing the worker. Keep the existing schedule and review the new backend digest. Older clients ignore the extra response field.
 
 1. In the configured Supabase project, review and apply [the isolated migration](migrations/20261226012946_cloud_intelligence.sql). Expose only the existing API schemas, never `argus_news`. Verify that public RPCs are available in the Data API. The migration creates no scheduled calls. No desktop re-enrollment is needed.
 2. Enable [Cron, pg_net and Vault](https://supabase.com/docs/guides/functions/schedule-functions). Generate a dedicated random 32-byte secret as 64 lowercase hex characters. Use the dashboard secret editors to store it in both the Edge Function secret `INTELLIGENCE_TOKEN` and Vault secret `argus_intelligence_token`. Set Vault secret `argus_intelligence_origin` to the same project's exact HTTPS origin, such as `https://projectref.supabase.co`, with no trailing slash. Do not use a project API key as the trigger secret. Restrict database login access because pg_net queues request headers temporarily. Rotate both copies together.
