@@ -51,6 +51,11 @@ const busyFeeds=[{...feed,items:updates},...accounts.map((id,i)=>({
 }))]
 if(!args.has('long'))feed.items.push({...item,reference:item.url,url:item.url+'2',date:now-5000,text:'Correction: reset in 1 hour.'})
 if(args.has('cancel'))feed.items.push({...item,reference:item.url,url:item.url+'3',date:now,text:'Reset cancelled.'})
+if(args.has('rounds')){
+ feed.author='thsottiaux'
+ feed.items=[{...item,date:now-10800000,text:'Codex reset in 1 hour.'},
+  {...item,url:item.url+'4',reference:item.url,text:'A second Codex reset in 25 minutes.'}]
+}
 const early=args.has('early')
 if(early){
  item.text='Codex 5-hour reset in 2 hours.'
@@ -59,7 +64,7 @@ if(early){
 contextBridge.exposeInMainWorld('lens',{
  language:async()=>args.get('lang'),
  dashboard:async()=>({rows:[],sessions:[],events:[],meters:[{id:'codex',at:now,left:early?82:null,error:args.has('reports')?'codexUnavailable':undefined,
-  rows:args.has('busy')||early?[{period:'hours',hours:5,value:82,reset:now+7200000},{period:'weekly',value:early?91:51,reset:now+172800000}]:[{period:'weekly',value:50}]},
+  rows:args.has('busy')||args.has('rounds')||early?[{period:'hours',hours:5,value:82,reset:now+7200000},{period:'weekly',value:early?91:51,reset:now+172800000}]:[{period:'weekly',value:50}]},
   {id:'deepseek',at:now,left:true,rows:[{currency:'CNY',value:'95.50',paid:'95.50',bonus:'0'}]},
   {id:'minimax-coding-plan',at:now-61000,left:73,rows:[{period:'weekly',value:73}]}
  ]}),
@@ -199,6 +204,17 @@ try{
   await click('nav button:nth-child(2)')
   await wait("!!document.querySelector('.quota-card time')")
   assert.ok(await run("!document.querySelector('.early-reset')"))
+  await run('localStorage.clear()')
+  await win.loadFile('../out/renderer/index.html',{query:{lang,rounds:'1'}})
+  await click('nav button:nth-child(2)')
+  await wait("document.querySelectorAll('.quota-announcement strong').length===1")
+  assert.ok(await run("document.querySelector('.quota-detail time')&&document.body.scrollWidth<=innerWidth"))
+  await capture('rounds-'+lang+width)
+  await click('.bell')
+  await wait("document.querySelectorAll('.news-link .news-schedule strong').length===1")
+  await click('.news-link')
+  await wait("document.querySelectorAll('.intel-list button').length===2")
+  assert.ok(await run("!document.querySelector('.news-history,.news-link')&&document.querySelector('.bell b').textContent==='1'&&document.body.scrollWidth<=innerWidth"))
   await run('localStorage.clear()')
   await win.loadFile('../out/renderer/index.html',{query:{lang,reports:'1'}})
   await click('.bell')

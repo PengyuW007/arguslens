@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Track independent public Codex resets across desktop and mobile
+
+- Collect Tibo’s timeline and replies with a pinned fallback, bounded public history and separate source health. Validate publisher identities and timestamps. Include collector dependencies in the mobile backend review.
+- Separate additional reset rounds from corrections, delays, withdrawals and reports of completion. Show public deadlines alongside regular readings, keep stale account data marked and deduplicate desktop bell and mobile in-app reminders. Stabilize the account dialog during quota refreshes. Routing and account permissions stay unchanged.
+- Replay two Toronto deadlines, mirror failures, multiple windows and stale or missing desktops with synthetic data. Cover both languages and check SQL permissions. Apply the public resets migration after translation, redeploy the collector and renew backend approval before mobile publication. Rebuild desktop clients for the updated display.
+
 ### 2026-12-26 - Refresh mobile providers independently and explain setup issues
 
 - Distinguish a disabled provider list from incomplete proxy setup after session verification. Reject both before accepting credentials and preserve available providers when Copilot settings are invalid. Keep older server errors generic.

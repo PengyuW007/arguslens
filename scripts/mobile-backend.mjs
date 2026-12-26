@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto'
 // Use the entire staged security boundary, including file modes and deletions.
 // A later presentation change must never clear a pending security review.
 const protectedPaths = [
-  'supabase', 'src/main/main.ts', 'src/main/desktop.ts', 'src/main/desktop-auth.ts',
+  'supabase', 'src/main/intelligence.ts', 'src/shared/news.ts', 'src/shared/connections.ts', 'src/main/main.ts', 'src/main/desktop.ts', 'src/main/desktop-auth.ts',
   'src/main/monitor.ts', 'src/main/mac-sync.ts', 'src/main/mac-key.swift',
   'src/shared/desktop.ts', 'src/shared/task-sync.ts', 'src/preload',
   'src/mobile/direct', 'src/mobile/auth-client.ts', 'src/mobile/auth.tsx', 'src/mobile/reader.ts',

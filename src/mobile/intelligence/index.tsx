@@ -5,12 +5,13 @@
 import {compactCount} from '../../shared/count'
 import {useLabels} from "../language";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { forecastLead, groupFeed, status, type Item, type Snapshot } from "./feed";
+import { activeReset, forecastLead, groupFeed, status, type Item, type Snapshot } from "./feed";
 import { dateError, initialFilters, matchesCategory } from "./filters";
 import { FilterBar, FilterPanel } from "./FilterPanel";
 import { mergeIntelligence } from "./public";
-import { usePublicFeed } from "./usePublicFeed";
+import type { usePublicFeed } from "./usePublicFeed";
 
+import { ResetNotice } from "./ResetNotice";
 import "./style.css";
 
 const paths = {
@@ -113,6 +114,7 @@ function Card({ item, now, past, translate, newsDate }: {
         {t("Recovery is unconfirmed.")}
       </p>
     </>}
+    {news && item.reset && <ResetNotice story={item.reset} cached={!!item.cachedAt} now={now}/>}
     {body && body.trim() && (post || body.trim() !== copy.title.trim()) && <Excerpt key={copy === item ? "source" : "translation"} text={body} />}
     {news && item.cachedAt && <small>{t("Outdated")} · {t("Last successful reading")} · {stamp(item.cachedAt)}</small>}
     {past && <p>{item.changes[0].note}</p>}
@@ -152,7 +154,18 @@ const messages = {
 
 const translationKey = "arguslens.mobile.intelligence.translate";
 
-export default function Intelligence({ snapshot: desktop }: { snapshot: Snapshot }) {
+type Cloud = ReturnType<typeof usePublicFeed>;
+
+export function QuotaResets({cloud, now}: {cloud: Cloud; now: number}) {
+  const snapshot = mergeIntelligence({now, items: []}, cloud.feed, cloud.failed);
+  const active = snapshot.items.filter(item => activeReset(item, now));
+  if (!active.length) return null;
+  return <section className="mobile-intelligence quota-resets"><div className="intel-grid">
+    {active.map(item => <Card key={item.id} item={item} now={now} past={false}/>)}
+  </div></section>;
+}
+
+export default function Intelligence({ snapshot: desktop, cloud = { enabled: false, failed: false, feed: undefined, retry() {} } }: { snapshot: Snapshot; cloud?: Cloud }) {
   const {t, zone, locale, language, retry} = useLabels();
   const newsDate = useMemo(() => new Intl.DateTimeFormat(locale, {
     timeZone: zone, month: "short", day: "numeric",
@@ -165,7 +178,6 @@ export default function Intelligence({ snapshot: desktop }: { snapshot: Snapshot
     setAutomatic(!automatic);
     try { localStorage.setItem(translationKey, automatic ? "off" : "on"); } catch { /* Session only. */ }
   }
-  const cloud = usePublicFeed();
   const snapshot = mergeIntelligence(desktop, cloud.feed, cloud.failed);
   const labels = messages[language];
 
@@ -175,11 +187,11 @@ export default function Intelligence({ snapshot: desktop }: { snapshot: Snapshot
   const feed = groupFeed(snapshot, "all");
   const matches = matchesCategory(filters,snapshot.now,zone);
   const items = [...feed.news,...feed.active,...feed.history];
-  const news = feed.news.filter(matches);
+  const news = feed.news.filter(matches).sort((a,b) => Number(activeReset(b,snapshot.now)) - Number(activeReset(a,snapshot.now)));
   const active = feed.active.filter(matches);
   const history = feed.history.filter(matches);
   const count = news.length+active.length+history.length;
-  const showTranslation = language === "zh" && !!news.length;
+  const showTranslation = language === "zh" && news.some(item => !("reset" in item && item.reset));
   const reset = () => apply(initialFilters(snapshot.now, zone));
   const events = <Forecasts live={active} past={history} now={snapshot.now}/>;
   const state = snapshot.newsState;
@@ -199,7 +211,7 @@ export default function Intelligence({ snapshot: desktop }: { snapshot: Snapshot
       <FilterPanel quota={quota} items={quota?items.filter(item=>item.topic!=="model"&&item.topic!=="product"):items}
         now={snapshot.now} filters={filters} apply={apply} />
     </div>
-    <FilterBar now={snapshot.now} filters={filters} activeCount={feed.active.length}
+    <FilterBar now={snapshot.now} filters={filters} activeCount={feed.active.length + feed.news.filter(item=>activeReset(item,snapshot.now)).length}
       apply={apply} />
     {snapshot.error && <p role="alert">{t("Could not load updates.")} {snapshot.error}</p>}
     {rangeError ? <p role="alert">{t(rangeError)} <bdi>{zone}</bdi></p> : <>

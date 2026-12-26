@@ -295,11 +295,11 @@ Connected OpenAI or Codex, Cursor and Gemini monitors also check the correspondi
 
 **Quota** shows dated official incident reports next to affected accounts in both views. Two distinct failed readings trigger a check where a status source is available. A report may concern a different product. Open it for details. A successful reading stops checks. A matching resolution stops checks and remains visible for up to five minutes while the account still fails. Pausing all sources also pauses status requests.
 
-For a reset with a recognizable time, Intelligence shows the time in your selected zone and a live countdown. For example, "tomorrow by 4pm PST" uses the calendar day of the post in PST and indicates a deadline. Ambiguous times have no countdown. While the app is running, the bell shows unread announcements within 24 hours of publication or the upcoming reset and reminds you again in the final 30 minutes. Opening that reminder clears it.
+For a reset with a recognizable time, Intelligence shows the time in your selected zone and a live countdown. For example, "tomorrow by 4pm PST" uses the calendar day of the post in PST and indicates a deadline. A second reset keeps its own deadline even when it quotes the first. Corrections, cancellations and reported completions update only their matched history. Ambiguous times have no countdown. While the app is running, the bell shows unread announcements within 24 hours of publication or the upcoming reset and reminds you again in the final 30 minutes. Opening that reminder clears it.
 
 Linked corrections replace the countdown and keep earlier posts under **Announcement history**. A postponement without a new time suspends the countdown. A withdrawal or reported completion stops the announcement reminder. Missing posts alone do not imply cancellation. Check the original and your account reading before relying on an update. Announcements never change quota or routing.
 
-When a matching announcement moves a subscription reset from noon to 11:00, **Subscription & quota** shows 11:00 with a purple dot. Hover over the time to see the provider reading. Select the dot in a card or expanded row to open the post in Intelligence. Reading it leaves the estimate visible. An announcement without a specific period or original time applies only to the next scheduled reset unless it explicitly covers all windows.
+For Tibo posts, the desktop subscription page keeps regular times in the rows and shows a separate public countdown above them. Open the countdown to inspect the source. For other feeds, when a matching announcement moves a subscription reset from noon to 11:00, **Subscription & quota** shows 11:00 with a purple dot. Hover over the time to see the provider reading. Select the dot in a card or expanded row to open the post in Intelligence. Reading it leaves the estimate visible. An announcement without a specific period or original time applies only to the next scheduled reset unless it explicitly covers all windows.
 
 The estimate follows linked corrections. The provider time returns when the announcement expires, is withdrawn, loses its time or no longer precedes the provider reading. Failed or paused sources and conflicting times cannot supply an estimate. The provider reading still controls quota alerts and routing.
 
@@ -431,9 +431,13 @@ Open **Filters** to combine providers with news types or event statuses. Tap **E
 
 On quota cards and past events, expand **Source & history** for revisions in reverse chronological order and past reset times. Compare estimated and official times in your selected time zone. An elapsed estimate does not confirm recovery. This preview is separate from the desktop app.
 
-### Official news without a desktop
+### Public news without a desktop
 
-After sign-in, open **Intelligence** to read model launches, product changes and plan or pricing announcements from OpenAI News, Cursor Changelog and the Google Gemini blog. The optional service checks these public feeds every 30 minutes even when all desktops are offline. It works before your first device sync. Open the original article to check the publisher's terms and availability.
+After sign-in, open **Intelligence** to read model launches, product changes and plan or pricing announcements from OpenAI News, Cursor Changelog and the Google Gemini blog. The optional service checks these public feeds and Tibo’s unofficial Codex reset mirrors every 30 minutes even when all desktops are offline. It works before your first device sync. Open the original article to check the publisher's terms and availability.
+
+Public Codex resets appear first in **Intelligence** and above desktop readings on **Quotas**. Compare the deadline with the regular reset for each window. The mirror may be late or incomplete. A deadline or a report of completion cannot confirm account recovery. Public countdowns remain available with no device, a minute-old reading or a snapshot over three minutes old. Older readings keep their original timestamps.
+
+**Dismiss** clears the in-app reminder on both pages in this browser. A revision or the final 30 minutes can trigger another reminder. The app sends no system push notifications. Cached sources show their last check and do not trigger reminders.
 
 The app combines official articles with synced news, keeps one copy of matching stories and marks older readings. If the service is unavailable, existing desktop news remains readable. Use **Retry** to check again after a connection failure. Personal reset forecasts still require fresh desktop readings. Operators can follow the [deployment and read contract](supabase/cloud-intelligence.md) to enable this service and review Free plan usage.
 

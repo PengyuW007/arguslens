@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {resetTimestamp} from './alerts.ts'
-import type {Article,Story} from './announcements.ts'
+import type {Article,Story} from '../shared/announcements.ts'
 
 type Window={period?:string,hours?:number,value:number|null,reset?:unknown}
 export type EarlyReset={story:Story,at:number,by:boolean}
@@ -27,13 +27,14 @@ function matchesProduct(id:string,author:string,text:string){
 function targets(history:Article[],windows:Window[]){
  for(const post of [...history].reverse()){
   const text=post.text.replace(/\bin\s+\d+\s*(?:hours?|hrs?)\b|\b\d+\s*(?:hours?|hrs?)\s+(?:early|earlier|later)\b/gi,'')
-  const hours=/\b(\d+)[ -]?(?:hours?|hrs?|h)\b|(\d+)\s*\u5c0f\u65f6/i.exec(text)
+  if(/\b(?:some|select|eligible|certain|affected|only (?:pro|plus)|pro only|plus only)\b/i.test(text))return []
+  const hours=[...text.matchAll(/\b(\d+)[ -]?(?:hours?|hrs?|h)\b|(\d+)\s*\u5c0f\u65f6/gi)].map(m=>Number(m[1]||m[2]))
   const weekly=/\b(?:weekly|7[ -]days?)\b|\u6bcf\u5468|\u5468\u989d\u5ea6/i.test(text)
   const monthly=/\bmonthly\b|\u6bcf\u6708|\u6708\u989d\u5ea6/i.test(text)
   const daily=/\bdaily\b|\u6bcf\u5929/i.test(text)
   const mcp=/\bmcp\b/i.test(text)
-  if(hours||weekly||monthly||daily||mcp)return windows.filter(row=>
-   hours&&row.hours===Number(hours[1]||hours[2])||
+  if(hours.length||weekly||monthly||daily||mcp)return windows.filter(row=>
+   row.hours!==undefined&&hours.includes(row.hours)||
    weekly&&(row.period==='weekly'||row.hours===168)||
    monthly&&row.period==='monthly'||daily&&row.hours===24||mcp&&row.period==='mcpQuota')
   if(/\ball (?:codex |opencode go )?(?:usage |rate )?(?:limits|windows|quotas)\b/i.test(text))return windows

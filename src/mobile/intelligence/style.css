@@ -391,3 +391,18 @@
   & .intel-excerpt button:hover { color: #a7f8e3; }
   & :is(.intel-time, .intel-excerpt button)[aria-expanded=true] svg { transform: rotate(180deg); }
 }
+
+.mobile-intelligence .public-reset {
+  display: grid;
+  gap: 5px;
+  margin-block: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #162332;
+  & time { font-weight: 650; }
+  & .reset-clock { display: flex; align-items: center; justify-content: space-between; }
+  & .reset-clock b { font-size: 19px; font-variant-numeric: tabular-nums; }
+  & button { color: #b8dbff; min-height: 44px; padding-inline: 10px; }
+  &[data-reminder] { box-shadow: inset 3px 0 #93c9ff; }
+  &[data-reminder=due] { box-shadow: inset 3px 0 #ffcf86; background: #30291e; }
+}

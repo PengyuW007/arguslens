@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import type { Story } from "../../shared/announcements.ts";
 import {identity} from "../identity.ts";
 export const topics = {
   alert: "Quota alerts",
@@ -33,7 +34,7 @@ type Window = {
 export type Item = Base & (
   | (Window & { topic: "alert"; currency?:string; recovered?: boolean })
   | (Window & { topic: "forecast"; estimate: number; by?:boolean; cancelled?: boolean })
-  | { topic: "model" | "product" | "plan"; description?: string; zh?: { title: string; description: string }; post?: boolean; url?:string; cachedAt?:number }
+  | { topic: "model" | "product" | "plan"; reset?: Story; description?: string; zh?: { title: string; description: string }; post?: boolean; url?:string; cachedAt?:number }
 );
 export type NewsState = "waiting" | "unconfigured" | "paused" | "unavailable" | "partial" | "ready";
 export type Snapshot = { newsState?: NewsState; now: number; items: Item[]; error?: string };
@@ -49,6 +50,10 @@ export function status(item: Item, now: number) {
     return item.changes.length > 1 ? "Revised forecast" : "Reset forecast";
   }
   return item.topic === "plan" ? topics.plan : item.topic === "model" ? "Model release" : "Product update";
+}
+
+export function activeReset(item: Item, now: number) {
+  return "reset" in item && !!item.reset?.plan?.at && item.reset.plan.at > now && !item.reset.plan.cancelled;
 }
 
 export function eventState(item: Item, now: number) {

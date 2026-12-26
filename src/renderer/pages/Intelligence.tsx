@@ -5,7 +5,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {monitors,type Monitor} from '../../shared/connections'
 import type {Feed,Lens} from '../../shared/ipc'
-import {stories,countdown,reminder,type Article,type Story} from '../announcements'
+import {stories,countdown,reminder,type Article,type Story} from '../../shared/announcements'
 import type {Display} from '../display'
 import {resetTimestamp} from '../alerts'
 import {quotaLevel} from '../quota-view'
@@ -16,7 +16,7 @@ const source=(f:Feed)=>(f.official?'':'@')+f.author
 const key=(item:Item)=>item.url+'|'+item.date+(item.plan?'|'+(item.plan.at??'')+'|'+item.plan.cancelled:'')
 
 export function NewsLabel({item,ui}:{item:Story,ui:Display}){
- return <span className="news-label" data-kind={item.kind}>{ui.t(item.kind)}</span>
+ return <span className="news-label" data-kind={item.kind}>{ui.t(item.plan&&item.plan.history.length>1?'correction':item.kind)}</span>
 }
 
 export function Schedule({item,ui}:{item:Story,ui:Display}){
@@ -72,21 +72,13 @@ export function useNews(api:Lens,accounts:string){
  },[accounts,disabled.list])
  const items=useMemo(()=>{
   const unique=new Map<string,Article>()
-  const originals=new Map<string,Article>()
   for(const feed of feeds??[]){
-   if(!feed.author||disabled.list.includes(feed.id)||disabled.list.includes('*'))continue
+   if(feed.paused||!feed.author||disabled.list.includes(feed.id)||disabled.list.includes('*'))continue
    for(const item of feed.items){
-    const identity=feed.author+'|'+item.date+'|'+item.text
-    const original=originals.get(identity)
-    if(feed.mirror&&original){
-     if(original.feed.failed)unique.set(original.url,{...original,feed})
-     continue
-    }
     const old=unique.get(item.url)
-    if(!old||old.feed.failed||item.date>old.date){
+    if(!old||old.feed.failed&&!feed.failed||!!old.feed.failed===!!feed.failed&&item.date>old.date){
      const next={...item,feed}
      unique.set(item.url,next)
-     if(feed.author)originals.set(identity,next)
     }
    }
   }
@@ -100,7 +92,7 @@ export function useNews(api:Lens,accounts:string){
  const unread=(item:Item)=>!seen.has(key(item))
  const now=Date.now()
  const alerts=items.filter(i=>{
-  if(failed||i.feed.failed)return false
+  if(failed||i.feed.failed||i.feed.paused||i.feed.at>now||now-i.feed.at>=3600000)return false
   const phase=reminder(i,now)
   if(phase==='off')return false
   if(phase==='due')return !seen.has('due:'+key(i))

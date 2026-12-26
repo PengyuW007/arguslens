@@ -10,7 +10,7 @@ import {nativeCallId,type LocalSession} from './local-history.ts'
 import {usageFields} from './data.ts'
 import {originalLink} from '../shared/news.ts'
 import {planChange} from './intelligence.ts'
-import {stories} from '../renderer/announcements.ts'
+import {stories} from '../shared/announcements.ts'
 import {earlyResets} from '../renderer/early-resets.ts'
 import type {Snapshot} from '../shared/desktop.ts'
 

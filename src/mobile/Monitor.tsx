@@ -10,7 +10,8 @@ import {readings} from './readings'
 import type {useReader} from './reader'
 import './toolbar.css'
 import Usage from './usage'
-import Intelligence from './intelligence'
+import Intelligence, {QuotaResets} from './intelligence'
+import {usePublicFeed} from './intelligence/usePublicFeed'
 import Quotas from './quota'
 import {DesktopEmpty, DesktopHint, ReadStatus} from './onboarding'
 
@@ -53,9 +54,15 @@ export function Monitor({page,reader,onOpenProfile}:{page?:string,reader:Reader,
  const {t,zone,fullStamp:stamp}=useLabels()
  const {data,message,now,offline}=reader
  const notice=message||(offline?'Offline':!data?'Connecting…':'')
+ const publicFeed=usePublicFeed(page==='quota'||page==='intelligence')
+ const cloud={...publicFeed,failed:publicFeed.failed||offline}
  const empty=data?.devices.length===0
  if(!data || !page || (empty && notice && page!=='intelligence')){
-   return onOpenProfile ? <ReadStatus notice={notice}/> : <p className="reader-notice" role="status">{t(notice)}</p>
+   return <>
+     {onOpenProfile ? <ReadStatus notice={notice}/> : <p className="reader-notice" role="status">{t(notice)}</p>}
+     {page==='quota'&&<QuotaResets cloud={cloud} now={now}/>}
+     {page==='intelligence'&&cloud.feed&&<Intelligence snapshot={{now,items:[]}} cloud={cloud}/>}
+   </>
  }
  const view=readings(data.devices,now,!!message||offline,page==='usage',zone)
  const {warnings}=view
@@ -67,7 +74,7 @@ export function Monitor({page,reader,onOpenProfile}:{page?:string,reader:Reader,
  function content(){
    if(page==='intelligence')return <>
      {link&&<DesktopHint onOpenProfile={link}/>}
-     <Intelligence snapshot={view.snapshot}/>
+     <Intelligence snapshot={view.snapshot} cloud={cloud}/>
    </>
    if(link)return <DesktopEmpty kind={page==='usage'?'usage':'quota'} onOpenProfile={link}/>
    if(noAccounts)return <DesktopEmpty kind="accounts"/>
@@ -84,6 +91,7 @@ export function Monitor({page,reader,onOpenProfile}:{page?:string,reader:Reader,
      </div>)}</details>}
    {quota&&data.devices.some(({payload})=>payload.meters.some(m=>m.id==='openai-api')||
      payload.failed?.includes('openai-api'))&&<OpenAICredits/>}
+   {quota&&<QuotaResets cloud={cloud} now={now}/>}
    {content()}
  </>
 }
