@@ -47,7 +47,10 @@ function scopeLabel(scope:string, {language,t}:ReturnType<typeof useLabels>) {
   return t(scope)
 }
 
-function Meter({account, reading, now, grouped, showTime, expanded}: {expanded:boolean, grouped:boolean, showTime:boolean, account: Account, reading: WindowReading, now: number}) {
+function Meter({account, reading, now, grouped, showTime, expanded, children}: {
+  account: Account, reading: WindowReading, now: number, grouped: boolean,
+  showTime: boolean, expanded: boolean, children?: React.ReactNode
+}) {
   const labels = useLabels()
   const {t, local, number, language} = labels
   const label = windowLabel(reading.label, labels)
@@ -63,31 +66,36 @@ function Meter({account, reading, now, grouped, showTime, expanded}: {expanded:b
   const captionKey = outdated ? 'last seen' : reading.balance && language === 'en' ? 'remaining' : 'left'
   const caption = showCaption && <span>{t(captionKey)}</span>
   const walletCaption = balance && language === 'en'
-  return <section data-state={state}>
-    <div className="aq-row aq-reading">
-      <div className="aq-label">
-        <strong>{label}</strong>
-        {(state !== 'Current' && !(state === 'Stale' && grouped)) && <small>{t(statusLabels[state])}</small>}
-        {walletCaption && caption}
+  return <section className="aq-meter" data-state={state}>
+    <div>
+      <div className="aq-row aq-reading">
+        <div className="aq-label">
+          <strong>{label}</strong>
+          {(state !== 'Current' && !(state === 'Stale' && grouped)) && <small>{t(statusLabels[state])}</small>}
+          {walletCaption && caption}
+        </div>
+        <b>{language === 'zh' && caption} {spent && translate(language,'amountSpent').replace('{amount}','')}{value} {language === 'en' && !balance && caption}</b>
       </div>
-      <b>{language === 'zh' && caption} {spent && translate(language,'amountSpent').replace('{amount}','')}{value} {language === 'en' && !balance && caption}</b>
-    </div>
-    {spent && <div>{translate(language,'keyLimit')} · {t('Unknown')}</div>}
-    {!reading.balance && <>
-      <meter aria-label={t(outdated ? '{value} last seen' : '{value} remaining', {value:label})} min="0" max="100" value={reading.remaining}/>
-      {reviews ? <div>{annotate(t('{remaining} of {limit} reviews')).split(/(\{remaining\}|\{limit\})/).map(part =>
+      {spent && <div>{translate(language,'keyLimit')} · {t('Unknown')}</div>}
+      {!balance && <meter aria-label={annotate(label)} min="0" max="100" value={remaining}/>}
+      {!balance && (reviews ? <div>{annotate(t('{remaining} of {limit} reviews')).split(/(\{remaining\}|\{limit\})/).map(part =>
         part === '{remaining}' ? <Count key={part} value={reviews[1]}/> :
         part === '{limit}' ? <Count key={part} value={reviews[2]}/> : part
-      )}</div> : reading.amount && <div>{annotate(t(reading.amount))}</div>}
-      {reading.unknownReset && <div>{language === 'zh' ? t('Official reset') + ' · ' + t('Unknown') : t('Official reset unavailable')}</div>}
-      {!reading.unknownReset && reading.detail?.state !== 'active' && <div className="aq-row">
-        {t(past ? 'Reset passed' : 'Reset')} · {local.format(reading.reset)}
-        {!past && <time>{t('in {time}', {time:countdown(reading.reset - now, t)})}</time>}
-      </div>}
-      <ResetTime reading={reading} now={now} expanded={expanded}/>
-    </>}
-    {showTime && <div className="aq-updated">{t(outdated ? 'Last successful reading' : 'Updated')} · {local.format(reading.at ?? account.synced)}</div>}
-    {!reading.balance && !outdated && !!reading.earlyHours && <aside>{t('Forecast · Runs out {n}h before reset', {n:number(reading.earlyHours)})}</aside>}
+      )}</div> : reading.amount && <div>{annotate(t(reading.amount))}</div>)}
+    </div>
+    <div className="aq-status">
+      {!balance && <>
+        {reading.unknownReset && <div>{language === 'zh' ? t('Official reset') + ' · ' + t('Unknown') : t('Official reset unavailable')}</div>}
+        {!reading.unknownReset && reading.detail?.state !== 'active' && <div className="aq-row aq-deadline">
+          <span>{t(past ? 'Reset passed' : 'Reset')} · {local.format(reading.reset)}</span>
+          {!past && <time>{t('in {time}', {time:countdown(reading.reset - now, t)})}</time>}
+        </div>}
+        <ResetTime reading={reading} now={now} expanded={expanded}/>
+      </>}
+      {(balance || showTime) && <div className="aq-updated">{t(outdated ? 'Last successful reading' : 'Updated')} · {local.format(reading.at ?? account.synced)}</div>}
+      {!balance && !outdated && !!reading.earlyHours && <aside>{t('Forecast · Runs out {n}h before reset', {n:number(reading.earlyHours)})}</aside>}
+      {children}
+    </div>
   </section>
 }
 
@@ -163,40 +171,57 @@ export default function Quotas({accounts,now: snapshot,notices=[],children}: {
         {history && <div className="aq-history" role="status">
           <strong>{t('Historical snapshot')} · </strong>{history.text}
         </div>}
-        <div className="aq-grid" id="quota-accounts">{visible.map(account => {
-          const key = cardKey(account)
-          const open = isOpen(account)
-          const grouped = allExpired(account)
-          const windows = account.windows
-          const stamp = timesFor([account])
-          const hidden = open ? [] : windows.slice(1)
-          return <article data-provider={account.provider} key={key}>
-            <h2><button aria-expanded={open} ref={key === destination ? heading : undefined} onClick={()=>expand([account],!open)}>
-              <i aria-hidden="true">{account.provider === "OpenAI" ? "AI" : account.provider === "OpenRouter" ? "OR" : account.provider.slice(0,2).toUpperCase()}</i>
-              <span>{account.provider} <span>{account.name === 'Device account' ? t('Device') + ' · ' + t('Account') : account.name}</span></span>
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="m3 6 6 6 6-6"/>
-              </svg>
-            </button></h2>
-            <div className="aq-meta">
-              {open && <div>{scopeLabel(account.scope,labels)}</div>}
-              {account.device}
-              {grouped && !historical && <div className="aq-history">{t('Outdated')} · {stamp.text}</div>}
-              {!stamp.distinct && (history?.distinct || (open && !grouped)) && <div>{stamp.text}</div>}
-              {hidden.map((w,i) => {
-                const state = status(account,w,now)
-                if (state === 'Current' || (state === 'Stale' && grouped)) return null
-                return <div className="aq-risk" key={i}>{windowLabel(w.label,labels)} · {t(statusLabels[state])}
-                  {state === 'Low' && <> · <Percent value={w.remaining}/></>}</div>
-              })}
-            </div>
-            {(open ? windows : windows.slice(0,1)).map((reading,i) =>
-              <Meter expanded={open} key={reading.windowId ?? i} {...{reading,account,now,grouped}}
-                showTime={stamp.distinct || (!open && !grouped && expired(account,reading,now))}/>)}
-            {hidden.map((reading,i) => reading.detail &&
-              <ResetTime key={i} reading={reading} now={now} period={windowLabel(reading.label,labels)} expanded={false}/>)}
-          </article>
-        })}</div>
+        <div className="aq-list">
+          <div className="aq-columns" aria-hidden="true">
+            <span>{t('Account')}</span>
+            <span>{t(historical ? 'last seen' : 'Quota reading')}</span>
+            <span>{t('Reset')} · {t('Status')}</span>
+          </div>
+          <div className="aq-grid" id="quota-accounts">{visible.map(account => {
+            const key = cardKey(account)
+            const open = isOpen(account)
+            const grouped = allExpired(account)
+            const [first, ...others] = account.windows
+            const stamp = timesFor([account])
+            const meterProps = {account, now, grouped, expanded:open}
+            const name = account.name === 'Device account' ? t('Device') + ' · ' + t('Account') : account.name
+            return <article data-provider={account.provider} key={key}>
+              <div className="aq-summary">
+                <div>
+                  <h2><button aria-expanded={open} ref={key === destination ? heading : undefined} onClick={()=>expand([account],!open)}>
+                    <i aria-hidden="true">{account.provider === "OpenAI" ? "AI" : account.provider === "OpenRouter" ? "OR" : account.provider.slice(0,2).toUpperCase()}</i>
+                    <span>{account.provider} <span className="aq-identity">{name}{account.device && ' · ' + account.device}</span></span>
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="m3 6 6 6 6-6"/>
+                    </svg>
+                  </button></h2>
+                  {grouped && !historical && <div className="aq-history">{t('Outdated')} · {stamp.text}</div>}
+                </div>
+                <Meter {...meterProps} reading={first} key={first.windowId ?? 0}
+                  showTime={stamp.distinct || history?.distinct || (!open && !grouped && expired(account,first,now))}>
+                  {!open && others.map((w,i) => {
+                    const state = status(account,w,now)
+                    const risk = state !== 'Current' && !(state === 'Stale' && grouped)
+                    if (!risk && !w.detail) return null
+                    const period = windowLabel(w.label,labels)
+                    return <div key={w.windowId ?? i}>
+                      {risk && <div className="aq-risk">{period} · {t(statusLabels[state])}
+                          {state === 'Low' && <> · <Percent value={w.remaining}/></>}</div>}
+                      {w.detail && <ResetTime reading={w} now={now} period={period} expanded={false}/>}
+                    </div>
+                  })}
+                </Meter>
+              </div>
+              {open && <div className="aq-details">
+                <div className="aq-meta">
+                  <div>{scopeLabel(account.scope,labels)}</div>
+                  {!stamp.distinct && !grouped && !first.balance && <div>{stamp.text}</div>}
+                </div>
+                {others.map((reading,i) => <Meter {...meterProps} key={reading.windowId ?? i} reading={reading} showTime={stamp.distinct}/>)}
+              </div>}
+            </article>
+          })}</div>
+        </div>
       </>
     )}
   </main>

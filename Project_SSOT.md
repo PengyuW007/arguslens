@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-27 - Align mobile quota summaries and expand accounts in place
+
+- Show one mobile quota card per account. Align readings and reset information on wide screens and stack them on phones. Keep additional windows in the same card and show observation times for balances.
+- Let the whole summary toggle account details while preserving number disclosures, copy actions and forecast links. Cover column alignment, independent expansion, sorted windows and wallet readings in both languages.
+- Rebuild the mobile site to use this layout. No desktop update, configuration change or data migration is required.
+
 ### 2026-12-27 - Separate mobile AI checks from synced desktop quotas
 
 - Open Quotas directly on desktop readings. Show desktop setup after a confirmed empty delivery and distinguish missing readings, failed checks, offline status and historical snapshots.
