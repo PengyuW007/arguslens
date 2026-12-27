@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Keep OpenAI news available across desktop and mobile
+
+- Check alternate RSS feeds for thsottiaux, OpenAIDevs and sama after a primary failure. Include Tibo replies and the pinned Bluesky backup. Respect rate limits and pauses, exclude community notes and prefer fresh copies. Show desktop source counts, mirror hosts and cached outages.
+- Collect mobile posts without a desktop. Store bounded posts, health and retry times separately from official articles and resets. Validate links and merge desktop duplicates. Test zero devices, failed discovery, rate limits, recovery, cached posts, SQL permissions and both languages across desktop and mobile sizes.
+- Rebuild desktop apps. Apply the public social feeds migration after public resets, deploy the cloud-intelligence worker, verify access and renew mobile backend approval before publishing the mobile app. Keep the existing schedule. No new sign-in or enrollment is needed.
+
 ### 2026-12-26 - Unify desktop and mobile number displays
 
 - Use shared rules for USD and CNY amounts, model rates, percentages and large counts across spending trends, tasks, accounts, quota cards, alerts and model listings. Keep tiny charges, debt, zero and unpriced calls distinct. Reveal exact values on hover, focus or tap and keep raw copies, aggregation, storage, sync data and alert thresholds unchanged.

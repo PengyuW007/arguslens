@@ -8,6 +8,8 @@ export const publishers = {
   Gemini: 'https://blog.google/products-and-platforms/products/gemini/rss/',
 }
 
+export const publicAuthors = ['thsottiaux','OpenAIDevs','sama'] as const
+
 // Recheck links at both boundaries. The reader can receive snapshots from other clients.
 export function originalLink(author:string, value:unknown):string|undefined {
   if(typeof value!=='string'||value.length>360)return

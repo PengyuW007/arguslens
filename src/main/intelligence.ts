@@ -2,15 +2,22 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {originalLink,publishers} from '../shared/news.ts'
+import {originalLink,publicAuthors,publishers} from '../shared/news.ts'
 import {XMLParser} from 'fast-xml-parser'
 import {monitors,type Monitor} from '../shared/connections.ts'
 import type {Bulletin,Feed,IncidentStage} from '../shared/ipc.ts'
 
 type Source={url:string,author?:string,official?:boolean,mirror?:boolean,incidents?:boolean}
 const status=(host:string,format='rss'):Source=>({url:'https://'+host+'/history.'+format})
+const primary='https://teapawt.net/'
+const alternate='https://ruf.st/'
+// The alternate still emits its old HTTP hostname in metadata. Never follow those links.
+const primaryPost=/^https:\/\/teapawt\.net\/(\w+)\/status\/(\d{15,20})(?:#m)?$/i
+const alternatePost=/^https?:\/\/(?:nitter\.mizuki\.st|ruf\.st)\/(\w+)\/status\/(\d{15,20})(?:#m)?$/i
+const primaryQuote=/https:\/\/(?:teapawt\.net|(?:www\.)?x\.com|twitter\.com)\/(\w+)\/status\/(\d{15,20})\b/i
+const alternateQuote=/(?:https?:\/\/(?:nitter\.mizuki\.st|ruf\.st)|https:\/\/(?:(?:www\.)?x\.com|twitter\.com))\/(\w+)\/status\/(\d{15,20})\b/i
 const social=(author:string,replies=false):Source[]=>[false,...(replies?[true]:[])].map(reply=>({
- author,url:'https://teapawt.net/'+author+(reply?'/with_replies':'')+'/rss'
+ author,url:primary+author+(reply?'/with_replies':'')+'/rss'
 }))
 const publisher=(author:keyof typeof publishers):Source=>({author,url:publishers[author],official:true})
 const openai=[publisher('OpenAI'),status('status.openai.com'),...social('OpenAIDevs'),...social('sama')]
@@ -36,6 +43,12 @@ export const sources:Record<Monitor['id'],Source[]>={
 }
 export const backup:Source={author:'thsottiaux',mirror:true,
  url:'https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=thsottiaux-bot.eurosky.social&limit=40'}
+export const fallbacks=new Map<string,Source[]>()
+for(const {author,url} of sources.codex){
+ if(!author||!publicAuthors.some(name=>name===author)||!url.startsWith(primary))continue
+ const rss={author,url:alternate+url.slice(primary.length)}
+ fallbacks.set(url,author==='thsottiaux'?[backup,rss]:[rss])
+}
 
 export function planChange(text:string){
  const pricing=/pric(?:e|ing)|per month|\/month|\u4ef7\u683c|\u964d\u4ef7/i.test(text)
@@ -85,6 +98,7 @@ function reportedStage(entry:any){
 export function parseFeed(source:Source,body:string,now:number):Bulletin[]{
  if(/<!DOCTYPE|<!ENTITY/i.test(body))throw Error('Unexpected document')
  const {author,mirror}=source
+ const secondary=source.url.startsWith(alternate)
  const doc=mirror||source.incidents?JSON.parse(body):parser.parse(body)
  if(source.incidents){
   if(!Array.isArray(doc.incidents))throw Error('Invalid incidents')
@@ -127,14 +141,15 @@ export function parseFeed(source:Source,body:string,now:number):Bulletin[]{
     reference='https://bsky.app/profile/did:plc:rcelwndiefenpjvnm6uood4t/post/'+parent.split('/').pop()
    }
   }else if(author){
-   const match=/^https:\/\/teapawt\.net\/(\w+)\/status\/(\d{15,20})(?:#m)?$/i.exec(entry.link)
-   if(!match||match[1].toLowerCase()!==author.toLowerCase()||entry['dc:creator']?.toLowerCase()!=='@'+author.toLowerCase())continue
+   if(typeof entry.link!=='string'||typeof entry['dc:creator']!=='string')continue
+   const match=(secondary?alternatePost:primaryPost).exec(entry.link)
+   if(!match||match[1].toLowerCase()!==author.toLowerCase()||entry['dc:creator'].toLowerCase()!=='@'+author.toLowerCase())continue
    url='https://x.com/'+author+'/status/'+match[2]
-   // A quoted post may contain someone else's reset claim.
-   const body=typeof entry.description==='string'?entry.description.split(/<blockquote\b/i,1)[0]:''
+   // Neither a community note nor a quoted post is a reset claim by this author.
+   const raw=typeof entry.description==='string'?entry.description.replace(/<p>\s*<b>Community note:<\/b>[\s\S]*?<\/p>/gi,''):''
+   const body=raw.split(/<blockquote\b/i,1)[0]
    text=plain(body)||(body===entry.description||!entry.description?title:"")
-   const raw=typeof entry.description==='string'?entry.description:''
-   const quoted=/https:\/\/(?:teapawt\.net|(?:www\.)?x\.com|twitter\.com)\/(\w+)\/status\/(\d{15,20})\b/i.exec(raw||text)
+   const quoted=(secondary?alternateQuote:primaryQuote).exec(raw||text)
    if(quoted)reference='https://x.com/'+(quoted[1].toLowerCase()===author.toLowerCase()?author:quoted[1])+'/status/'+quoted[2]
   }else{
    const link=[entry.link].flat().map(l=>l?.['@_href']??l).find(l=>typeof l==='string'&&l.startsWith('https://'))
@@ -152,9 +167,18 @@ export function parseFeed(source:Source,body:string,now:number):Bulletin[]{
  return result.sort((a,b)=>b.date-a.date)
 }
 
-async function download(source:Source,request:typeof fetch){
- const response=await request(source.url,{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(12000)})
- if(!response.ok||!response.body)throw Error('Source unavailable')
+export const readerHeaders={'User-Agent':'ArgusLens/0.1.0 (+https://github.com/PengyuW007/arguslens) RSS Reader',
+ Accept:'application/rss+xml, application/xml;q=0.9'}
+
+async function download(source:Source,request:typeof fetch,limited:(retry:string|null)=>void){
+ const headers=source.url.startsWith(alternate)?readerHeaders:undefined
+ const response=await request(source.url,{headers,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(12000)})
+ if(!response.ok||!response.body){
+  if(response.status===429&&(source.url.startsWith(primary)||source.url.startsWith(alternate)))
+   limited(response.headers.get('retry-after'))
+  await response.body?.cancel()
+  throw Error('Source unavailable')
+ }
  let size=0
  const chunks=[]
  for await(const chunk of response.body){
@@ -167,20 +191,32 @@ async function download(source:Source,request:typeof fetch){
 export function createIntelligence(request=fetch,now=Date.now){
  const cache=new Map<string,{at:number,next:number,failed:boolean,items:Bulletin[]}>()
  const pending=new Map<string,Promise<void>>()
+ const cooldown=new Map<string,number>()
+ const allowed=new Set<string>()
  async function update(src:Source){
   const last=cache.get(src.url)
   if(last&&last.next>now())return
+  const origin=new URL(src.url).origin
+  function limited(retry:string|null){
+   const at=now()
+   const until=retry&&/^\d+$/.test(retry)?at+Number(retry)*1000:Date.parse(retry??'')
+   cooldown.set(origin,Math.max(cooldown.get(origin)??0,at+900000,Number.isSafeInteger(until)?until:0))
+  }
   try{
-   const items=parseFeed(src,await download(src,request),now())
+   if((cooldown.get(origin)??0)>now())throw Error('Source rate limited')
+   const items=parseFeed(src,await download(src,request,limited),now())
    // Keep recent reset threads when a busy reply feed rolls over.
    if(src.author&&last){
     const current=new Set(items.map(i=>i.url))
     const history=last.items.filter(i=>!current.has(i.url)&&now()-i.date<7*86400000)
     items.push(...history.slice(0,Math.max(0,200-items.length)))
    }
-   cache.set(src.url,{items,at:now(),failed:false,next:now()+300000})
+   // The alternate RSS channels advertise a 40-minute TTL.
+   const interval=src.url.startsWith(alternate)?40*60000:300000
+   cache.set(src.url,{items,at:now(),failed:false,next:now()+interval})
   }catch{
-   cache.set(src.url,{items:last?.items??[],at:last?.at??0,failed:true,next:now()+(last?.failed?900000:300000)})
+   const next=Math.max(cooldown.get(origin)??0,now()+(last?.failed?900000:300000))
+   cache.set(src.url,{items:last?.items??[],at:last?.at??0,failed:true,next})
   }
  }
  // Cloud uploads share the latest source selection. A slow mirror must not stall quota sync.
@@ -223,7 +259,14 @@ export function createIntelligence(request=fetch,now=Date.now){
   }
   const enabled=(src:Source)=>!Array.isArray(disabled)||(!disabled.includes('*')&&!disabled.includes(src.url))
   const list=[...selected.keys()].filter(src=>enabled(src)&&(src.author||selected.get(src)!.some(id=>!checks.get(id)?.resolved)))
+  // Recheck queued work after a pause or account change, even during a previous poll.
+  allowed.clear()
+  for(const src of list){
+   allowed.add(src.url)
+   for(const other of fallbacks.get(src.url)??[])if(enabled(other))allowed.add(other.url)
+  }
   function refresh(src:Source){
+   if(!allowed.has(src.url))return
    const running=pending.get(src.url)
    if(running)return running
    const job=update(src).finally(()=>pending.delete(src.url))
@@ -235,17 +278,25 @@ export function createIntelligence(request=fetch,now=Date.now){
    return {id:src.url,ids,author:src.author,official:src.official,paused:!enabled(src),mirror:src.mirror,
     at:data?.at??0,failed:data?.failed??true,items:enabled(src)?data?.items??[]:[]}
   }
-  current=()=>Array.from(selected).flatMap(([src,ids])=>src.author?[entry(src,ids)]:[])
-  const queue=[...list].sort((a,b)=>Number(!!b.official)-Number(!!a.official))
-  async function worker(){while(queue.length)await refresh(queue.shift()!)}
-  await Promise.all([worker(),worker(),worker(),worker()])
-  if(list.some(x=>x.author==='thsottiaux'&&cache.get(x.url)?.failed)){
-   selected.set(backup,['codex'])
-   if(enabled(backup))await refresh(backup)
+  function alternatives(){
+   const result=new Map<Source,string[]>()
+   for(const src of list){
+    if(!cache.get(src.url)?.failed)continue
+    for(const other of fallbacks.get(src.url)??[])result.set(other,selected.get(src)!)
+   }
+   return result
   }
+  current=()=>[...selected,...alternatives()].flatMap(([src,ids])=>src.author?[entry(src,ids)]:[])
+  async function poll(queue:Source[]){
+   async function worker(){while(queue.length)await refresh(queue.shift()!)}
+   await Promise.all([worker(),worker(),worker(),worker()])
+  }
+  await poll([...list].sort((a,b)=>Number(!!b.official)-Number(!!a.official)))
+  const extra=alternatives()
+  await poll([...extra.keys()].filter(enabled))
   initial.resolve()
   const feeds:Feed[]=[]
-  for(const [src,ids] of selected){
+  for(const [src,ids] of [...selected,...extra]){
    const data=cache.get(src.url)
    if(!src.author){
     if(!enabled(src)||!data||data.failed)continue
@@ -274,5 +325,5 @@ export function createIntelligence(request=fetch,now=Date.now){
  function link(url:unknown){
   for(const data of cache.values())for(const item of data.items)if(item.url===url)return item.url
  }
- return {read,link,snapshot,invalidate(){current=undefined}}
+ return {read,link,snapshot,invalidate(){current=undefined;allowed.clear()}}
 }

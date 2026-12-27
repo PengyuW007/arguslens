@@ -61,6 +61,11 @@ if(early){
  item.text='Codex 5-hour reset in 2 hours.'
  feed.items.push({...topics[5],date:now-1000})
 }
+const mirrors=['teapawt.net','ruf.st'].flatMap(host=>
+ ['thsottiaux','thsottiaux/with_replies','OpenAIDevs','sama'].map(path=>({
+  ...feed,id:'https://'+host+'/'+path+'/rss',author:path.split('/')[0],failed:host==='teapawt.net',
+  items:path.endsWith('with_replies')?[item]:[]
+ })))
 contextBridge.exposeInMainWorld('lens',{
  language:async()=>args.get('lang'),
  dashboard:async()=>({rows:[],sessions:[],events:[],meters:[{id:'codex',at:now,left:early?82:null,error:args.has('reports')?'codexUnavailable':undefined,
@@ -68,7 +73,10 @@ contextBridge.exposeInMainWorld('lens',{
   {id:'deepseek',at:now,left:true,rows:[{currency:'CNY',value:'95.50',paid:'95.50',bonus:'0'}]},
   {id:'minimax-coding-plan',at:now-61000,left:73,rows:[{period:'weekly',value:73}]}
  ]}),
- intelligence:async()=>args.has('empty')?[]:args.has('busy')?busyFeeds:args.has('topics')?[{...status,items:status.items.slice(0,1)},{...feed,items:topics}]:
+ intelligence:async()=>args.has('ipc')?'failed':args.has('empty')?[]:
+  args.has('mirrors')?mirrors:
+  args.has('outage')?[status,{...feed,failed:true,items:args.has('cached')?feed.items:[]}]:
+  args.has('busy')?busyFeeds:args.has('topics')?[{...status,items:status.items.slice(0,1)},{...feed,items:topics}]:
   args.has('reports')?[status,{...feed,items:topics}]:
   [feed,{...feed,id:feed.id+'/with_replies'},{...feed,id:'https://example.org/rss',items:[],failed:true}]
 })
@@ -113,12 +121,14 @@ async function checkPicker(index,name,scrolled=false){
  await wait("!document.querySelector('.intel-tools select:open')")
 }
 const color=selector=>run('getComputedStyle(document.querySelector("'+selector+'")).color')
+const warning=()=>run("document.querySelector('.intel>.page-title em')?.textContent")
 try{
  for(const [width,height] of [[940,650],[1250,820]])for(const lang of ['zh','en']){
   win.setContentSize(width,height)
   await win.loadFile('../out/renderer/index.html',{query:{lang,busy:'1'}})
   await click('nav button:last-child')
   await wait("document.querySelectorAll('.intel-related button').length===3")
+  assert.equal(await warning(),undefined)
   assert.equal(await run("document.querySelectorAll('.intel-window .progress-track').length"),2)
   assert.ok(await run("document.querySelector('.intel-list').scrollHeight>document.querySelector('.intel-list').clientHeight"))
   assert.ok(await run("document.body.scrollHeight<=innerHeight&&document.body.scrollWidth<=innerWidth"))
@@ -156,6 +166,10 @@ try{
   const initial=await run("document.querySelector('.news-schedule strong').textContent")
   await wait("document.querySelector('.news-schedule strong').textContent!=='"+initial+"'")
   assert.ok(await run("document.body.scrollWidth<=innerWidth&&!!document.querySelector('.intel em')"))
+  const summary=await run("document.querySelector('.intel>.page-title small').textContent")
+  assert.deepEqual(summary.match(/\d+/g).slice(-2),['2','1'])
+  if(lang==='en')assert.ok(summary.endsWith('Sources · 2 succeeded · 1 failed'))
+  assert.ok((await warning()).includes('1'))
   assert.ok(await run(`(()=>{
     const zone=document.querySelector('.clock-status small').textContent
     const body=document.querySelector('.intel-detail')
@@ -168,10 +182,43 @@ try{
   assert.ok(await run("document.body.scrollWidth<=innerWidth"))
   assert.notEqual(await color('[data-sync=newsStale]'),await color('[data-sync=connected]'))
   await capture('sources-'+lang+width)
+  await click('.intel-source:last-child input')
+  assert.equal(await warning(),undefined)
+  await click('.intel-source:last-child input')
+  await click('.intel-source:first-child input')
+  assert.ok((await warning()).includes('1'))
+  await click('.intel-source:nth-child(2) input')
+  assert.ok((await warning()).endsWith('(1/1)'))
   await click('.intel>label input')
   await wait("document.querySelector('.intel-source input').disabled")
+  assert.equal(await warning(),undefined)
   assert.equal(await run("document.querySelectorAll('[data-sync=newsOff]').length"),3)
   await click('.intel>label input')
+  await run('localStorage.clear()')
+  await win.loadFile('../out/renderer/index.html',{query:{lang,mirrors:'1'}})
+  await click('nav button:last-child')
+  await wait("document.querySelector('.intel-byline small')?.textContent.includes('ruf.st')")
+  assert.equal(await run("document.querySelectorAll('.intel-list button').length"),1)
+  assert.ok(await run("!document.querySelector('.intel-byline em')&&!!document.querySelector('.news-schedule strong')"))
+  await click('.intel>.page-title button')
+  await wait("document.querySelectorAll('.intel-source').length===8")
+  assert.ok(await run(`[...document.querySelectorAll('.intel-source')].every(row=>
+    row.textContent.includes(row.querySelector('[data-sync=newsStale]')?'teapawt.net':'ruf.st')&&row.scrollWidth<=row.clientWidth)`))
+  await capture('mirrors-'+lang+width)
+  for(const cached of [false,true]){
+   await win.loadFile('../out/renderer/index.html',{query:{lang,outage:'1',...(cached?{cached:'1'}:{})}})
+   await click('nav button:last-child')
+   await wait("document.querySelector('.intel>.page-title em')?.textContent.endsWith('(1/1)')")
+   if(lang==='en')assert.equal(await warning(),cached?'Update failed. Using cached data. (1/1)':'Update failed (1/1)')
+   assert.equal(await run("!!document.querySelector('.intel-byline em')"),cached)
+   assert.equal(await run("!!document.querySelector('.intel-detail .empty')"),!cached)
+   assert.ok(await run("!document.querySelector('.news-link')&&document.body.scrollWidth<=innerWidth"))
+   await capture((cached?'cached-':'outage-')+lang+width)
+  }
+  await win.loadFile('../out/renderer/index.html',{query:{lang,ipc:'1'}})
+  await click('nav button:last-child')
+  await wait("!!document.querySelector('.intel .dashboard-error')")
+  assert.equal(await warning(),undefined)
   await win.loadFile('../out/renderer/index.html',{query:{lang,cancel:'1'}})
   await click('nav button:last-child')
   await wait("document.querySelectorAll('.news-history button').length===2")
@@ -179,6 +226,7 @@ try{
   await win.loadFile('../out/renderer/index.html',{query:{lang,empty:'1'}})
   await click('nav button:last-child')
   await wait("!!document.querySelector('.intel .empty')")
+  assert.equal(await warning(),undefined)
   await capture('empty-'+lang+width)
   await run('localStorage.clear()')
   await win.loadFile('../out/renderer/index.html',{query:{lang,early:'1'}})

@@ -102,13 +102,15 @@ const complete=/\b(?:back to 100%|reset (?:landed|(?:has |is |was )?completed?|i
 // Rebuild oldest first so discovery order never overrides publication order.
 export function stories(items:Article[]):Story[]{
  // Collapse copies before threading so replies to a mirror still resolve.
- const originals=new Map<string,string>()
+ const originals=new Map<string,Article>()
  const aliases=new Map<string,string>()
  const identity=(p:Article)=>JSON.stringify([p.feed.author,p.date,p.text.trim()])
- for(const p of items)if(!p.feed.mirror)originals.set(identity(p),p.url)
+ for(const p of items)if(!p.feed.mirror)originals.set(identity(p),p)
  for(const p of items)if(p.feed.mirror){
-  const url=originals.get(identity(p))
-  if(url)aliases.set(p.url,url)
+  const original=originals.get(identity(p))
+  if(!original)continue
+  if(original.feed.failed&&!p.feed.failed)aliases.set(original.url,p.url)
+  else aliases.set(p.url,original.url)
  }
  const result=new Map<string,Story>()
  const roots=new Map<string,string>()

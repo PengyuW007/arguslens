@@ -11,7 +11,7 @@ import {decodePublicFeed,mergeIntelligence} from '../src/mobile/intelligence/pub
 import {readings} from '../src/mobile/readings.ts'
 import {bulletins} from '../src/main/monitor.ts'
 import {activeReset} from '../src/mobile/intelligence/feed.ts'
-import {resetPosts} from '../supabase/functions/cloud-intelligence/handler.ts'
+import {socialFeeds} from '../supabase/functions/cloud-intelligence/handler.ts'
 
 // Synthetic wording with the reported post identities and UTC publication minutes.
 const feed={author:'thsottiaux',ids:['codex']}
@@ -65,7 +65,7 @@ test('Replay both timelines through collection, desktop and mobile with or witho
    p.url.replace('x.com','teapawt.net')+'</link><dc:creator>@thsottiaux</dc:creator><pubDate>'+
    new Date(p.date).toUTCString()+'</pubDate><description><![CDATA['+p.text+
    (p.reference?'<blockquote>'+p.reference+'</blockquote>':'')+']]></description></item>').join('')+'</channel></rss>'
- const {posts}=await resetPosts(async()=>new Response(xml),now)
+ const {resets:{posts}}=await socialFeeds(async()=>new Response(xml),now)
  const cloud=(batch,failed=false)=>decodePublicFeed({sources,now,items:[],resets:{checked:now,failed,posts:batch}})
  const publicFeed=cloud(posts)
  assert.equal(publicFeed.items.length,2)

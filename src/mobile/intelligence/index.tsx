@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {compactCount,percentage} from '../../shared/count'
+import {translate as message} from "../../shared/i18n";
 import {useLabels} from "../language";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { activeReset, forecastLead, groupFeed, status, type Item, type Snapshot } from "./feed";
@@ -114,6 +115,7 @@ function Card({ item, now, past, translate, newsDate }: {
         {t("Recovery is unconfirmed.")}
       </p>
     </>}
+    {news && item.mirror && <small>{item.mirror} · {message(language,"newsMirror")}</small>}
     {news && item.reset && <ResetNotice story={item.reset} cached={!!item.cachedAt} now={now}/>}
     {body && body.trim() && (post || body.trim() !== copy.title.trim()) && <Excerpt key={copy === item ? "source" : "translation"} text={body} />}
     {news && item.cachedAt && <small>{t("Outdated")} · {t("Last successful reading")} · {stamp(item.cachedAt)}</small>}
@@ -182,7 +184,7 @@ export default function Intelligence({ snapshot: desktop, cloud = { enabled: fal
   const active = feed.active.filter(matches);
   const history = feed.history.filter(matches);
   const count = news.length+active.length+history.length;
-  const showTranslation = language === "zh" && news.some(item => !("reset" in item && item.reset));
+  const showTranslation = language === "zh" && news.some(item => !("reset" in item && item.reset) && !("mirror" in item && item.mirror));
   const reset = () => apply(initialFilters(snapshot.now, zone));
   const events = <Forecasts live={active} past={history} now={snapshot.now}/>;
   const state = snapshot.newsState;

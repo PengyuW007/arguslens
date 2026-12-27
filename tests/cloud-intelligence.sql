@@ -102,4 +102,58 @@ begin
   assert public.read_public_intelligence()->'items' = '[]'::jsonb;
 end
 $$;
+
+set local role service_role;
+do $$
+declare
+  stamp bigint := floor(extract(epoch from now())*1000) - 500;
+  item jsonb := jsonb_build_object('url','https://x.com/sama/status/2136547424890200433',
+    'topic','plan','title','Pricing','at',stamp,'device','omit');
+  batch jsonb := jsonb_build_object('Cursor',null,'Gemini',null,'OpenAI',null,
+    'holds',jsonb_build_object('sama',stamp+2400000),
+    'social',jsonb_build_object('sama',jsonb_build_array(item),'OpenAIDevs','[]'::jsonb));
+begin
+  perform public.store_public_intelligence(stamp,batch);
+  perform public.store_public_intelligence(stamp+2,jsonb_set(batch,'{social,sama,0,title}','"Revised"'));
+  perform public.store_public_intelligence(stamp+1,jsonb_set(batch,'{holds,sama}','0'));
+  assert (public.read_social_schedule()->>'sama')::bigint = stamp+2400000;
+  perform public.store_public_intelligence(stamp+3,jsonb_set(batch,'{social,sama}','null'));
+  perform public.store_public_intelligence(stamp+4,batch-'social');
+  begin
+    perform public.store_public_intelligence(stamp+5,jsonb_set(batch,'{social,OpenAIDevs}',jsonb_build_array(item)));
+    raise exception 'Accepted a post for the wrong author';
+  exception when check_violation then null;
+  end;
+  begin
+    perform public.store_public_intelligence(stamp+5,jsonb_set(batch,'{social,sama,0,url}','"https://example.test/post"'));
+    raise exception 'Accepted an untrusted link';
+  exception when check_violation then null;
+  end;
+end
+$$;
+set local role anon;
+do $$
+declare
+  feed jsonb := public.read_public_intelligence();
+begin
+  assert feed #>> '{social,sama,items,0,title}' = 'Revised';
+  assert feed #>> '{social,sama,failed}' = 'true';
+  assert feed #>> '{social,OpenAIDevs,failed}' = 'false';
+  assert not (feed #> '{social,sama,items,0}' ? 'device');
+  assert not (feed ? 'holds');
+  assert not has_function_privilege('anon','public.read_social_schedule()','execute');
+  assert not has_function_privilege('authenticated','public.read_social_schedule()','execute');
+  assert not has_table_privilege('authenticated','argus_news.social_schedule','select');
+  assert not has_table_privilege('anon','argus_news.social_posts','insert');
+  assert not has_table_privilege('authenticated','argus_news.social_sources','update');
+end
+$$;
+reset role;
+update argus_news.social_sources set succeeded = floor(extract(epoch from now())*1000) - 86400000 where author = 'sama';
+set local role authenticated;
+do $$
+begin
+  assert public.read_public_intelligence() #> '{social,sama,items}' = '[]'::jsonb;
+end
+$$;
 rollback;
