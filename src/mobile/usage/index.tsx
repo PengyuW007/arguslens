@@ -132,11 +132,10 @@ export default function UsagePage({data,now,missing}: {missing?: boolean, now?: 
           <>
             <article className="au-overview">
               <div className="au-totals" aria-live="polite" aria-atomic="true">
-                <div>{t('Model calls')}<strong><Count value={calls}/></strong></div>
-                <div>{t('Total tokens')}<strong><Count value={tokens}/></strong></div>
+                <div><span>{t('Model calls')}</span><strong><Count value={calls}/></strong></div>
+                <div><span>{t('Total tokens')}</span><strong><Count value={tokens}/></strong></div>
+                <div className="au-rate"><span>{t('Cache hit rate')}</span><strong><Percent value={rate} fixed/></strong></div>
               </div>
-              <div className="au-rate">{t('Cache hit rate')} <b><Percent value={rate} fixed/></b></div>
-              <div className="au-track"><div style={{width: (rate ?? 0) + '%'}} /></div>
               <dl>{keys.map(key => <div key={key}><dt>{t(categories[key])}</dt><dd><Count value={counts[key]}/></dd></div>)}</dl>
             </article>
             <article className="au-models">

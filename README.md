@@ -224,6 +224,8 @@ Choose **Create account** and use at least eight password characters. Follow the
 
 ### Usage filters
 
+The overview pairs each label with its value. **Model calls**, **Total tokens** and **Cache hit rate** share one row on wide screens. On narrower screens each pair has its own row with the value on the right. A dash means the selected calls have no input tokens, cache reads or cache writes to measure.
+
 Tap the calendar button beside **Task usage**. It shows the current range and defaults to **Today**. Select **Today**, **Yesterday**, **3 days**, **7 days**, **14 days**, **30 days** or **All time** to update the totals immediately. Select **Custom** to set both dates within the latest 30 dates in your selected zone according to the server clock, then tap **Apply**. Both endpoints are included. Older activity contributes only to **All time**.
 
 After upgrading, review the sharing details and choose **Enable sync** on each desktop. Uploads include account-specific call fingerprints, per-call token counts and 15-minute time slots for recent calls. Allow one successful sync to refresh the history on your phone. Original session and response IDs, prompts and paths stay local. No history import is needed.

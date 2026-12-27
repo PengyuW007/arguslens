@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-27 - Compact the mobile task usage overview
+
+- Pair model calls, total tokens and cache hit rate with their labels in one row from 760 CSS pixels wide. Use separate rows with right-aligned values on narrower screens. Remove the cache bar and center the five token categories.
+- Test both languages in Chrome with long values, zero, full and unavailable rates, empty results, refresh failures and clipboard writes. Rebuild the mobile site to apply the layout. No desktop update or data migration is required.
+
 ### 2026-12-27 - Align mobile quota summaries and expand accounts in place
 
 - Show one mobile quota card per account. Align readings and reset information on wide screens and stack them on phones. Keep additional windows in the same card and show observation times for balances.
