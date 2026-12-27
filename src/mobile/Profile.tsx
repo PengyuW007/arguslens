@@ -50,7 +50,7 @@ export function Profile({manageAccounts, showSetup=false, connections=[], deskto
     d.received > 0 && Number.isFinite(new Date(d.received).getTime()))
   const recent = (status:string) => status==='Recent sync' || status==='Online'
   return <main className="mobile-auth profile">
-    <h1><AuthText label="Profile"/></h1>
+    <h1><AuthText label="Account & devices"/></h1>
     <p className="profile-status">{t('Signed in')}</p>
     <div className="profile-version">{t('Running version')} · {running}</div>
     {update}
@@ -63,7 +63,7 @@ export function Profile({manageAccounts, showSetup=false, connections=[], deskto
     </section>
     <section className="profile-card profile-providers">
       <h2>{t('AI accounts')}</h2>
-      <p>{connections.length ? t('Connected in this tab')+' · '+connections.join(' · ') : t('Connect an AI account to check its quota or balance.')}</p>
+      <p>{connections.length ? t('Connected in this tab')+' · '+connections.join(' · ') : t('Check quotas on your phone without linking a desktop.')}</p>
       {manageAccounts && <button onClick={manageAccounts}>{t('Manage AI accounts')}<AccountIcon name="right"/></button>}
     </section>
     <details className="profile-card profile-connection dg-card" open={showSetup || receipts.length>0}>

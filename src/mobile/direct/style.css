@@ -3,7 +3,12 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 
 .direct {margin:14px 16px 0; overflow-wrap:anywhere; color:#edf5fc}
-.direct :is(h2,h3) {margin:0; font-size:17px; font-weight:650}
+.account-back {
+  display:flex; align-items:center; gap:6px; min-height:44px; padding:0 6px 0 0;
+  color:#6bedcf; background:none; border:0; font:600 15px/1.4 system-ui,sans-serif; cursor:pointer;
+}
+.account-back svg {transform:rotate(180deg)}
+.direct :is(h1,h2,h3) {margin:0; font-size:17px; font-weight:650}
 .direct :is(button,a) {color:#6bedcf; font:600 14px/1.4 system-ui,sans-serif}
 .direct button:not(.number-detail) {
   display:inline-flex; align-items:center; justify-content:center; background:#143332; padding:8px 12px;
@@ -30,11 +35,14 @@
   background:#192b3c; border-color:#334c60; color:inherit;
 }
 .direct summary {cursor:pointer; color:#afc5d8; padding:12px 2px; font-size:14px}
+.direct-top small span {display:block; margin-top:4px}
+.direct-help[open] {padding-bottom:12px; font-size:14px; line-height:1.5}
+.direct-help b {display:block; font-weight:600}
+.direct-help small + b {margin-top:12px}
+.direct-help ul {margin:4px 0; padding-inline-start:20px; color:#afc5d8; font-size:13px}
+.direct-help bdi {color:#edf5fc}
 .direct article[data-historical=true] :is(b,strong) {color:#afc5d8}
 .direct article[data-historical=true] progress {opacity:.5}
-@media (max-height:700px) {
-  .direct ~ .aq .desktop-empty {padding-block:14px}
-}
 .direct dialog {
   width:min(410px,92vw); max-height:85dvh; padding:18px; box-sizing:border-box;
   background:#101b26; border:1px solid #355267; border-radius:20px; color:inherit;

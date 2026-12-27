@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import {randomUUID,randomBytes} from 'node:crypto'
 import {providerRead} from '../supabase/functions/provider-read/handler.ts'
 import {connection} from '../src/mobile/direct/client.ts'
+import {checkAvailability} from '../src/mobile/direct/availability.ts'
 
 const origin = 'https://mobile.example'
 const url = 'https://backend.example'
@@ -71,6 +72,41 @@ test('Only authenticated calls from the configured mobile origin reach the provi
   await run({...client.xai,key:'a'.repeat(5000)},413)
   await run({action:'connect',provider:'copilot',key:token},400)
   assert.deepEqual(calls,[])
+})
+
+test('Mobile discovery distinguishes empty lists, disabled providers, sign-in and failed checks',async t=>{
+  // Supply the two constants normally injected by the mobile build.
+  globalThis.SERVICE=url
+  globalThis.PUBLIC_KEY='public'
+  t.after(()=>{
+    delete globalThis.SERVICE
+    delete globalThis.PUBLIC_KEY
+  })
+  let response
+  const requests=t.mock.method(globalThis,'fetch',async()=>response)
+  const signedIn={owner,access:'sample',expires:Date.now()+60000}
+  const signal=new AbortController().signal
+  for (const [status,body,expected] of [
+    [200,{owner,providers:[]},{status:'ready',enabled:[]}],
+    [200,{owner,providers:['unknown']},{status:'ready',enabled:[]}],
+    [200,{owner,providers:['xai','go','go','unknown']},{status:'ready',enabled:['go','xai']}],
+    [503,{reason:'providers_disabled'},{status:'disabled'}],
+    [503,{reason:'setup_incomplete'},{status:'failed',issue:'setup_incomplete'}],
+    [503,{},{status:'failed',issue:undefined}],
+    [200,{owner,providers:[null]},{status:'failed',issue:undefined}],
+    [200,{owner},{status:'failed',issue:undefined}],
+    [200,{owner:randomUUID(),providers:['go']},{status:'signin'}],
+    [401,{},{status:'signin'}]
+  ]) {
+    response=Response.json(body,{status})
+    assert.deepEqual(await checkAvailability(signedIn,signal),expected)
+    const [path,init]=requests.mock.calls.at(-1).arguments
+    assert.equal(path,url+'/functions/v1/provider-read')
+    assert.deepEqual(JSON.parse(init.body),{action:'available'})
+  }
+  const count=requests.mock.callCount()
+  assert.deepEqual(await checkAvailability({...signedIn,expires:0},signal),{status:'signin'})
+  assert.equal(requests.mock.callCount(),count)
 })
 
 test('Rollout defaults to off and applies to discovery, new connections and outstanding tickets',async t=>{

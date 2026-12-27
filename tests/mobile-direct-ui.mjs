@@ -26,6 +26,12 @@ if (shots) await mkdir(shots,{recursive:true})
 const owner = randomUUID(), team = randomUUID(), session_id = randomUUID()
 const token = 'mock.'+Buffer.from(JSON.stringify({session_id,sub:owner})).toString('base64url')+'.sample'
 const key = 'oc_sk_'+'t'.repeat(32)
+function device(platform,age,id='go') {
+  const at=Date.now()-age
+  return {platform,device:platform+'-fixture',received:at,payload:{
+    collected:at,tasks:[],updates:[],failed:[],meters:[{id,account:platform+'-account',at,
+      rows:[{hours:5,value:37,reset:Date.now()+7200000}]}]}}
+}
 let spent = 25, reject = false, disabled = true, report = 23, cents = 1488, expireGo=false
 const proxy={url:origin,origin,enabled:'go,xai,copilot',anon:config.key,secret:randomBytes(32).toString('base64'),
   app:{client:'example',slug:'sample'}}
@@ -56,10 +62,14 @@ try {
     cents=1488
     const page = await browser.newPage({serviceWorkers:'block',locale:lang,timezoneId:'Asia/Kathmandu'})
     const errors = []
+    let discovery=0
     let refresh = 0, devices = [], syncError = false, discoveryError = false
     let hold, delayed, setup, olderGo=false
+    const initialList=Promise.withResolvers()
     const copy=labels[lang==='zh-CN'?'zh':'en']
     const header=page.locator('.reader-refresh')
+    const top=page.locator('.direct > .direct-top')
+    const help=page.locator('.direct-help')
     const cards=page.locator('.direct article')
     const balance=cards.nth(1).locator('strong')
     const tap=async()=>{
@@ -76,13 +86,17 @@ try {
       if (path === '/app.js' || path === '/app.css') return route.fulfill({
         contentType:path.endsWith('js')?'text/javascript':'text/css',body:outputFiles.find(f=>f.path.endsWith(path.slice(1))).text})
       if (['/192.png','/512.png'].includes(path)) return route.fulfill({path:'src/mobile'+path})
-      if (path === '/auth/v1/token') return route.fulfill({json:{user:{id:owner},access_token:token,refresh_token:'test',expires_in:3600}})
+      if (path === '/auth/v1/token') return route.fulfill({json:{user:{id:owner,email:'sample@example.test'},access_token:token,refresh_token:'test',expires_in:3600}})
       if (path === '/rest/v1/rpc/read_monitor') {
         await hold?.promise
         return route.fulfill(syncError ? {status:503} : {json:{owner,now:Date.now(),devices}})
       }
       if (path === '/functions/v1/provider-read') {
         const body=request.postDataJSON()
+        if (body.action==='available') {
+          discovery++
+          await initialList.promise
+        }
         if (setup) {
           const response=await setup(new Request(request.url(),{method:'POST',headers:request.headers(),body:request.postData()}))
           return route.fulfill({status:response.status,json:await response.json()})
@@ -107,17 +121,32 @@ try {
       }
       return route.fulfill({status:404})
     })
+    const profile=async()=>{
+      await page.click('.brand-trigger')
+      await page.click('.account-open')
+      await page.waitForSelector('.profile-providers button')
+    }
+    const manage=async()=>{
+      await profile()
+      await page.click('.profile-providers button')
+      await page.waitForSelector('.direct')
+      assert.equal(await page.locator('nav,.aq,.desktop-empty').count(),0)
+    }
+    const leave=async()=>{
+      await page.click('.account-back')
+      await page.click('.account-close')
+      await page.waitForSelector('nav')
+      assert.equal(await page.locator('.direct').count(),0)
+    }
     const click = selector=>page.locator('.direct '+selector).first().click()
     const open = () => click('>.direct-top button')
     const shot = async name=>{
       for (const [width,height] of [[320,568],[390,844],[940,650],[1250,820]]) {
         await page.setViewportSize({width,height})
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
-          document.querySelector('.al-shell > header').offsetHeight<=70 &&
+          (document.querySelector('.profile') || document.querySelector('.al-shell > header').offsetHeight<=70) &&
           [...document.querySelectorAll('.direct, .direct dialog[open], .direct article')].every(e=>e.scrollWidth<=e.clientWidth+1)))
-        if (['initial-error','sync-error','refresh-error'].includes(name)) await page.locator('.reader-notice').evaluate(e=>e.scrollIntoView({block:'center'}))
-        if (['old','mixed'].includes(name)) await page.locator('.aq').evaluate(e=>e.scrollIntoView({block:'start'}))
-        if (name==='independent-mixed') await page.locator('.aq').evaluate(e=>e.scrollIntoView({block:'start'}))
+        if (!await page.locator('dialog[open]').count()) await page.evaluate(()=>window.scrollTo(0,0))
         if (shots) await page.screenshot({path:shots+'/'+lang+'-'+width+'-'+name+'.png'})
       }
     }
@@ -126,44 +155,99 @@ try {
     await page.fill('#auth-password','test-password')
     await page.click('button.primary')
     await page.waitForSelector('nav a[href="#quota"][aria-current]')
+    await page.waitForSelector('.aq .desktop-empty button')
+    assert.equal(await page.locator('.direct').count(),0)
+    await tap()
+    await profile()
+    assert.equal(discovery,0)
     assert.equal(refresh,0)
+    assert.equal(await page.locator('.profile-connection').evaluate(e=>e.open),false)
+    await shot('manage-accounts')
+    await page.click('.profile-providers button')
+    await top.getByText(copy.checking).waitFor()
+    assert.equal(await top.locator('button').count(),0)
+    assert.equal(await header.isDisabled(),true)
+    initialList.resolve()
     await page.waitForSelector('.direct-top button:enabled')
     assert.equal(await page.locator('.desktop-empty').count(),0)
     await page.getByText(copy.unavailable).waitFor()
     assert.equal(await page.locator('.direct input').count(),0)
     await shot('closed')
     await page.click('.direct summary')
-    await page.getByText(copy.requires).waitFor()
+    await help.getByText(copy.codex).waitFor()
+    await help.getByText(copy.personal).waitFor()
+    await help.getByText(copy.supported).waitFor()
+    assert.deepEqual(await help.locator('bdi').allTextContents(),['OpenCode Go','xAI','GitHub Copilot'])
     assert.equal(await page.locator('.direct a, .direct input, .direct-option').count(),0)
     await page.click('.direct summary')
     disabled=false
-    for (const [enabled,reason] of [['','providers_disabled'],['go','setup_incomplete']]) {
+    for (const [enabled,reason] of [['go','setup_incomplete'],['','providers_disabled']]) {
       setup=providerRead({url:origin,origin,enabled,anon:config.key,secret:'',app:{client:'',slug:''}},async url=>{
         assert.equal(url,origin+'/auth/v1/user')
         return Response.json({id:owner})
       })
       await page.getByRole('button',{name:copy.check,exact:true}).click()
-      await page.getByText(copy.errors[reason]).waitFor()
+      await top.getByText(copy.errors[reason]).waitFor()
       assert.equal(await page.locator('.direct input, .direct-option').count(),0)
+      assert.equal(await top.locator('button').count(),reason==='providers_disabled'?0:1)
       await shot(reason)
     }
+    // Desktop-only Codex stays historical even when mobile discovery has no matches.
+    await leave()
+    const beforeDesktop=discovery
+    devices=[device('Mac',600000,'codex')]
+    await tap()
+    const codex=page.locator('.aq-grid article[data-provider=Codex]')
+    await codex.locator('meter[value="37"]').waitFor()
+    await page.locator('.aq > .aq-history').waitFor()
+    await shot('codex-history')
+    assert.equal(discovery,beforeDesktop)
+    await manage()
+    await top.getByText(copy.errors.providers_disabled).waitFor()
+    await page.click('.direct summary')
+    await help.getByText(copy.supported).waitFor()
+    assert.equal(await help.locator('b').nth(1).textContent(),'Codex · '+copy.desktop)
+    await shot('desktop-only')
+    setup=()=>Response.json({owner,providers:[]})
+    await tap()
+    await top.getByText(copy.empty).waitFor()
+    assert.equal(await top.locator('button').count(),0)
+    assert.equal(await codex.count(),0)
+    setup=()=>Response.json({},{status:401})
+    await tap()
+    await top.getByText(copy.errors[401]).waitFor()
+    assert.equal(await top.locator('button').count(),0)
+    await page.context().setOffline(true)
+    await top.getByText(copy.offline).waitFor()
+    assert.equal(await top.locator('button').count(),0)
+    setup=()=>Response.json({owner,providers:['xai','other']})
+    await page.context().setOffline(false)
+    await help.getByText(copy.enabled).waitFor()
+    assert.deepEqual(await help.locator('bdi').allTextContents(),['xAI'])
+    assert.equal(await page.locator('.direct-first button').count(),1)
+    await shot('one-provider')
+    await page.click('.direct summary')
+    // The authorization dialog independently checks for a changed list.
+    setup=()=>Response.json({owner,providers:[]})
+    await click('.direct-first button')
+    await page.locator('dialog').getByText(copy.empty).waitFor()
+    assert.equal(await page.locator('dialog .direct-option, dialog input, dialog > button').count(),0)
+    await page.keyboard.press('Escape')
+    await top.getByText(copy.empty).waitFor()
     setup=undefined
-    await page.getByRole('button',{name:copy.check,exact:true}).click()
+    await tap()
     await page.waitForSelector('.direct-first button:enabled')
     await page.click('.direct summary')
     await page.getByText(copy.scope).waitFor()
+    assert.deepEqual(await help.locator('bdi').allTextContents(),['OpenCode Go','xAI','GitHub Copilot'])
     assert.match(await page.locator('.direct-first').textContent(),/OpenCode Go.*xAI.*GitHub Copilot/)
     await page.click('.direct summary')
     await shot('start')
+    await leave()
     await page.click('nav a[href="#usage"]')
-    await page.click('.brand-trigger')
-    await page.click('.account-open')
-    await page.waitForSelector('.profile-providers button')
-    assert.equal(await page.locator('.profile-connection').evaluate(e=>e.open),false)
-    await shot('manage-accounts')
-    await page.click('.profile-providers button')
-    await page.waitForSelector('nav a[href="#quota"][aria-current]')
-    await page.waitForSelector('.direct-first button:focus')
+    await manage()
+    await page.waitForSelector('.direct-first button:enabled')
+    assert.equal(new URL(page.url()).hash,'#usage')
     assert.equal(refresh,0)
     disabled=true
     await click('.direct-first button')
@@ -194,11 +278,34 @@ try {
     await click('article button')
     await page.waitForSelector('.direct article[aria-busy=false]')
     assert.equal(refresh,1)
-    await page.click('nav a[href="#usage"]')
-    await page.waitForSelector('.al-usage')
+    await leave()
+    await page.waitForSelector('nav a[href="#usage"][aria-current]')
+    const checks=discovery
     await page.click('nav a[href="#quota"]')
+    await codex.waitFor()
+    devices=[]
+    await tap()
+    await page.waitForSelector('.desktop-empty button')
+    assert.equal(discovery,checks)
+    assert.equal(refresh,1)
+    await manage()
     await page.waitForSelector('.direct article[aria-busy=false] progress')
+    await page.waitForSelector('.direct > .direct-top button:enabled')
+    assert.equal(refresh,1)
+    // A hidden connection waits for the account screen even after network recovery.
+    await leave()
+    const beforeRecovery=discovery
+    await page.context().setOffline(true)
+    await page.waitForSelector('.desktop-read')
+    await page.context().setOffline(false)
+    await page.waitForSelector('.desktop-empty button')
+    assert.equal(discovery,beforeRecovery)
+    assert.equal(refresh,1)
+    spent=31
+    await manage()
+    await page.waitForSelector('.direct article[aria-busy=false] progress[value="69"]')
     assert.equal(refresh,2)
+    spent=25
     await open()
     await click('dialog .direct-option')
     await page.fill('.direct input','xai-'+'s'.repeat(32))
@@ -214,11 +321,11 @@ try {
     await page.setViewportSize({width:390,height:844})
     await page.locator('.direct article').last().scrollIntoViewIfNeeded()
     if (shots) await page.screenshot({path:shots+'/'+lang+'-390-billing.png'})
-    await page.click('.brand-trigger')
-    await page.click('.account-open')
+    await page.click('.account-back')
     await page.waitForSelector('.profile')
     assert.equal(await page.locator('.direct').count(),0)
-    await page.click('.account-close')
+    await page.click('.profile-providers button')
+    await page.waitForSelector('.direct article:nth-child(3)')
     assert.equal(await page.locator('.direct article').count(),3)
     assert.ok(await page.evaluate(()=>![JSON.stringify(localStorage),JSON.stringify(sessionStorage)]
       .some(s=>/oc_sk_|ticket|xai-|ghu_|TEST-ABCD/.test(s))))
@@ -233,20 +340,16 @@ try {
     assert.match(await balance.innerText(),/22\.55/)
     assert.equal(await page.locator('.sync-status').count(),0)
 
-    // Two old snapshots, including the same provider with a different account.
-    const device=(platform,age)=>{
-      const at=Date.now()-age
-      return {platform,device:platform+'-fixture',received:at,payload:{
-        collected:at,tasks:[],updates:[],failed:[],meters:[{id:'go',account:platform+'-account',at,
-          rows:[{hours:5,value:37,reset:Date.now()+7200000}]}]}}
-    }
+    // Desktop refreshes leave the three phone readings alone.
+    await leave()
+    const beforeNavigation=discovery
     devices=[device('Mac',600000),device('Windows',400000)]
     await tap()
     await page.waitForSelector('.aq-grid article:nth-child(2)')
     assert.equal(await page.locator('.sync-status, .reader-warnings').count(),0)
     const desktop=page.locator('.aq-grid meter')
     assert.deepEqual(await desktop.evaluateAll(list=>list.map(m=>m.value)),[37,37])
-    assert.equal(await cards.first().locator('progress').first().getAttribute('value'),'75')
+    assert.equal(await cards.count(),0)
     const history=await page.locator('.aq > .aq-history').innerText()
     await page.locator('.aq-grid').scrollIntoViewIfNeeded()
     await shot('old')
@@ -264,11 +367,16 @@ try {
     await shot('tasks')
     await page.click('nav a[href="#quota"]')
     await page.waitForSelector('.reader-refresh[aria-busy=false]')
+    assert.equal(refresh,5)
+    assert.equal(discovery,beforeNavigation)
+    await manage()
+    assert.equal(await cards.first().locator('progress').first().getAttribute('value'),'75')
     spent=43
     cents=3355
     await tap()
     assert.match(await balance.innerText(),/33\.55/)
     assert.equal(await cards.first().locator('progress').first().getAttribute('value'),'57')
+    await leave()
     assert.deepEqual(await desktop.evaluateAll(list=>list.map(m=>m.value)),[37,37])
     assert.equal(await page.locator('.aq > .aq-history').innerText(),history)
     await page.click('nav a[href="#usage"]')
@@ -281,10 +389,12 @@ try {
     await page.waitForSelector('.reader-refresh[aria-busy=false]')
     await page.locator('.aq-grid').scrollIntoViewIfNeeded()
     await shot('mixed')
+    await manage()
 
     // A slow read must not serialize the other providers or depend on desktop RPC.
     delayed=Promise.withResolvers()
     hold=Promise.withResolvers()
+    await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
     cents=4455
     await header.click()
     await page.getByText(/44\.55/).waitFor()
@@ -301,9 +411,11 @@ try {
     await page.getByText(/45\.99/).waitFor()
     syncError=true
     hold.resolve()
+    await leave()
     await page.waitForSelector('.reader-notice')
     await page.locator('.reader-notice').scrollIntoViewIfNeeded()
     await shot('sync-error')
+    await manage()
     report='502'
     cents=5555
     await tap()
@@ -313,13 +425,18 @@ try {
     report=23
     syncError=false
     devices[0]=device('Mac',0)
+    await leave()
     await page.click('nav a[href="#usage"]')
     await page.waitForSelector('.al-usage')
     cents=6688
+    const beforeUsage=refresh
     await tap()
+    assert.equal(refresh,beforeUsage)
     await page.click('nav a[href="#quota"]')
-    await page.getByText(/66\.88/).waitFor()
     assert.equal(await page.locator('.reader-warnings').count(),0)
+    await manage()
+    await tap()
+    await page.getByText(/66\.88/).waitFor()
 
     // Failed rediscovery on reconnect cannot drop or gate authorized reads.
     discoveryError=true
@@ -377,6 +494,8 @@ try {
     cents=8899
     await tap()
     await cards.first().getByText(copy.errors[410]).waitFor()
+    assert.equal(await cards.first().getByRole('button',{name:copy.reconnect,exact:true}).isEnabled(),true)
+    assert.equal(await top.locator('button').count(),0)
     assert.equal(await page.locator('.direct progress').count(),0)
     assert.match(await balance.innerText(),/88\.99/)
     await shot('reauthorize')
@@ -396,6 +515,8 @@ try {
     hold=Promise.withResolvers()
     syncError=true
     await page.goto(origin+'/')
+    await page.waitForSelector('.desktop-read')
+    await manage()
     await page.waitForSelector('.direct-first button:enabled')
     await shot('initial-pending')
     assert.equal(await page.locator('.reader-notice,.desktop-empty').count(),0)
@@ -420,43 +541,40 @@ try {
     await tap()
     assert.equal(await cards.first().locator('progress').first().getAttribute('value'),'41')
     await shot('independent')
-    await page.click('nav a[href="#usage"]')
+    await leave()
     spent=63
-    await page.click('nav a[href="#quota"]')
-    await page.waitForSelector('.direct article[aria-busy=false]')
-    assert.equal(await cards.first().locator('progress').first().getAttribute('value'),'37')
+    assert.equal(refresh,before+1)
     hold.resolve()
-    assert.equal(refresh,before+2)
-    await page.waitForSelector('details.reader-notice:not([open])')
-    assert.equal(await page.locator('.reader-notice[role=status]').count(),0)
-    await page.locator('.reader-notice').scrollIntoViewIfNeeded()
+    await page.waitForSelector('.desktop-read')
+    await page.waitForSelector('.reader-refresh:enabled')
     await shot('initial-error')
+    await manage()
+    await tap()
+    assert.equal(await cards.first().locator('progress').first().getAttribute('value'),'37')
+    assert.equal(refresh,before+2)
     spent=66
     await tap()
     assert.equal(await cards.first().locator('progress').first().getAttribute('value'),'34')
-    await shot('refresh-error')
+    await leave()
     syncError=false
     devices=[{platform:'Mac',device:'broken',received:Date.now(),payload:{}}]
-    spent=71
     await tap()
-    assert.equal(await cards.first().locator('progress').first().getAttribute('value'),'29')
+    await page.waitForSelector('.reader-notice')
     assert.equal(await page.locator('.aq-grid').count(),0)
-    // A desktop without meters has nothing to add to an active phone reading.
+    // Desktop setup and failed checks remain visible even with a phone grant.
     devices=[device('Mac',0)]
     devices[0].payload.meters=[]
     await tap()
-    await page.locator('details.reader-notice').waitFor({state:'detached'})
-    assert.equal(await page.locator('.aq,.desktop-empty').count(),0)
+    await page.waitForSelector('.aq .desktop-empty')
+    assert.equal(await page.locator('.desktop-empty button').count(),0)
     // A failed Go check on a different account cannot invalidate phone data.
     // Keep the desktop-only provider visible with its actual last reading.
-    devices=[device('Mac',600000),device('Windows',600000)]
+    devices=[device('Mac',600000),device('Windows',600000,'codex')]
     devices[0].payload.failed=['go']
-    devices[1].payload.meters[0].id='codex'
     spent=18
     await tap()
     await page.waitForSelector('.aq-grid article[data-provider=Codex]')
-    await cards.first().locator('progress[value="82"]').waitFor()
-    assert.equal(await cards.first().getAttribute('data-historical'),'false')
+    assert.equal(await cards.count(),0)
     assert.equal(await page.locator('.direct [role=alert], .sync-status').count(),0)
     assert.deepEqual(await desktop.evaluateAll(list=>list.map(m=>m.value)),[37,37])
     await page.locator('.aq .reader-warnings summary').click()
@@ -464,21 +582,29 @@ try {
     assert.doesNotMatch(await page.locator('body').innerText(),/Refresh this account on the desktop|not synced|may be off|\u672a\u540c\u6b65|\u5f00\u673a/i)
     await page.evaluate(()=>window.scrollTo(0,0))
     await shot('independent-mixed')
+    await manage()
+    await tap()
+    await cards.first().locator('progress[value="82"]').waitFor()
+    assert.equal(await cards.first().getAttribute('data-historical'),'false')
+    await leave()
     spent=71
     devices=[device('Mac',0),device('Windows',600000)]
     await tap()
     await page.waitForSelector('.aq-grid article:nth-child(2)')
     assert.equal(await page.locator('.aq-grid .aq-history').count(),1)
-    assert.equal(await cards.first().locator('progress').first().getAttribute('value'),'29')
-    await page.evaluate(()=>window.scrollTo(0,0))
     await shot('restored')
+    await manage()
+    await tap()
+    assert.equal(await cards.first().locator('progress').first().getAttribute('value'),'29')
     // A confirmed withdrawal clears access. A generic outage above kept history.
     setup=providerRead({...proxy,enabled:''},url=>{
       assert.equal(url,origin+'/auth/v1/user')
       return Response.json({id:owner})
     })
     await tap()
-    await cards.first().getByText(copy.errors.providers_disabled).waitFor()
+    await top.getByText(copy.errors.providers_disabled).waitFor()
+    await cards.first().getByText(copy.errors.provider_unavailable).waitFor()
+    assert.equal(await top.locator('button').count(),0)
     assert.equal(await cards.first().locator('progress').count(),0)
     assert.equal(await cards.first().getByText(copy.source).count(),0)
     assert.equal(await cards.first().getByText(copy.refresh).count(),0)
@@ -490,8 +616,7 @@ try {
     assert.equal(await page.locator('.direct input').inputValue(),'')
     assert.equal(await page.locator('.direct progress').count(),0)
     await page.keyboard.press('Escape')
-    await page.click('.brand-trigger')
-    await page.click('.account-open')
+    await page.click('.account-back')
     await page.click('.profile-exit')
     await page.click('.profile-actions button:last-child')
     await page.waitForSelector('#auth-email')
