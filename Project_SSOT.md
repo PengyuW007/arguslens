@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Compare desktop reset forecasts across providers and rounds
+
+- Group pending resets in one desktop quota drawer and focus the matching account window from each forecast. Show the earlier estimate or deadline alongside the provider schedule in lists and cards, with the source in account details. Recheck the affected monitor at a live deadline and wait for a reading before confirming recovery. Keep quota values and routing decisions independent of announcements. No migration is required.
+- Test Toronto deadlines, provider and window isolation, independent rounds, corrections, cancellations, stale sources, recovery and bilingual desktop navigation with synthetic data.
+
 ### 2026-12-26 - Keep OpenAI news available across desktop and mobile
 
 - Check alternate RSS feeds for thsottiaux, OpenAIDevs and sama after a primary failure. Include Tibo replies and the pinned Bluesky backup. Respect rate limits and pauses, exclude community notes and prefer fresh copies. Show desktop source counts, mirror hosts and cached outages.

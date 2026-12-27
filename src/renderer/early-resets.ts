@@ -9,7 +9,7 @@ type Window={period?:string,hours?:number,value:number|null,reset?:unknown}
 export type EarlyReset={story:Story,at:number,by:boolean}
 
 // A shared feed can cover other products even when only one account is connected.
-function matchesProduct(id:string,author:string,text:string){
+export function matchesProduct(id:string,author:string,text:string){
  if(/\b(?:api|password|settings|billing cycle)\b/i.test(text))return false
  switch(id){
   case 'codex':return /\bcodex\b/i.test(text)||author==='thsottiaux'&&!/\bchatgpt\b/i.test(text)

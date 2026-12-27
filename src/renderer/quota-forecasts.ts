@@ -1,0 +1,73 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
+import {additionalReset,stories,type Story} from '../shared/announcements.ts'
+import {resetTimestamp} from './alerts.ts'
+import {matchesProduct,resetTargets} from './early-resets.ts'
+
+type Window={period?:string,hours?:number,value:number|null,reset?:unknown}
+type Meter={id:string,at:number,error?:unknown,rows?:Window[]}
+export type Forecast={
+ id:string,name:string,row:Window,story:Story,at:number,original:number,by:boolean,target:string,
+ state:'active'|'waiting'|'reported'|'recovered',key:string
+}
+
+const hour=3600000
+// A completion reply has no target time. Only use its own previous schedule
+// to explain an unconfirmed reading, never to start another countdown.
+function schedule(story:Story){
+ const plan=story.plan!
+ if(!plan.reportedComplete)return plan
+ return stories(plan.history.slice(0,-1))[0]?.plan
+}
+
+export function quotaForecasts(meter:Meter,name:string,items:Story[],now:number){
+ const {id,at:observed}=meter
+ const result:Forecast[]=[]
+ if(meter.error||!Number.isSafeInteger(observed)||observed>now||now-observed>=60000)return result
+ const windows=(meter.rows||[]).filter(row=>Number.isFinite(row.value)&&resetTimestamp(row.reset)>observed)
+ for(const story of items){
+  const {plan,feed}=story
+  if(!plan||!feed.author||story.date>now||!feed.ids.includes(id))continue
+  if(plan.history.some(({feed:f})=>f.failed||f.paused||!f.ids.includes(id)||
+     !Number.isFinite(f.at)||f.at>now||now-f.at>=hour))continue
+  const text=plan.history.map(post=>post.text).join(' ')
+  if(!matchesProduct(id,feed.author,text)||/\b(?:code reviews?|(?:pro|plus|enterprise|business|free|team) (?:plans?|tiers?|users?|accounts?|only)|(?:for|only) (?:pro|plus|enterprise|business|free|team))\b/i.test(text))continue
+  const timed=schedule(story)
+  if(!timed?.at||timed.cancelled)continue
+  const {at,by}=timed
+  const due=plan.reportedComplete?Math.min(at,story.date):at
+  if(now-due>=24*hour)continue
+  for(const row of resetTargets(timed,windows)){
+   const original=resetTimestamp(row.reset)
+   if(original<=now||at>=original)continue
+   const length=row.hours??(row.period==='weekly'?168:0)
+   const start=original-length*hour
+   const newCycle=length>0&&start>=due&&start<=observed
+   const full=row.value===100&&observed>=story.date
+   if(full&&observed<due)continue
+   const state=full||newCycle?'recovered':plan.reportedComplete?'reported':now>=at?'waiting':'active'
+   // Limit recovery labels to the actual transition. Never roll an old
+   // announcement forward indefinitely onto subsequent windows.
+   if(state==='recovered'&&now-due>=hour)continue
+   const key=[story.url,story.date,at,by,at-now<=1800000?'due':'early'].join('|')
+   const target=JSON.stringify([id,story.url,story.date,at,row.period,row.hours,original])
+   result.push({id,name,row,story,at,original,by,state,key,target})
+  }
+ }
+ return result.sort((a,b)=>a.at-b.at).filter((event,index,all)=>{
+  const same=all.filter(other=>other.row===event.row&&other.state==='active')
+  if(event.state==='active'&&same.length>1){
+   // Two unlinked estimates for one window are ambiguous. An explicitly
+   // additional round is independent, including after a linked correction.
+   const ordinary=same.filter(e=>!additionalReset(e.story.plan!.history[0].text))
+   if(new Set(ordinary.map(e=>[e.at,e.by].join('/'))).size>1)return false
+  }
+  return !all.slice(0,index).some(e=>e.row===event.row&&e.at===event.at&&e.by===event.by&&e.state===event.state)
+ })
+}
+
+export function nextForecast(events:Forecast[]){
+ return events.find(e=>e.state==='active')??events.at(-1)
+}

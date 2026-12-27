@@ -12,9 +12,10 @@ import {compactCount,UsageNumber,useUsageNumbers} from './UsageNumber'
 import React,{useEffect,useRef,useState} from 'react'
 import {Trends,useTrendSelection} from './Trends'
 import {resetTimestamp,type Options} from '../alerts'
-import {earlyResets,type EarlyReset} from '../early-resets'
-import {publicCodexReset} from '../../shared/announcements'
-import {Schedule,type News} from './Intelligence'
+import {quotaForecasts,nextForecast,type Forecast} from '../quota-forecasts'
+import {Forecasts,ForecastTime,forecastClock} from './QuotaForecasts'
+import {countdown} from '../../shared/announcements'
+import type {News} from './Intelligence'
 import {quotaStatus,type Message} from '../../shared/i18n'
 import {expandedQuota,quotaLevel} from '../quota-view'
 import type {useQuotaPreferences} from '../hooks/useQuotaPreferences'
@@ -79,24 +80,86 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
  const opened=names.filter(isOpen).length
  const duration=React.useMemo(()=>new Intl.DurationFormat(lang,{style:'long'}),[lang])
  const now=Date.now()
- function resetTime(value:unknown,early?:EarlyReset,view:'card'|'summary'|'detail'='detail'){
-   const card=view==='card'
+ const stamp=React.useMemo(()=>forecastClock(ui),[ui])
+ const events:Forecast[]=news.failed?[]:meters.flatMap(m=>{
+   const account=accounts.get(m.id)!
+   return account.metric==='subscription'?quotaForecasts(m,account.name,news.items,now):[]
+ }).sort((a:Forecast,b:Forecast)=>a.at-b.at)
+ const [,tick]=useState(0)
+ const [destination,locate]=useState<Forecast>()
+ const [selected,select]=useState<string>()
+ const [checking,check]=useState<string>()
+ const future=events.some(e=>e.state==='active')
+ useEffect(()=>{
+   if(!future)return
+   const timer=setInterval(()=>tick(n=>n+1),1000)
+   return ()=>clearInterval(timer)
+ },[future])
+ const previous=useRef(new Set<string>())
+ const queued=useRef(new Set<string>())
+ function recheck(id:string){
+   check(id)
+   act('sync',id).finally(()=>check(undefined))
+ }
+ // Only request a targeted check for a live transition on this page.
+ // Late discovery and revisiting the page use the normal minute poll.
+ useEffect(()=>{
+   const next=new Set<string>()
+   for(const e of events){
+     const key=e.target
+     if(e.state==='active')next.add(key)
+     if(e.state==='waiting'&&previous.current.has(key))queued.current.add(e.id)
+   }
+   previous.current=next
+   if(busy||checking)return
+   for(const id of queued.current){
+     queued.current.delete(id)
+     if(events.some(e=>e.id===id&&e.state==='waiting')){
+       recheck(id)
+       break
+     }
+   }
+ })
+ React.useLayoutEffect(()=>{
+   if(!destination)return
+   const target=Array.from(root.current?.querySelectorAll<HTMLElement>('[data-forecast]')||[])
+     .find(node=>node.dataset.forecast===destination.target)
+   if(target){
+     target.focus({preventScroll:true})
+     const bounds=target.getBoundingClientRect()
+     const top=root.current?.querySelector('.account-header')?.getBoundingClientRect().bottom??0
+     if(bounds.top<top||bounds.bottom>innerHeight)target.scrollIntoView({block:'center'})
+   }
+   locate(undefined)
+ },[destination])
+ function choose(event:Forecast){
+   if(!visible.some(m=>m.id===event.id))setQuery('')
+   if(layout==='list')expand([event.name],true)
+   select(event.target)
+   locate(event)
+ }
+ function source(event:Forecast){
+   const {story,id,state}=event
+   const key=event.target
+   const active=selected===key
+   return <div className="forecast-source" role="group" aria-label={event.name+' · '+period(event.row)} tabIndex={-1} key={key} data-forecast={key} data-selected={!!active}>
+     <span title={ui.fullTime(story.date)}>@{story.feed.author} · {t('newsMirror')}</span>
+     <button aria-label={t('newsOriginal')+' · @'+story.feed.author} onClick={()=>{news.open(story);navigate()}}>
+       {t('newsOriginal')} ›
+     </button>
+     <span>{t(event.by?'forecastBy':'forecastEstimate')} {stamp(event.at)} · {state==='active'?countdown(event.at,now):
+       t(state==='recovered'?'forecastRecovered':state==='reported'?'forecastReported':'forecastWaiting')}</span>
+     {(state==='waiting'||state==='reported')&&<button disabled={busy||!!checking} onClick={()=>recheck(id)}>{checking===id?t('checking'):t('sync')}</button>}
+   </div>
+ }
+ function resetTime(value:unknown,early?:Forecast,view:'card'|'summary'|'detail'='detail'){
    const original=resetTimestamp(value)
-   const at=early?.story.feed.author==='thsottiaux'?original:early?.at??original
-   if(!Number.isFinite(at)||at<=0)return card?null:'—'
-   const seconds=Math.ceil((at-now)/1000)
-   const days=Math.floor(seconds/86400),hours=Math.floor(seconds/3600)%24,minutes=Math.floor(seconds/60)%60
-   const span=seconds>0?duration.format({days,hours,minutes,seconds:seconds<60?seconds:0}):''
+   if(!Number.isFinite(original)||original<=0)return view==='card'?null:'—'
+   if(early)return <ForecastTime event={early} ui={ui} stamp={stamp}/>
+   const seconds=Math.ceil((original-now)/1000)
+   const span=seconds>0?duration.format({days:Math.floor(seconds/86400),hours:Math.floor(seconds/3600)%24,minutes:Math.floor(seconds/60)%60,seconds:seconds<60?seconds:0}):''
    const title=span?(lang==='zh'?t('remaining')+' '+span:span+' '+t('remaining')):undefined
-   if(!early)return <time title={title}>{card&&t('reset')+' '}{time(at)}</time>
-   const label=t(early.by?'resetDeadline':'announcedReset')
-   const hint=[label+' · @'+early.story.feed.author,time(early.at),t('newsChecks')+' · '+time(original)].join('\n')
-   return <span className="early-reset" title={hint}>
-     <time title={hint}>{card&&t('reset')+' '}{time(at)}</time>
-     {view==='summary'?<span className="reset-dot" role="img" aria-label={hint}/>:
-       <button className="reset-dot" aria-label={t('intelligence')+' · '+hint}
-         onClick={()=>{news.open(early.story);navigate()}}/>}
-   </span>
+   return <time title={title}>{view==='card'&&t('reset')+' '}{time(original)}</time>
  }
  function percent(n:number|null,summary=false){
    if(n===null)return <span className="unlimited">{t('unlimitedWindow')}</span>
@@ -131,7 +194,9 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
    const deepseek=m.id==='deepseek'||m.id==='harness'
    const paid=t(deepseek?'paid':'cash'),bonus=t(deepseek?'bonus':'voucher')
    const rows=m.error?[]:m.rows||[]
-   const early=metric==='subscription'&&!news.failed?earlyResets(m.id,rows,news.items,now):undefined
+   const forecasts=events.filter(e=>e.id===m.id)
+   const matches=(row:unknown)=>forecasts.filter(e=>e.row===row)
+   const soonest=nextForecast(forecasts)
    const open=rows.length>0&&isOpen(name)
    const limiting=rows.find((r:any)=>r.value===m.left)||rows[0]
    let level:Message|null=null
@@ -162,7 +227,8 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
    ))level='lowBalance'
    const modelCount=connection&&limiting?number(limiting.models.length)+(limiting.partial?'+':''):undefined
    const state=m.error?t(m.error):m.notice?t(m.notice):!limiting?t('checking'):level?t(level):connection||budget?t('connected'):quotaStatus(lang,limiting.state)
-   const badge=<span className={'quota-state '+(m.error?'quotaEmpty':limiting?level||'good':'')}>{state}</span>
+   const pending=forecasts.some(e=>e.state==='waiting'||e.state==='reported')
+   const badge=<span className={'quota-state '+(m.error?'quotaEmpty':limiting?level||(pending?'quotaLow':'good'):'')}>{pending&&!level?t(checking===m.id?'checking':'forecastWaiting'):state}</span>
    const report=m.error&&news.reports?.find(f=>f.ids.includes(m.id))?.items[0]
    const plan=m.cursorPlan
    const cursorDetails:[string,React.ReactNode][]=[]
@@ -212,17 +278,17 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
        }
      }else{
        total=<>{percent(m.left)}{m.left!==null&&<small>{t('remaining')}</small>}</>
-       items=rows.map((r:any,j:number)=><div key={j} className="card-period">
+       items=rows.map((r:any,j:number)=><React.Fragment key={j}><div className="card-period">
          <span>{period(r)}<small>{rowStatus(r)}</small></span>
          {r.value===null?<b>{t('unlimitedWindow')}</b>:<b className={'card-percent '+(quotaLevel(r.value)||'')}><Percent value={r.value}/></b>}
-         <small>{resetTime(r.reset,early?.get(r),'card')}</small>
-       </div>)
+         <small>{resetTime(r.reset,nextForecast(matches(r)),'card')}</small>
+       </div>{matches(r).map(source)}</React.Fragment>)
      }
      return <article key={name} className="quota-card">
        <div className="panel-heading"><h3>{name}</h3>{badge}</div>
        {service}<small>{t(metric)}{m.identity&&!m.notice&&' · '+m.identity}{connection&&limiting?.partial&&' · '+t('partialList')}</small>
        {total!==null&&<div className="card-total" title={modelCount}>{total}{m.id==='openai-api'&&modelCount&&<small>models</small>}</div>}
-       <CardDetails name={name} items={items} ui={ui}/>
+       {forecasts.length?items:<CardDetails name={name} items={items} ui={ui}/>}
        {credits}
        <small className="card-check">{t('lastCheck')}<span>{time(m.at)}</span></small>
      </article>
@@ -239,7 +305,8 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
        {summary!==null?<span title={modelCount}>{summary}</span>:balance?
          <b>{rows.map((r:any,i:number)=><React.Fragment key={i}>{i>0&&' · '}<Money currency={r.currency} value={r.value} summary/></React.Fragment>)}</b>:percent(m.left,true)}
        <span>{metric==='subscription'&&limiting?period(limiting):t(metric)}</span>
-       <span>{resetTime(limiting?.reset,early?.get(limiting),'summary')}</span>
+       <span>{soonest&&soonest.row!==limiting&&<small className="forecast-period">{period(soonest.row)}</small>}
+         {resetTime(soonest?.original??limiting?.reset,soonest,'summary')}</span>
        {badge}
        <span>{time(m.at)}</span>
      </CollapsibleTrigger>
@@ -252,7 +319,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
          <div className="quota-line quota-detail account-detail" key={label}><span>{label}</span><b>{value}</b></div>):
        rows.map((r:any,j:number)=>balance?
          <div className="quota-line quota-detail" key={j}><span>{r.currency}</span><b>{wallet(r,r.value)}</b><span>{paid} {wallet(r,r.cash??r.paid)}</span><span>—</span><span>{bonus} {wallet(r,r.voucher??r.bonus)}</span></div>:
-         <div className="quota-line quota-detail" key={j}><span></span>{percent(r.value)}<span>{period(r)}</span><span>{resetTime(r.reset,early?.get(r))}</span><span className={quotaLevel(r.value)||undefined}>{rowStatus(r)}</span></div>)}
+         <React.Fragment key={j}><div className="quota-line quota-detail"><span></span>{percent(r.value)}<span>{period(r)}</span><span>{resetTime(r.reset,nextForecast(matches(r)))}</span><span className={quotaLevel(r.value)||undefined}>{rowStatus(r)}</span></div>{matches(r).map(source)}</React.Fragment>)}
      </CollapsibleContent>
    </Collapsible>
  }
@@ -283,13 +350,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
          </button>)}
        </div>
      </div>
-     {!news.failed&&visible.some(m=>m.id==='codex')&&news.items.filter(item=>publicCodexReset(item)&&
-       item.plan?.at&&item.plan.at>now&&item.date<=now&&!item.plan.cancelled&&
-       !item.plan.history.some(p=>p.feed.failed||p.feed.at>now||now-p.feed.at>=3600000)).map(item=>
-       <button key={item.url} className="quota-announcement" onClick={()=>{news.open(item);navigate()}}>
-         <span>Codex · @thsottiaux · {t('newsMirror')}</span>
-         <Schedule item={item} ui={ui}/><small>{t('newsSafe')}</small>
-       </button>)}
+     <Forecasts {...{ui,stamp,events,now,choose,period}}/>
      {trends&&<dialog ref={drawer} className="quota-drawer" aria-label={t('trends')} onClose={()=>showTrends(false)}
        onClick={e=>{if(e.target===e.currentTarget&&e.clientX<e.currentTarget.getBoundingClientRect().left)e.currentTarget.close()}}>
        <output className="number-hint" hidden/>
