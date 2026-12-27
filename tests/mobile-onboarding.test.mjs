@@ -21,9 +21,9 @@ const bundle = buildSync({
     import {renderToStaticMarkup} from 'react-dom/server'
     import {LanguageProvider} from './src/mobile/language'
     import {Monitor} from './src/mobile/Monitor'
-    export function render(page, reader, connected=false) {
+    export function render(page, reader) {
       return renderToStaticMarkup(<LanguageProvider>
-        <Monitor page={page} reader={reader} connected={connected} onOpenProfile={()=>{}}/>
+        <Monitor page={page} reader={reader} onOpenProfile={()=>{}}/>
       </LanguageProvider>)
     }
   `},
@@ -41,14 +41,10 @@ for (const language of ['en','zh']) {
   const render = preview(language)
   // Verify the localized link action without depending on the global label table.
   const action = language === 'zh' ? '\u5173\u8054\u684c\u9762\u7aef' : 'Link a desktop'
-  test('Zero devices leave AI accounts independent of optional desktop setup in ' + language, () => {
+  test('Zero devices offer desktop setup on every monitoring page in ' + language, () => {
     for (const page of ['usage','quota','intelligence']) {
       const html = render(page, empty)
-      if (page==='quota') {
-        assert.ok(!html.includes(action))
-        assert.doesNotMatch(html,/desktop-empty|reader-notice/)
-        continue
-      }
+      assert.doesNotMatch(html,/class="direct"|href="#quota"/)
       assert.equal(html.split('>'+action+'<').length, 2)
       assert.doesNotMatch(html, /reader-notice/)
       assert.match(html, page === 'intelligence' ? /mobile-intelligence/ : /desktop-empty/)
@@ -59,7 +55,7 @@ for (const language of ['en','zh']) {
     for (const reader of [{now, pending:true}, {...empty, offline:true}, {...empty, message:'Couldn’t load desktop snapshots. Tap Refresh to retry.'}]) {
       for (const page of ['usage','quota','intelligence']) {
         const html = render(page, reader)
-        assert.equal(html.includes('reader-notice'),!!reader.data || page==='usage')
+        assert.equal(html.includes('reader-notice'),!!reader.data || page!=='intelligence')
         assert.ok(!html.includes(action))
         if (page === 'intelligence' && reader.data) assert.match(html, /mobile-intelligence/)
       }
@@ -88,14 +84,16 @@ for (const language of ['en','zh']) {
     assert.doesNotMatch(render('quota', failed), /desktop-empty/)
   })
 
-  test('Connected phone accounts keep desktop setup and outages out of quota status in '+language,()=>{
-    for (const state of [empty,linked,{...linked,offline:true,message:'Offline'},{now,pending:true}]) {
-      assert.doesNotMatch(render('quota',state,true),/desktop-empty|reader-notice|desktop-read/)
+  test('Quota refresh failures preserve the last desktop readings in '+language,()=>{
+    const state=snapshot([{...desktop,payload:{...desktop.payload,meters:[
+      {id:'codex',at:now,rows:[{hours:5,value:37,reset:now+3600000}]}
+    ]}}])
+    for (const issue of [{offline:true},{message:'Couldn’t load desktop snapshots. Tap Refresh to retry.'}]) {
+      const html=render('quota',{...state,...issue})
+      assert.match(html,/reader-notice/)
+      assert.match(html,/aq-history/)
+      assert.match(html,/data-provider="Codex"/)
+      assert.doesNotMatch(html,/desktop-empty|class="direct"/)
     }
-    const failed=render('quota',{now,message:'Couldn’t load desktop snapshots. Tap Refresh to retry.'},true)
-    assert.match(failed,/<details class="reader-warnings reader-notice"><summary>/)
-    assert.doesNotMatch(failed,/role="status"|<details[^>]+open=/)
-    assert.match(render('usage',empty,true),/desktop-empty/)
-    assert.match(render('usage',linked,true),/time-trigger/)
   })
 }

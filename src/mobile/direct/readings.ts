@@ -80,7 +80,7 @@ export function useProviderReads(session:Session,visible:boolean) {
       replace(id,{item:denied ? undefined : item,error})
     }
   }
-  // Only a visible Quotas page may catch up after suspension or a network
+  // Only the visible AI accounts page may catch up after suspension or a network
   // interruption. A desktop poll must never trigger a provider request.
   const catchUp = useEffectEvent(()=>{
     if (!visible || document.visibilityState!=='visible' || !navigator.onLine) return

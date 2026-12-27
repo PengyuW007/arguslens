@@ -12,6 +12,13 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-27 - Separate mobile AI checks from synced desktop quotas
+
+- Open Quotas directly on desktop readings. Show desktop setup after a confirmed empty delivery and distinguish missing readings, failed checks, offline status and historical snapshots.
+- Move optional provider checks to Manage AI accounts in Account & devices. Limit discovery and provider refreshes to this screen while preserving grants, expiry, reconnection and navigation. Hide the discovery retry for empty or disabled lists.
+- Explain which mobile providers are available, when desktop Codex percentages update and how Gemini API usage differs from personal limits. Test both languages, desktop and mobile refresh isolation, recovery and authorization with synthetic data.
+- Rebuild mobile and renew mobile backend approval before publication. No desktop update, provider configuration or data migration is required.
+
 ### 2026-12-27 - Separate number details from raw clipboard values
 
 - Apply shared precision rules to desktop and mobile labels, hover and focus hints, tap details and copy feedback. Keep localized trend dates and show grouped calls and tokens alongside the bounded estimate. Preserve original numbers for copying, calculations, alerts and storage.

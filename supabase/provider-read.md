@@ -1,6 +1,6 @@
 # Mobile provider reads
 
-The signed-in mobile Quotas page sends JSON POST requests to `/functions/v1/provider-read`. This stateless Edge Function does not use a service-role key, access database tables or change desktop grants. Its only provider writes are GitHub's device authorization and token exchange. It never submits inference requests or buys credits.
+The signed-in mobile **Account & devices → Manage AI accounts** screen sends JSON POST requests to `/functions/v1/provider-read`. This stateless Edge Function does not use a service-role key, access database tables or change desktop grants. Its only provider writes are GitHub's device authorization and token exchange. It never submits inference requests or buys credits.
 
 ## Browser and proxy boundaries
 
@@ -36,7 +36,7 @@ For other credentials, see the [DeepSeek and OpenRouter assessment](../src/mobil
 
 With operator approval, run `node tests/mobile-direct-smoke.mjs --production` from the repository root. It checks preflight, origin restrictions and rejection of unauthenticated requests using the built-in project URL and publishable key. It also checks the [public GitHub App](https://github.com/apps/arguslens-quota-reader) against the expected owner, app ID, public OAuth client ID, Plan read permission and empty event list. It never starts authorization. It cannot verify a signed-in user's access or prove that provider scopes work. Compare the deployed sources with the reviewed checkout and confirm the enable list separately.
 
-If **Provider checks** shows an unavailable list, use **Check again**. With a disposable signed-in staging account, verify that the `available` action returns only approved IDs for the current owner. Check the exact origin, ticket key format, explicit allowlist and optional GitHub settings above. An authenticated 503 can indicate an empty allowlist, missing configuration or an outage. Never infer a particular cause from that status alone. After configuration changes, retry discovery without reloading the tab. The client update is compatible with the existing function contract and requires renewed mobile backend approval.
+If **AI accounts** fails to load the provider list, use **Check again**. An empty list or a confirmed disabled state has no section retry button. Use the header refresh after configuration changes to repeat discovery without reloading the tab. With a disposable signed-in staging account, verify that the `available` action returns only approved IDs for the current owner. Check the exact origin, ticket key format, explicit allowlist and optional GitHub settings above. An authenticated 503 can indicate an empty allowlist, missing configuration or an outage. Never infer a particular cause from that status alone. The client update is compatible with the existing function contract and requires renewed mobile backend approval.
 
 ### Diagnosing a 503 response
 

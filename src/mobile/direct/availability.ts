@@ -4,39 +4,44 @@
 
 import {useEffect, useState} from 'react'
 import type {Session} from '../auth-client'
-import {providers, send, setupIssue, type SetupIssue, type Provider} from './client'
+import {providers, send, setupIssue, type SetupIssue, type Provider} from './client.ts'
 
 export const ids = Object.keys(providers) as Provider[]
 
 export async function discover(session:Session, signal:AbortSignal) {
   const result = await send(session,signal,{action:'available'})
-  if (!Array.isArray(result.providers)) throw 502
+  if (!Array.isArray(result.providers) || !result.providers.every((id:unknown)=>typeof id==='string')) throw 502
   return ids.filter(id=>result.providers.includes(id))
+}
+
+type Availability =
+  | {status:'checking'|'disabled'|'signin'}
+  | {status:'ready', enabled:Provider[]}
+  | {status:'failed', issue?:SetupIssue}
+
+export async function checkAvailability(session:Session, signal:AbortSignal):Promise<Availability> {
+  try {
+    return {status:'ready',enabled:await discover(session,signal)}
+  } catch (reason) {
+    if (reason===401) return {status:'signin'}
+    if (reason==='providers_disabled') return {status:'disabled'}
+    return {status:'failed',issue:setupIssue(reason)}
+  }
 }
 
 // Discovery controls new authorizations only. The server rechecks each ticket.
 export function useDirectAvailability(session:Session, offline:boolean) {
-  const [enabled,setEnabled]=useState<Provider[]>()
-  const [issue,setIssue]=useState<SetupIssue|401>()
-  const [checking,setChecking]=useState(false)
+  const [state,setState]=useState<Availability>({status:'checking'})
   const [attempt,retry]=useState(0)
   useEffect(()=>{
+    setState({status:'checking'})
     if (offline) return
     const controller=new AbortController()
     const {signal}=controller
-    setChecking(true)
-    discover(session,signal).then(result=>{
-      if (signal.aborted) return
-      setIssue(undefined)
-      setEnabled(result)
-    }).catch(reason=>{
-      if (signal.aborted) return
-      setIssue(reason===401 ? 401 : setupIssue(reason))
-      setEnabled(undefined)
-    }).finally(()=>{
-      if (!signal.aborted) setChecking(false)
+    checkAvailability(session,signal).then(result=>{
+      if (!signal.aborted) setState(result)
     })
     return ()=>controller.abort()
   },[session,offline,attempt])
-  return {enabled,issue,checking:checking&&!offline,recheck:()=>retry(n=>n+1)}
+  return {state,checking:state.status==='checking'&&!offline,recheck:()=>retry(n=>n+1)}
 }

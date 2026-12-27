@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {Count,Money,Percent} from '../../shared/NumberDetail'
-import {labels as providerLabels} from '../direct/labels'
 import {subscriptions} from './aggregate'
 import {useLabels} from '../language'
 import {useLayoutEffect, useRef, useState} from 'react'
@@ -138,7 +137,7 @@ export default function Quotas({accounts,now: snapshot,notices=[],children}: {
   const history = historical && visible.length ? timesFor(visible) : null
   return <main className="aq">
     <div className="monitor-toolbar">
-      <h1 aria-label={providerLabels[language].desktop}>{language==='zh' ? providerLabels[language].desktop : t('Desktop')}</h1>
+      <h1>{t('Quotas')}</h1>
       {visible.length > 0 && <div className="monitor-tools">
         <QuotaSort sort={sort} onChange={setSort}/>
         <button className="aq-bulk" aria-controls="quota-accounts" onClick={()=>expand(visible,!allOpen)}>
@@ -153,7 +152,7 @@ export default function Quotas({accounts,now: snapshot,notices=[],children}: {
         </button>
       </div>}
     </div>
-    <div className="aq-source">{providerLabels[language].desktopDetail}</div>
+    <div className="aq-source">{t('Latest successful quota readings synced from your computers.')}</div>
     {children}
     <QuotaResets notices={notices} accounts={visible} now={now} onShowAccount={showAccount}/>
     {!visible.length ? <article role={accounts?.length === 0 ? 'status' : 'alert'}>

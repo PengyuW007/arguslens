@@ -94,12 +94,7 @@ try {
       await wait('html[lang^='+lang+']')
       for (const id of ['intelligence','quota','usage']) {
         await visit(id)
-        if (id==='quota') {
-          await wait('.direct')
-          assert.equal(await link.count(),0)
-          await capture(id+'-'+lang+'-'+width)
-          continue
-        }
+        assert.equal(await page.locator('.direct,.desktop-hint a').count(),0)
         await link.waitFor()
         const box = await link.boundingBox()
         assert.ok(box.height >= 44 && box.y+box.height <= (await page.locator('nav').boundingBox()).y)
@@ -125,8 +120,7 @@ try {
       await capture('accounts-'+lang+'-'+width)
       devices = []
       await page.click('.reader-refresh')
-      await page.locator('.desktop-empty').waitFor({state:'detached'})
-      assert.equal(await link.count(),0)
+      await link.waitFor()
     }
   }
 
@@ -160,7 +154,7 @@ try {
   devices = []
   hold = Promise.withResolvers()
   await page.goto(origin+'/')
-  await wait('.direct')
+  await wait('.desktop-read strong')
   await current('quota')
   await capture('loading')
   await visit('intelligence')
@@ -173,8 +167,7 @@ try {
     await page.goto(origin+'/#'+id)
     await page.reload()
     await current(id)
-    if (id==='quota') await wait('.direct')
-    else await link.waitFor()
+    await link.waitFor()
   }
   await visit('usage')
   await page.context().setOffline(true)

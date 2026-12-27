@@ -11,7 +11,7 @@ import {AccountIcon} from './AccountIcon'
 import {useState, useEffect, useRef} from 'react'
 import {useRelease} from './release'
 import {createRoot} from 'react-dom/client'
-import {Monitor, SyncStatus} from './Monitor'
+import {Monitor, RefreshButton, SyncStatus} from './Monitor'
 import {useReader} from './reader'
 import {Profile} from './Profile'
 import {LanguageProvider,useLabels} from './language'
@@ -41,6 +41,33 @@ function Shell() {
     profile={profile} openProfile={openProfile} update={update}/>
 }
 
+function Accounts({session,offline,reads,back}:{
+  session:Session,offline:boolean,reads:ReturnType<typeof useProviderReads>,back:()=>void
+}) {
+  const {t}=useLabels()
+  const availability=useDirectAvailability(session,offline)
+  const expired=session.expires<=Date.now()
+  const count=reads.connected.length
+  function refresh() {
+    reads.refreshAll()
+    if (!availability.checking) availability.recheck()
+  }
+  return <div className="al-shell">
+    <header>
+      <button className="account-back" autoFocus onClick={back}>
+        <AccountIcon name="right"/>{t('Account & devices')}
+      </button>
+      <div className="reader-bar">
+        <RefreshButton offline={offline} onRefresh={refresh} busy={count ? !!reads.pending : availability.checking}
+          disabled={expired || (count ? reads.pending===count : availability.checking)}/>
+      </div>
+    </header>
+    {expired ? <p className="reader-notice" role="status">{t('Session expired. Sign in again.')}</p> :
+      <Direct session={session} offline={offline} availability={availability} reads={reads}/>}
+
+  </div>
+}
+
 function SignedIn({session,refresh,logout,profile,openProfile,update}:{
   session:Session,refresh:()=>Promise<void>,logout:()=>void,
   profile:boolean,openProfile:(open:boolean)=>void,update:React.ReactNode
@@ -50,9 +77,8 @@ function SignedIn({session,refresh,logout,profile,openProfile,update}:{
   const reader=useReader({session,refresh})
   const {t}=useLabels()
   const [id, setPage] = useState(current)
-  const availability = useDirectAvailability(session,reader.offline)
-  const quotasVisible = !profile && id==='quota'
-  const reads = useProviderReads(session,quotasVisible)
+  const [managing,setManaging]=useState(false)
+  const reads = useProviderReads(session,profile && managing)
   useEffect(() => {
     const change = () => {
       setPage(current())
@@ -65,8 +91,8 @@ function SignedIn({session,refresh,logout,profile,openProfile,update}:{
     platform,device:device.slice(0,8),received,
     status:reader.now-received>180000?'Historical snapshot':'Recent sync'
   }))
-  const direct = <Direct key="providers" session={session} visible={quotasVisible}
-    offline={reader.offline} availability={availability} reads={reads}/>
+  if (profile && managing) return <Accounts session={session} offline={reader.offline} reads={reads}
+    back={()=>setManaging(false)}/>
   if(profile)return <div className="al-shell auth-shell">
     <header>
       <button className="account-close" autoFocus aria-label={t('Close')} onClick={()=>{
@@ -74,22 +100,11 @@ function SignedIn({session,refresh,logout,profile,openProfile,update}:{
         openProfile(false)
       }}><AccountIcon name="close"/></button>
     </header>
-    {direct}
-    <Profile showSetup={showSetup} manageAccounts={()=>{
-      openProfile(false)
-      if (id!=='quota') location.hash='quota'
-      setPage('quota')
-      window.scrollTo(0,0)
-      requestAnimationFrame(()=>document.querySelector<HTMLElement>('.direct-top button:enabled, .direct-first button:enabled, .direct summary')?.focus())
-    }} connections={reads.connected.map(id=>providers[id])} desktopMessage={reader.message}
+    <Profile showSetup={showSetup} manageAccounts={()=>setManaging(true)}
+      connections={reads.connected.map(id=>providers[id])} desktopMessage={reader.message}
       update={update} owner={session.owner} email={session.email} devices={devices} logout={()=>{openProfile(false);logout()}}/>
   </div>
   const summary = reader.offline ? t('Signed in')+' · '+t('Offline') : t('Signed in')
-  function refreshAll() {
-    if (!reader.pending) reader.retry()
-    reads.refreshAll()
-    if (!availability.checking) availability.recheck()
-  }
   function onOpenProfile(setup=false) {
     setShowSetup(setup)
     restoreFocus.current = false
@@ -97,17 +112,13 @@ function SignedIn({session,refresh,logout,profile,openProfile,update}:{
   }
   return <div className="al-shell">
     <BrandMenu summary={summary} pinSession={session} restore={restoreFocus.current} enter={()=>onOpenProfile()}>
-      <SyncStatus reader={reader} onRefresh={refreshAll} connected={reads.connected.length} reading={reads.pending}
-        usage={id==='usage'} checking={availability.checking}/>
+      <SyncStatus reader={reader} usage={id==='usage'}/>
     </BrandMenu>
     {update}
-    {direct}
-    <Monitor key={session.owner} page={id} reader={reader} connected={reads.connected.length>0}
+    <Monitor key={session.owner} page={id} reader={reader}
       onOpenProfile={()=>onOpenProfile(true)}/>
     <nav aria-label={t('Mobile pages')}>{pages.map(page =>
-      <a key={page.id} onClick={event=>{
-        if (page.id==='quota' && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) reads.refreshAll()
-      }} href={'#' + page.id} aria-current={page.id === id ? 'page' : undefined}>
+      <a key={page.id} href={'#' + page.id} aria-current={page.id === id ? 'page' : undefined}>
         <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={page.path}/></svg>
         {t(page.title)}
       </a>)}</nav>

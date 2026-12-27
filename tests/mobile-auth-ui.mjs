@@ -102,9 +102,9 @@ async function checkLayout() {
   find('[name=password]').value = 'test-password'
   find('.primary').click()
   await waitFor('nav')
-  await waitFor(".direct")
+  await waitFor('.aq .desktop-empty button')
   location.hash = "quota"
-  if (find('.aq .desktop-empty')) throw Error('Unexpected desktop prompt on Quotas')
+  if (find('.direct')) throw Error('Unexpected mobile provider controls on Quotas')
   const action = '.reader-refresh'
   await waitFor(action + '[aria-label="Refresh"]:enabled')
   if (find(action).textContent || !find(action + ' svg')) throw Error('Expected icon-only refresh')
@@ -132,7 +132,7 @@ async function checkLayout() {
   let finish
   window.fetch = url => url.endsWith('/read_monitor') ? new Promise(resolve => {finish = resolve}) : success(url)
   find(action).click()
-  await waitFor(action + '[aria-busy=false]:enabled')
+  await waitFor(action + '[aria-busy=true]:disabled')
   finish(new Response(null,{status:503}))
   await waitFor('.desktop-read strong')
   if (!find('.desktop-read').textContent.includes('desktop snapshots')) throw Error('Missing desktop error')
@@ -319,8 +319,8 @@ async function checkLayout() {
     throw Error('Missing account quota meter or overflow')
   window.fetch = success
   find(action).click()
-  await waitFor('.al-shell:not(:has(.aq-grid)) .direct')
-  if (find('.desktop-empty')) throw Error('Desktop prompt replaced account access after refresh')
+  await waitFor('.aq .desktop-empty button')
+  if (find('.direct,.aq-grid')) throw Error('Stale readings after an empty desktop refresh')
   if (find('.quota-badge') || tab('alert')) throw Error('Alert survived an empty refresh')
   function checkIcon(selector, label) {
     const button = find(selector)

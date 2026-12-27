@@ -9,7 +9,8 @@ import './style.css'
 const labels = {
   en: {
     link: 'Link a desktop',
-    direct: 'AI accounts',
+    quota: 'No desktop quotas yet',
+    quotaDetail: 'Link a computer and enable sync to see its latest quotas and balances.',
     offline: 'We’ll check for desktops when you reconnect.',
     usage: 'See how you use each model',
     usageDetail: 'Sync a desktop to compare model calls, token counts and cache hit rates.',
@@ -18,7 +19,8 @@ const labels = {
   },
   zh: {
     link: '关联桌面端',
-    direct: 'AI 账号',
+    quota: '暂无桌面额度快照',
+    quotaDetail: '关联电脑并开启同步后，即可在这里查看订阅额度和余额。',
     offline: '网络恢复后会自动检查桌面设备。',
     usage: '了解各模型的使用情况',
     usageDetail: '关联桌面端并同步后，即可对比各模型的调用次数、Token 用量和缓存命中率。',
@@ -40,7 +42,6 @@ export function ReadStatus({notice}:{notice:string}) {
 export function DesktopHint({onOpenProfile}:{onOpenProfile:()=>void}) {
   const copy = labels[useLabels().language]
   return <aside className="desktop-hint">
-    <a href="#quota"><strong>{copy.direct}<AccountIcon name="right"/></strong></a>
     <button type="button" onClick={onOpenProfile}>
       <strong>{copy.link}<AccountIcon name="right"/></strong>
     </button>
@@ -58,18 +59,18 @@ function DesktopGraphic() {
   </svg>
 }
 
-type EmptyProps = {kind:'usage', onOpenProfile:()=>void} | {kind:'accounts', onOpenProfile?:never}
+type EmptyProps = {kind:'usage'|'quota', onOpenProfile:()=>void} | {kind:'accounts', onOpenProfile?:never}
 
 export function DesktopEmpty({kind, onOpenProfile}:EmptyProps) {
   const {t, language} = useLabels()
   const copy = labels[language]
   const usage = kind === 'usage'
   return <main className={usage ? 'al-usage' : 'aq'}>
-    {usage && <div className="monitor-toolbar"><h1>{t('Task usage')}</h1></div>}
+    <div className="monitor-toolbar"><h1>{t(usage?'Task usage':'Quotas')}</h1></div>
     <article className="desktop-empty" role="status">
       {usage && <DesktopGraphic/>}
       <h2>{copy[kind]}</h2>
-      <p>{usage ? copy.usageDetail : copy.accountDetail}</p>
+      <p>{kind==='quota' ? copy.quotaDetail : usage ? copy.usageDetail : copy.accountDetail}</p>
       {onOpenProfile && <button type="button" onClick={onOpenProfile}>{copy.link}<AccountIcon name="right"/></button>}
     </article>
   </main>

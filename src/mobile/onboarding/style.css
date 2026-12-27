@@ -18,20 +18,7 @@
   margin: 12px auto 0;
   padding-inline: 16px;
 }
-.desktop-hint:has(a) {
-  display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 8px;
-}
-.desktop-hint:has(a) :is(a,button) {
-  box-sizing: border-box;
-  justify-content: center;
-  padding: 8px 2px;
-  text-align: center;
-  text-decoration: none;
-}
-.desktop-hint:has(a) strong { flex: initial; }
-.desktop-hint :is(a,button) {
+.desktop-hint button {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -49,13 +36,14 @@
 }
 .desktop-hint strong {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  flex: none;
+  flex: 1;
   color: #6bedcf;
   font-weight: 650;
 }
-.desktop-hint :is(a,button):hover { background: #16373a; }
-.desktop-hint :is(a,button):focus-visible { outline: 2px solid #6bedcf; outline-offset: 2px; }
+.desktop-hint button:hover { background: #16373a; }
+.desktop-hint button:focus-visible { outline: 2px solid #6bedcf; outline-offset: 2px; }
 .al-shell article.desktop-empty {
   text-align: center;
   padding: clamp(26px, 7vh, 64px) 18px;
