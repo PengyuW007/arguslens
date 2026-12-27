@@ -99,6 +99,10 @@ const revision=/\b(?:correction|corrected|actually|instead|rescheduled|postponed
 const another=/\b(?:(?:second|2nd|another|additional|one more|new|extra|next) (?:\w+ ){0,4}reset|reset(?:ting|s)? (?:\w+ ){0,6}(?:again|a second time|once more|twice)|round (?:two|2))\b|\u7b2c\u4e8c\u6b21|\u518d\u6b21/i
 const complete=/\b(?:back to 100%|reset (?:landed|(?:has |is |was )?completed?|is live|is done))|\u5df2\u91cd\u7f6e/i
 
+export function additionalReset(text:string){
+ return another.test(text)&&reset.test(text)&&!/(?:correction|cancel|postpon|delay|reschedul|withdraw|completed)/i.test(text)
+}
+
 // Rebuild oldest first so discovery order never overrides publication order.
 export function stories(items:Article[]):Story[]{
  // Collapse copies before threading so replies to a mirror still resolve.
@@ -120,7 +124,7 @@ export function stories(items:Article[]):Story[]{
   const put=()=>result.set(item.url,item)
   if(item.feed.official||!author||/\b(?:password reset|reset (?:your |the )?(?:password|settings)|factory reset)\b/i.test(item.text)){put();continue}
   const text=item.text
-  const independent=another.test(text)&&reset.test(text)&&!/(?:correction|cancel|postpon|delay|reschedul|withdraw|completed)/i.test(text)
+  const independent=additionalReset(text)
   const linked=!independent&&item.reference&&roots.get(aliases.get(item.reference)??item.reference)
   if(/^[^.!]*\?|not cancel|never reset|already reset/i.test(text)){put();continue}
   const stop=cancel.test(text)||complete.test(text)

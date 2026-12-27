@@ -1,0 +1,78 @@
+// Copyright 2026 PengyuW007
+// https://github.com/PengyuW007/arguslens
+// SPDX-License-Identifier: MPL-2.0
+
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {stories} from '../src/shared/announcements.ts'
+import {nextForecast,quotaForecasts} from '../src/renderer/quota-forecasts.ts'
+import {assess,defaults} from '../src/renderer/alerts.ts'
+
+const now=Date.parse('2026-12-26T21:03:11-05:00')
+const deadline=Date.parse('2026-12-27T19:00:00-05:00')
+const regular=Date.parse('2027-01-02T17:56:54-05:00')
+const week=Object.freeze({period:'hours',hours:168,reset:regular/1000,value:93})
+const short=Object.freeze({period:'hours',hours:5,reset:now+14400000,value:32})
+const meter=Object.freeze({id:'codex',rows:Object.freeze([short,week]),left:32,at:now-30000})
+const feed={author:'thsottiaux',ids:['codex'],at:now}
+const first={feed,text:'Codex weekly reset tomorrow by 4pm PST.',url:'one',date:now-3600000}
+const reply=text=>({...first,url:'two',reference:'one',date:now-60000,text})
+const project=(posts=[first],m=meter,time=now)=>quotaForecasts(m,'Codex',stories(posts),time)
+
+test('Toronto deadline applies only to the matching weekly window and never changes raw readings or alerts',()=>{
+ const before=assess([meter],defaults,{},now)
+ const [event]=project()
+ assert.equal(event.row,week)
+ assert.equal(event.at,deadline)
+ assert.equal(event.by,true)
+ assert.equal(event.original,regular)
+ assert.equal(event.state,'active')
+ assert.equal(week.value,93)
+ assert.equal(meter.left,32)
+ assert.deepEqual(assess([meter],defaults,{},now),before)
+ assert.equal(project([first],{...meter,id:'go'}).length,0)
+ const go={...first,feed:{...feed,author:'opencode',ids:['go']},text:'OpenCode Go 5-hour reset in 2 hours.'}
+ assert.equal(project([go],{...meter,id:'go'})[0].row,short)
+ assert.equal(project([go]).length,0)
+})
+
+test('independent rounds keep their own deadlines, corrections and withdrawals',()=>{
+ const second=reply('A second Codex weekly reset tomorrow by 5pm PST.')
+ const both=project([first,second])
+ assert.deepEqual(both.map(e=>e.at),[deadline,deadline+3600000])
+ assert.equal(nextForecast(both),both[0])
+ const elapsed=project([first,second].map(p=>({...p,feed:{...feed,at:deadline}})),{...meter,at:deadline},deadline+1000)
+ assert.deepEqual(elapsed.map(e=>e.state),['waiting','active'])
+ assert.equal(nextForecast(elapsed),elapsed[1])
+ const update=text=>({...reply(text),url:'three',date:now-1000,reference:'two'})
+ assert.deepEqual(project([first,second,update('Correction: 6pm PST')]).map(e=>e.at),[deadline,deadline+7200000])
+ assert.deepEqual(project([first,second,update('Reset cancelled')]).map(e=>e.at),[deadline])
+ const conflict={...first,text:'Codex weekly reset tomorrow by 6pm PST.',url:'unrelated'}
+ assert.deepEqual(project([first,conflict]),[])
+ const separate={...first,url:'short',text:'Codex 5-hour reset in 2 hours.'}
+ assert.deepEqual(project([first,separate]).map(e=>e.row),[short,week])
+})
+
+test('reject stale, ambiguous, restricted and non-advancing forecasts',()=>{
+ for(const overrides of [{at:now-60000},{at:now+1},{error:'failed'},{rows:[short]},{rows:[{...week,reset:deadline}]}]){
+   assert.deepEqual(project([first],{...meter,...overrides}),[])
+ }
+ for(const patch of [{failed:true},{paused:true},{at:now-3600000},{at:now+1}]){
+   assert.deepEqual(project([{...first,feed:{...feed,...patch}}]),[])
+ }
+ for(const text of ['Reset cancelled','Reset postponed','Correction: 7pm']){
+   assert.deepEqual(project([first,reply(text)]),[])
+ }
+ assert.deepEqual(project([{...first,text:'Codex weekly reset for Pro tomorrow by 4pm PST.'}]),[])
+})
+
+test('neither expiry nor a completion post is a recovery reading',()=>{
+ const check=(row,posts=[first],observed=deadline+1000)=>project(
+   posts.map(p=>({...p,feed:{...feed,at:deadline}})),{...meter,rows:[row],at:observed},deadline+2000)
+ assert.equal(check(week)[0].state,'waiting')
+ assert.equal(check(week,[first,{...reply('Reset completed'),date:deadline}])[0].state,'reported')
+ assert.equal(check({...week,value:100})[0].state,'recovered')
+ assert.equal(check({...week,value:98,reset:deadline+168*3600000})[0].state,'recovered')
+ assert.equal(check({...week,value:97})[0].state,'waiting')
+ assert.deepEqual(check({...week,value:100},[first],deadline-1),[])
+})

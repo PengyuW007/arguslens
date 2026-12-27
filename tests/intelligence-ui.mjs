@@ -12,7 +12,9 @@ const directory=mkdtempSync(join(app.getPath('temp'),'argus-news-'))
 const preload=join(directory,'mock.cjs')
 writeFileSync(preload,`
 const {contextBridge}=require('electron')
-const now=Date.now(),args=new URLSearchParams(location.search)
+const args=new URLSearchParams(location.search),toronto=args.has('toronto')
+const deadline=Date.parse('2026-12-27T19:00:00-05:00'),now=toronto?deadline-30000:Date.now()
+let checks=[]
 const item={kind:'resetNews',date:now-600000,text:'Sample announcement: Reset in 2 hours.'+(args.has('long')?'LongLabel'.repeat(22):''),url:'https://x.com/example/status/1',reply:true}
 const feed={id:'https://example.com/rss',author:'example',ids:['codex'],at:now,items:[item]}
 const status={id:'https://status.example.org/history.rss',ids:['codex'],at:now,items:[
@@ -56,6 +58,15 @@ if(args.has('rounds')){
  feed.items=[{...item,date:now-10800000,text:'Codex reset in 1 hour.'},
   {...item,url:item.url+'4',reference:item.url,text:'A second Codex reset in 25 minutes.'}]
 }
+if(args.has('multi')){
+ feed.author='thsottiaux'
+ feed.items=[{...item,text:'Codex 5-hour reset in 1 hour.'},
+  {...item,url:item.url+'4',text:'A second Codex weekly quota reset in 2 hours.'}]
+}
+if(toronto){
+ feed.author='thsottiaux'
+ feed.items=[{...item,text:'Codex weekly reset by 4pm PST today.'}]
+}
 const early=args.has('early')
 if(early){
  item.text='Codex 5-hour reset in 2 hours.'
@@ -68,12 +79,19 @@ const mirrors=['teapawt.net','ruf.st'].flatMap(host=>
  })))
 contextBridge.exposeInMainWorld('lens',{
  language:async()=>args.get('lang'),
- dashboard:async()=>({rows:[],sessions:[],events:[],meters:[{id:'codex',at:now,left:early?82:null,error:args.has('reports')?'codexUnavailable':undefined,
-  rows:args.has('busy')||args.has('rounds')||early?[{period:'hours',hours:5,value:82,reset:now+7200000},{period:'weekly',value:early?91:51,reset:now+172800000}]:[{period:'weekly',value:50}]},
+ checks:()=>checks,
+ sync:async id=>{checks.push(id);return 'synced'},
+ dashboard:async()=>({rows:[],sessions:[],events:[],meters:toronto?[
+   {id:'go',at:now,left:100,rows:[{period:'hours',hours:5,value:100,reset:now+18000000}]},
+   {id:'codex',at:checks.length?deadline+1000:now,left:checks.length>1?100:93,
+     rows:[{period:'hours',hours:168,value:checks.length>1?100:93,reset:checks.length>1?deadline+168*3600000:Date.parse('2027-01-02T17:56:54-05:00')}]}
+ ]:[...(args.has('multi')?[{id:'go',at:now,left:72,rows:[{period:'hours',hours:5,value:72,reset:now+14400000}]}]:[]),{id:'codex',at:now,left:args.has('multi')?51:early?82:null,error:args.has('reports')?'codexUnavailable':undefined,
+  rows:args.has('multi')||args.has('busy')||args.has('rounds')||early?[{period:'hours',hours:5,value:82,reset:now+7200000},{period:'weekly',value:early?91:51,reset:now+172800000}]:[{period:'weekly',value:50}]},
   {id:'deepseek',at:now,left:true,rows:[{currency:'CNY',value:'95.50',paid:'95.50',bonus:'0'}]},
   {id:'minimax-coding-plan',at:now-61000,left:73,rows:[{period:'weekly',value:73}]}
  ]}),
  intelligence:async()=>args.has('ipc')?'failed':args.has('empty')?[]:
+  args.has('multi')?[feed,{...feed,id:'go',author:'opencode',ids:['go'],items:[{...item,url:'https://example.com/go',text:'OpenCode Go reset in 90 minutes.'}]}]:
   args.has('mirrors')?mirrors:
   args.has('outage')?[status,{...feed,failed:true,items:args.has('cached')?feed.items:[]}]:
   args.has('busy')?busyFeeds:args.has('topics')?[{...status,items:status.items.slice(0,1)},{...feed,items:topics}]:
@@ -233,12 +251,12 @@ try{
   await click('nav button:nth-child(2)')
   await wait("document.querySelectorAll('.early-reset').length===2")
   const times=await run(`[...document.querySelectorAll('.early-reset')].map(e=>
-   [e.querySelector('time').textContent,e.title.split(String.fromCharCode(10)).pop()])`)
+   [e.querySelector('time').textContent,e.querySelector('small').textContent])`)
   assert.deepEqual(times[0],times[1])
-  assert.ok(times[0][1].includes(' · ')&&!times[0][1].includes(times[0][0]))
-  assert.ok(await run("!document.querySelector('.quota-detail:last-child .early-reset,.quota-summary button,.early-reset s')&&document.querySelectorAll('.early-reset .reset-dot[aria-label]').length===2"))
+  assert.ok(times[0][1]&&!times[0][1].includes(times[0][0]))
+  assert.ok(await run("!document.querySelector('.quota-detail:last-child .early-reset,.quota-summary button,.early-reset s')&&document.querySelectorAll('.forecast-source button').length===1"))
   await capture('early-list-'+lang+width)
-  await click('.quota-detail .early-reset button')
+  await click('.forecast-source button')
   await wait("document.querySelector('.intel-detail p').textContent.includes('Correction')")
   await click('nav button:nth-child(2)')
   await click('.quota-switch button:first-child')
@@ -246,12 +264,52 @@ try{
   assert.ok(await run("document.querySelector('.early-reset time').textContent.endsWith("+JSON.stringify(times[0][0])+") && !document.querySelector('.early-reset s')"))
   assert.ok(await run("document.body.scrollWidth<=innerWidth&&[...document.querySelectorAll('.quota-card,.early-reset')].every(e=>e.scrollWidth<=e.clientWidth+1)"))
   await capture('early-cards-'+lang+width)
-  await click('.early-reset button')
+  await click('.forecast-source button')
   await wait("!!document.querySelector('.news-history button')")
   await win.loadFile('../out/renderer/index.html',{query:{lang,early:'1',cancel:'1'}})
   await click('nav button:nth-child(2)')
   await wait("!!document.querySelector('.quota-card time')")
   assert.ok(await run("!document.querySelector('.early-reset')"))
+  await run('localStorage.clear()')
+  await run("localStorage.setItem('arguslens.timeZone','America/Toronto')")
+  await win.loadFile('../out/renderer/index.html',{query:{lang,toronto:'1'}})
+  await run("Date.now=()=>Date.parse('2026-12-27T18:59:30-05:00');void 0")
+  await click('nav button:nth-child(2)')
+  await wait("document.querySelectorAll('.early-reset').length===2")
+  const projected=await run("Array.from(document.querySelectorAll('.early-reset'),e=>[e.querySelector('time').textContent,e.querySelector('small').textContent])")
+  assert.deepEqual(projected[0],projected[1])
+  assert.ok(projected[0][0].endsWith('12/27 19:00')&&projected[0][1].endsWith('01/02 17:56'))
+  assert.ok(await run("!document.querySelector('.quota-group:nth-child(2) .early-reset')&&document.querySelector('.quota-group:last-child .quota-summary').textContent.includes('93%')"))
+  await capture('toronto-'+lang+width)
+  await run("Date.now=()=>Date.parse('2026-12-27T19:00:02-05:00');void 0")
+  await wait("window.lens.checks().length===1&&!document.querySelector('.forecast-source button:disabled')")
+  assert.deepEqual(await run("window.lens.checks()"),['codex'])
+  assert.ok(await run("!!document.querySelector('.early-reset[data-phase=waiting]')&&!document.querySelector('.quota-announcement')"))
+  await click('.forecast-source button:last-child')
+  await wait("!!document.querySelector('.early-reset[data-phase=recovered]')")
+  assert.deepEqual(await run("window.lens.checks()"),['codex','codex'])
+  await run('localStorage.clear()')
+  await win.loadFile('../out/renderer/index.html',{query:{lang,multi:'1'}})
+  await click('nav button:nth-child(2)')
+  await click('.quota-announcement')
+  await wait("document.querySelectorAll('.forecast-jump').length===3")
+  assert.ok(await run("document.querySelector('.quota-announcement span').textContent.includes('2')&&!document.querySelector('.forecast-drawer .forecast-source')"))
+  await capture('forecast-drawer-'+lang+width)
+  await click('.forecast-tools button:last-child')
+  assert.equal(await run("document.querySelectorAll('.forecast-jump').length"),2)
+  await click('.forecast-more')
+  await click('.forecast-events section:first-child .forecast-jump:last-child')
+  await wait("document.activeElement.matches('.forecast-source[data-selected=true]')")
+  assert.ok(await run("document.activeElement.textContent.includes('thsottiaux')"))
+  await capture('forecast-list-'+lang+width)
+  await click('.quota-switch button:first-child')
+  await click('.quota-announcement')
+  await click('.forecast-events section:last-child .forecast-jump')
+  await wait("document.activeElement.matches('.quota-card .forecast-source')")
+  await capture('forecast-card-'+lang+width)
+  await click('.quota-announcement')
+  await click('.forecast-footer button')
+  await wait("!document.querySelector('.quota-announcement')&&document.querySelectorAll('.quota-card .forecast-source').length===3")
   await run('localStorage.clear()')
   await win.loadFile('../out/renderer/index.html',{query:{lang,rounds:'1'}})
   await click('nav button:nth-child(2)')
