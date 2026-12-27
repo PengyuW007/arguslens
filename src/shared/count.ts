@@ -6,41 +6,54 @@ const compact = new Intl.NumberFormat('en-US', {notation:'compact', maximumFract
 const cents = new Intl.NumberFormat('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})
 const decimal = new Intl.NumberFormat('en-US', {maximumFractionDigits:2})
 const unit = new Intl.NumberFormat('en-US', {notation:'compact', maximumFractionDigits:6})
-const tinyRate = new Intl.NumberFormat('en-US', {notation:'scientific', maximumFractionDigits:2})
-
-export function compactCount(amount: number | bigint | string) {
-  if (typeof amount === 'number' && !Number.isFinite(amount)) return '—'
-  // Some providers meter fractional credits.
-  if (typeof amount === 'number' && amount > 0 && amount < 0.01) return '<0.01'
-  // Parse integer text directly so rounding at a suffix boundary stays exact.
-  return compact.format(typeof amount === 'string' ? BigInt(amount) : amount)
-}
+const scientific = new Intl.NumberFormat('en-US', {notation:'scientific', maximumFractionDigits:2})
+const grouped = new Intl.NumberFormat('en-US', {maximumFractionDigits:8})
+const dollars = new Intl.NumberFormat('en-US', {minimumFractionDigits:2, maximumFractionDigits:4})
+const points = new Intl.NumberFormat('en-US', {maximumFractionDigits:4})
 
 export type Amount = number | string | null | undefined
+type Value = Amount | bigint
+export type NumberKind = 'count' | 'money' | 'price' | 'percent' | 'hitRate'
+export type NumberMode = 'compact' | 'detail' | 'raw'
 
-// Intl accepts decimal text without losing digits at a rounding boundary.
-// TypeScript's older Intl declarations only accept number and bigint.
-export function formatMoney(value:Amount, currency='USD') {
-  if (value == null || (typeof value === 'string' && !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value))) return '—'
+// Intl accepts decimal strings directly. Preserve their precision across suffix and rounding boundaries.
+export function formatNumber(value:Value, kind:NumberKind, mode:NumberMode, currency='USD'):string {
+  if (value == null) return '—'
+  if (typeof value === 'string' && !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value)) return '—'
   const n = Number(value)
   if (!Number.isFinite(n)) return '—'
-  if (currency !== 'USD' && currency !== 'CNY') return String(value)
-  if (!n) return '0.00'
-  if (Math.abs(n) < 0.01) return n < 0 ? '−(<0.01)' : '<0.01'
-  const short = compact.format(value as number)
-  return /[KMBT]$/.test(short) ? short : cents.format(value as number)
+  if (mode === 'raw' || (kind === 'money' && currency !== 'USD' && currency !== 'CNY')) return String(value)
+
+  const detail = mode === 'detail'
+  const magnitude = Math.abs(n)
+  // Older TypeScript Intl declarations omit decimal strings. Normalize signed zero for display only.
+  const input = n === 0 ? 0 : value as number | bigint
+  if (kind === 'percent' || kind === 'hitRate') {
+    if (detail) {
+      if (n > 99.9999 && n < 100) return '>99.9999%'
+      return (n && magnitude < 0.0001 ? scientific : points).format(input) + '%'
+    }
+    if (n > 0 && n < 0.01) return '<0.01%'
+    if (n < 100 && n > 99.99) return '>99.99%'
+    return (kind === 'hitRate' ? cents : decimal).format(input) + '%'
+  }
+  if (detail) {
+    if (n && magnitude < 1e-8) return scientific.format(input)
+    if (kind === 'money' && (!n || magnitude >= 0.01)) return dollars.format(input)
+    return grouped.format(input)
+  }
+  if (kind === 'price') {
+    if (n && magnitude < 1e-6) return scientific.format(input)
+    return (magnitude >= 1000 ? compact : unit).format(input)
+  }
+  // Some providers also meter fractional credits.
+  if (n && magnitude < 0.01) return n < 0 ? '−(<0.01)' : '<0.01'
+  const short = compact.format(input)
+  return kind === 'money' && !/[KMBT]$/.test(short) ? cents.format(input) : short
 }
 
-export function unitPrice(value?:number | null) {
-  if (value == null || !Number.isFinite(value)) return '—'
-  if (value !== 0 && Math.abs(value) < 0.000001) return tinyRate.format(value)
-  return Math.abs(value) >= 1000 ? compact.format(value) : unit.format(value)
-}
-
-// Values arrive in percentage points. Keep partial windows distinct from empty and full.
-export function percentage(value?:number | null, fixed=false) {
-  if (value == null || !Number.isFinite(value)) return '—'
-  if (value > 0 && value < 0.01) return '<0.01%'
-  if (value < 100 && value > 99.99) return '>99.99%'
-  return (fixed ? cents : decimal).format(value || 0) + '%'
-}
+export const compactCount = (value:number | bigint | string) => formatNumber(value,'count','compact')
+export const detailCount = (value:number | bigint | string) => formatNumber(value,'count','detail')
+export const formatMoney = (value:Amount,currency='USD') => formatNumber(value,'money','compact',currency)
+export const unitPrice = (value?:number | null) => formatNumber(value,'price','compact')
+export const percentage = (value?:number | null,fixed=false) => formatNumber(value,fixed?'hitRate':'percent','compact')

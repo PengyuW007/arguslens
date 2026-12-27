@@ -2,8 +2,8 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {compactCount,percentage} from '../../shared/count'
-import {Money} from '../../shared/NumberDetail'
+import {compactCount} from '../../shared/count'
+import {Money,Percent} from '../../shared/NumberDetail'
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {monitors,type Monitor} from '../../shared/connections'
 import type {Feed,Lens} from '../../shared/ipc'
@@ -123,11 +123,11 @@ function SourceStatus({news,ui}:{news:News,ui:Display}){
  if(!enabled.length)return t('newsOff')
  const failed=enabled.filter(f=>f.failed).length
  if(!failed)return null
- if(failed===enabled.length)return <em>{t(news.items.length?'catalogCached':'newsStale')} ({failed}/{enabled.length})</em>
+ if(failed===enabled.length)return <em>{t(news.items.length?'catalogCached':'newsStale')} ({compactCount(failed)}/{compactCount(enabled.length)})</em>
  const succeeded=enabled.length-failed
  return ui.lang==='zh'
-  ?<>{t('readingSource')} · {ui.value('succeeded')} {succeeded} · <em>{ui.value('failed')} {failed}</em></>
-  :<>Sources · {succeeded} succeeded · <em>{failed} failed</em></>
+  ?<>{t('readingSource')} · {ui.value('succeeded')} {compactCount(succeeded)} · <em>{ui.value('failed')} {compactCount(failed)}</em></>
+  :<>Sources · {compactCount(succeeded)} succeeded · <em>{compactCount(failed)} failed</em></>
 }
 
 function AccountReading({monitor,meter,ui}:{monitor:Monitor,meter:any,ui:Display}){
@@ -149,7 +149,7 @@ function AccountReading({monitor,meter,ui}:{monitor:Monitor,meter:any,ui:Display
      <span>{period}</span>
      {row.value===null?<span>{t('unlimitedWindow')}</span>:!Number.isFinite(row.value)?<span>—</span>:<span className={'quota-value '+(quotaLevel(row.value)||'')}>
       <span className="progress-track"><span style={{width:row.value+'%'}}/></span>
-      <b>{ui.lang==='zh'?t('remaining')+' '+percentage(row.value):percentage(row.value)+' '+t('remaining')}</b>
+      <b>{ui.lang==='zh'&&t('remaining')+' '}<Percent value={row.value}/>{ui.lang==='en'&&' '+t('remaining')}</b>
      </span>}
      <small>{row.reset?<time title={fullTime(resetTimestamp(row.reset))}>{t('reset')} {eventTime(resetTimestamp(row.reset))}</time>:null}</small>
     </div>

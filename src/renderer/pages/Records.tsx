@@ -2,7 +2,8 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {compactCount,percentage} from '../../shared/count'
+import {compactCount} from '../../shared/count'
+import {Percent} from '../../shared/NumberDetail'
 import React from 'react'
 import type {Display} from '../display'
 import {Tier} from './Tier'
@@ -61,7 +62,7 @@ export function Records({d,ui}:{d:{events?:RoutingEvent[]},ui:Display}){
            <td>{session?<button className="record-session" title={session} aria-label={t('session')+' '+session}
              onClick={()=>filterSession(session)}>{session}</button>:'—'}</td>
            <td className="record-quota">{trigger==='system'&&go==null&&codex==null?'—':
-             <><b>Go {percentage(go)}</b><small>Codex {percentage(codex)}</small></>}</td>
+             <><b>Go <Percent value={go}/></b><small>Codex <Percent value={codex}/></small></>}</td>
            <td>{trigger?<span className="record-kind" data-kind={trigger} title={ui.value(trigger)}>
              {ui.value(trigger==='prompt'?'new-task':trigger)}
            </span>:'—'}</td>

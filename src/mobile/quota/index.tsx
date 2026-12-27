@@ -2,8 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {Money,NumberDetail,Percent} from '../../shared/NumberDetail'
-import {compactCount,percentage} from '../../shared/count'
+import {Count,Money,Percent} from '../../shared/NumberDetail'
 import {labels as providerLabels} from '../direct/labels'
 import {subscriptions} from './aggregate'
 import {useLabels} from '../language'
@@ -57,31 +56,30 @@ function Meter({account, reading, now, grouped, showTime, expanded}: {expanded:b
   const past = !reading.balance && reading.reset <= now
   const outdated = past || state === 'Stale'
   const reviews = reading.amount?.match(/^(\d+) of (\d+) reviews$/)
-  const detail = reviews ? t('{remaining} of {limit} reviews', {
-    remaining:compactCount(reviews[1]), limit:compactCount(reviews[2])
-  }) : reading.amount && t(reading.amount)
-  const fullReviews = reviews ? t('{remaining} of {limit} reviews', {remaining:reviews[1],limit:reviews[2]}) : ''
   const annotate = (value:string) => t(outdated ? '{value} last seen' : '{value} remaining', {value})
   const {balance,remaining} = reading
   const spent = balance && remaining == null
-  const value = balance ? <Money currency={balance.currency} value={remaining ?? balance.spent}/> : <Percent value={remaining}/>
+  const value = balance ? <Money inline currency={balance.currency} value={remaining ?? balance.spent}/> : <Percent inline value={remaining}/>
   const showCaption = outdated || !spent
   const captionKey = outdated ? 'last seen' : reading.balance && language === 'en' ? 'remaining' : 'left'
   const caption = showCaption && <span>{t(captionKey)}</span>
+  const walletCaption = balance && language === 'en'
   return <section data-state={state}>
-    <div className="aq-row">
+    <div className="aq-row aq-reading">
       <div className="aq-label">
         <strong>{label}</strong>
         {(state !== 'Current' && !(state === 'Stale' && grouped)) && <small>{t(statusLabels[state])}</small>}
+        {walletCaption && caption}
       </div>
-      <b>{language === 'zh' && caption} {spent && translate(language,'amountSpent').replace('{amount}','')}{value} {language === 'en' && caption}</b>
+      <b>{language === 'zh' && caption} {spent && translate(language,'amountSpent').replace('{amount}','')}{value} {language === 'en' && !balance && caption}</b>
     </div>
     {spent && <div>{translate(language,'keyLimit')} · {t('Unknown')}</div>}
     {!reading.balance && <>
       <meter aria-label={t(outdated ? '{value} last seen' : '{value} remaining', {value:label})} min="0" max="100" value={reading.remaining}/>
-      {detail && <div>{reviews && detail !== fullReviews
-        ? <NumberDetail text={annotate(detail)} exact={annotate(fullReviews)}/>
-        : annotate(detail)}</div>}
+      {reviews ? <div>{annotate(t('{remaining} of {limit} reviews')).split(/(\{remaining\}|\{limit\})/).map(part =>
+        part === '{remaining}' ? <Count key={part} value={reviews[1]}/> :
+        part === '{limit}' ? <Count key={part} value={reviews[2]}/> : part
+      )}</div> : reading.amount && <div>{annotate(t(reading.amount))}</div>}
       {reading.unknownReset && <div>{language === 'zh' ? t('Official reset') + ' · ' + t('Unknown') : t('Official reset unavailable')}</div>}
       {!reading.unknownReset && reading.detail?.state !== 'active' && <div className="aq-row">
         {t(past ? 'Reset passed' : 'Reset')} · {local.format(reading.reset)}
@@ -190,7 +188,7 @@ export default function Quotas({accounts,now: snapshot,notices=[],children}: {
                 const state = status(account,w,now)
                 if (state === 'Current' || (state === 'Stale' && grouped)) return null
                 return <div className="aq-risk" key={i}>{windowLabel(w.label,labels)} · {t(statusLabels[state])}
-                  {state === 'Low' && ' · ' + percentage(w.remaining)}</div>
+                  {state === 'Low' && <> · <Percent value={w.remaining}/></>}</div>
               })}
             </div>
             {(open ? windows : windows.slice(0,1)).map((reading,i) =>

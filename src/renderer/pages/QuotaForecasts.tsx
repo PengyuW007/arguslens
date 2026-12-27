@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {compactCount} from '../../shared/count'
 import React,{useEffect,useRef,useState} from 'react'
 import {countdown} from '../../shared/announcements'
 import type {Display} from '../display'
@@ -17,7 +18,7 @@ export function forecastClock(ui:Display){
 type Clock=ReturnType<typeof forecastClock>
 type Props={ui:Display,stamp:Clock,now:number}
 function amount(ui:Display,n:number){
- return n===1?ui.t('forecastProvider'):ui.t('forecastProviders').replace('{n}',ui.number(n))
+ return n===1?ui.t('forecastProvider'):ui.t('forecastProviders').replace('{n}',compactCount(n))
 }
 export function ForecastTime({event,ui,stamp}:{event:Forecast,ui:Display,stamp:Clock}){
  const {t}=ui
@@ -100,7 +101,7 @@ export function Forecasts({ui,now,events,stamp,choose,period}:Props&{
          return <section key={key}>{entry(rows[0])}
            {rows.length>1&&<button className="forecast-more" aria-expanded={more}
              onClick={()=>expand(more?expanded.filter(id=>id!==key):[...expanded,key])}>
-             {more?t('hide'):t('forecastMore').replace('{n}',ui.number(rows.length-1))}
+             {more?t('hide'):t('forecastMore').replace('{n}',compactCount(rows.length-1))}
            </button>}
            {more&&rows.slice(1).map(entry)}
          </section>

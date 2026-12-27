@@ -2,7 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {Count} from '../../shared/NumberDetail'
+import {Count,Percent} from '../../shared/NumberDetail'
 import {useLabels} from '../language'
 import {TimePicker} from '../TimePicker'
 import React, {useEffect, useMemo, useState} from 'react'
@@ -21,7 +21,7 @@ const shortcuts = [1, 'yesterday', 3, 7, 14, 30, Infinity] as const
 type Metric = 'calls' | 'tokens'
 
 export default function UsagePage({data,now,missing}: {missing?: boolean, now?: number, data: Usage[] | null}) {
-  const {t, rate: formatRate, calendarDate, zone, locale, stamp} = useLabels()
+  const {t, calendarDate, zone, locale, stamp} = useLabels()
   const devices = useMemo(() => {
     const names = new Map<string, string>()
     for (const row of data ?? []) names.set(row.device, row.deviceLabel ?? row.device)
@@ -135,7 +135,7 @@ export default function UsagePage({data,now,missing}: {missing?: boolean, now?: 
                 <div>{t('Model calls')}<strong><Count value={calls}/></strong></div>
                 <div>{t('Total tokens')}<strong><Count value={tokens}/></strong></div>
               </div>
-              <div className="au-rate">{t('Cache hit rate')} <b>{rate === null ? '—' : formatRate(rate)}</b></div>
+              <div className="au-rate">{t('Cache hit rate')} <b><Percent value={rate} fixed/></b></div>
               <div className="au-track"><div style={{width: (rate ?? 0) + '%'}} /></div>
               <dl>{keys.map(key => <div key={key}><dt>{t(categories[key])}</dt><dd><Count value={counts[key]}/></dd></div>)}</dl>
             </article>

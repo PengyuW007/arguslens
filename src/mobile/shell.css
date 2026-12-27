@@ -9,6 +9,20 @@
   color: #edf5fc;
   font: 15px/1.45 system-ui, sans-serif;
 }
+.al-shell .number-detail-tip:popover-open {
+  background:#1a2b39; border-color:#324859; border-radius:12px; padding:1px 1px 1px 12px;
+  font-size:14px; font-weight:600; box-shadow:0 6px 18px #0004;
+}
+.al-shell .number-detail-tip .number-copy svg {display:block}
+.al-shell :is(.number-inline,.number-detail-tip) button.number-copy {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:none;
+  min-height:44px; padding:0 12px; border:0; border-radius:9px; background:transparent;
+  font:600 13px/1.4 system-ui,sans-serif; color:#60e6c2; cursor:pointer;
+}
+.al-shell :is(.number-inline,.number-detail-tip) button.number-copy:active {background:#203e45}
+.al-shell button.number-copy span {margin:0; min-width:0}
+.al-shell button.number-copy span:empty {display:none}
+.al-shell button.number-copy:has(span:not(:empty)) svg {display:none}
 .al-shell > header {
   display:flex; align-items:center; gap:6px; font-size:18px; font-weight:680;
   padding:12px 16px; border-bottom:1px solid #263747;

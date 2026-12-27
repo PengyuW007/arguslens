@@ -66,7 +66,7 @@ try {
           ] } }];
         if (mode === "resets") devices.push({ device: "test", platform: "Mac", received: now - 240000,
           payload: { tasks: [], collected: now - 240000, meters: [{ id: "codex", at: now - 240000,
-            rows: [5,168].map(hours => ({ value: 30, period: "hours", hours, reset: now + hours * 3600000 })) }] } });
+            rows: [5,168].map(hours => ({ value: 30.123456, period: "hours", hours, reset: now + hours * 3600000 })) }] } });
         if (cards) devices.push({ device: "synthetic", platform: "Mac", received: now,
           payload: { tasks: [], collected: now, meters: [
             { id: "codex", at: now, rows: [
@@ -191,6 +191,25 @@ try {
           assert.equal(await page.locator(".aq .aq-row time").count(), 2);
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
           await page.screenshot({ path: directory + "/" + language + "-" + width + "-quota.png" });
+          const reading = page.locator(".aq-reading").first();
+          const numberToggle = reading.locator(".number-toggle");
+          await numberToggle.click();
+          const detail = reading.locator(".number-inline");
+          assert.equal(await detail.locator("bdi").innerText(), "30.1235%");
+          assert.ok(await detail.evaluate(el => {
+            const row = el.closest(".aq-reading");
+            return el.getBoundingClientRect().top >= row.querySelector(".number-toggle").getBoundingClientRect().bottom &&
+              el.getBoundingClientRect().bottom <= document.querySelector(".al-shell > nav").getBoundingClientRect().top &&
+              row.scrollWidth <= row.clientWidth && el.querySelector("button").offsetHeight >= 44;
+          }));
+          await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+            configurable: true, value: { writeText: async value => window.copied = value },
+          }));
+          await detail.locator("button").click();
+          assert.equal(await page.evaluate(() => window.copied), "30.123456");
+          await detail.locator("button").press("Escape");
+          assert.equal(await numberToggle.getAttribute("aria-expanded"), "false");
+          assert.ok(await numberToggle.evaluate(el => document.activeElement === el));
           await page.evaluate(() => localStorage.removeItem("arguslens.mobile.dismissedResets"));
           mode = "cards";
           await page.reload();
