@@ -34,7 +34,7 @@ type Window = {
 export type Item = Base & (
   | (Window & { topic: "alert"; currency?:string; recovered?: boolean })
   | (Window & { topic: "forecast"; estimate: number; by?:boolean; cancelled?: boolean })
-  | { topic: "model" | "product" | "plan"; reset?: Story; description?: string; zh?: { title: string; description: string }; post?: boolean; url?:string; cachedAt?:number }
+  | { topic: "model" | "product" | "plan"; reset?: Story; mirror?: "X" | "Bluesky"; description?: string; zh?: { title: string; description: string }; post?: boolean; url?:string; cachedAt?:number }
 );
 export type NewsState = "waiting" | "unconfigured" | "paused" | "unavailable" | "partial" | "ready";
 export type Snapshot = { newsState?: NewsState; now: number; items: Item[]; error?: string };

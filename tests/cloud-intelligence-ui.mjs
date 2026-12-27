@@ -57,6 +57,7 @@ try {
       const now = ["elapsed", "recovered"].includes(mode) ? Date.parse("2026-12-27T00:00Z") :
         mode === "resets" || cards ? Date.parse("2026-12-26T23:40Z") : Date.now();
       if (path === "/rest/v1/rpc/read_monitor") {
+        if (mode === "sync-error") return route.fulfill({ status: 503 });
         const devices = mode !== "fallback" ? [] : [{ device: "test", platform: "Mac", received: now,
           payload: { collected: now, meters: [], tasks: [], updates: [
             { topic: "product", source: "Desktop", title: "Legacy news", at: now - 900000 },
@@ -111,6 +112,18 @@ try {
         if (mode === "error" || mode === "fallback") return route.fulfill({ status: 404 });
         const sources = Object.fromEntries(["OpenAI", "Cursor", "Gemini"].map(source =>
           [source, { checked: now - 60000, failed: mode === "partial" && source === "OpenAI" }]));
+        if (mode === "social" || mode === "sync-error") {
+          const social = Object.fromEntries(["OpenAIDevs", "sama", "thsottiaux"].map((author, i) =>
+            [author, { checked: now - 60000, failed: i === 1, items: [{
+              title: ["Introducing the Atlas model", "Updated pricing for teams", "Launching agent mode"][i],
+              topic: ["model", "plan", "product"][i], at: now - (i + 2) * 60000,
+              url: "https://x.com/" + author + "/status/213659529272848410" + i,
+            }] }]));
+          const resets = { checked: now - 60000, failed: false, posts: [{
+            url: "https://x.com/thsottiaux/status/2136595292728484104", reply: true, at: now - 120000,
+            text: "Codex reset in 2 hours." }] };
+          return route.fulfill({ json: { now, sources, items: [], social, resets } });
+        }
         const items = mode === "empty" ? [] : [
           { topic: "model", source: "OpenAI", at: now - 900000, url: "https://openai.com/index/sample",
             // Synthetic Chinese title and summary from the optional translation cache.
@@ -139,17 +152,24 @@ try {
     });
     for (const [width, height] of [[320, 640], [390, 844], [940, 650], [1250, 820]]) {
       await page.setViewportSize({ width, height });
-      for (mode of ["ready", "long", "empty", "partial", "fallback", "error", "resets"]) {
+      for (mode of ["ready", "social", "sync-error", "long", "empty", "partial", "fallback", "error", "resets"]) {
         const calls = reads;
         await page.goto(origin + "/?sample=" + calls + "#intelligence");
         const root = page.locator(".mobile-intelligence");
-        await root.locator(({ resets: ".public-reset", empty: ".intel-empty p", error: ".intel-empty button", fallback: ".intel-notice button",
+        await root.locator(({ social: ".public-reset", "sync-error": ".public-reset", resets: ".public-reset", empty: ".intel-empty p", error: ".intel-empty button", fallback: ".intel-notice button",
           partial: "article > small" })[mode] ?? "article[data-topic=plan]").waitFor();
         assert.equal(reads, calls + 1);
         assert.doesNotMatch(await root.innerText(), /Waiting for a desktop/);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         await page.screenshot({ path: directory + "/" + language + "-" + width + "-" + mode + ".png" });
-        if (mode === "resets") {
+        if (mode === "social" || mode === "sync-error") {
+          assert.equal(await root.locator("article").count(), 4);
+          assert.equal(await root.locator("article > small").count(), 4);
+          for (const author of ["OpenAIDevs", "sama", "thsottiaux"]) {
+            assert.ok(await root.locator('a[href^="https://x.com/' + author + '/status/"]').count());
+          }
+          assert.equal(await root.locator(".intel-language, [role=switch]").count(), 0);
+        } else if (mode === "resets") {
           await root.locator(".public-reset[data-reminder=due] button").click();
           await page.locator('nav a[href="#quota"]').click();
           await page.locator(".aq-reset .reset-clock").waitFor();

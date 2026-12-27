@@ -67,6 +67,20 @@ test('require compatible authors, accounts and unambiguous unlinked follow-ups',
   assert.equal(stories([first,{...stop,reference:'1',feed}]).length,2)
  }
 })
+
+test('prefer a live mirror to a failed RSS copy without breaking references to either post',()=>{
+ const rss=article('rss',reset)
+ const mirror={...rss,url:'mirror',feed:{...rss.feed,mirror:true}}
+ const cached={...rss,feed:{...rss.feed,failed:true}}
+ for(const reference of ['rss','mirror']){
+  const correction=article('2','Correction: 5pm PST',10,reference)
+  const result=stories([cached,mirror,correction])
+  assert.equal(result.length,1)
+  assert.equal(result[0].plan.at,at+3600000)
+  assert.equal(result[0].plan.history[0].url,'mirror')
+ }
+ assert.equal(stories([mirror,rss])[0].url,'rss')
+})
 test('extract a quoted original link without classifying the quoted text',()=>{
  const link='https://teapawt.net/thsottiaux/status/'
  const xml='<rss><channel><item><dc:creator>@thsottiaux</dc:creator><pubDate>'+new Date(published).toUTCString()+

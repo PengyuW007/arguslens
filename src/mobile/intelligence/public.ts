@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { stories, publicCodexReset, type Article } from "../../shared/announcements.ts";
-import { originalLink, publishers } from "../../shared/news.ts";
+import { originalLink, publicAuthors, publishers } from "../../shared/news.ts";
 import { publishedPost } from "../reading-display.ts";
 import type { Item, Snapshot } from "./feed.ts";
 
@@ -52,6 +52,32 @@ function decodeResets(value: unknown, now: number): { check: Check; items: News[
   return { check: { checked, failed }, items };
 }
 
+// Keep social checks separate from Tibo's reset history and official publisher health.
+function decodeSocial(value: unknown, now: number, checks: Record<string, Check>) {
+  const news: News[] = [];
+  if (value === undefined) return news;
+  for (const author of publicAuthors) {
+    const key = "social:" + author;
+    const source = value && typeof value === "object" && Object.hasOwn(value, author)
+      ? (value as Record<string, Check & { items: unknown[] }>)[author] : undefined;
+    checks[key] = { checked: 0, failed: true };
+    if (!source || !Number.isSafeInteger(source.checked) || source.checked < 0 || source.checked > now ||
+        typeof source.failed !== "boolean" || !Array.isArray(source.items) || source.items.length > 20) continue;
+    checks[key] = { checked: source.checked, failed: source.failed };
+    for (const row of source.items) {
+      if (!row || typeof row !== "object") continue;
+      const { url, topic, title, at } = row as Record<string, unknown>;
+      const link = originalLink(author, url);
+      if (!link || typeof title !== "string" || !title.trim() || title.length > 820 ||
+          typeof at !== "number" || !Number.isSafeInteger(at) || at <= 0 || at > source.checked ||
+          (topic !== "model" && topic !== "product" && topic !== "plan")) continue;
+      news.push({ ...publishedPost("social:" + link, title, author, at, topic), url: link,
+        mirror: link.startsWith("https://bsky.app/") ? "Bluesky" : "X" });
+    }
+  }
+  return news;
+}
+
 export function decodePublicFeed(data: unknown): PublicFeed {
   const invalid = () => Error("Invalid public feed");
   if (!data || typeof data !== "object") throw invalid();
@@ -83,7 +109,8 @@ export function decodePublicFeed(data: unknown): PublicFeed {
   });
   const resets = decodeResets("resets" in data ? data.resets : undefined, now);
   if (resets) checks.thsottiaux = resets.check;
-  return { items: [...(resets?.items ?? []), ...news], sources: checks };
+  const posts = decodeSocial("social" in data ? data.social : undefined, now, checks);
+  return { items: [...(resets?.items ?? []), ...news, ...posts], sources: checks };
 }
 
 const thread = (item: Item) => JSON.stringify([item.source, item.changes[0].at]);
@@ -96,7 +123,7 @@ export function mergeIntelligence(snapshot: Snapshot, cloud?: PublicFeed, offlin
   const stale = ({ checked, failed }: Check) => offline || failed || now - checked >= hour;
   const official: News[] = [];
   if (cloud) for (const item of cloud.items) {
-    const check = cloud.sources[item.source];
+    const check = cloud.sources[item.mirror ? "social:" + item.source : item.source];
     if (now - check.checked >= 24 * hour || item.changes[0].at > now ||
         item.reset && now - item.changes[0].at > 168 * hour) continue;
     official.push(stale(check) ? { ...item, cachedAt: check.checked } : item);

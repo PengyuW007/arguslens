@@ -4,7 +4,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { announcements, collector, resetPosts } from "../supabase/functions/cloud-intelligence/handler.ts";
+import { announcements, collector, socialFeeds } from "../supabase/functions/cloud-intelligence/handler.ts";
 import { publishers } from "../src/shared/news.ts";
 import { decodePublicFeed, mergeIntelligence, readPublicFeed } from "../src/mobile/intelligence/public.ts";
 import { groupFeed } from "../src/mobile/intelligence/feed.ts";
@@ -28,10 +28,93 @@ const config = { url: "https://local.example", token: "a".repeat(64), key: "sb_s
 const trigger = (token = config.token, method = "POST") =>
   new Request("https://local.example/collect?url=https://untrusted.example", { method, headers: { "x-intelligence-token": token } });
 
+const authors = ["OpenAIDevs", "sama", "thsottiaux"];
+function socialRss(url) {
+  const { hostname, pathname } = new URL(url);
+  const author = pathname.split("/")[1], reply = pathname.includes("/with_replies/");
+  const origin = hostname === "ruf.st" ? "http://nitter.mizuki.st" : "https://teapawt.net";
+  const title = reply ? "Codex reset in 2 hours." :
+    { OpenAIDevs: "Introducing the Atlas model", sama: "Pro subscription price increased", thsottiaux: "Launching agent mode" }[author];
+  return rss('<item><dc:creator>@' + author + '</dc:creator><title>' + (reply ? "R to @team" : "Post") +
+    '</title><link>' + origin + '/' + author + '/status/213659529272848410' + Number(reply) +
+    '</link><pubDate>' + new Date(at).toUTCString() + '</pubDate><description>' + title + '</description></item>');
+}
+
+test("A cold collector recovers all authors and replies without a desktop and respects persisted cooldowns", async () => {
+  const calls = [];
+  let saved, schedule = {}, stamp = now;
+  const request = async (url, init) => {
+    if (url.endsWith("/read_social_schedule")) return Response.json(schedule);
+    if (url.endsWith("/store_public_intelligence")) {
+      saved = JSON.parse(init.body).feeds;
+      return new Response(null, { status: 204 });
+    }
+    calls.push(url);
+    if (url.startsWith("https://teapawt.net/"))
+      return new Response(null, { status: 429, headers: { "Retry-After": "2700" } });
+    if (url.startsWith("https://ruf.st/")) return new Response(socialRss(url));
+    throw Error("Offline");
+  };
+  const run = () => collector(config, request, () => stamp)(trigger());
+  assert.deepEqual(await (await run()).json(), { failed: ["OpenAI", "Cursor", "Gemini"] });
+  assert.equal(calls.filter(url => url.startsWith("https://ruf.st/")).length, 4);
+  assert.equal(calls.filter(url => url.startsWith("https://public.api.bsky.app/")).length, 1);
+  assert.equal(saved.resets.partial, false);
+  assert.equal(saved.resets.posts[0].reply, true);
+  const social = Object.fromEntries(authors.map(author => [author, { checked: now, failed: false, items: saved.social[author] }]));
+  const feed = decodePublicFeed({ ...wire(), items: [], social, resets: { checked: now, failed: false, posts: saved.resets.posts } });
+  const view = mergeIntelligence(readings([], now, false).snapshot, feed);
+  assert.equal(view.items.length, 4);
+  assert.equal(view.items.find(i => i.reset).reset.plan.at, at + 7200000);
+  assert.deepEqual(authors.map(author => view.items.find(i => i.mirror && i.source === author).topic), ["model", "plan", "product"]);
+  const desktop = { now, items: view.items.filter(i => i.mirror).map(i => ({ ...i, id: "device:" + i.url })) };
+  assert.equal(mergeIntelligence(desktop, feed).items.length, 4);
+  schedule = saved.holds;
+  assert.equal(schedule.primary, now + 45 * 60000);
+  assert.equal(schedule.replies, now + 40 * 60000);
+  stamp += 30 * 60000;
+  calls.length = 0;
+  await run();
+  assert.ok(calls.every(url => !url.startsWith("https://ruf.st/") && !url.startsWith("https://teapawt.net/")));
+  assert.deepEqual(saved.social, {});
+  assert.equal(saved.resets, undefined);
+  const recovered = await socialFeeds(async url => new Response(socialRss(url)), now + 3600000, schedule);
+  assert.deepEqual(recovered.holds, {});
+  assert.deepEqual(recovered.social, Object.fromEntries(authors.map(author => [author, social[author].items])));
+});
+
+test("Keep a Chinese reset announcement in the reset thread only", async () => {
+  const feeds = await socialFeeds(async url => new Response(socialRss(url).replace("reset in", "\u91cd\u7f6e in")), now);
+  assert.equal(feeds.resets.posts.length, 1);
+  assert.deepEqual(feeds.social.thsottiaux.map(item => item.topic), ["product"]);
+  const feed = decodePublicFeed({ ...wire(), resets: { checked: now, failed: false, posts: feeds.resets.posts } });
+  assert.equal(feed.items[0].reset.plan.at, at + 7200000);
+});
+
+test("Mobile isolates stale authors and rejects mismatched links, private fields and forged forecasts", () => {
+  const post = { title: "Launching agent mode", url: "https://x.com/sama/status/2136595292728484100", at, topic: "product" };
+  const check = { checked: now, failed: false, items: [] };
+  const feed = decodePublicFeed({ ...wire(), social: {
+    sama: { ...check, failed: true, items: [{ ...post, account: "Hidden", reset: { at: now } }, { ...post, at: now + 1 },
+      { ...post, topic: "forecast" }, { ...post, title: "x".repeat(821) }, { ...post, url: "https://example.test/post" }] },
+    OpenAIDevs: { ...check, items: [post] },
+    thsottiaux: { ...check, items: Array(21).fill(post) },
+    other: { ...check, items: [post] },
+  } });
+  assert.equal(feed.items.length, 2);
+  assert.doesNotMatch(JSON.stringify(feed), /Hidden|"reset"/);
+  const result = mergeIntelligence({ now, items: [] }, feed);
+  assert.equal(result.newsState, "partial");
+  assert.equal(result.items.find(i => i.source === "sama").cachedAt, now);
+  assert.equal(result.items.find(i => i.source === "OpenAI").cachedAt, undefined);
+  assert.equal(mergeIntelligence({ now: now + 86400000, items: [] }, feed).items.length, 0);
+});
+
 test("The collector follows only fixed publishers and mirrors and isolates failures and credentials", async () => {
   const calls = [];
   const collect = collector(config, async (url, init) => {
     calls.push({ url, init });
+    if (url.endsWith("/read_social_schedule")) return Response.json({});
     if (url === publishers.OpenAI) return new Response(rss(row(article.url)));
     if (url === publishers.Cursor) return new Response("unavailable", { status: 503 });
     if (url === publishers.Gemini) return new Response(new Uint8Array(3 * 1024 * 1024 + 1));
@@ -41,19 +124,30 @@ test("The collector follows only fixed publishers and mirrors and isolates failu
   assert.equal((await collect(trigger(config.token, "GET"))).status, 405);
   assert.equal((await collector({ ...config, token: "" })(trigger(""))).status, 401);
   assert.deepEqual(calls, []);
-  assert.deepEqual(await (await collect(trigger())).json(), { failed: ["Cursor", "Gemini", "thsottiaux"] });
-  assert.deepEqual(calls.map(c => c.url), ["https://teapawt.net/thsottiaux/rss",
-    "https://teapawt.net/thsottiaux/with_replies/rss", ...Object.values(publishers),
-    "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=thsottiaux-bot.eurosky.social&limit=40", config.url + "/rest/v1/rpc/store_public_intelligence"]);
+  assert.deepEqual(await (await collect(trigger())).json(), { failed: ["Cursor", "Gemini", "thsottiaux", "OpenAIDevs", "sama"] });
+  const paths = ["thsottiaux", "thsottiaux/with_replies", "OpenAIDevs", "sama"];
+  assert.deepEqual(calls.map(c => c.url).sort(), [config.url + "/rest/v1/rpc/read_social_schedule",
+    ...["teapawt.net", "ruf.st"].flatMap(host => paths.map(path => "https://" + host + "/" + path + "/rss")),
+    ...Object.values(publishers),
+    "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=thsottiaux-bot.eurosky.social&limit=40",
+    config.url + "/rest/v1/rpc/store_public_intelligence"].sort());
   for (const { init } of calls) {
     assert.equal(init.credentials, "omit");
     assert.equal(init.redirect, "error");
     assert.ok(init.signal);
   }
-  assert.ok(calls.slice(0, -1).every(c => !c.init.headers && !c.init.body));
+  for (const { url, init } of calls.filter(c => !c.url.startsWith(config.url))) {
+    assert.equal(init.body, undefined);
+    if (url.startsWith("https://ruf.st/")) {
+      assert.deepEqual(Object.keys(init.headers).sort(), ["Accept", "User-Agent"]);
+      assert.match(init.headers["User-Agent"], /^ArgusLens/);
+    } else assert.equal(init.headers, undefined);
+  }
+  assert.deepEqual(calls[0].init.headers, { apikey: config.key });
   assert.equal(calls.at(-1).init.headers.apikey, config.key);
   const { source, ...expected } = article;
-  assert.deepEqual(JSON.parse(calls.at(-1).init.body), { checked: now, feeds: { OpenAI: [expected], Cursor: null, Gemini: null, resets: { partial: true, posts: null } } });
+  assert.deepEqual(JSON.parse(calls.at(-1).init.body), { checked: now, feeds: { OpenAI: [expected], Cursor: null, Gemini: null,
+    resets: { partial: true, posts: null }, social: { thsottiaux: null, OpenAIDevs: null, sama: null }, holds: {} } });
   assert.equal((await collector(config, async () => { throw Error("offline"); })(trigger())).status, 503);
 });
 
@@ -144,14 +238,14 @@ test("Timeline and reply copies retain the parent and publication date, with a p
     '</updated><description><![CDATA[' + text + ']]></description></item>';
   const sample = rss(post(first, "Codex reset by 1pm PST"), post(second, "Cancelled<blockquote>" + link + first + "</blockquote>", at + 1000),
     post("2136595292728484105", "Reset", now + 1000), post("2136595292728484106", "Reset").replace("@thsottiaux", "@fake"));
-  const result = await resetPosts(async () => new Response(sample), now);
+  const { resets: result } = await socialFeeds(async () => new Response(sample), now);
   assert.equal(result.posts.length, 2);
   assert.equal(result.posts[0].reference, result.posts[1].url);
   assert.equal(result.posts[1].at, at);
   assert.equal(result.posts[0].reply, true);
-  const completion = await resetPosts(async () => new Response(rss(post(first, "Back to 100%."))), now);
+  const { resets: completion } = await socialFeeds(async () => new Response(rss(post(first, "Back to 100%."))), now);
   assert.equal(completion.posts.length, 1);
-  const mirror = await resetPosts(async url => {
+  const { resets: mirror } = await socialFeeds(async url => {
     if (!url.startsWith("https://public.api.bsky.app/")) throw Error("Unavailable");
     return Response.json({ feed: ["fake", "rcelwndiefenpjvnm6uood4t"].map(id => ({ post: {
       uri: "at://did:plc:" + id + "/app.bsky.feed.post/abc", record: { text: "Reset", createdAt: new Date(at).toISOString() }

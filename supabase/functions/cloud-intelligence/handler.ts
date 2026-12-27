@@ -4,23 +4,28 @@
 
 import { translateNext } from "./translate.ts";
 import { timingSafeEqual } from "node:crypto";
-import { backup, parseFeed, planChange, sources as registry } from "../../../src/main/intelligence.ts";
-import { originalLink, publishers } from "../../../src/shared/news.ts";
+import { backup, fallbacks, parseFeed, planChange, readerHeaders, sources as registry } from "../../../src/main/intelligence.ts";
+import { originalLink, publicAuthors, publishers } from "../../../src/shared/news.ts";
 
 const sources = ["OpenAI", "Cursor", "Gemini"] as const;
 type Publisher = typeof sources[number];
 const clean = (text: string) => text.replace(/https?:\/\/\S+/gi, "").replaceAll("\0", "").trim();
 
-async function download(url: string, request: typeof fetch, timeout = 12000) {
+async function download(url: string, request: typeof fetch, social?: { rss: boolean; limited: (retry: string | null) => void }) {
   const response = await request(url, {
-    signal: AbortSignal.timeout(timeout), credentials: "omit", redirect: "error",
+    headers: social?.rss ? readerHeaders : undefined,
+    signal: AbortSignal.timeout(social ? 6000 : 12000), credentials: "omit", redirect: "error",
   });
-  if (!response.ok || !response.body) throw Error("Feed unavailable");
+  if (!response.ok || !response.body) {
+    if (response.status === 429) social?.limited(response.headers.get("retry-after"));
+    await response.body?.cancel();
+    throw Error("Feed unavailable");
+  }
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let size = 0, xml = "";
   for await (const chunk of response.body) {
     size += chunk.byteLength;
-    if (size > 3 * 1024 * 1024) throw Error("Feed too large");
+    if (size > (social ? 1 : 3) * 1024 * 1024) throw Error("Feed too large");
     xml += decoder.decode(chunk, { stream: true });
   }
   return xml + decoder.decode();
@@ -50,36 +55,114 @@ export function announcements(author: Publisher, xml: string, now: number) {
   return items;
 }
 
+type Posts = ReturnType<typeof parseFeed>;
+type Schedule = Record<string, number>;
+// Match English and Chinese reset announcements in the same thread parser as desktop.
+const mentionsReset = /\breset(?:s|ting)?\b|\u91cd\u7f6e/i;
+
 // Keep short updates so a late parent can still join the thread.
-export async function resetPosts(request: typeof fetch, checked: number) {
-  const feeds = registry.codex.filter(source => source.author === "thsottiaux");
-  async function load(source: typeof backup) {
-    try {
-      // Keep both attempts within the original 12-second download budget.
-      const posts = parseFeed(source, await download(source.url, request, 6000), checked);
-      const valid = posts.filter(p => p.date > 0 && p.date <= checked && originalLink("thsottiaux", p.url));
-      return valid.length ? valid : null;
-    } catch {
-      return null;
-    }
-  }
-  const batches = await Promise.all(feeds.map(load));
-  const partial = batches.includes(null);
-  if (partial) batches.push(await load(backup));
+function resetPosts(batch: Posts, checked: number) {
   const posts = new Map<string, { url: string; at: number; text: string; reference?: string; reply: boolean }>();
-  for (const post of batches.flatMap(batch => batch ?? []).sort((a,b) => b.date - a.date)) {
+  for (const post of batch) {
     if (posts.has(post.url) || checked - post.date > 7 * 86400000) continue;
     const reference = originalLink("thsottiaux", post.reference);
     if (post.reference && !reference) continue;
     const text = clean(post.text);
-    if (!text || !/\b(?:reset(?:ting|s)?|called off|cancel(?:led|ed)?|withdrawn|retracted|postponed|delayed|moved|rescheduled|correction|corrected|clarification|actually|instead|completed|pushed back|updated?)\b|\bback to 100%/i.test(text)
+    if (!text || !mentionsReset.test(text) && !/\b(?:called off|cancel(?:led|ed)?|withdrawn|retracted|postponed|delayed|moved|rescheduled|correction|corrected|clarification|actually|instead|completed|pushed back|updated?)\b|\bback to 100%/i.test(text)
         && !(reference && /\d/.test(text))) continue;
     posts.set(post.url, { url: post.url, at: post.date, text, reference, reply: post.reply });
   }
-  return { partial, posts: batches.some(Boolean) ? [...posts.values()].slice(0, 80) : null };
+  return [...posts.values()].slice(0, 80);
+}
+
+function socialItems(author: string, posts: Posts) {
+  const items = [];
+  const seen = new Set<string>();
+  for (const post of posts) {
+    // Tibo reset threads have their own revision and reminder path.
+    const topic = post.kind === "releaseNews" ? "model" : post.kind === "featureNews" ? "product" :
+      post.kind === "resetNews" && (author !== "thsottiaux" || !mentionsReset.test(post.text)) ? "plan" : null;
+    const title = clean(post.text).slice(0, 820).toWellFormed();
+    const key = JSON.stringify([post.date, title]);
+    if (!topic || !title || seen.has(post.url) || seen.has(key)) continue;
+    seen.add(post.url);
+    seen.add(key);
+    items.push({ url: post.url, topic, at: post.date, title });
+    if (items.length === 20) break;
+  }
+  return items;
+}
+
+export async function socialFeeds(request: typeof fetch, checked: number, schedule: Schedule = {}) {
+  const holds: Schedule = {};
+  const feeds = registry.codex.filter(source => fallbacks.has(source.url));
+  const load = async (source: typeof backup, host: "primary" | "alternate" | "bluesky") => {
+    const key = source.url.includes("/with_replies/") ? "replies" : source.author!;
+    if (host === "alternate" && schedule[key] > checked) return undefined;
+    if (schedule[host] > checked) return null;
+    try {
+      const body = await download(source.url, request, {
+        rss: host === "alternate",
+        limited(retry) {
+          const until = retry && /^\d+$/.test(retry) ? checked + Number(retry) * 1000 : Date.parse(retry ?? "");
+          holds[host] = Math.max(holds[host] ?? 0, checked + 900000, Number.isSafeInteger(until) ? until : 0);
+        },
+      });
+      const posts = parseFeed(source, body, checked).filter(p =>
+        p.date > 0 && p.date <= checked && originalLink(source.author!, p.url));
+      if (!posts.length) return null;
+      if (host === "alternate") holds[key] = checked + 40 * 60000;
+      return posts;
+    } catch {
+      return null;
+    }
+  };
+  // Requests for Tibo's timeline and replies share one pinned Bluesky backup.
+  let mirror: ReturnType<typeof load> | undefined;
+  const results = await Promise.all(feeds.map(async source => {
+    const direct = await load(source, "primary");
+    if (direct) return { author: source.author, posts: direct };
+    const options = fallbacks.get(source.url)!;
+    if (options.includes(backup)) mirror ??= load(backup, "bluesky");
+    const rss = options.find(other => !other.mirror)!;
+    return { author: source.author, posts: await load(rss, "alternate") };
+  }));
+  const bluesky = await mirror;
+  const social: Record<string, ReturnType<typeof socialItems> | null> = {};
+  let resets: { partial: boolean; posts: ReturnType<typeof resetPosts> | null } | undefined;
+  for (const author of publicAuthors) {
+    const rows = results.filter(row => row.author === author);
+    const posts = rows.flatMap(row => row.posts ?? []);
+    if (author === "thsottiaux" && bluesky) posts.push(...bluesky);
+    // An unexpired alternate cache is not a new observation.
+    if (!posts.length && rows.every(row => row.posts === undefined)) continue;
+    posts.sort((a, b) => b.date - a.date);
+    social[author] = posts.length ? socialItems(author, posts) : null;
+    if (author === "thsottiaux") resets = {
+      partial: rows.some(row => row.posts === null), posts: posts.length ? resetPosts(posts, checked) : null,
+    };
+  }
+  return { social, resets, holds };
 }
 
 type Config = { url: string; key: string; token: string; translate?: boolean };
+
+async function collectSocial(config: Config, request: typeof fetch, checked: number) {
+  try {
+    const response = await request(config.url + "/rest/v1/rpc/read_social_schedule", {
+      method: "GET", headers: { apikey: config.key }, credentials: "omit", redirect: "error",
+      signal: AbortSignal.timeout(2000), cache: "no-store",
+    });
+    if (!response.ok) throw Error("Schedule unavailable");
+    const schedule = await response.json();
+    if (!schedule || typeof schedule !== "object" || Array.isArray(schedule) ||
+        !Object.values(schedule).every(Number.isSafeInteger)) throw Error("Invalid schedule");
+    return await socialFeeds(request, checked, schedule);
+  } catch {
+    return { social: Object.fromEntries(publicAuthors.map(name => [name, null])),
+      resets: { partial: true, posts: null }, holds: {} };
+  }
+}
 
 export function collector(config: Config, request = fetch, now = Date.now) {
   return async (incoming: Request) => {
@@ -94,7 +177,7 @@ export function collector(config: Config, request = fetch, now = Date.now) {
 
     // Neither the trigger nor a feed entry can set the destination of any request.
     const checked = now();
-    const social = resetPosts(request, checked);
+    const pending = collectSocial(config, request, checked);
     const results = await Promise.all(sources.map(async source => {
       try {
         return announcements(source, await download(publishers[source], request), checked);
@@ -103,18 +186,21 @@ export function collector(config: Config, request = fetch, now = Date.now) {
       }
     }));
     try {
-      const resets = await social;
+      const { social, resets, holds } = await pending;
       const saved = await request(config.url + "/rest/v1/rpc/store_public_intelligence", {
         method: "POST", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(8000),
         headers: { apikey: config.key, "Content-Type": "application/json" },
-        body: JSON.stringify({ checked, feeds: { ...Object.fromEntries(sources.map((s, i) => [s, results[i]])), resets } }),
+        body: JSON.stringify({ checked, feeds: { ...Object.fromEntries(sources.map((s, i) => [s, results[i]])), resets, social, holds } }),
       });
       if (!saved.ok) throw Error("Write failed");
       // Translation is optional and must never invalidate a successful collection.
       if (config.translate) await translateNext(config, request).catch(() => console.warn("News translation deferred"));
       const failed: string[] = sources.filter((_, i) => results[i] === null);
-      if (resets.partial) failed.push("thsottiaux");
-      return Response.json({ failed }, { status: results.every(r => r === null) && !resets.posts ? 502 : 200 });
+      for (const author of publicAuthors) {
+        if (social[author] === null || author === "thsottiaux" && resets?.partial) failed.push(author);
+      }
+      const unavailable = results.every(r => r === null) && publicAuthors.every(author => social[author] === null);
+      return Response.json({ failed }, { status: unavailable ? 502 : 200 });
     } catch {
       return new Response(null, { status: 503 });
     }

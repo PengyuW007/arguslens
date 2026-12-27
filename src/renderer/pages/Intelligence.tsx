@@ -15,6 +15,11 @@ import {quotaLevel} from '../quota-view'
 type Item=Story
 const names=(feed:Feed)=>monitors.filter(m=>feed.ids.includes(m.id)).map(m=>m.name).join(' · ')
 const source=(f:Feed)=>(f.official?'':'@')+f.author
+function channel(feed:Feed,ui:Display){
+ if(feed.official)return 'RSS'
+ const host=feed.mirror?'Bluesky':'X · '+new URL(feed.id).hostname
+ return host+' · '+ui.t('newsMirror')+(feed.id.includes('with_replies')?' · '+ui.t('newsReplies'):'')
+}
 const key=(item:Item)=>item.url+'|'+item.date+(item.plan?'|'+(item.plan.at??'')+'|'+item.plan.cancelled:'')
 
 export function NewsLabel({item,ui}:{item:Story,ui:Display}){
@@ -109,6 +114,22 @@ export function useNews(api:Lens,accounts:string){
 }
 export type News=ReturnType<typeof useNews>
 
+function SourceStatus({news,ui}:{news:News,ui:Display}){
+ const {t}=ui
+ const {feeds,disabled}=news
+ if(disabled.list.includes('*'))return t('newsOff')
+ if(news.failed||!feeds?.length)return null
+ const enabled=feeds.filter(f=>!f.paused&&!disabled.list.includes(f.id))
+ if(!enabled.length)return t('newsOff')
+ const failed=enabled.filter(f=>f.failed).length
+ if(!failed)return null
+ if(failed===enabled.length)return <em>{t(news.items.length?'catalogCached':'newsStale')} ({failed}/{enabled.length})</em>
+ const succeeded=enabled.length-failed
+ return ui.lang==='zh'
+  ?<>{t('readingSource')} · {ui.value('succeeded')} {succeeded} · <em>{ui.value('failed')} {failed}</em></>
+  :<>Sources · {succeeded} succeeded · <em>{failed} failed</em></>
+}
+
 function AccountReading({monitor,meter,ui}:{monitor:Monitor,meter:any,ui:Display}){
  const {t,eventTime,fullTime}=ui
  const now=Date.now()
@@ -153,10 +174,9 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
  useEffect(()=>{selected.current?.scrollIntoView({block:'nearest'})},[current?.url,manage,only,kind,account,term])
  function open(item:Item){n.open(item);limit(false);fail(false)}
  const {stamp,eventTime:brief,fullTime}=ui
- const warning=n.feeds?.some(f=>f.failed&&!n.disabled.list.includes(f.id))
  return <section className="intel">
   <div className="page-title">
-   <div><h2>{t(manage?'newsSources':'intelligence')}</h2><small>{t('newsInfo')} {paused?t('newsOff'):warning&&<em>{t('newsStale')}</em>}</small></div>
+   <div><h2>{t(manage?'newsSources':'intelligence')}</h2><small>{t('newsInfo')} <SourceStatus news={n} ui={ui}/></small></div>
    <button className="primary" onClick={()=>show(!manage)}>{t(manage?'intelligence':'newsSources')}</button>
   </div>
   {(error||n.failed)&&<div className="dashboard-error">{t('failed')}</div>}
@@ -166,7 +186,7 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
     const off=paused||n.disabled.list.includes(f.id)
     const state=off?'newsOff':f.failed?'newsStale':'connected'
     return <label className="intel-source" key={f.id}>
-     <b>{names(f)}</b><span>{source(f)}<small>{f.official?'RSS':(f.mirror?'Bluesky':'X')+' · '+t('newsMirror')} {f.id.includes('with_replies')&&t('newsReplies')}</small></span>
+     <b>{names(f)}</b><span>{source(f)}<small>{channel(f,ui)}</small></span>
      <span data-sync={state}>
       {t(state)}<small>{f.at?stamp(f.at):'—'}</small>
      </span>
@@ -200,7 +220,7 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
       <button className="primary" onClick={async()=>{n.open(current);fail(await api.openBulletin(current.url).catch(()=>false)!==true)}}>{t('newsOriginal')} ↗</button></div>
      <div className="intel-byline">
       <b>{source(feed)}</b>
-      <small title={t('lastCheck')+' · '+fullTime(feed.at)}>{feed.official?'RSS':(feed.mirror?'Bluesky':'X')+' · '+t('newsMirror')}</small>
+      <small title={t('lastCheck')+' · '+fullTime(feed.at)}>{channel(feed,ui)}</small>
       {feed.failed&&<em>{t('newsStale')} {feed.at?brief(feed.at):'—'}</em>}
       <small>{t('newsTime')} <time title={fullTime(current.date)}>{brief(current.date)}</time></small>
      </div>
