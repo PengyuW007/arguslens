@@ -2,6 +2,8 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {detailCount} from './count.ts'
+
 export type Language = 'zh' | 'en'
 export function languageOf(value:unknown):Language { return value==='en'?'en':'zh' }
 
@@ -613,13 +615,12 @@ export function quotaStatus(lang:Language,state?:string|null){
 export function formatters(lang:Language,timeZone?:string){
   const locale=lang==='zh'?'zh-CN':'en-US'
   const date=new Intl.DateTimeFormat(locale,{timeZone,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})
-  const number=new Intl.NumberFormat(locale,{maximumFractionDigits:20})
   return {
     time:(x:number|string)=>{
       if(!x)return '—'
       const timestamp=new Date(typeof x==='number'&&x<1e11?x*1000:x)
       return Number.isFinite(timestamp.getTime())?date.format(timestamp):'—'
     },
-    number:(x:number)=>number.format(x)
+    number:detailCount
   }
 }

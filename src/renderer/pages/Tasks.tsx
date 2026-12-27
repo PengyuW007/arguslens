@@ -2,7 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {percentage} from '../../shared/count'
+import {Percent} from '../../shared/NumberDetail'
 import {Tier} from './Tier'
 import {compactCount,UsageNumber,useUsageNumbers} from './UsageNumber'
 import React,{useState} from 'react'
@@ -181,7 +181,7 @@ export function Tasks({d,ui,selection,onChange}:{
  }
  const {root,hint}=useUsageNumbers(ui,(s?.id||'')+selectedTurn)
  const inputVolume=totals[0]+totals[3]+totals[4]
- const hitRate=inputVolume?percentage(100*totals[3]/inputVolume,true):'—'
+ const hitRate=inputVolume?<Percent value={100*totals[3]/inputVolume} fixed/>:'—'
  const metrics=[
    ['modelCalls',calls,all?'allCallsHelp':'callsHelp'],
    ['totalTokens',totals.reduce((sum:number,n:number)=>sum+n,0),'totalHelp'],

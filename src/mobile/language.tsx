@@ -2,7 +2,6 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {percentage} from '../shared/count'
 import {calendarIn, systemZone} from '../shared/calendar'
 import {useSystemTime, type ViewerClock} from '../shared/useSystemTime'
 import {createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode} from 'react'
@@ -56,7 +55,7 @@ function createLabels(language: Language, zone: string, clock?:ViewerClock) {
   return {language, locale, t, zone, clock, local, syncTime:syncTime.format, stamp: local.format, fullStamp: full.format,
     timeOfDay: time.format, forecastDay, dayInZone,
     calendarDate: (iso: string) => day.format(new Date(iso + 'T00:00:00Z')),
-    number: formatters(language,zone).number, rate: (value:number) => percentage(value,true),
+    number: formatters(language,zone).number,
     retry: displayValue(language, 'retry')}
 }
 

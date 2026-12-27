@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-27 - Separate number details from raw clipboard values
+
+- Apply shared precision rules to desktop and mobile labels, hover and focus hints, tap details and copy feedback. Keep localized trend dates and show grouped calls and tokens alongside the bounded estimate. Preserve original numbers for copying, calculations, alerts and storage.
+- Expand mobile balances and percentages inside each account card with a separate copy action. Keep the detail clear of the bottom navigation and return focus to the reading on Escape.
+- Document the three display modes and test rounding, long integers, small prices, bilingual layouts and clipboard behavior with synthetic data. Rebuild both clients. No data migration is required.
+
 ### 2026-12-27 - Match the spending trends provider picker to Intelligence
 
 - Use the same dark menu and option styles in the desktop spending trends drawer. Keep the filters in place as results change, wrap long provider IDs in the list and let Escape cancel a choice without closing the drawer.

@@ -2,17 +2,17 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {compactCount,formatMoney} from '../../shared/count'
+import {formatNumber} from '../../shared/count'
 export {compactCount} from '../../shared/count'
 import React,{useLayoutEffect,useRef} from 'react'
 import type {Display} from '../display'
 
-export function UsageNumber({amount,ui,money=false,estimated}:{amount:number,ui:Pick<Display,'number'|'t'>,money?:boolean,estimated?:boolean}){
- const localized=ui.number(amount)
- const full=Number(localized.replaceAll(',',''))===amount?localized:String(amount)
- const label=money&&estimated!==undefined?ui.t(estimated?'catalogPrice':'recorded')+' · '+full:full
- const visible=money?formatMoney(amount):compactCount(amount)
- return <button type="button" className={money&&visible.length>8?'usage-number long-price':'usage-number'} data-full={label} data-raw={String(amount)}
+export function UsageNumber({amount,ui,money=false,estimated}:{amount:number,ui:Pick<Display,'t'>,money?:boolean,estimated?:boolean}){
+ const kind=money?'money':'count'
+ const detail=formatNumber(amount,kind,'detail')
+ const label=money&&estimated!==undefined?ui.t(estimated?'catalogPrice':'recorded')+' · '+detail:detail
+ const visible=formatNumber(amount,kind,'compact')
+ return <button type="button" title="" className={money&&visible.length>8?'usage-number long-price':'usage-number'} data-full={label} data-raw={formatNumber(amount,kind,'raw')}
    aria-label={ui.t('copy')+' · '+label}>{visible}</button>
 }
 
@@ -31,7 +31,7 @@ export function useUsageNumbers<T extends HTMLElement=HTMLElement>(ui:Display,vi
      tip.hidden=true
    }
    function target(e:Event){
-     return (e.target as Element).closest<HTMLButtonElement>('.usage-number')
+     return (e.target as Element).closest<HTMLButtonElement>('.usage-number,.trend-chart button')
    }
    function show(button:HTMLButtonElement,text:string){
      window.clearTimeout(timer)
@@ -48,7 +48,9 @@ export function useUsageNumbers<T extends HTMLElement=HTMLElement>(ui:Display,vi
    }
    function enter(e:Event){
      const button=target(e)
-     if(button&&button!==active)show(button,button.dataset.full+' · '+ui.t('copy'))
+     if(!button||button===active)return
+     if(button.dataset.full)show(button,button.dataset.full+' · '+ui.t('copy'))
+     else if(button.ariaDescription)show(button,button.ariaLabel+'\n'+button.ariaDescription)
    }
    function leave(e:Event){
      const next=(e as MouseEvent).relatedTarget
@@ -56,13 +58,13 @@ export function useUsageNumbers<T extends HTMLElement=HTMLElement>(ui:Display,vi
    }
    async function copy(e:Event){
      const button=target(e)
-     if(!button)return
-     const raw=button.dataset.raw!
+     if(!button?.dataset.raw)return
+     const raw=button.dataset.raw
      show(button,button.dataset.full!)
      let result='✓'
      try{await navigator.clipboard.writeText(raw)}catch{result='✕'}
      if(active!==button||button.dataset.raw!==raw)return
-     show(button,result+' '+ui.t('copy')+' · '+raw)
+     show(button,result+' '+ui.t('copy')+' · '+button.dataset.full)
      timer=window.setTimeout(hide,1600)
    }
    function escape(e:KeyboardEvent){if(e.key==='Escape')hide()}

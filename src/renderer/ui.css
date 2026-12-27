@@ -186,7 +186,7 @@ main:has(.task-page){height:100vh;min-height:610px;display:flex;flex-direction:c
 .timeline-cost .long-price{font-size:10px;letter-spacing:-0.55px}
 .timeline-cost .usage-number{white-space:nowrap;min-width:max-content}
 .usage-number:hover,.usage-number:focus-visible{background:#20413e;color:#9cf6da}
-.number-hint{position:fixed;z-index:10;pointer-events:none;background:#203342;border:1px solid #466578;padding:5px 10px;border-radius:5px;color:#eef8ff;box-shadow:0 3px 12px #0006;font-size:12px;font-variant-numeric:tabular-nums}
+.number-hint{position:fixed;white-space:pre;max-width:calc(100vw - 12px);overflow-x:auto;z-index:10;pointer-events:none;background:#203342;border:1px solid #466578;padding:5px 10px;border-radius:5px;color:#eef8ff;box-shadow:0 3px 12px #0006;font-size:12px;font-variant-numeric:tabular-nums}
 .timeline.with-sessions{--time-width:132px;scroll-padding-left:calc(var(--time-width) + clamp(118px,10vw,220px) + 20px)}
 .with-sessions .session-title{width:clamp(60px,100cqi - 787px,clamp(118px,10vw,220px))}
 .with-sessions .timeline-main{min-width:121px}

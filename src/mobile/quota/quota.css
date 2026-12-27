@@ -75,7 +75,28 @@
 }
 .aq section[data-state="Current"] small { color: var(--muted); background: #1d2b39; }
 .aq b {margin-left:auto; font-size:20px; color:var(--tone)}
-.aq b span {font-size:12px; font-weight:500}
+.aq .aq-reading {justify-content:flex-end}
+.aq .aq-reading .aq-label {min-width:min(100%, 68px); row-gap:1px}
+.aq .aq-reading .aq-label > span {flex-basis:100%}
+.aq .aq-reading b {font-size:18px}
+.aq .aq-reading b > span:not(.money,.number-inline), .aq .number-unit {font-size:12px; font-weight:500; color:var(--muted)}
+.aq .aq-reading b:has(.number-toggle) {display:contents}
+.aq .aq-reading button.number-toggle {
+  display:inline-flex; align-items:center; gap:6px; cursor:pointer; min-height:44px; margin-block:-8px;
+  text-decoration:none; font-variant-numeric:tabular-nums;
+}
+.aq button.number-toggle::after {
+  content:""; width:6px; height:6px; border:solid var(--muted); border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg); margin:0 3px;
+}
+.aq button.number-toggle[aria-expanded=true]::after {transform:translateY(2px) rotate(225deg); border-color:currentColor}
+.aq .number-inline {
+  scroll-margin-bottom:calc(84px + env(safe-area-inset-bottom));
+  order:1; flex:0 0 100%; box-sizing:border-box; min-width:0; display:flex; align-items:center; justify-content:space-between;
+  gap:10px; margin-top:4px; padding-left:12px; border-radius:10px; background:#192a38; color:#edf5fc;
+  font-size:15px; font-weight:600; font-variant-numeric:tabular-nums;
+}
+.aq .number-inline bdi {min-width:0; white-space:nowrap; overflow-x:auto}
 .aq meter {display:block; width:100%; height:7px; margin:6px 0 10px; appearance:none; border:0; background:#263747; border-radius:6px}
 .aq meter::-webkit-meter-bar {background:#263747; border:none; height:7px}
 .aq meter::-webkit-meter-optimum-value {background:var(--tone); border-radius:6px}

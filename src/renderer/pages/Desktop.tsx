@@ -2,8 +2,8 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {compactCount,percentage} from '../../shared/count'
-import {Count,Money} from '../../shared/NumberDetail'
+import {compactCount} from '../../shared/count'
+import {Count,Money,Percent} from '../../shared/NumberDetail'
 import React,{useEffect,useRef,useState} from 'react'
 import {desktopMessage,type Message} from '../../shared/i18n'
 import type {Display} from '../display'
@@ -32,7 +32,8 @@ function Readings({state,view,ui}:{state:DesktopState,view:string,ui:Display}){
    if(r.hours)return number(r.hours)+' '+t(r.hours===1?'hour':'hours')
    return r.period?t(r.period):'—'
  }
- const left=(r:Reading)=>t('quotaLeft').replace('{value}%',percentage(r.value))
+ const [before,after]=t('quotaLeft').split('{value}%')
+ const left=(r:Reading,summary=false)=><>{before}<Percent value={r.value} summary={summary}/>{after}</>
  const amount=(r:Reading)=>r.value===null?t('uncapped'):<Money currency={r.currency} value={r.value} summary/>
  function row(label:string,g:typeof total){
    return <tr key={label}><td>{label}</td><td><Count value={g.calls}/></td><td><Count value={g.tokens}/></td><td><Money value={g.usd} prefix=""/></td></tr>
@@ -51,14 +52,14 @@ function Readings({state,view,ui}:{state:DesktopState,view:string,ui:Display}){
          </span>
          <span className="desk-value">{!first?t('connected'):first.currency?
            <>{amount(first)}<small>{t(m.id==='openrouter'?'keyLimit':'shortBalance')}</small></>:
-           <>{left(first)}<small>{period(first)}{m.rows.length>1&&' · '+t('moreReadings').replace('{count}',compactCount(m.rows.length-1))}</small>
+           <>{left(first,true)}<small>{period(first)}{m.rows.length>1&&' · '+t('moreReadings').replace('{count}',compactCount(m.rows.length-1))}</small>
              <span className="desk-track"><span style={{width:first.value+'%'}}/></span></>}
          </span>
        </summary>
        <div className="desk-more">
          {m.account?t('accountLabel')+' · '+m.account.slice(0,8):t('unverifiedIdentity')}
          {m.rows.map((r,i)=><div key={i}>{r.currency?<>{r.credit&&t('accountCredit')+' · '}{r.value===null?t('uncapped'):<Money value={r.value} currency={r.currency}/>}</>:
-           period(r)+' · '+left(r)}
+           <>{period(r)} · {left(r)}</>}
            {r.spent!=null&&<> · {t('amountSpent').replace('{amount}','')}<Money value={r.spent} currency={r.currency}/></>}
            {!!r.reset&&<time title={fullTime(resetTimestamp(r.reset))}> · {t('resetsAt').replace('{time}',eventTime(resetTimestamp(r.reset)))}</time>}</div>)}
        </div>

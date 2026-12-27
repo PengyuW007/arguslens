@@ -17,7 +17,7 @@
   padding:8px var(--pad) 4px;
 }
 #model-catalog h2 {font-size:20px; margin:0; letter-spacing:-.35px}
-#model-catalog button:not(.number-detail) {
+#model-catalog button:not(.number-detail,.number-copy) {
   min-height:44px; padding:0 12px; border:1px solid #334c60; border-radius:12px;
   font:600 14px system-ui,sans-serif; background:#172838; color:#6bedcf; cursor:pointer;
   display:flex; align-items:center; justify-content:center; gap:5px;

@@ -2,7 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {formatMoney} from '../../shared/count'
+import {detailCount,formatMoney,formatNumber} from '../../shared/count'
 import {calendarIn} from '../../shared/calendar'
 import {compactCount,UsageNumber} from './UsageNumber'
 import React,{useEffect,useState} from 'react'
@@ -41,7 +41,7 @@ export function useTrendSelection(){
 }
 
 export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,busy:boolean,catalogAt:number,selection:ReturnType<typeof useTrendSelection>}){
-  const {lang,t,number,time}=ui
+  const {lang,t,time}=ui
   const {interval,selectInterval,provider,filter,selected,select}=selection
   const result=useTrend(api,interval,busy,catalogAt,ui.clock)
   const locale=lang==='zh'?'zh-CN':'en-US'
@@ -58,6 +58,15 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
   function breakdown(sum:Totals,format=compactCount){
     return (['recorded','catalogPrice','subscription','unpriced'] as const)
       .filter(key=>sum[key]).map(key=>t(key)+' '+format(sum[key])).join(' · ')
+  }
+  function chartDetail(sum:Totals){
+    const usd=formatNumber(estimate(sum),'money','detail')
+    return [
+      t('estimateUSD')+'  '+usd,
+      t('modelCalls')+'  '+detailCount(sum.calls),
+      'Tokens  '+detailCount(sum.tokens),
+      breakdown(sum,detailCount)
+    ].filter(Boolean).join('\n')
   }
   const providers=new Map(Array.from(sources,([id,source])=>[id,source.name]))
   for(const bucket of result?.buckets??[]){
@@ -94,10 +103,8 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
       <div className="trend-caption"><span>{t('estimateUSD')}</span><span>{t('modelCalls')}</span><small>{t('periodHelp').replace('{zone}',timeZone)}</small></div>
       <div className="trend-chart" aria-busy={!focus}>
         {!focus&&Array.from({length:8},(_,i)=><button key={i} disabled aria-hidden="true"/>)}
-        {buckets.map(b=>{
-          const label=[fullDate.format(b.start),estimate(b)===null?'—':'USD '+b.usd,
-            number(b.calls)+' '+t('modelCalls'),breakdown(b,number)].filter(Boolean).join(' · ')
-          return <button key={b.start} aria-pressed={focus===b} onClick={()=>select(b.day)} title={label} aria-label={label}>
+        {buckets.map(b=><button key={b.start} aria-pressed={focus===b} onClick={()=>select(b.day)}
+            aria-label={fullDate.format(b.start)} aria-description={chartDetail(b)}>
             <b>{formatMoney(estimate(b))}</b>
             <span className="trend-bars" aria-hidden="true">
               <i style={{height:(max?100*b.usd/max:0)+'%'}}/>
@@ -105,8 +112,7 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
             </span>
             <span>{compactCount(b.calls)}</span>
             <small>{interval==='monthly'?b.day.slice(0,7):date.format(b.start)}</small>
-          </button>
-        })}
+          </button>)}
       </div>
       {!focus&&<div className="trend-total" role="status"><b>{t('loading')}</b></div>}
     </>}
@@ -117,18 +123,18 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
         <span><small>Tokens</small><UsageNumber ui={ui} amount={focus.tokens}/></span>
         <b><small>{t('estimateUSD')}</small>{price(estimate(focus))}</b>
       </div>
-      {focus.calls===0?<p className="trend-empty">{t('noUsage')}</p>:<small title={breakdown(focus,number)}>{breakdown(focus)}</small>}
+      {focus.calls===0?<p className="trend-empty">{t('noUsage')}</p>:<small title={breakdown(focus,detailCount)}>{breakdown(focus)}</small>}
       {focus.groups.map(group=><details key={group.provider} className="usage-group">
         <summary>
           <b>{providers.get(group.provider)}</b>
           <span><UsageNumber ui={ui} amount={group.calls}/> {t(group.calls===1?'call':'calls')}</span>
           <span><UsageNumber ui={ui} amount={group.tokens}/> Tokens</span>
           <b>{price(estimate(group),true)}</b>
-          <small title={breakdown(group,number)}>{breakdown(group)}</small>
+          <small title={breakdown(group,detailCount)}>{breakdown(group)}</small>
         </summary>
         {heading}
         {group.models.map(m=><div className="usage-line" key={m.model}>
-          <span>{m.model||'—'}<small title={breakdown(m,number)}>{breakdown(m)}</small></span>
+          <span>{m.model||'—'}<small title={breakdown(m,detailCount)}>{breakdown(m)}</small></span>
           <span><UsageNumber ui={ui} amount={m.calls}/></span><span><UsageNumber ui={ui} amount={m.tokens}/></span><span>{price(estimate(m))}</span>
         </div>)}
         <details className="usage-calls">

@@ -2,7 +2,6 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {percentage} from '../../shared/count'
 import {Money,Percent} from '../../shared/NumberDetail'
 import {OpenAICredits} from '../../shared/OpenAICredits'
 import {Collapsible,CollapsibleContent,CollapsibleTrigger} from '../collapsible'
@@ -159,7 +158,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
    if(n===null)return <span className="unlimited">{t('unlimitedWindow')}</span>
    return <span className={'quota-value '+(quotaLevel(n)||'')}>
      <span className="progress-track"><span style={{width:Math.max(0,Math.min(100,n))+'%'}}/></span>
-     <b>{summary?percentage(n):<Percent value={n}/>}</b>
+     <b><Percent value={n} summary={summary}/></b>
    </span>
  }
  function rowStatus(row:any){

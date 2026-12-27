@@ -2,7 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {compactCount,percentage} from '../../shared/count'
+import {compactCount} from '../../shared/count'
 import {Money,Percent} from '../../shared/NumberDetail'
 import React,{useState} from 'react'
 import type {Display} from '../display'
@@ -52,7 +52,7 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
         <div className="metric">
           {balance?t('shortBalance'):reset?t('resetIn'):null}
           <em>{balance?money(a.currency,a.value):reset?countdown(a.reset!):remaining}</em>
-          {!reset&&<span className="desc">{t('alertThreshold')} {balance?money(a.currency,options[a.currency]):percentage(options.percent)}</span>}
+          {!reset&&<span className="desc">{t('alertThreshold')} {balance?money(a.currency,options[a.currency]):<Percent value={options.percent}/>}</span>}
         </div>
         {!balance&&a.reset&&<div className="when">{t('reset')} {time(a.reset)}{reset&&<> · {remaining}</>}</div>}
       </div>

@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {compactCount,formatMoney,percentage,unitPrice} from '../src/shared/count.ts'
+import {compactCount,formatMoney,formatNumber,percentage,unitPrice} from '../src/shared/count.ts'
 
 test('USD and CNY distinguish cents, signed sub-cent readings, zero and missing prices',()=>{
   for (const currency of ['USD','CNY']) {
@@ -49,4 +49,37 @@ test('Unit rates keep small quotes distinct and percentages preserve partial win
   assert.equal(percentage(99.99999),'>99.99%')
   assert.equal(percentage(100),'100%')
   assert.equal(percentage(25,true),'25.00%')
+})
+
+test('Compact labels and bounded details never replace the raw clipboard value',()=>{
+  for (const [kind,input,short,detail] of [
+    ['money',66.8559872,'66.86','66.856'],
+    ['money',117.7122044,'117.71','117.7122'],
+    ['money',1234567.891234,'1.23M','1,234,567.8912'],
+    ['money',999.995,'1K','999.995'],
+    ['money',0.1+0.2,'0.30','0.30'],
+    ['money','0.01000000','0.01','0.01'],
+    ['money',-0.000125365,'−(<0.01)','-0.00012537'],
+    ['money',1.234e-10,'<0.01','1.23E-10'],
+    ['money',0,'0.00','0.00'],
+    ['count',1823,'1.82K','1,823'],
+    ['count',120263891,'120.26M','120,263,891'],
+    ['count','10000004999999999','10,000T','10,000,004,999,999,999'],
+    ['price',0.141953125,'0.141953','0.14195313'],
+    ['price',0.00012536,'0.000125','0.00012536'],
+    ['percent',86.563245,'86.56%','86.5632%'],
+    ['percent',99.99999,'>99.99%','>99.9999%'],
+    ['percent',0.00001,'<0.01%','1E-5%'],
+    ['hitRate',25,'25.00%','25%']
+  ]) {
+    for (const currency of ['USD','CNY']) {
+      assert.equal(formatNumber(input,kind,'compact',currency),short)
+      assert.equal(formatNumber(input,kind,'detail',currency),detail)
+      assert.equal(formatNumber(input,kind,'raw',currency),String(input))
+    }
+  }
+  for (const mode of ['compact','detail','raw']) {
+    for (const missing of [null,undefined,NaN,Infinity,'']) assert.equal(formatNumber(missing,'money',mode),'—')
+    assert.equal(formatNumber('1234.56780','money',mode,'KWD'),'1234.56780')
+  }
 })
