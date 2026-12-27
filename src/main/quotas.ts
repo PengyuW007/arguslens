@@ -7,7 +7,8 @@ import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import {join,isAbsolute,delimiter} from 'node:path'
 import {homedir} from 'node:os'
-import {execFile,spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {execFile,spawn,type ChildProcess} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {AccountError,meter} from './adapters.ts'
 import {queryAccount} from './account-query.ts'
@@ -24,19 +25,27 @@ function executable(path:string){
 }
 
 // Resolve only the current user's registered Codex Store package.
-let retryStoreAt=0
-async function windowsInstallLocation(env:NodeJS.ProcessEnv){
+let retryStoreAt=0,storeError:CodexError|undefined
+async function windowsInstallLocation(env:NodeJS.ProcessEnv,manual=false){
  // Avoid starting PowerShell on every polling tick on PCs without Codex.
- if(Date.now()<retryStoreAt)return
+ if(!manual&&Date.now()<retryStoreAt){
+   if(storeError)throw storeError
+   return
+ }
  const root=env.SystemRoot
  if(!root||!isAbsolute(root))return
  const shell=join(root,'System32/WindowsPowerShell/v1.0/powershell.exe')
- const script="[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-AppxPackage -Name OpenAI.Codex | Where-Object PackageFamilyName -eq 'OpenAI.Codex_2p2nqsd0c76g0' | Select-Object -First 1 -ExpandProperty InstallLocation"
- const location=await new Promise<string>(resolve=>{
+ const script="[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-AppxPackage -Name OpenAI.Codex -ErrorAction Stop | Where-Object PackageFamilyName -eq 'OpenAI.Codex_2p2nqsd0c76g0' | Select-Object -First 1 -ExpandProperty InstallLocation"
+ const location=await new Promise<string>((resolve,reject)=>{
    execFile(shell,['-NoProfile','-NonInteractive','-Command',script],
-     {windowsHide:true,timeout:4000,encoding:'utf8'},(error,output)=>resolve(error?'':output.trim()))
+     {windowsHide:true,timeout:4000,encoding:'utf8'},(error,output)=>error?reject(error):resolve(output.trim()))
+ }).catch(error=>{
+   retryStoreAt=Date.now()+300000
+   storeError=new CodexError('codexUnavailable','Get-AppxPackage',undefined,!!error.killed)
+   throw storeError
  })
- if(!location)retryStoreAt=Date.now()+300000
+ storeError=undefined
+ retryStoreAt=location?0:Date.now()+300000
  return location
 }
 
@@ -50,7 +59,20 @@ async function windowsDesktop(env:NodeJS.ProcessEnv,lookup:typeof windowsInstall
  }
 }
 
-export async function codexCommand(home:string,env:NodeJS.ProcessEnv,platform=process.platform,lookup=windowsInstallLocation){
+async function desktopCommand(home:string,env:NodeJS.ProcessEnv,platform:NodeJS.Platform,lookup:typeof windowsInstallLocation):Promise<Command|undefined>{
+ if(platform==='win32'){
+   const exe=await windowsDesktop(env,lookup)
+   if(exe)return {exe,env,bundled:true}
+ }
+ if(platform==='darwin'){
+   for(const dir of ['/Applications',join(home,'Applications')]){
+     const exe=join(dir,'Codex.app/Contents/Resources/codex')
+     if(executable(exe))return {exe,env,bundled:true}
+   }
+ }
+}
+
+export async function codexCommand(home:string,env:NodeJS.ProcessEnv,platform=process.platform,lookup=windowsInstallLocation):Promise<Command>{
  if(platform==='win32'){
    const vendor=join(env.APPDATA||home,'npm/node_modules/@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe')
    if(isAbsolute(vendor)&&executable(vendor))return {exe:vendor,env}
@@ -60,8 +82,8 @@ export async function codexCommand(home:string,env:NodeJS.ProcessEnv,platform=pr
      const exe=join(bin,'codex.exe')
      if(executable(exe))return {exe,env}
    }
-   const exe=await windowsDesktop(env,lookup)
-   if(exe)return {exe,env}
+   const bundle=await desktopCommand(home,env,platform,lookup)
+   if(bundle)return bundle
    throw new CodexError('codexMissing')
  }
  const bins=['/opt/homebrew/bin','/usr/local/bin',join(home,'.local/bin'),...(env.PATH||'').split(delimiter)]
@@ -85,43 +107,97 @@ export async function codexCommand(home:string,env:NodeJS.ProcessEnv,platform=pr
    // npm launchers use /usr/bin/env node, even when invoked by absolute path.
    if(executable(exe)&&executable(join(bin,'node')))return {exe,env:{...env,PATH:bin+delimiter+(env.PATH||'/usr/bin:/bin')}}
  }
- if(platform==='darwin'){
-   for(const dir of ['/Applications',join(home,'Applications')]){
-     const exe=join(dir,'Codex.app/Contents/Resources/codex')
-     if(executable(exe))return {exe,env}
-   }
- }
+ const bundle=await desktopCommand(home,env,platform,lookup)
+ if(bundle)return bundle
  throw new CodexError('codexMissing')
 }
 
+type Command={exe:string,env:NodeJS.ProcessEnv,bundled?:boolean}
 class CodexError extends Error{
- readonly code:'codexMissing'|'codexSignedOut'
- constructor(code:CodexError['code']){super(code);this.code=code}
+ readonly code:'codexMissing'|'codexSignedOut'|'invalidReading'|'noQuotaSupport'|'codexUnavailable'
+ readonly step?:string
+ readonly source?:'CLI'|'Desktop'
+ readonly timedOut:boolean
+ constructor(code:CodexError['code'],step?:string,command?:Command,timedOut=false){
+   super(code)
+   this.code=code
+   this.step=step
+   this.source=command?(command.bundled?'Desktop':'CLI'):undefined
+   this.timedOut=timedOut
+ }
 }
 
-export async function codex(home=homedir(),environment=process.env,current=()=>true){
- const {exe,env}=await codexCommand(home,environment)
- if(!current())throw Error('Monitoring changed')
+// Only an OS launch failure permits another executable. Once spawned, the
+// selected client owns this attempt, including sign-out and protocol errors.
+export async function startCodex<T extends ChildProcess>(home:string,env:NodeJS.ProcessEnv,current:()=>boolean,
+ start:(command:Command)=>T,manual=true){
+ const lookup=(env:NodeJS.ProcessEnv)=>windowsInstallLocation(env,manual)
+ const first=await codexCommand(home,env,process.platform,lookup)
+ async function launch(command:Command){
+   if(!current())throw Error('Monitoring changed')
+   const proc=start(command)
+   await once(proc,'spawn')
+   return {proc,command}
+ }
+ try{return await launch(first)}
+ catch{
+   if(!current())throw Error('Monitoring changed')
+   if(!first.bundled){
+     const bundle=await desktopCommand(home,env,process.platform,lookup)
+     if(bundle&&bundle.exe!==first.exe){
+       try{return await launch(bundle)}
+       catch{throw new CodexError('codexUnavailable','launch',bundle)}
+     }
+   }
+   throw new CodexError('codexUnavailable','launch',first)
+ }
+}
+
+export async function codex(home=homedir(),environment=process.env,current=()=>true,manual=true){
+ const {proc,command}=await startCodex(home,environment,current,({exe,env})=>
+   spawn(exe,['app-server'],{windowsHide:true,stdio:['pipe','pipe','ignore'],cwd:home,env}),manual)
  return new Promise((resolve,reject)=>{
-  const proc=spawn(exe,['app-server'],{windowsHide:true,stdio:['pipe','pipe','ignore'],cwd:home,env})
-  const timer=setTimeout(()=>{proc.kill();reject()},12000)
-  proc.on('error',error=>reject((error as NodeJS.ErrnoException).code==='ENOENT'?new CodexError('codexMissing'):error));proc.stdin.on('error',reject)
-  proc.on('close',()=>{clearTimeout(timer);reject()})
-  const send=(o:any)=>proc.stdin.write(JSON.stringify(o)+'\n')
-  createInterface({input:proc.stdout}).on('line',line=>{
-   try{
-    const v=JSON.parse(line)
-    if(!current()){proc.kill();reject();return}
-    if(v.error){proc.kill();reject();return}
-    if(v.id===1){send({method:'initialized'});send({id:2,method:'account/read',params:{refreshToken:false}})}
-    if(v.id===2){
-      if(v.result?.account===null){reject(new CodexError('codexSignedOut'));proc.kill();return}
-      send({id:3,method:'account/rateLimits/read'})
-    }
-    if(v.id===3){resolve(v.result);proc.kill()}
-   }catch{}
-  })
-  send({id:1,method:'initialize',params:{clientInfo:{name:'arguslens',version:'0.1.0'}}})
+   const steps=['initialize','account/read','account/rateLimits/read']
+   let id=1,done=false
+   const timer=setTimeout(()=>fail('codexUnavailable',steps[id-1],true),12000)
+   function finish(){
+     done=true
+     clearTimeout(timer)
+     proc.kill()
+   }
+   function fail(code:CodexError['code']='codexUnavailable',step=steps[id-1],timedOut=false){
+     if(done)return
+     finish()
+     reject(new CodexError(code,step,command,timedOut))
+   }
+   proc.on('error',()=>fail())
+   proc.stdin.on('error',()=>fail())
+   proc.stdout.on('error',()=>fail())
+   proc.on('close',()=>fail())
+   const send=(o:any)=>proc.stdin.write(JSON.stringify(o)+'\n')
+   createInterface({input:proc.stdout}).on('line',line=>{
+     if(done)return
+     let v
+     try{v=JSON.parse(line)}catch{return}
+     if(v?.id!==id||v.method)return
+     if(!current()||v.error)return fail()
+     if(!v.result||typeof v.result!=='object')return fail('invalidReading')
+     if(id===1){
+       send({method:'initialized'})
+       send({id:++id,method:'account/read',params:{refreshToken:false}})
+     }else if(id===2){
+       const account=v.result.account
+       if(account===null)return fail('codexSignedOut')
+       if(account?.type==='apiKey'||account?.type==='amazonBedrock')return fail('noQuotaSupport',account.type)
+       if(account?.type!=='chatgpt')return fail('invalidReading')
+       send({id:++id,method:'account/rateLimits/read'})
+     }else{
+       finish()
+       resolve(v.result)
+     }
+   })
+   if(!current())return fail()
+   send({id,method:'initialize',params:{clientInfo:{name:'arguslens',version:'0.1.0'}}})
  })
 }
 
@@ -152,7 +228,7 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
      const id=monitor.id
      // Invalidate the routing cache before changing visibility, including on resume.
      if(monitor.auth==='cli'||monitor.auth==='key')put(id+'.meter',{at:0,left:null})
-     if(monitor.auth==='client')clients.delete(id)
+     if(monitor.auth==='client')clients.delete(monitor.id)
      if(monitor.auth==='desktop')harness=undefined
      versions[id]=randomUUID()
    }
@@ -193,14 +269,19 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    }
    let info
    try{
-     if(monitor.auth==='cli')info=meter(n,await commands.codex(undefined,undefined,current))
-     else{
+     if(monitor.auth==='cli'){
+       const reading=await commands.codex(undefined,undefined,current,!timer)
+       try{info=meter(n,reading)}
+       catch{throw new CodexError('invalidReading','account/rateLimits/read')}
+     }else{
        const key=safeStorage.decryptString(fs.readFileSync(path(n+'.key')))
        const checkCredits=!timer||n!=='openrouter'||get(n+'.meter').creditError!=='permissionDenied'
        info=await queryAccount(monitor.id,key,guarded,checkCredits)
      }
    }catch(error){
-     info={left:null,error:monitor.auth==='cli'?(error instanceof CodexError?error.code:'codexUnavailable'):error instanceof AccountError?error.code:'checkKey'}
+     if(error instanceof CodexError){
+       info={left:null,error:error.code,codexStep:error.step,codexSource:error.source,codexTimeout:error.timedOut}
+     }else info={left:null,error:monitor.auth==='cli'?'codexUnavailable':error instanceof AccountError?error.code:'checkKey'}
    }
    if(current())put(n+'.meter',{at:Date.now(),...info,version})
  }

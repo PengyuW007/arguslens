@@ -2,7 +2,6 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {once} from 'node:events'
 import childProcess from 'node:child_process'
 import {syncBuiltinESMExports} from 'node:module'
 import test from 'node:test'
@@ -18,6 +17,12 @@ const server=`require('node:readline').createInterface({input:process.stdin}).on
  if(!['initialize','initialized','account/read','account/rateLimits/read'].includes(method))process.exit(1)
  if(!id)return
  const mode=process.env.MODE
+ if(method==='initialize'&&mode==='stray')console.log(JSON.stringify({id:3,error:{code:-1}}))
+ if(method==='account/read'&&mode==='timeout')return
+ if(method==='account/read'&&mode==='key')return console.log(JSON.stringify({id,result:{account:{type:'apiKey'}}}))
+ if(method==='account/read'&&mode==='malformed')return console.log(JSON.stringify({id,result:{}}))
+ if(method==='account/read'&&mode==='rpc')return console.log(JSON.stringify({id,error:{message:'synthetic-private-detail'}}))
+ if(method==='account/rateLimits/read'&&mode==='empty')return console.log(JSON.stringify({id,result:{rateLimits:{primary:null,secondary:null}}}))
  if(method==='account/rateLimits/read'&&mode==='error')return console.log(JSON.stringify({id,error:{code:-1}}))
  const result=method==='account/read'?{account:mode==='out'?null:{type:'chatgpt'}}:
  method==='account/rateLimits/read'?{rateLimits:{primary:{usedPercent:20,windowDurationMins:300,resetsAt:2000000000}}}:{}
@@ -69,7 +74,7 @@ test('Windows checks use only the existing account and distinguish missing, sign
    await Promise.all(closed)
    rmSync(home,{recursive:true,force:true})
  })
- const env={PATH:''}
+ const env={PATH:'',SystemRoot:home}
  const data=new Map()
  const files={get:key=>data.get(key),put:(key,value)=>data.set(key,value),path:key=>join(home,key)}
  const quotas=createQuotas(files,{},()=>assert.fail(),{codex:()=>codex(home,env)})
@@ -77,10 +82,26 @@ test('Windows checks use only the existing account and distinguish missing, sign
  const exe=join(bin,'codex.exe')
  const spawn=childProcess.spawn
  const launches=[],closed=[]
+ let deadline
+ const bundle=join(home,'app/resources/codex.exe')
+ let lookups=0
+ t.mock.method(childProcess,'execFile',(_file,_args,_options,done)=>{
+   lookups++
+   if(env.MODE==='blocked')return done(Object.assign(Error('synthetic-private-detail'),{killed:true}))
+   done(null,env.MODE==='missing'?'':home)
+ })
  t.mock.method(childProcess,'spawn',(file,args,options)=>{
    launches.push([file,args])
-   const child=spawn(process.execPath,['-e',server],options)
-   closed.push(once(child,'close'))
+   const child=options.env.MODE==='broken'&&file===exe?
+     spawn(join(home,'absent.exe'),[],options):spawn(process.execPath,['-e',server],{...options,env:{MODE:options.env.MODE}})
+   if(options.env.MODE==='timeout'){
+     const write=child.stdin.write.bind(child.stdin)
+     t.mock.method(child.stdin,'write',line=>{
+       if(JSON.parse(line).method==='account/read')queueMicrotask(()=>deadline())
+       return write(line)
+     })
+   }
+   closed.push(new Promise(resolve=>child.once('close',resolve)))
    return child
  })
  syncBuiltinESMExports()
@@ -90,13 +111,48 @@ test('Windows checks use only the existing account and distinguish missing, sign
    await quotas.sync('manual','codex')
    return quotas.status().meters.find(m=>m.id==='codex')
  }
+ const blocked=await check('blocked')
+ assert.equal(blocked.error,'codexUnavailable')
+ assert.equal(blocked.codexStep,'Get-AppxPackage')
+ assert.equal(blocked.codexTimeout,true)
+ assert.ok(!JSON.stringify(blocked).includes('synthetic-private-detail'))
+ await assert.rejects(codex(home,env,()=>true,false),{step:'Get-AppxPackage'})
+ assert.equal(lookups,1)
  assert.equal((await check('missing')).error,'codexMissing')
  mkdirSync(bin,{recursive:true})
  writeFileSync(exe,'')
+ mkdirSync(join(home,'app/resources'),{recursive:true})
+ writeFileSync(bundle,'')
+ const broken=await check('broken')
+ assert.equal(broken.left,80)
+ assert.deepEqual(launches.splice(0),[[exe,['app-server']],[bundle,['app-server']]])
+ assert.equal(lookups,3)
  assert.equal((await check('out')).error,'codexSignedOut')
  assert.equal((await check('error')).error,'codexUnavailable')
  assert.equal((await check('ok')).left,80)
- assert.deepEqual(launches,Array(3).fill([exe,['app-server']]))
+ const key=await check('key')
+ assert.equal(key.error,'noQuotaSupport')
+ assert.equal(key.codexStep,'apiKey')
+ assert.equal((await check('malformed')).error,'invalidReading')
+ assert.equal((await check('empty')).error,'invalidReading')
+ const rpc=await check('rpc')
+ assert.equal(rpc.error,'codexUnavailable')
+ assert.equal(rpc.codexStep,'account/read')
+ assert.equal(rpc.codexSource,'CLI')
+ assert.ok(!JSON.stringify(rpc).includes('synthetic-private-detail'))
+ assert.equal((await check('stray')).left,80)
+ assert.deepEqual(launches,Array(8).fill([exe,['app-server']]))
+ // A stalled account read must not start a second client or report sign-out.
+ const timer=globalThis.setTimeout
+ t.mock.method(globalThis,'setTimeout',(callback,delay,...args)=>{
+   if(delay===12000)deadline=callback
+   return timer(callback,delay,...args)
+ })
+ const timeout=await check('timeout')
+ assert.equal(timeout.error,'codexUnavailable')
+ assert.equal(timeout.codexTimeout,true)
+ assert.equal(timeout.codexStep,'account/read')
+ assert.equal(launches.length,9)
 })
 
 test('Desktop Codex is a fallback for empty launch paths on Windows and macOS',async t=>{

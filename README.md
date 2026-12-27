@@ -75,7 +75,13 @@ Search for `Codex` or `DeepSeek Harness` in **Task scheduling** to find those se
 
 Local history remains visible even when an account check fails. In **Subscription & quota**, open **Account connection settings** and choose **Codex**. Use **Check signed-in client** first. ArgusLens looks for a standalone CLI, including NVM installations on macOS and Linux. If none is found, it checks the registered Windows Store app or Codex.app in /Applications or ~/Applications on macOS.
 
-If the CLI is missing, install the official Codex CLI and restart ArgusLens. If it reports a signed-out account, choose **Sign in with Codex** and complete sign-in locally. A failed quota check alone does not establish that you signed out. Retry the check before changing accounts. OpenAI API keys cannot verify a Codex subscription.
+Two installers can show the same version. Open **ArgusLens → About ArgusLens → Source code** and compare the commit at the end of the address with the build you received. For support, share the short commit, operating system, provider and status line. Keep account details and credentials private.
+
+**No readings available** means the monitor has no data yet. For Codex, use the account detail to narrow down the cause.
+
+- **Codex CLI not found** means the app could not locate an executable. Check the installation and select **Check signed-in client** again. On Windows a manual check retries Store discovery immediately. If the app has no compatible bundled executable, install the official standalone CLI.
+- A **Get-AppxPackage** or **launch** failure means Windows package discovery or process startup failed. **initialize**, **account/read** and **account/rateLimits/read** identify the last step attempted. Retry a failed check before changing accounts.
+- **Codex CLI signed out** refers to the selected client. Choose **Sign in with Codex** only if you want to sign in there. An API key or Amazon Bedrock account cannot provide the ChatGPT subscription windows. Use the intended ChatGPT account and check again.
 
 ArgusLens checks the local Codex CLI and configured usage monitors at startup and once a minute. Connection-only monitors run at startup and on demand. These checks never run inference or send prompts or project files.
 

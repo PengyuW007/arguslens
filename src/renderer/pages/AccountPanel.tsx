@@ -12,13 +12,13 @@ import {SavedKey} from './SavedKey'
 import {accountState} from '../quota-view'
 import {accountModels,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
 import type {ViewerClock} from '../../shared/useSystemTime'
-import type {Message} from '../../shared/i18n'
+import {displayValue,type Language,type Message} from '../../shared/i18n'
 
 const empty:Discovery={configuration:[],history:[],plugin:[],warnings:[]}
 const filters=['allProviders','connected','canConnect','needsAttention','detectedOnly','localDetection','excludedMonitors','onlineCatalog'] as const
 
-export function AccountPanel({api,dashboard,busy,msg,act,t,time,clock,number,clear}:{
-  api:Lens,dashboard:any,busy:boolean,msg?:Message,act:(action:Action,input?:unknown)=>Promise<void>,
+export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,number,clear}:{
+  lang:Language,api:Lens,dashboard:any,busy:boolean,msg?:Message,act:(action:Action,input?:unknown)=>Promise<void>,
   clock:ViewerClock,t:(key:Message)=>string,time:(timestamp:number)=>string,number:(value:number)=>string,clear:()=>void
 }){
   const [data,setData]=useState(empty)
@@ -105,7 +105,10 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,clock,number,cle
     const key=monitor?.auth==='key'
     const router=monitor?.id==='openrouter'
     const cli=monitor?.id==='codex'||monitor?.id==='claude-code'
-    const missing=meter?.error==='codexMissing'
+    const codex=monitor?.id==='codex'
+    const step=codex&&['Get-AppxPackage','launch','initialize','account/read','account/rateLimits/read','apiKey','amazonBedrock'].includes(meter?.codexStep)?meter.codexStep:null
+    const source=codex&&['Desktop','CLI'].includes(meter?.codexSource)?'Codex '+meter.codexSource:null
+    const missing=meter?.error==='codexMissing'||step==='Get-AppxPackage'||step==='launch'
     const canLogin=router?!saved:cli&&!missing&&(!meter||meter.error||!meter.rows&&!meter.notice)
     return <>
       <div className="connection-tools">
@@ -131,20 +134,23 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,clock,number,cle
         </>}
         {key&&!router&&<p>{t(monitor.id==='gemini'?'geminiReason':'keyReason')}</p>}
         {router&&saved&&<p>{t('routerExisting')}</p>}
-        {monitor&&!key&&(missing||!meter&&monitor.id!=='cursor')&&<p>{t('clientMissing')}</p>}
+        {monitor&&!key&&!meter&&monitor.id!=='cursor'&&<p>{t('noReadings')}</p>}
         {monitor?.id==='copilot'&&<p>{t('copilotLogin')}</p>}
         {monitor?.id==='kimi-code'&&<p>{t('kimiLogin')}</p>}
         {monitor?.metric==='connectionOnly'&&<p>{t('connectionHelp')}</p>}
         {meter?.creditError&&<p className="quotaLow">{t('balance')} · {t(meter.creditError)}</p>}
         {monitor?.metric==='subscription'&&key&&monitor.id!=='go'&&<p>{t('planHelp')}</p>}
-        {meter?.error&&<p className="quotaEmpty">{t(meter.error)}</p>}
+        {meter?.error&&<p className="quotaEmpty">
+          {t(meter.error)}
+          {step&&<small> · {[source,step==='apiKey'?t('apiKey'):step,meter.codexTimeout&&displayValue(lang,'timeout')].filter(Boolean).join(' · ')}</small>}
+        </p>}
         {monitor?.auth==='client'&&meter?.identity&&<strong>{meter.identity}</strong>}
         {meter?.notice&&<p>{t(meter.notice)}</p>}
         {monitor?.id==='cursor'&&(!meter?.cursorEnabled||meter.error)&&<button className="primary" disabled={busy} onClick={()=>act('cursorConnect')}>{t('cursorConnect')}</button>}
         {monitor?.id==='cursor'&&meter?.cursorEnabled&&<button disabled={busy} onClick={()=>act('cursorDisconnect')}>{t('cursorDisconnect')}</button>}
         {monitor?.id==='cursor'&&<button onClick={()=>api.openBulletin('https://cursor.com/dashboard?tab=usage')}>{t('cursorUsage')} ↗</button>}
         {monitor?.auth==='desktop'&&<p>{meter?.identity&&<strong>{meter.identity} · </strong>}{t('harnessHelp')}</p>}
-        {monitor?.auth==='cli'&&!missing&&<p>{t('codexMonitorHelp')}</p>}
+        {codex&&!missing&&<p>{meter?.error==='noQuotaSupport'?'ChatGPT · '+t('subscription'):t('codexMonitorHelp')}</p>}
         {monitor&&'help' in monitor&&<p>{t(monitor.help)}</p>}
         {monitor?.id==='claude-code'&&<details><summary>statusLine · settings.json</summary>
           <textarea readOnly rows={6} style={{width:'100%'}} value={claudeSettings} onFocus={e=>e.target.select()}/>

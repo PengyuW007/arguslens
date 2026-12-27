@@ -7,7 +7,7 @@ import {createServer} from 'node:http'
 import {spawn} from 'node:child_process'
 import {readAccountResponse} from './account-query.ts'
 import {launcher,type ClientPaths} from './client-usage.ts'
-import {codexCommand} from './quotas.ts'
+import {startCodex} from './quotas.ts'
 
 type OpenBrowser=(url:string)=>Promise<void>
 const nonce=()=>randomBytes(32).toString('base64url')
@@ -65,15 +65,19 @@ export async function authorizeRouter(open:OpenBrowser,signal:AbortSignal,reques
 }
 
 export async function loginClient(id:'codex'|'claude-code',paths:ClientPaths,signal:AbortSignal){
-  const command=id==='codex'?await codexCommand(paths.home,paths.env):launcher('claude',paths)
-  if(!command||signal.aborted)throw Error()
-  const exe='exe' in command?command.exe:command.file
-  const env={...command.env}
-  for(const key of ['OPENAI_API_KEY','CODEX_API_KEY','ANTHROPIC_API_KEY','ANTHROPIC_AUTH_TOKEN','CLAUDE_CODE_OAUTH_TOKEN'])delete env[key]
-  await new Promise<void>((resolve,reject)=>{
-    const child=spawn(exe,id==='codex'?['login']:['auth','login'],{
+  function start(exe:string,environment:NodeJS.ProcessEnv){
+    const env={...environment}
+    for(const key of ['OPENAI_API_KEY','CODEX_API_KEY','ANTHROPIC_API_KEY','ANTHROPIC_AUTH_TOKEN','CLAUDE_CODE_OAUTH_TOKEN'])delete env[key]
+    return spawn(exe,id==='codex'?['login']:['auth','login'],{
       cwd:paths.home,env,stdio:'ignore',windowsHide:true,signal
     })
+  }
+  signal.throwIfAborted()
+  const command=id==='claude-code'?launcher('claude',paths):undefined
+  if(id==='claude-code'&&!command)throw Error()
+  const child=command?start(command.file,command.env):
+    (await startCodex(paths.home,paths.env,()=>!signal.aborted,({exe,env})=>start(exe,env))).proc
+  await new Promise<void>((resolve,reject)=>{
     child.once('error',reject)
     child.once('exit',code=>code===0?resolve():reject(Error()))
   })

@@ -94,7 +94,11 @@ writeFileSync(preload,`
    catalog:async()=>({at:1,providers:{opencode:{id:'opencode',models:{
      other:{id:'other',limit:{context:1048576,output:128000},cost:{input:0.001,output:2}}
    }}},failed:false}),
-   sync:async()=>{
+   sync:async id=>{
+     if(login&&id==='codex'){
+       meters[0]={id:'codex',error:'codexUnavailable',codexSource:'Desktop',codexStep:'account/read',codexTimeout:true}
+       return 'synced'
+     }
      if(extended)meters=meters.map(m=>m.id==='openrouter'?{...m,...${JSON.stringify(uncapped)}}:
        m.id==='cursor'?{id:'cursor',cursorEnabled:true,identity:'c•••@example.org',left:68,rows:[{period:'monthly',value:68,reset:4070908800000}],
          cursorPlan:{tier:'pro',used:640,limit:2000,extra:230}}:
@@ -638,6 +642,14 @@ async function test(win){
    await run("[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('Codex')).click()")
    await until("document.querySelector('.connection-detail')?.textContent.includes('Codex CLI not found')")
    assert.equal(await run("!!document.querySelector('.account-login')"),false)
+   assert.ok(!(await run("document.querySelector('.connection-detail').textContent")).includes(translate('en','clientMissing')))
+   await press('.form-actions .primary')
+   await until("document.querySelector('.connection-detail')?.textContent.includes('Codex Desktop · account/read · Timeout')")
+   for(const lang of ['zh','en']){
+     await press('dialog [lang='+lang+']')
+     await until(`document.documentElement.lang.startsWith('${lang}')`)
+     await fits('dialog,.connection-detail,.form-actions')
+   }
    await fits('dialog,.connection-detail,.form-actions')
    await press('.connection-tools button')
    await press('.connection-filters button:first-child')
