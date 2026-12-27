@@ -24,6 +24,8 @@
 }
 .profile-identity h2 {color:#a4b8cb; font-size:13px; line-height:20px; margin-bottom:3px; font-weight:500}
 .profile-identity bdi {font-size:16px; line-height:24px; font-weight:550}
+.profile-providers {margin-top:16px}
+.profile-providers p {margin:4px 0 0; color:#adbdcf; font-size:14px; text-align:left}
 .profile-connection {margin-block:16px 24px}
 .profile-devices {
   display:block; width:166px; margin:18px auto 12px; color:var(--accent);
@@ -32,6 +34,7 @@
 .profile-connection p, .profile-confirm p {
   color:#adbdcf; font-size:14px; line-height:21px; margin:0; text-align:center;
 }
+.profile-connection > p {margin-bottom:12px}
 .profile .profile-exit, .profile-actions button {
   border-radius:15px; border:1px solid #384960; background:#142030; min-height:var(--control);
 }
@@ -63,3 +66,12 @@
 @media (min-width:850px) {
   .auth-shell .mobile-auth.profile {grid-column:1/-1; justify-self:center}
 }
+
+.profile-providers button {
+  display:flex; justify-content:space-between; align-items:center; width:100%; color:var(--accent);
+  font-weight:600; font-size:14px; margin:8px 0 -8px; min-height:44px;
+}
+.profile-providers button svg, .profile-connection > summary svg {width:18px; height:18px}
+.profile .profile-connection > summary {border:none; margin:-10px 0; font-size:16px}
+.profile-connection[open] > summary {margin-bottom:4px}
+.profile-connection[open] > summary svg {transform:rotate(180deg)}

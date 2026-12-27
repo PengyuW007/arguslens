@@ -96,7 +96,7 @@ test('Mobile usage localizes synced reasoning tiers without changing source valu
 
 test('Mobile views localize controls and preserve provider and source text', () => {
   const html = preview('zh-CN').render()
-  for (const key of ['Updated', 'Task usage', 'Quick categories', 'Source & history', 'Quota and policy', 'Reset forecasts']) {
+  for (const key of ['Last successful reading', 'Task usage', 'Quick categories', 'Source & history', 'Quota and policy', 'Reset forecasts']) {
     assert.ok(html.includes(chinese[key]), key)
   }
   for (const value of ['OpenAI', 'MacBook Pro', 'gpt-6.3-astra', 'Atlas Mini launches']) {
@@ -126,7 +126,7 @@ test('Mobile intelligence marks a single shortcut or exposes a combination as re
 test('Mobile error and empty states follow the current language', () => {
   const empty = preview('zh', null, '?demo=empty').render(() => [], {now:1, items:[]})
   const error = preview('zh', null, '?demo=error').render(() => { throw Error() }, {now:1, items:[], error:'Original'})
-  for (const key of ['No subscriptions synced yet.', 'No calls in this time range.', 'Latest updates']) {
+  for (const key of ['No desktop quota readings available.', 'No calls in this time range.', 'Latest updates']) {
     assert.ok(empty.includes(chinese[key]), key)
   }
   for (const key of ['Could not load quotas.', 'Couldn’t load usage.', 'Could not load updates.']) {
@@ -227,7 +227,7 @@ test('Quota history groups by page, account or window and preserves reset risk',
     ]
   }))
   const all = quotas(accounts,now)
-  assert.equal(all.match(/Outdated/g).length,1)
+  assert.equal(all.match(/Historical snapshot/g).length,1)
   assert.equal(all.match(/<h2><button aria-expanded="false"/g).length,4)
   assert.match(all,/Awaiting update/)
   assert.doesNotMatch(all,/Low quota|<span>left<|Up to date/)
@@ -236,6 +236,7 @@ test('Quota history groups by page, account or window and preserves reset risk',
   assert.equal(mixed.match(/aria-expanded="true"/g).length,3)
   assert.equal(mixed.match(/Outdated/g).length,2)
   assert.match(mixed,/Low quota/)
+  assert.match(mixed,/Updated/)
   accounts[1].windows[1].stale = true
   const single = quotas([accounts[1]],now)
   assert.match(single,/data-state="Stale".*Outdated.*last seen/)
@@ -260,7 +261,7 @@ test('News distinguishes empty, offline, unconfigured, paused and filtered sourc
   const sample={now:123456,items:[{id:'active',title:'Private label',topic:'alert',period:'5h',
     remaining:4,official:234567,source:'Sample',changes:[{at:123456,note:'Active'}]}]}
   for(const [newsState,label] of Object.entries({
-    ready:'Latest updates',waiting:'Waiting for a desktop',unconfigured:'Connect an account',
+    ready:'Latest updates',waiting:'No desktop news yet',unconfigured:'Connect an account',
     paused:'Sources · Paused',unavailable:'News · Unavailable',partial:'Some news sources unavailable'
   })){
     const html=render(()=>[],{...sample,newsState}).split('class="mobile-intelligence"')[1]

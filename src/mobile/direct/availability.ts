@@ -2,11 +2,10 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {createContext, useEffect, useState} from 'react'
+import {useEffect, useState} from 'react'
 import type {Session} from '../auth-client'
 import {providers, send, setupIssue, type SetupIssue, type Provider} from './client'
 
-export const DirectAvailable = createContext(false)
 export const ids = Object.keys(providers) as Provider[]
 
 export async function discover(session:Session, signal:AbortSignal) {
@@ -18,7 +17,7 @@ export async function discover(session:Session, signal:AbortSignal) {
 // Discovery controls new authorizations only. The server rechecks each ticket.
 export function useDirectAvailability(session:Session, offline:boolean) {
   const [enabled,setEnabled]=useState<Provider[]>()
-  const [issue,setIssue]=useState<SetupIssue>()
+  const [issue,setIssue]=useState<SetupIssue|401>()
   const [checking,setChecking]=useState(false)
   const [attempt,retry]=useState(0)
   useEffect(()=>{
@@ -32,7 +31,7 @@ export function useDirectAvailability(session:Session, offline:boolean) {
       setEnabled(result)
     }).catch(reason=>{
       if (signal.aborted) return
-      setIssue(setupIssue(reason))
+      setIssue(reason===401 ? 401 : setupIssue(reason))
       setEnabled(undefined)
     }).finally(()=>{
       if (!signal.aborted) setChecking(false)

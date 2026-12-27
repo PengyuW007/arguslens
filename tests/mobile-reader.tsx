@@ -25,7 +25,7 @@ function Harness(){
    <header>ArgusLens{session&&<SyncStatus reader={reader}/>}</header>
    {!session?<p>Signed out</p>:<Monitor page={page} reader={reader}/>}
    <nav>{['Usage','Intelligence','Quotas'].map(label=>
-     <a key={label} href={'#'+label} onClick={()=>setPage(label.toLowerCase())}>{label}</a>)}</nav>
+     <a key={label} href={'#'+label} onClick={()=>setPage(label==='Quotas'?'quota':label.toLowerCase())}>{label}</a>)}</nav>
  </div>
 }
 window.refreshes=0

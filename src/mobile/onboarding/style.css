@@ -81,3 +81,8 @@
   font-weight: 700;
 }
 .al-shell .desktop-empty button:hover { background: #85f4d9; }
+
+.aq article.desktop-empty {padding:16px; text-align:left}
+.aq .desktop-empty h2 {padding:0; font-size:16px}
+.aq .desktop-empty p {margin:6px 0; max-width:none; font-size:14px}
+.aq .desktop-empty button {background:transparent; padding:0; margin:0; min-height:44px; color:var(--mint)}

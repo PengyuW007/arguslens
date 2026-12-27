@@ -29,6 +29,7 @@
 }
 @media (max-width:349px) {
   .aq-bulk svg {display:none}
+  .aq .monitor-toolbar h1 {font-size:19px}
 }
 .aq article {
   min-width: 0;
@@ -91,6 +92,8 @@
 .aq h2 button > span {color:inherit; font-weight:inherit; min-width:0}
 .aq h2 button svg {flex:none; margin-left:auto; color:var(--mint)}
 .aq h2 button[aria-expanded=true] svg {transform:rotate(180deg)}
+.aq-source {color:var(--muted); font-size:13px}
+.aq > :is(.reader-warnings,.reader-notice) {margin:0}
 .aq-history {background:#28251f; border-radius:9px; color:#ffd59d; padding:8px 12px; font-size:13px}
 .aq-history strong,.aq-risk {color:#ffd59d}
 .aq-meta {color:var(--muted); font-size:12px; margin:5px 0 10px; display:grid; gap:4px}
