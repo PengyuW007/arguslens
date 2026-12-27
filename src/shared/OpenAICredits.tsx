@@ -2,6 +2,8 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {Money} from './NumberDetail'
+import {compactCount} from './count'
 import React,{useEffect,useState} from 'react'
 import type {ViewerClock} from './useSystemTime'
 import {billingPages,type Grant,type GrantPreview,type GrantResult} from './openai-billing'
@@ -14,7 +16,7 @@ const messages={
   cancelled:'Preview cancelled.',
   stale:'Preview cleared after five minutes. Sign in again for a new reading.'
 }
-const usd=(cents:number)=>'$'+(cents/100).toFixed(2)
+const usd=(cents:number)=><Money prefix="$" value={cents/100}/>
 type GrantDisplay={time:(at:number)=>string,clock:Pick<ViewerClock,'day'|'zone'>}
 
 function Preview({reading,display}:{reading:GrantPreview,display:GrantDisplay}){
@@ -37,7 +39,7 @@ function Preview({reading,display}:{reading:GrantPreview,display:GrantDisplay}){
       <div className="card-period">Earliest expiry<b>{next}</b></div>
       {days!=null&&days<=7&&<div className="quotaLow">{days<0?'The listed expiry date has passed in this time zone.':
         days===0?'Expiry date is today.':'A grant expires within seven days.'}</div>}
-      <details><summary>Grant details ({grants.length})</summary>
+      <details><summary>Grant details ({compactCount(grants.length)})</summary>
         {grants.map((row,i)=><p key={i}>{row.kind} · {usd(row.remaining)} left of {usd(row.granted)}
           <br/>Received {row.received} · Expires {row.expires}</p>)}
       </details>

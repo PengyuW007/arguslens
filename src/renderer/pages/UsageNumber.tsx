@@ -2,17 +2,16 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {compactCount} from '../../shared/count'
+import {compactCount,formatMoney} from '../../shared/count'
 export {compactCount} from '../../shared/count'
 import React,{useLayoutEffect,useRef} from 'react'
 import type {Display} from '../display'
 
-const usd=new Intl.NumberFormat('en-US',{useGrouping:false,minimumFractionDigits:2,maximumFractionDigits:2})
-
-export function UsageNumber({amount,ui,money=false,estimated=false}:{amount:number,ui:Pick<Display,'number'|'t'>,money?:boolean,estimated?:boolean}){
- const full=amount!==0&&Math.abs(amount)<1e-20?String(amount):ui.number(amount)
- const label=money?ui.t(estimated?'catalogPrice':'recorded')+' · '+full:full
- const visible=money?(amount>0&&amount<0.01?'<0.01':usd.format(amount)):compactCount(amount)
+export function UsageNumber({amount,ui,money=false,estimated}:{amount:number,ui:Pick<Display,'number'|'t'>,money?:boolean,estimated?:boolean}){
+ const localized=ui.number(amount)
+ const full=Number(localized.replaceAll(',',''))===amount?localized:String(amount)
+ const label=money&&estimated!==undefined?ui.t(estimated?'catalogPrice':'recorded')+' · '+full:full
+ const visible=money?formatMoney(amount):compactCount(amount)
  return <button type="button" className={money&&visible.length>8?'usage-number long-price':'usage-number'} data-full={label} data-raw={String(amount)}
    aria-label={ui.t('copy')+' · '+label}>{visible}</button>
 }

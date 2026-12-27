@@ -56,7 +56,7 @@ test('Both quota orders retain every window and its individual status', () => {
 
 test('Sorting by remaining percentage ranks current readings before historical readings and cash balances', () => {
   const balance = {...accounts[0], name: 'Cash', windows: [
-    {label: 'Credits', balance: true, amount: '$12', reset: 0, remaining: 0}
+    {label: 'Credits', balance: {currency:'USD'}, reset: 0, remaining: 12}
   ]}
   const mixed = {...accounts[0], windows: accounts[0].windows.toReversed()}
   const input = [balance, mixed, ...accounts.slice(1)]

@@ -14,7 +14,7 @@ app.setPath('userData',dir)
 const preload=join(dir,'mock.cjs')
 writeFileSync(preload,`
  const through=Date.parse('2026-12-25T01:00Z')
- const shared={at:Date.parse('2026-12-24T16:00Z'),provider:'openai',calls:2,tokens:300,usd:1}
+ const shared={at:Date.parse('2026-12-24T16:00Z'),provider:'openai',calls:2,tokens:1234467,usd:66.3559872}
  const current={...shared,at:through-900000,calls:1,tokens:100,usd:0.5}
  const payload={day:Math.floor(through/86400000),usage:[],usageSlotsV1:{through,groups:[shared]},
  meters:[{id:'go',at:through-600000,rows:[{period:'weekly',value:25,reset:through+60000}]}]}
@@ -207,7 +207,7 @@ try{
      assert.equal(await run("document.querySelectorAll('.desk-meter').length"),2)
      assert.equal(await run("document.querySelector('.desktop tfoot td:nth-child(2)').textContent"),'3')
      const totals=()=>run("[...document.querySelectorAll('.desktop tfoot td')].slice(1).map(td=>td.textContent)")
-     assert.deepEqual(await totals(),['3','400','1.5000'])
+     assert.deepEqual(await totals(),['3','1.23M','66.86'])
      async function capture(label){
        assert.ok(await run("document.querySelector('.desk-scroll').scrollWidth<=document.querySelector('.desk-scroll').clientWidth"))
        if(process.env.ARGUS_UI_CAPTURE){
@@ -216,6 +216,7 @@ try{
          writeFileSync(join(process.env.ARGUS_UI_CAPTURE,width+'-account-'+label+'.png'),(await win.webContents.capturePage()).toPNG())
        }
      }
+     assert.equal(await run("document.querySelector('.desktop tfoot td:last-child button').ariaLabel"),'66.8559872')
      await capture('shanghai')
      assert.ok(await run("!document.querySelector('.desktop').innerText.includes('Asia/Shanghai')"))
      assert.ok(await run("document.querySelector('.desktop footer time').title.includes('Asia/Shanghai')"))
@@ -265,14 +266,14 @@ try{
        await delay(120)
      }
      await chooseZone('UTC')
-     assert.deepEqual(await totals(),['1','100','0.5000'])
+     assert.deepEqual(await totals(),['1','100','0.50'])
      await capture('utc')
      await run("document.querySelector('.desk-head [aria-label]').click()")
      await delay(60)
      await run("document.querySelector('.app-trigger').click()")
      await delay(100)
      await chooseZone('Asia/Shanghai')
-     assert.deepEqual(await totals(),['3','400','1.5000'])
+     assert.deepEqual(await totals(),['3','1.23M','66.86'])
      await capture(lang)
      assert.equal(await run("document.querySelectorAll('.desk-meter').length"),2)
      assert.equal(await run("document.querySelector('.desk-source select').value"),'')
@@ -282,7 +283,7 @@ try{
      await click(t('retry'),'Mac')
      const legacyText=await run("document.querySelector('.desk-scroll').textContent")
      assert.ok(legacyText.includes(t('partialCoverage'))&&legacyText.includes(t('usageSubtotal')))
-     assert.deepEqual(await totals(),['1','100','0.5000'])
+     assert.deepEqual(await totals(),['1','100','0.50'])
      await capture('legacy')
      assert.equal(await run("document.querySelectorAll('.desk-source select').length"),0)
      assert.ok(await run("document.querySelector('.desk-meter').innerText.includes('Mac')"))

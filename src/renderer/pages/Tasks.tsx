@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {percentage} from '../../shared/count'
 import {Tier} from './Tier'
 import {compactCount,UsageNumber,useUsageNumbers} from './UsageNumber'
 import React,{useState} from 'react'
@@ -180,7 +181,7 @@ export function Tasks({d,ui,selection,onChange}:{
  }
  const {root,hint}=useUsageNumbers(ui,(s?.id||'')+selectedTurn)
  const inputVolume=totals[0]+totals[3]+totals[4]
- const hitRate=inputVolume?(100*totals[3]/inputVolume).toFixed(2)+'%':'—'
+ const hitRate=inputVolume?percentage(100*totals[3]/inputVolume,true):'—'
  const metrics=[
    ['modelCalls',calls,all?'allCallsHelp':'callsHelp'],
    ['totalTokens',totals.reduce((sum:number,n:number)=>sum+n,0),'totalHelp'],
@@ -200,7 +201,7 @@ export function Tasks({d,ui,selection,onChange}:{
     <aside className="task-sidebar">
      <article className="session-panel">
        <div className="panel-heading">
-         <h3>{t('tasks')}</h3><span className="count">{number(sessions.length)}</span>
+         <h3>{t('tasks')}</h3><span className="count">{compactCount(sessions.length)}</span>
          <button className="expand-all" disabled={!list.hasBranches} onClick={()=>updateBranches(list.toggleAll())}>
            {t(list.anyOpen?'collapseAll':'expandAll')}
          </button>

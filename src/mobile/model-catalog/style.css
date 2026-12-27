@@ -17,7 +17,7 @@
   padding:8px var(--pad) 4px;
 }
 #model-catalog h2 {font-size:20px; margin:0; letter-spacing:-.35px}
-#model-catalog button {
+#model-catalog button:not(.number-detail) {
   min-height:44px; padding:0 12px; border:1px solid #334c60; border-radius:12px;
   font:600 14px system-ui,sans-serif; background:#172838; color:#6bedcf; cursor:pointer;
   display:flex; align-items:center; justify-content:center; gap:5px;
@@ -136,13 +136,13 @@
   #model-catalog .mc-offer td:nth-child(4), #model-catalog .mc-offer td:nth-child(6) {
     border-left:1px solid #33495a;
   }
-  #model-catalog .mc-offer td[data-digits] span {display:block}
-  #model-catalog .mc-offer td:is([data-digits="8"],[data-digits="9"],[data-digits="10"],[data-digits="11"]) span {
+  #model-catalog .mc-offer td[data-digits] > span {display:block}
+  #model-catalog .mc-offer td:is([data-digits="8"],[data-digits="9"],[data-digits="10"],[data-digits="11"]) > span {
     font:550 11.5px ui-monospace,monospace; letter-spacing:-.4px;
   }
 }
 @container (max-width:450px) {
-  #model-catalog .mc-offer td:is([data-digits="10"],[data-digits="11"]) span {
+  #model-catalog .mc-offer td:is([data-digits="10"],[data-digits="11"]) > span {
     width:125%; margin-inline:-12.5%; transform:scaleX(.8);
   }
 }
@@ -151,7 +151,7 @@
   #model-catalog .mc-sort button {gap:0}
   #model-catalog .mc-sort button svg {width:9px}
   #model-catalog .mc-offer td {letter-spacing:-.3px}
-  #model-catalog .mc-offer td:is([data-digits="9"],[data-digits="10"],[data-digits="11"]) span {
+  #model-catalog .mc-offer td:is([data-digits="9"],[data-digits="10"],[data-digits="11"]) > span {
     width:145%; margin-inline:-22.5%; transform:scaleX(.69);
   }
 }

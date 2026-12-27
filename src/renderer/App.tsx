@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {compactCount} from '../shared/count'
 import {TimeZonePicker} from '../shared/TimeZonePicker'
 import {useSystemTime} from '../shared/useSystemTime'
 import {Legal} from '../shared/Legal'
@@ -62,7 +63,7 @@ function AppMenu({api,t,languages,zonePicker,open}:{zonePicker:React.ReactNode,a
      <button className="account-entry" aria-haspopup="dialog" onClick={()=>{dismiss();open()}}>
        <i>{glyph('M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0')}</i>
        <span>{t(status?.signIn?'desktopLogin':'accountDevices')}
-         <small>{status?t(status.label).replace('{count}',String(status.count)):t('loading')}</small>
+         <small>{status?t(status.label).replace('{count}',compactCount(status.count??0)):t('loading')}</small>
        </span>
        {glyph('M9 6l6 6-6 6')}
      </button>

@@ -2,7 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {compactCount} from '../../shared/count'
+import {compactCount,percentage} from '../../shared/count'
 import {useLabels} from "../language";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { activeReset, forecastLead, groupFeed, status, type Item, type Snapshot } from "./feed";
@@ -50,7 +50,7 @@ function Excerpt({ text }: { text: string }) {
 function Card({ item, now, past, translate, newsDate }: {
   item: Item; now: number; past: boolean; translate?: boolean; newsDate?: Intl.DateTimeFormat
 }) {
-  const {t, stamp, number, language} = useLabels();
+  const {t, stamp, language} = useLabels();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [original, showOriginal] = useState(false);
   if(item.topic==="alert")return null;
@@ -104,7 +104,7 @@ function Card({ item, now, past, translate, newsDate }: {
           {original ? "译文" : "原文"}
         </span>
       </button>}
-      {!past && "remaining" in item && <strong>{language === "zh" && <span>{t("left")} </span>}{number(item.remaining)}%{language === "en" && <span> left</span>}</strong>}
+      {!past && "remaining" in item && <strong>{language === "zh" && <span>{t("left")} </span>}{percentage(item.remaining)}{language === "en" && <span> left</span>}</strong>}
     </div>}
     {!past && item.topic==="forecast" && <>
       <meter aria-label={t("Quota remaining")} value={item.remaining} max={100} />

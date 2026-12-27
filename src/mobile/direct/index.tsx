@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {Count,Money,Percent} from '../../shared/NumberDetail'
 import {useEffect, useRef, useState} from 'react'
 import type {Session} from '../auth-client'
 import {useLabels} from '../language'
@@ -16,7 +17,7 @@ const settings = {xai:'https://console.x.ai/',go:'https://opencode.ai/console',c
 const marks = {go:'OC',xai:'xAI',copilot:'GH'}
 
 function Reading({item,now,historical}:{item:Connection,now:number,historical:boolean}) {
-  const {language,locale,fullStamp,zone,number} = useLabels()
+  const {language,fullStamp,zone} = useLabels()
   const t = labels[language]
   const data = item.reading
   return <>
@@ -25,15 +26,14 @@ function Reading({item,now,historical}:{item:Connection,now:number,historical:bo
       <div key={i} className="direct-window">
         <span>{t.windows[i]}</span>
         {reset <= now ? <small>{t.refreshDue}</small> : <>
-          <b>{remaining}% {t.left}</b>
+          <b><Percent value={remaining}/> {t.left}</b>
           <progress value={remaining} max={100} aria-label={t.windows[i]}/>
           <small>{t.resets} · {fullStamp(reset)}</small>
         </>}
       </div>)}
-    {data.provider === 'xai' && <strong>{new Intl.NumberFormat(locale,
-      {style:'currency', currency:'USD',currencyDisplay:'code'}).format(data.cents/100)}</strong>}
+    {data.provider === 'xai' && <strong><Money value={data.cents/100}/></strong>}
     {data.provider === 'copilot' && <>
-      <strong>{data.used === null ? t.noUsage : number(data.used)}</strong>
+      <strong>{data.used === null ? t.noUsage : <Count value={data.used}/>}</strong>
       <small>{data.period} · UTC</small>
     </>}
     <small>{historical || now-item.at >= 60000 ? t.stale : t.ago} · {fullStamp(item.at)} · {zone}</small>

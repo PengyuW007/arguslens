@@ -7,7 +7,7 @@ import type {ResetDetail} from './resets.ts'
 export const hour = 3600000
 export type WindowReading = {
   unknownReset?: boolean
-  balance?: boolean
+  balance?: {currency:string, spent?:number}
   stale?: boolean
   windowId?: string
   period?: string

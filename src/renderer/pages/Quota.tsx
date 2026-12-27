@@ -2,6 +2,8 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {percentage} from '../../shared/count'
+import {Money,Percent} from '../../shared/NumberDetail'
 import {OpenAICredits} from '../../shared/OpenAICredits'
 import {Collapsible,CollapsibleContent,CollapsibleTrigger} from '../collapsible'
 import {monitors} from '../../shared/connections'
@@ -31,7 +33,7 @@ function CardDetails({name,items,ui}:{name:string,items:React.ReactNode[],ui:Dis
  return <>
    {items.slice(0,previewLimit)}
    {items.length>previewLimit&&<button className="card-more" aria-haspopup="dialog"
-     onClick={()=>setOpen(true)}>{label} ({ui.number(items.length)})</button>}
+     onClick={()=>setOpen(true)}>{label} ({compactCount(items.length)})</button>}
    {open&&<dialog ref={modal} className="settings card-details" aria-label={name}
      onClose={()=>setOpen(false)} onClick={event=>{
        if(event.target===event.currentTarget)modal.current?.close()
@@ -96,11 +98,11 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
          onClick={()=>{news.open(early.story);navigate()}}/>}
    </span>
  }
- function percent(n:number|null){
+ function percent(n:number|null,summary=false){
    if(n===null)return <span className="unlimited">{t('unlimitedWindow')}</span>
    return <span className={'quota-value '+(quotaLevel(n)||'')}>
      <span className="progress-track"><span style={{width:Math.max(0,Math.min(100,n))+'%'}}/></span>
-     <b>{number(n)}%</b>
+     <b>{summary?percentage(n):<Percent value={n}/>}</b>
    </span>
  }
  function rowStatus(row:any){
@@ -110,7 +112,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
  }
  function budgetDetails(row:any,m:any){
    const items:[string,React.ReactNode][]=[]
-   const money=(value:number)=>'USD '+number(value)
+   const money=(value:number)=><Money value={value}/>
    if(row.cap!=null)items.push([t('keyLimit')+(row.window?' · '+t(row.window):''),money(row.cap)])
    items.push([t('keySpend'),money(row.spent)])
    if(row.daily!=null)items.push([t('daySpend'),money(row.daily)])
@@ -133,8 +135,9 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
    const open=rows.length>0&&isOpen(name)
    const limiting=rows.find((r:any)=>r.value===m.left)||rows[0]
    let level:Message|null=null
-   let summary:string|null=null
+   let summary:React.ReactNode=null
    let details:[string,React.ReactNode][]=[]
+   const fundsSummary=()=> <Money value={limiting.value} summary={layout!=='cards'}/>
    if(!limiting)summary=m.notice&&m.identity?m.identity:'—'
    else if(connection){
      const ids:string[]=limiting.models
@@ -143,11 +146,13 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
      details.push([title,ids.slice(0,3).join(' · ')+(ids.length>3?' …':'')||'—'])
    }else if(budget){
      if(limiting.value===0||limiting.effective===0)level='quotaEmpty'
-     summary=limiting.value===null?t('noKeyLimit'):limiting.value==null?'—':'USD '+number(limiting.value)
+     summary=limiting.value===null?t('noKeyLimit'):fundsSummary()
      details=budgetDetails(limiting,m)
+     if(layout!=='cards'&&limiting.value!=null)details.unshift([t('remaining'),<Money value={limiting.value}/>])
    }else if(metric==='teamBalance'){
-     summary='USD '+number(limiting.value)
-     details.push([t('spent'),'USD '+number(limiting.spent)])
+     summary=fundsSummary()
+     if(layout!=='cards')details.push([t('teamBalance'),<Money value={limiting.value}/>])
+     details.push([t('spent'),<Money value={limiting.spent}/>])
      if(!m.left)level='noBalance'
    }else if(balance)level=m.left?null:'noBalance'
    else if(m.left!=null)level=quotaLevel(m.left)
@@ -160,11 +165,11 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
    const badge=<span className={'quota-state '+(m.error?'quotaEmpty':limiting?level||'good':'')}>{state}</span>
    const report=m.error&&news.reports?.find(f=>f.ids.includes(m.id))?.items[0]
    const plan=m.cursorPlan
-   const cursorDetails:[string,string][]=[]
+   const cursorDetails:[string,React.ReactNode][]=[]
    if(plan){
      if(plan.tier)cursorDetails.push([t('cursorTier'),plan.tier])
      for(const [key,label] of [['used','cursorUsed'],['limit','cursorLimit'],['extra','cursorExtra']] as const){
-       if(plan[key]!=null)cursorDetails.push([t(label),'USD '+number(plan[key]/100)])
+       if(plan[key]!=null)cursorDetails.push([t(label),<Money value={plan[key]/100}/>])
      }
    }
    const credits=m.id==='openai-api'&&<OpenAICredits display={ui} open={api.openBulletin} preview={api.previewGrants}/>
@@ -182,6 +187,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
      {service}
      <small className="card-check">{t('lastCheck')}<span>{time(m.at)}</span></small>
    </article>
+   const wallet=(r:any,value:number|string)=><Money currency={r.currency} value={value} prefix=""/>
    if(layout==='cards'){
      let total:React.ReactNode=summary
      let items:React.ReactNode[]
@@ -192,24 +198,23 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
          {label}<b title={typeof value==='string'?value:undefined}>{value}</b>
        </div>)
      }else if(balance){
-       const amount=(r:any)=>typeof r.value==='number'?number(r.value):r.value
        if(rows.length===1){
-         total=<><small>{limiting.currency}</small>{amount(limiting)}</>
+         total=<><small>{limiting.currency}</small>{wallet(limiting,limiting.value)}</>
          items=[
-           <div className="card-period" key="paid">{paid}<b>{limiting.cash==null?limiting.paid:number(limiting.cash)}</b></div>,
-           <div className="card-period" key="bonus">{bonus}<b>{limiting.voucher==null?limiting.bonus:number(limiting.voucher)}</b></div>
+           <div className="card-period" key="paid">{paid}<b>{wallet(limiting,limiting.cash??limiting.paid)}</b></div>,
+           <div className="card-period" key="bonus">{bonus}<b>{wallet(limiting,limiting.voucher??limiting.bonus)}</b></div>
          ]
        }else{
          total=null
          items=rows.map((r:any)=><div className="card-period" key={r.currency}>
-           <span>{r.currency}<small>{paid} {r.paid} · {bonus} {r.bonus}</small></span><b>{amount(r)}</b>
+           <span>{r.currency}<small>{paid} {wallet(r,r.paid)} · {bonus} {wallet(r,r.bonus)}</small></span><b>{wallet(r,r.value)}</b>
          </div>)
        }
      }else{
        total=<>{percent(m.left)}{m.left!==null&&<small>{t('remaining')}</small>}</>
        items=rows.map((r:any,j:number)=><div key={j} className="card-period">
          <span>{period(r)}<small>{rowStatus(r)}</small></span>
-         {r.value===null?<b>{t('unlimitedWindow')}</b>:<b className={'card-percent '+(quotaLevel(r.value)||'')}>{number(r.value)}%</b>}
+         {r.value===null?<b>{t('unlimitedWindow')}</b>:<b className={'card-percent '+(quotaLevel(r.value)||'')}><Percent value={r.value}/></b>}
          <small>{resetTime(r.reset,early?.get(r),'card')}</small>
        </div>)
      }
@@ -231,7 +236,8 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
          </svg>
          {name}
        </b>
-       {summary!==null?<span title={modelCount}>{summary}</span>:balance?<b>{rows.map((r:any)=>r.currency+' '+(typeof r.value==='number'?number(r.value):r.value)).join(' · ')}</b>:percent(m.left)}
+       {summary!==null?<span title={modelCount}>{summary}</span>:balance?
+         <b>{rows.map((r:any,i:number)=><React.Fragment key={i}>{i>0&&' · '}<Money currency={r.currency} value={r.value} summary/></React.Fragment>)}</b>:percent(m.left,true)}
        <span>{metric==='subscription'&&limiting?period(limiting):t(metric)}</span>
        <span>{resetTime(limiting?.reset,early?.get(limiting),'summary')}</span>
        {badge}
@@ -245,7 +251,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
        {details.length?details.map(([label,value])=>
          <div className="quota-line quota-detail account-detail" key={label}><span>{label}</span><b>{value}</b></div>):
        rows.map((r:any,j:number)=>balance?
-         <div className="quota-line quota-detail" key={j}><span>{r.currency}</span><b>{typeof r.value==='number'?number(r.value):r.value}</b><span>{paid} {r.cash==null?r.paid:number(r.cash)}</span><span>—</span><span>{bonus} {r.voucher==null?r.bonus:number(r.voucher)}</span></div>:
+         <div className="quota-line quota-detail" key={j}><span>{r.currency}</span><b>{wallet(r,r.value)}</b><span>{paid} {wallet(r,r.cash??r.paid)}</span><span>—</span><span>{bonus} {wallet(r,r.voucher??r.bonus)}</span></div>:
          <div className="quota-line quota-detail" key={j}><span></span>{percent(r.value)}<span>{period(r)}</span><span>{resetTime(r.reset,early?.get(r))}</span><span className={quotaLevel(r.value)||undefined}>{rowStatus(r)}</span></div>)}
      </CollapsibleContent>
    </Collapsible>
@@ -267,7 +273,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M12 12L18 18"/></svg>
          <input type="search" placeholder={t('accountLabel')} aria-label={t('accountLabel')} value={query} onChange={e=>setQuery(e.target.value)}/>
        </label>
-       <span role="status">{number(visible.length)} / {number(meters.length)}</span>
+       <span role="status">{compactCount(visible.length)} / {compactCount(meters.length)}</span>
        <small>{t('officialNote')}</small>
        <div className="quota-switch" role="group" aria-label={t('view')}>
          {(['cards','list'] as const).map(view=><button key={view} aria-pressed={layout===view} onClick={()=>switchLayout(view)}>
@@ -301,7 +307,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
        <div className="account-header">
          {names.length>0&&<div className="account-bulk">
            <b>{t('accountList')}</b>
-           <small>{opened} / {names.length}</small>
+           <small>{compactCount(opened)} / {compactCount(names.length)}</small>
            <button className="expand-all" disabled={opened===names.length} onClick={()=>expand(names,true)}>{t('expandAccounts')}</button>
            <button className="collapse-all" disabled={!opened} onClick={()=>expand(names,false)}>{t('collapseAccounts')}</button>
          </div>}

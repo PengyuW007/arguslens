@@ -1,0 +1,16 @@
+/* Copyright 2026 PengyuW007
+ * https://github.com/PengyuW007/arguslens
+ * SPDX-License-Identifier: MPL-2.0
+ */
+.money, button.number-detail[type=button] {white-space:nowrap; font-variant-numeric:tabular-nums}
+button.number-detail[type=button] {
+  display:inline; min-width:0; min-height:0; padding:0; border:0; border-radius:2px;
+  background:none; color:inherit; font:inherit; cursor:help; text-decoration:underline dotted;
+  text-underline-offset:3px; text-decoration-color:currentColor;
+}
+button.number-detail[type=button]:focus-visible {outline:1px solid currentColor}
+span.number-detail-tip:popover-open {
+  position:fixed; inset:auto; margin:0; max-width:calc(100vw - 24px); overflow-wrap:anywhere;
+  white-space:normal; padding:5px 9px; border:1px solid #466578; border-radius:5px;
+  background:#203342; color:#eef8ff; font:13px/1.4 system-ui; pointer-events:none;
+}

@@ -2,6 +2,8 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {compactCount,percentage} from '../../shared/count'
+import {Money,Percent} from '../../shared/NumberDetail'
 import React,{useState} from 'react'
 import type {Display} from '../display'
 import type {useAlerts} from '../hooks/useAlerts'
@@ -30,8 +32,7 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
   const {t,time,number,lang}=ui
   const [settings,show]=useState(false)
   const latest=Math.max(0,...meters.filter(m=>!m.error&&Number.isSafeInteger(m.at)&&m.at<=Date.now()).map(m=>m.at))
-  const money=(currency:string,value:number)=>new Intl.NumberFormat(lang==='zh'?'zh-CN':'en-US',
-    {style:'currency',currency,maximumFractionDigits:6}).format(value)
+  const money=(currency:string,value:number)=><Money currency={currency} value={value}/>
   function countdown(reset:number){
     const minutes=Math.max(1,Math.ceil((reset-Date.now())/60000))
     const format=(n:number,unit:'hour'|'minute')=>new Intl.NumberFormat(lang==='zh'?'zh-CN':'en-US',
@@ -39,7 +40,7 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
     return [minutes>=60&&format(Math.floor(minutes/60),'hour'),minutes%60&&format(minutes%60,'minute')].filter(Boolean).join(' ')
   }
   function line(a:Alert){
-    const remaining=lang==='zh'?t('remaining')+' '+number(a.value)+'%':number(a.value)+'% '+t('remaining')
+    const remaining=<>{lang==='zh'&&t('remaining')+' '}<Percent value={a.value}/>{lang==='en'&&' '+t('remaining')}</>
     const balance=a.kind==='balance'
     const reset=a.kind==='reset'
     const symbol=balance?'wallet':reset?'clock':'gauge'
@@ -51,9 +52,9 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
         <div className="metric">
           {balance?t('shortBalance'):reset?t('resetIn'):null}
           <em>{balance?money(a.currency,a.value):reset?countdown(a.reset!):remaining}</em>
-          {!reset&&<span className="desc">{t('alertThreshold')} {balance?money(a.currency,options[a.currency]):number(options.percent)+'%'}</span>}
+          {!reset&&<span className="desc">{t('alertThreshold')} {balance?money(a.currency,options[a.currency]):percentage(options.percent)}</span>}
         </div>
-        {!balance&&a.reset&&<div className="when">{t('reset')} {time(a.reset)}{reset&&' · '+remaining}</div>}
+        {!balance&&a.reset&&<div className="when">{t('reset')} {time(a.reset)}{reset&&<> · {remaining}</>}</div>}
       </div>
     </div>
   }
@@ -74,7 +75,7 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
   const count=alerts.length+news.alerts.length
   return <>
     <button className="bell" popoverTarget="notifications" aria-label={t('alertCenter')+' '+count}>
-      {icon('bell',21)}{count>0&&<b>{count}</b>}
+      {icon('bell',21)}{count>0&&<b>{compactCount(count)}</b>}
     </button>
     <aside id="notifications" className={settings?undefined:"compact"} popover="auto" aria-label={t('alertCenter')} onToggle={e=>{if(e.newState==='closed')show(false)}}>
       <div className="cap">

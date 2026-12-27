@@ -197,7 +197,7 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,clock,number,cle
       <button className="primary" onClick={()=>{setSearch('');setFilter('canConnect')}}>+ {t('addConnection')}</button>
     </div>
     <div className="connection-filters">{filters.map(f=>
-      <button key={f} aria-pressed={filter===f} className={filter===f?'on':''} onClick={()=>{if(f==='excludedMonitors')setSearch('');setFilter(f)}}>{t(f)} {number(entries.filter(e=>inFilter(e,f)).length)}</button>)}</div>
+      <button key={f} aria-pressed={filter===f} className={filter===f?'on':''} onClick={()=>{if(f==='excludedMonitors')setSearch('');setFilter(f)}}>{t(f)} {compactCount(entries.filter(e=>inFilter(e,f)).length)}</button>)}</div>
     <div className="catalog-status">
       <b>Models.dev</b>
       <span role="status" className={failed&&!syncing?'quotaLow':''}>

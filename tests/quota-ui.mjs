@@ -57,7 +57,7 @@ writeFileSync(preload,`
      const start=interval==='monthly'?new Date(today.getFullYear(),today.getMonth()+i-7,1).getTime():
        Date.UTC(2026,11,25+i-7)-(zone==='Asia/Shanghai'?8*3600000:0)
      const model='long-model-name-'.repeat(10)
-     const totals={calls:2+i,tokens:257100,recorded:i,catalogPrice:1,unpriced:1,subscription:0,usd:(i+1)*0.003}
+     const totals={calls:i===3?999994:2+i,tokens:257100,recorded:i===3?999992:i,catalogPrice:1,unpriced:1,subscription:0,usd:[0,0.006,0,999994,117.7122044,999995,8.1345508,66.8559872][i]}
      const groups=[{provider:'deepseek',...totals,models:[{...totals,model}],recent:[{at:start,model,tokens:1012,usd:0.001,source:'recorded'}]}]
      return {start,groups:i&&interval!=='weekly'?groups:[]}
    })}
@@ -265,11 +265,18 @@ async function test(win){
      await until("document.querySelector('.quota-drawer')?.getBoundingClientRect().right===innerWidth")
      assert.ok(await run("document.querySelector('.quota-drawer').offsetHeight===innerHeight && !document.querySelector('.usage-group[open]')"))
      await capture(prefix+'-trends')
+     assert.deepEqual(await run("Array.from(document.querySelectorAll('.trend-chart b'),b=>b.textContent)"),
+       ['—','<0.01','0.00','999.99K','117.71','1M','8.13','66.86'])
+     assert.ok(await run("Array.from(document.querySelectorAll('.trend-chart b,.trend-chart button>span:last-of-type')).every(e=>e.scrollWidth<=e.clientWidth+1 && e.offsetHeight<20)"))
+     assert.equal(await run("document.querySelector('.trend-total b:last-child button').dataset.raw"),'66.8559872')
+     assert.ok(await run("document.querySelector('.usage-group>summary').textContent.includes('USD 66.86')"))
+     await run("document.querySelector('.trend-total b:last-child button').dispatchEvent(new FocusEvent('focusin',{bubbles:true}))")
+     await until("document.querySelector('.quota-drawer .number-hint:not([hidden])')?.textContent.includes('66.8559872')")
      await run("document.querySelector('.trend-chart button:nth-child(2)').click()")
-     await until("document.querySelector('.trend-total').innerText.includes('0.006')")
+     await until("document.querySelector('.trend-total').innerText.includes('<0.01')")
      await switchZone('Asia/Shanghai')
      await until("document.querySelector('.trend-chart button:nth-child(2)[aria-pressed=true]')")
-     assert.ok(await run("document.querySelector('.trend-total').innerText.includes('0.006')"))
+     assert.ok(await run("document.querySelector('.trend-total').innerText.includes('<0.01')"))
      await run("document.querySelectorAll('.usage-group summary').forEach(el=>el.click());document.querySelector('.trend-total').scrollIntoView()")
      assert.equal(await run("document.querySelector('.trend-total span:nth-child(3) button').textContent"),'257.1K')
      assert.equal(await run("document.querySelector('.usage-calls .usage-number').textContent"),'1.01K')
@@ -278,6 +285,8 @@ async function test(win){
      await run(`Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>window.copied=text}})
        document.querySelector('.trend-total span:nth-child(3) button').click()`)
      await until("window.copied==='257100' && document.querySelector('.quota-drawer .number-hint:not([hidden])')")
+     assert.equal(await run("document.querySelector('.usage-group>.usage-line:last-of-type span:last-child button').dataset.raw"),'0.006')
+     assert.equal(await run("document.querySelector('.usage-calls .usage-line span:last-child').textContent"),'USD <0.01')
      await capture(prefix+'-calls')
      const filter=id=>run(`(()=>{
        const select=document.querySelector('.trend-tools select')
@@ -322,6 +331,10 @@ async function test(win){
      assert.equal(await run("document.querySelector('#notifications .cap').offsetHeight"),44)
      assert.ok(await run("document.querySelector('#notifications').offsetHeight<=innerHeight*0.6"))
      await capture(prefix+'-bell')
+     const balance='.alert-line.wallet .metric .number-detail'
+     assert.equal(await run(`document.querySelector('${balance}').textContent`),'CNY 25.12')
+     await run(`document.querySelector('${balance}').click()`)
+     await until("document.querySelector('#notifications:popover-open .number-detail-tip:popover-open')?.textContent==='CNY 25.12345'")
      await pressAlert('#notifications .textbtn')
      await until("document.querySelector('.alert-options')")
      assert.equal(await panelWidth(),width===940?410:440)
@@ -356,7 +369,7 @@ async function test(win){
      await until("document.querySelector('.api-credits .quotaLow')?.textContent.includes('within seven days')")
      assert.ok(await run("document.querySelector('.api-credits').textContent.includes('Pacific/Honolulu')"))
      await press('.api-credits summary')
-     assert.ok(await run("document.querySelector('.api-credits').innerText.includes('$1244.75')"))
+     assert.ok(await run("document.querySelector('.api-credits').innerText.includes('$1.24K')"))
      await run("document.querySelector('.api-credits').scrollIntoView({block:'center'})")
      await capture(prefix+'-preview')
      await press('.grant-preview .primary')
@@ -365,7 +378,7 @@ async function test(win){
      await capture(prefix+'-unsupported')
      await switchZone('')
      assert.ok(await run("!document.querySelector('.account-bulk')"))
-     assert.ok(await run("document.querySelectorAll('.quota-card')[3].textContent.includes('USD 34.502')"))
+     assert.ok(await run("document.querySelectorAll('.quota-card')[3].textContent.includes('USD 34.50')"))
      assert.ok(await run("document.querySelectorAll('.quota-card')[7].textContent.includes('CNY')"))
      assert.ok(await run("!document.querySelector('.quota-cards').textContent.includes('NaN')"))
      assert.ok(await run(`[...document.querySelectorAll('.quota-card')].every((card,_,cards)=>
