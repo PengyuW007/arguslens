@@ -73,7 +73,9 @@ The app reads local sessions without API keys. You can use each client independe
 
 Search for `Codex` or `DeepSeek Harness` in **Task scheduling** to find those sessions. The app reads session titles, directories, activity and reported usage locally. Local client monitors can use existing sign-ins. API monitors use provider keys. Activity from other devices or clients needs a local record in one of these sources.
 
-On macOS and Linux, ArgusLens checks standard locations and PATH before looking in NVM_BIN and installed Node versions under NVM_DIR or ~/.nvm. If the CLI is signed out, run `codex login` and refresh. A failed quota check alone does not indicate a missing login.
+Local history remains visible even when an account check fails. In **Subscription & quota**, open **Account connection settings** and choose **Codex**. Use **Check signed-in client** first. ArgusLens looks for a standalone CLI, including NVM installations on macOS and Linux. If none is found, it checks the registered Windows Store app or Codex.app in /Applications or ~/Applications on macOS.
+
+If the CLI is missing, install the official Codex CLI and restart ArgusLens. If it reports a signed-out account, choose **Sign in with Codex** and complete sign-in locally. A failed quota check alone does not establish that you signed out. Retry the check before changing accounts. OpenAI API keys cannot verify a Codex subscription.
 
 ArgusLens checks the local Codex CLI and configured usage monitors at startup and once a minute. Connection-only monitors run at startup and on demand. These checks never run inference or send prompts or project files.
 
@@ -272,7 +274,7 @@ Open a saved account and select the eye icon to show its full API key. Select it
 
 ArgusLens tries to clear the copied key after 30 seconds or on normal exit, whichever comes first. It leaves changed clipboard contents alone. Clipboard history and other apps may retain copies. Keys saved by earlier versions work without migration on the same device and user account, provided the system can still decrypt them. ArgusLens cannot retrieve keys you never saved here.
 
-Opening the dialog or choosing **Rescan** combines global OpenCode provider declarations, recorded calls and the latest model list saved by the optional routing plugin. **Local** shows every provider found on this device. **Detected only** narrows that list to providers without an account monitor. **All** includes supported monitors and built-in directory suggestions. Only supported API monitors accept keys. Discovery works without routing and never changes OpenCode settings.
+Opening the dialog or choosing **Rescan** combines global OpenCode provider declarations, recorded calls and the latest model list saved by the optional routing plugin. **Local** shows every provider found on this device. **Detected only** narrows that list to providers without an account monitor. Look under **Needs attention** for supported local clients waiting for readings. If all monitors are hidden, use **Ignored / paused** to restore the ones you want. **All** includes supported monitors and built-in directory suggestions. Only supported API monitors accept keys. Discovery works without routing and never changes OpenCode settings.
 
 The language switch inside account settings updates the entire app. It keeps your search, filter, open provider and unsaved input.
 
@@ -394,7 +396,7 @@ Choose the region and plan that issued your key. Use an ordinary API key or the 
 | Account | Setup | What the row shows |
 | --- | --- | --- |
 | OpenCode Go | Enter a Go API key. | The lowest remaining percentage across the five-hour, weekly, and monthly windows. |
-| Codex | Install the Codex CLI and sign in with your subscription. | Remaining Codex quota reported by the CLI. ChatGPT web limits are separate. |
+| Codex | Sign in with your subscription using a standalone CLI or a compatible desktop bundle. | Remaining Codex quota reported by the CLI. ChatGPT web limits are separate. |
 | DeepSeek Harness | Sign in to Desktop. | Masked contact and remaining wallet balances by currency. |
 | DeepSeek API | Enter a direct DeepSeek API key. | Paid and granted balances by currency. The router never uses this account. |
 | Vercel AI Gateway | Enter an AI Gateway API key. | [Team credit balance and lifetime spend](https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api) in USD. The balance excludes Token Pass credits. |

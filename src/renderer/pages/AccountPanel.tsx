@@ -9,7 +9,8 @@ import {compactCount} from './UsageNumber'
 import React,{useEffect,useMemo,useState} from 'react'
 import {ModelList,StatusBadge} from './ModelList'
 import {SavedKey} from './SavedKey'
-import {accountModels,connectionState,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
+import {accountState} from '../quota-view'
+import {accountModels,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
 import type {ViewerClock} from '../../shared/useSystemTime'
 import type {Message} from '../../shared/i18n'
 
@@ -77,7 +78,7 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,clock,number,cle
     const meter=monitor&&dashboard.meters.find((m:any)=>m.id===monitor.id)
     const saved=!!monitor&&dashboard.savedKeys?.[monitor.id]===true
     const hidden=excluded[entry.uid]
-    const state=hidden??(!monitor&&!entry.sources.size?'providerDirectory':connectionState(monitor,saved,meter))
+    const state=hidden??accountState(monitor,saved,meter,entry.sources.size>0)
     const category=state==='pendingCheck'||state==='checkFailed'?'needsAttention':state
     const models=accountModels(entry.models,meter?.rows?.[0]?.models)
     return {...entry,hidden,models,meter,saved,state,category} as const
@@ -104,7 +105,8 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,clock,number,cle
     const key=monitor?.auth==='key'
     const router=monitor?.id==='openrouter'
     const cli=monitor?.id==='codex'||monitor?.id==='claude-code'
-    const canLogin=router?!saved:cli&&(!meter||meter.error||!meter.rows&&!meter.notice)
+    const missing=meter?.error==='codexMissing'
+    const canLogin=router?!saved:cli&&!missing&&(!meter||meter.error||!meter.rows&&!meter.notice)
     return <>
       <div className="connection-tools">
         <button disabled={busy} onClick={()=>open()}>{t('back')}</button>
@@ -129,7 +131,7 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,clock,number,cle
         </>}
         {key&&!router&&<p>{t(monitor.id==='gemini'?'geminiReason':'keyReason')}</p>}
         {router&&saved&&<p>{t('routerExisting')}</p>}
-        {monitor&&!key&&!meter&&monitor.id!=='cursor'&&<p>{t('clientMissing')}</p>}
+        {monitor&&!key&&(missing||!meter&&monitor.id!=='cursor')&&<p>{t('clientMissing')}</p>}
         {monitor?.id==='copilot'&&<p>{t('copilotLogin')}</p>}
         {monitor?.id==='kimi-code'&&<p>{t('kimiLogin')}</p>}
         {monitor?.metric==='connectionOnly'&&<p>{t('connectionHelp')}</p>}
@@ -142,7 +144,7 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,clock,number,cle
         {monitor?.id==='cursor'&&meter?.cursorEnabled&&<button disabled={busy} onClick={()=>act('cursorDisconnect')}>{t('cursorDisconnect')}</button>}
         {monitor?.id==='cursor'&&<button onClick={()=>api.openBulletin('https://cursor.com/dashboard?tab=usage')}>{t('cursorUsage')} ↗</button>}
         {monitor?.auth==='desktop'&&<p>{meter?.identity&&<strong>{meter.identity} · </strong>}{t('harnessHelp')}</p>}
-        {monitor?.auth==='cli'&&<p>{t('codexMonitorHelp')}</p>}
+        {monitor?.auth==='cli'&&!missing&&<p>{t('codexMonitorHelp')}</p>}
         {monitor&&'help' in monitor&&<p>{t(monitor.help)}</p>}
         {monitor?.id==='claude-code'&&<details><summary>statusLine · settings.json</summary>
           <textarea readOnly rows={6} style={{width:'100%'}} value={claudeSettings} onFocus={e=>e.target.select()}/>
@@ -184,7 +186,7 @@ export function AccountPanel({api,dashboard,busy,msg,act,t,time,clock,number,cle
   function inFilter(e:typeof entries[number],f:typeof filter){
     if(f==='excludedMonitors')return !!e.hidden
     if(e.hidden)return false
-    if(f==='localDetection')return e.sources.size>0||!!e.meter&&e.monitor?.auth==='client'
+    if(f==='localDetection')return e.sources.size>0||!!e.meter&&(e.monitor?.auth==='client'||e.monitor?.auth==='desktop')
     if(f==='onlineCatalog')return e.online
     return f==='allProviders'||f===e.category
   }

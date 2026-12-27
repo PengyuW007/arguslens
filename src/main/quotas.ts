@@ -7,7 +7,7 @@ import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import {join,isAbsolute,delimiter} from 'node:path'
 import {homedir} from 'node:os'
-import {spawn} from 'node:child_process'
+import {execFile,spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {AccountError,meter} from './adapters.ts'
 import {queryAccount} from './account-query.ts'
@@ -23,15 +23,53 @@ function executable(path:string){
  }catch{return false}
 }
 
-export function codexCommand(home:string,env:NodeJS.ProcessEnv,platform=process.platform){
+// Resolve only the current user's registered Codex Store package.
+let retryStoreAt=0
+async function windowsInstallLocation(env:NodeJS.ProcessEnv){
+ // Avoid starting PowerShell on every polling tick on PCs without Codex.
+ if(Date.now()<retryStoreAt)return
+ const root=env.SystemRoot
+ if(!root||!isAbsolute(root))return
+ const shell=join(root,'System32/WindowsPowerShell/v1.0/powershell.exe')
+ const script="[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-AppxPackage -Name OpenAI.Codex | Where-Object PackageFamilyName -eq 'OpenAI.Codex_2p2nqsd0c76g0' | Select-Object -First 1 -ExpandProperty InstallLocation"
+ const location=await new Promise<string>(resolve=>{
+   execFile(shell,['-NoProfile','-NonInteractive','-Command',script],
+     {windowsHide:true,timeout:4000,encoding:'utf8'},(error,output)=>resolve(error?'':output.trim()))
+ })
+ if(!location)retryStoreAt=Date.now()+300000
+ return location
+}
+
+let desktopPath:string|undefined
+async function windowsDesktop(env:NodeJS.ProcessEnv,lookup:typeof windowsInstallLocation){
+ if(desktopPath&&executable(desktopPath))return desktopPath
+ const location=await lookup(env)
+ if(location&&isAbsolute(location)){
+   const exe=join(location,'app/resources/codex.exe')
+   if(executable(exe)){desktopPath=exe;return exe}
+ }
+}
+
+export async function codexCommand(home:string,env:NodeJS.ProcessEnv,platform=process.platform,lookup=windowsInstallLocation){
  if(platform==='win32'){
    const vendor=join(env.APPDATA||home,'npm/node_modules/@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe')
-   return {exe:fs.existsSync(vendor)?vendor:'codex',env}
+   if(isAbsolute(vendor)&&executable(vendor))return {exe:vendor,env}
+   const bins=[...(env.PATH||env.Path||'').split(';'),join(home,'.local/bin')]
+   if(env.LOCALAPPDATA)bins.push(join(env.LOCALAPPDATA,'Microsoft/WinGet/Links'))
+   for(const bin of bins.filter(isAbsolute)){
+     const exe=join(bin,'codex.exe')
+     if(executable(exe))return {exe,env}
+   }
+   const exe=await windowsDesktop(env,lookup)
+   if(exe)return {exe,env}
+   throw new CodexError('codexMissing')
  }
  const bins=['/opt/homebrew/bin','/usr/local/bin',join(home,'.local/bin'),...(env.PATH||'').split(delimiter)]
  for(const bin of bins.filter(isAbsolute)){
    const exe=join(bin,'codex')
-   if(executable(exe))return {exe,env}
+   if(!executable(exe))continue
+   if(executable(join(bin,'node')))return {exe,env:{...env,PATH:bin+delimiter+(env.PATH||'/usr/bin:/bin')}}
+   return {exe,env}
  }
  const candidates=env.NVM_BIN?[env.NVM_BIN]:[]
  for(const root of new Set([env.NVM_DIR,join(home,'.nvm')])) {
@@ -47,6 +85,12 @@ export function codexCommand(home:string,env:NodeJS.ProcessEnv,platform=process.
    // npm launchers use /usr/bin/env node, even when invoked by absolute path.
    if(executable(exe)&&executable(join(bin,'node')))return {exe,env:{...env,PATH:bin+delimiter+(env.PATH||'/usr/bin:/bin')}}
  }
+ if(platform==='darwin'){
+   for(const dir of ['/Applications',join(home,'Applications')]){
+     const exe=join(dir,'Codex.app/Contents/Resources/codex')
+     if(executable(exe))return {exe,env}
+   }
+ }
  throw new CodexError('codexMissing')
 }
 
@@ -55,8 +99,9 @@ class CodexError extends Error{
  constructor(code:CodexError['code']){super(code);this.code=code}
 }
 
-export function codex(home=homedir(),environment=process.env,current=()=>true){
- const {exe,env}=codexCommand(home,environment)
+export async function codex(home=homedir(),environment=process.env,current=()=>true){
+ const {exe,env}=await codexCommand(home,environment)
+ if(!current())throw Error('Monitoring changed')
  return new Promise((resolve,reject)=>{
   const proc=spawn(exe,['app-server'],{windowsHide:true,stdio:['pipe','pipe','ignore'],cwd:home,env})
   const timer=setTimeout(()=>{proc.kill();reject()},12000)
