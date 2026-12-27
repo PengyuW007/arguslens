@@ -65,8 +65,8 @@ export async function authorizeRouter(open:OpenBrowser,signal:AbortSignal,reques
 }
 
 export async function loginClient(id:'codex'|'claude-code',paths:ClientPaths,signal:AbortSignal){
-  const command=id==='codex'?codexCommand(paths.home,paths.env):launcher('claude',paths)
-  if(!command)throw Error()
+  const command=id==='codex'?await codexCommand(paths.home,paths.env):launcher('claude',paths)
+  if(!command||signal.aborted)throw Error()
   const exe='exe' in command?command.exe:command.file
   const env={...command.env}
   for(const key of ['OPENAI_API_KEY','CODEX_API_KEY','ANTHROPIC_API_KEY','ANTHROPIC_AUTH_TOKEN','CLAUDE_CODE_OAUTH_TOKEN'])delete env[key]

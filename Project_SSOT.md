@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-27 - Find bundled Codex clients and clarify quota setup
+
+- Let desktop quota checks and explicit sign-in find the Windows Store or macOS Codex bundle when a standalone CLI is unavailable. Keep account checks separate from session history and hide sign-in when the executable is missing.
+- Use desktop filters to route supported local clients awaiting readings to Needs attention and point empty quota views to ignored or paused monitors. Document setup and cover executable lookup, simulated account responses, filters and empty states. Upgrade the desktop app and check the signed-in client. No credential migration is required.
+
 ### 2026-12-27 - Compact the mobile task usage overview
 
 - Pair model calls, total tokens and cache hit rate with their labels in one row from 760 CSS pixels wide. Use separate rows with right-aligned values on narrower screens. Remove the cache bar and center the five token categories.

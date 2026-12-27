@@ -53,10 +53,11 @@ writeFileSync(preload,`
    {id:'minimax-coding-plan',left:null,rows:[{period:'hours',hours:5,value:null}]}
  ]
  const login=location.search.includes('login')
+ const paused=location.search.includes('paused')
  let cancel
  const extended=location.search.includes('accounts')
  const accounts=${JSON.stringify(accounts)}
- let meters=extended?[go,codex,...accounts]:[go,codex,error]
+ let meters=paused?[]:login?[{id:'codex',error:'codexMissing'},{id:'cursor',notice:'cachedAccount'}]:extended?[go,codex,...accounts]:[go,codex,error]
 
  let count=0
  let monthRequests=0
@@ -88,7 +89,7 @@ writeFileSync(preload,`
      return action==='copy'?'copied':{key:'synthetic-'+ 'A'.repeat(240)}
    },
    language:async next=>next||'en',
-   dashboard:async view=>view?.interval?trend(view.interval,view.zone):({sessions:[],rows:[],meters,savedKeys:login?{}:Object.fromEntries(more.map(m=>[m.id,true]))}),
+   dashboard:async view=>view?.interval?trend(view.interval,view.zone):({sessions:[],rows:[],meters,excluded:paused?{'monitor:codex':'monitorPaused','monitor:go':'monitorIgnored'}:{},savedKeys:login?{}:Object.fromEntries(more.map(m=>[m.id,true]))}),
    discover:async()=>({configuration:[{provider:'openai',model:'local-model'}],history:[],plugin:[],warnings:[]}),
    catalog:async()=>({at:1,providers:{opencode:{id:'opencode',models:{
      other:{id:'other',limit:{context:1048576,output:128000},cost:{input:0.001,output:2}}
@@ -621,11 +622,25 @@ async function test(win){
  }
  for(const [width,height] of [[940,650],[1250,820]]){
    win.setContentSize(width,height)
+   await win.loadFile('../out/renderer/index.html',{query:{paused:String(width)}})
+   await until("document.querySelector('nav')")
+   await press('nav button:nth-child(2)')
+   await until("document.querySelector('.quota-list .empty,.quota-cards .empty')?.textContent.includes('Ignored / paused')")
+   await fits('.quota-actions,.empty')
    await win.loadFile('../out/renderer/index.html',{query:{login:String(width)}})
    await until("document.querySelector('nav')")
    await press('nav button:nth-child(2)')
    await press('.quota-actions .primary')
    await until("document.querySelector('.provider-row')")
+   await press('.connection-filters button:nth-child(4)')
+   await until("document.querySelector('.provider-row [data-state=pendingCheck]')")
+   assert.equal(await run("document.querySelectorAll('.provider-row').length"),2)
+   await run("[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('Codex')).click()")
+   await until("document.querySelector('.connection-detail')?.textContent.includes('Codex CLI not found')")
+   assert.equal(await run("!!document.querySelector('.account-login')"),false)
+   await fits('dialog,.connection-detail,.form-actions')
+   await press('.connection-tools button')
+   await press('.connection-filters button:first-child')
    const actionPosition=()=>run(`['.connection-detail','.form-actions .primary'].map(selector=>{
      const {bottom,right}=document.querySelector(selector).getBoundingClientRect()
      return [bottom,right]

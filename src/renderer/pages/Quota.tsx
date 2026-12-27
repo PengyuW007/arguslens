@@ -74,6 +74,8 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
  const meters:any[]=(d.meters||[]).filter((m:any)=>accounts.has(m.id))
  const search=query.trim().toLowerCase()
  const visible=meters.filter(m=>accounts.get(m.id)!.name.toLowerCase().includes(search)||m.id.toLowerCase().includes(search))
+ const emptyMessage=meters.length?t('noProviderMatches'):Object.keys(d.excluded||{}).some(uid=>uid.startsWith('monitor:'))?
+   t('noReadings')+' '+t('accountSettings')+' › '+t('excludedMonitors'):t('checking')
  const names=visible.filter(m=>m.rows?.length&&!m.error).map(m=>accounts.get(m.id)!.name)
  const isOpen=(name:string)=>expandedQuota(preferences,name,meters.length)
  const opened=names.filter(isOpen).length
@@ -356,7 +358,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
        </div>
      </dialog>}
      {layout==='cards'?<div className="quota-cards">
-       {visible.length?visible.map(meterGroup):<div className="empty">{t(meters.length?'noProviderMatches':'checking')}</div>}
+       {visible.length?visible.map(meterGroup):<div className="empty">{emptyMessage}</div>}
      </div>:<article className="quota-list">
        <div className="account-header">
          {names.length>0&&<div className="account-bulk">
@@ -367,7 +369,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
          </div>}
          <div className="quota-line table-head"><span>{t('accountLabel')}</span><span>{t('available')}</span><span>{t('periodReset')}</span><span>{t('reset')}{lang==='zh'&&t('time')}</span><span>{t('status')}</span><span>{t('lastCheck')}</span></div>
        </div>
-       {visible.length?visible.map(meterGroup):<div className="empty">{t(meters.length?'noProviderMatches':'checking')}</div>}
+       {visible.length?visible.map(meterGroup):<div className="empty">{emptyMessage}</div>}
      </article>}
      <small>{t('quotaNote')}</small>
      {settings&&<dialog ref={dialog} className={settings==='accounts'?'settings connections':'settings'} aria-labelledby="settings-title" onClose={()=>showSettings(null)}>

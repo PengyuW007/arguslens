@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {mkdtempSync,writeFileSync} from 'node:fs'
 import {directory,monitors,connectionState,keyChange} from '../src/shared/connections.ts'
+import {accountState} from '../src/renderer/quota-view.ts'
 import {discover} from '../src/main/discovery.ts'
 import {tmpdir} from 'node:os'
 import {join,dirname} from 'node:path'
@@ -64,6 +65,12 @@ assert.equal(lookup('custom').monitor,undefined)
 assert.equal(lookup('anthropic').sources.size,0)
 assert.equal(lookup('other').models.size,1)
 assert.equal(lookup('other').sources.size,3)
+assert.equal(accountState(monitors.find(m=>m.id==='harness'),false,undefined,false),'providerDirectory')
+const clientMonitor=monitors.find(m=>m.id==='claude-code')
+assert.equal(accountState(clientMonitor,false,undefined,false),'providerDirectory')
+assert.equal(accountState(clientMonitor,false,undefined,true),'pendingCheck')
+assert.equal(accountState(clientMonitor,false,{notice:'statusLineWaiting'},false),'pendingCheck')
+assert.equal(accountState(clientMonitor,false,{error:'clientSignedOut'},true),'checkFailed')
 assert.equal(connectionState(undefined,true,{rows:[{}]}),'detectedOnly')
 assert.equal(connectionState(monitors[0],false,{rows:[{}]}),'canConnect')
 assert.equal(connectionState(monitors[0],true,{}),'pendingCheck')
