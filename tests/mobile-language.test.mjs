@@ -186,9 +186,9 @@ test('Mobile counts match desktop across categories, model rows and suffix bound
     for (const amount of [row.calls, 26970827]) {
       assert.equal(html.split('>' + compactCount(amount) + '<').length - 1, 3)
     }
-    for (const value of ['26M','900K','60K','10K','827']) assert.ok(html.includes('<dd>' + value + '</dd>'))
+    for (const value of ['26M','900K','60K','10K','827']) assert.ok(html.includes('>' + value + '<'))
     assert.match(html, /Model 123456/)
-    assert.doesNotMatch(html, /128,?000|26,?970,?827/)
+    assert.match(html, /aria-label="26970827"/)
   }
 })
 
@@ -196,8 +196,23 @@ test('Mobile review counts and caps preserve integer text precision and leave mo
   for (const language of ['en','zh']) {
     const html = preview(language).render(undefined, undefined, undefined, '128000 of 10000004999999999 reviews')
     assert.match(html, /128K (?:of|\/) 10,000T/)
-    assert.doesNotMatch(html, /128000|10000004999999999/)
+    assert.match(html, /aria-label="[^"]*128000 (?:of|\/) 10000004999999999/)
     assert.ok(html.includes(language === 'en' ? '$14 of $50' : chinese['$14 of $50']))
+  }
+})
+
+test('Mobile wallets keep sub-cent debt, large limits and spend without a cap distinct', () => {
+  const now = Date.now()
+  const account = {provider:'Demo',name:'Wallet',scope:'Account funds',synced:now,
+    windows:[{label:'Balance',balance:{currency:'USD'},remaining:-0.0001},
+      {label:'Key limit',balance:{currency:'CNY'},remaining:999995},
+      {label:'Key limit',balance:{currency:'USD',spent:117.7122044},remaining:null}]}
+  for (const language of ['en','zh']) {
+    const html = preview(language).quotas([account],now)
+    assert.ok(html.includes('aria-label="USD -0.0001">USD −(&lt;0.01)'))
+    assert.match(html,/aria-label="CNY 999995">CNY 1M/)
+    assert.match(html,/aria-label="USD 117.7122044">USD 117.71/)
+    assert.doesNotMatch(html,/<meter|null|NaN|undefined/)
   }
 })
 
@@ -230,12 +245,12 @@ test('Quota history groups by page, account or window and preserves reset risk',
 test('Outdated mobile balances retain currency without implying current funds', () => {
   const now = Date.now()
   const account = {provider:'Provider',name:'Wallet',scope:'Account funds',synced:now-90000,stale:true,
-    windows:[{label:'Balance',balance:true,amount:'USD 12 remaining',reset:NaN,remaining:12}]}
+    windows:[{label:'Balance',balance:{currency:'USD'},reset:NaN,remaining:12}]}
   for (const language of ['en','zh']) {
     const html = preview(language).quotas([account],now)
-    assert.ok(html.includes(language === 'en' ? 'USD 12 <span>last seen</span>' : '<span>' + chinese['last seen'] + '</span> USD 12'))
+    assert.ok(html.includes(language === 'en' ? '<span class="money">USD 12.00</span> <span>last seen</span>' : '<span>' + chinese['last seen'] + '</span> <span class="money">USD 12.00</span>'))
     const fresh = preview(language).quotas([{...account,stale:false}],now)
-    assert.ok(fresh.includes(language === 'en' ? 'USD 12 <span>remaining</span>' : '<span>' + chinese.left + '</span> USD 12'))
+    assert.ok(fresh.includes(language === 'en' ? '<span class="money">USD 12.00</span> <span>remaining</span>' : '<span>' + chinese.left + '</span> <span class="money">USD 12.00</span>'))
     assert.doesNotMatch(html,/USD 12 remaining|<meter/)
   }
 })

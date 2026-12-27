@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {Price} from '../../shared/NumberDetail'
 import {compactCount,UsageNumber} from './UsageNumber'
 import React,{useMemo,useState} from 'react'
 import {matchesModel,type ListedModel} from '../../shared/connections'
@@ -44,7 +45,7 @@ export function ModelList({models,initial,t,number,access}:{
   const results:ListedModel[]=useMemo(()=>Array.from(models.values()).filter(model=>
     (!filter||model.visible)&&matchesModel(model,query)),[models,query,filter])
   if(!models.size&&!access)return <p>{t('noModels')}</p>
-  const value=(x?:number)=>x===undefined?'—':number(x)
+  const value=(x?:number)=><Price value={x}/>
   const limitValue=(x?:number)=>x===undefined?'—':<UsageNumber ui={{t,number}} amount={x}/>
   const support=(x?:boolean)=><StatusBadge state={x===undefined?'unknownFeature':x?'supported':'unsupported'} t={t}/>
   return <section className="model-list">

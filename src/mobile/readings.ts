@@ -1,4 +1,4 @@
-import {balanceLabel,publishedPost,scopeLabel,windowLabel} from './reading-display.ts'
+import {publishedPost,scopeLabel,windowLabel} from './reading-display.ts'
 import {monitors} from '../shared/connections.ts'
 import {assess,defaults,resetTimestamp} from '../renderer/alerts.ts'
 import {originalLink} from '../shared/news.ts'
@@ -156,8 +156,8 @@ export function readings(devices:Device[],now:number,offline:boolean,includeUsag
      }
      return {label,windowId:String(i),period:row.period,hours:row.hours,
        forecast:forecast&&{source:forecast.source!,at:forecast.at,estimate:forecast.estimate,by:forecast.by},
-       balance:!!row.currency,unknownReset:!Number.isFinite(reset),remaining:row.value,reset,amount:row.currency?
-       balanceLabel(row.currency,row.value,row.spent):undefined}
+       balance:row.currency?{currency:row.currency,spent:row.spent}:undefined,
+       unknownReset:!Number.isFinite(reset),remaining:row.value,reset}
    })
    accounts.push({provider,accountId:key,poolId:meter.id,name,device,synced:meter.at,stale:stale||payload.failed?.includes(meter.id)||now-meter.at>=60000,
      scope:scopeLabel(monitor.metric,meter.id),windows})

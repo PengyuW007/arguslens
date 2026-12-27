@@ -145,7 +145,7 @@ try {
       // The preview and expanded rows share one fixed header and show all six fields.
       assert.equal(await rows.count(),2)
       assert.equal(await toggle.getAttribute('aria-expanded'),'false')
-      assert.equal(await dialog.locator('.mc-offer button:not(.mc-pin), tbody details').count(),0)
+      assert.equal(await dialog.locator('.mc-offer button:not(.mc-pin,.number-detail), tbody details').count(),0)
       assert.equal(await dialog.locator('thead').count(),1)
       assert.equal(await dialog.locator('th[scope=col]').count(),7)
       const viewport = dialog.locator('.mc-scroll')
@@ -156,6 +156,11 @@ try {
       assert.equal(await rows.first().locator('code').isVisible(),false)
       const ids = dialog.locator('.mc-ids')
       await shot('catalog')
+      const context = rows.first().locator('td').nth(2)
+      await context.locator('.number-detail').click()
+      assert.equal(await context.locator(':popover-open').innerText(),'128000')
+      await context.locator('.number-detail').press('Escape')
+      assert.equal(await context.locator(':popover-open').count(),0)
       await ids.click()
       assert.equal(await rows.first().locator('code').innerText(),'lab / lab/atlas-0')
       await shot('ids')
@@ -256,7 +261,11 @@ try {
       assert.ok(await rows.first().locator('th').evaluate(el=>
         el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight))
       assert.deepEqual(await rows.first().locator('td').allTextContents(),
-        ['0.141953125','1.31106228','1.05M','131.07K','0.023057694','0.138125'])
+        ['0.141953','1.311062','1.05M','131.07K','0.023058','0.138125'])
+      const rate = rows.first().locator('td').first()
+      await rate.locator('button').focus()
+      assert.equal(await rate.locator(':popover-open').innerText(),'0.141953125')
+      await rate.locator('button').press('Escape')
       assert.ok(await rows.first().evaluate(row=>[...row.querySelectorAll('td')].every(cell=>{
         const range = document.createRange()
         range.selectNodeContents(cell)

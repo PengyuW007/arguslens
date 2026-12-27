@@ -2,8 +2,9 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {Count,Price} from '../../shared/NumberDetail'
 import {memo, useEffect, useMemo, useRef, useState} from 'react'
-import {compactCount} from '../../shared/count'
+import {compactCount,unitPrice} from '../../shared/count'
 import {AccountIcon} from '../AccountIcon'
 import {useLabels} from '../language'
 import {compareModels, orderModels, orderOffers, suggestProviders, type Sort, loadCatalog, type Listing, type Snapshot, type Group} from './catalog'
@@ -24,10 +25,10 @@ function Offer({entry,pins,toggle,locked}:Pins & {entry:Listing}) {
   const {limit, cost} = model
   const pinned = pins.has(provider)
   const action = (pinned ? l.unpin : l.pin)+' · '+(name ?? provider)
-  const tokens = (value?:number) => value == null ? '—' : compactCount(value)
+  const tokens = (value?:number) => <Count value={value}/>
   function price(value?:number) {
-    const text = String(value ?? '—')
-    return <td data-digits={text.length}><span>{text}</span></td>
+    const text = unitPrice(value)
+    return <td data-digits={text.length}><span><Price value={value}/></span></td>
   }
   return <tr className="mc-offer">
     <th scope="row">

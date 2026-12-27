@@ -14,10 +14,6 @@ export function windowLabel(currency:boolean, credit:boolean, metric:string, hou
   return hours ? hours + ' hours' : period?.replaceAll('_',' ') ?? 'Subscription'
 }
 
-export function balanceLabel(currency:string, value:number|null, spent?:number) {
-  return currency + ' ' + (value ?? spent) + (value == null ? ' spent · limit unavailable' : ' remaining')
-}
-
 export function scopeLabel(metric:string, id:string) {
   if (metric !== 'subscription') return 'Account funds'
   return ['go','codex','claude-code','minimax-coding-plan','minimax-cn-coding-plan'].includes(id)

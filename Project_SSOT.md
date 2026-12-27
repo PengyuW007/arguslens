@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-26 - Unify desktop and mobile number displays
+
+- Use shared rules for USD and CNY amounts, model rates, percentages and large counts across spending trends, tasks, accounts, quota cards, alerts and model listings. Keep tiny charges, debt, zero and unpriced calls distinct. Reveal exact values on hover, focus or tap and keep raw copies, aggregation, storage, sync data and alert thresholds unchanged.
+- Cover rounding boundaries, both languages, narrow charts, long prices and exact values with mock data. Rebuild the desktop and mobile clients to pick up the changes. The direct provider display is part of the mobile security revision, so renew approval before publishing. No data migration is needed.
+
 ### 2026-12-26 - Show earlier reset times on mobile quota cards
 
 - Count providers with pending reset forecasts on Quotas. Tap the count to compare each provider’s earliest matching estimate or deadline in the selected time zone. Show Today, Tomorrow or a later date beside the time on one line in both languages. Place dismissal below the full-width rows. Keep Intelligence in the bottom navigation. Selecting a provider collapses the list and scrolls to its expanded account card. Show the matching forecast, source, countdown and recovery status inside each account card. Order by the earlier time and keep the original cycle visible when expanded. Preserve account readings, dismissal phases and Intelligence history.

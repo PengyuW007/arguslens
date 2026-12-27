@@ -2,6 +2,8 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {compactCount,percentage} from '../../shared/count'
+import {Money} from '../../shared/NumberDetail'
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {monitors,type Monitor} from '../../shared/connections'
 import type {Feed,Lens} from '../../shared/ipc'
@@ -119,14 +121,14 @@ function AccountReading({monitor,meter,ui}:{monitor:Monitor,meter:any,ui:Display
    !fresh||!meter.rows?.length?'—':meter.rows.map((row:any,index:number)=>{
     if(monitor.metric!=='subscription')return <div className="panel-heading" key={index}>
      <span>{t(monitor.metric)}{monitor.metric==='keyLimit'&&' · '+t('remaining')}</span>
-     <b>{row.value===null?t('noKeyLimit'):row.currency+' '+row.value}</b>
+     <b>{row.value===null?t('noKeyLimit'):<Money currency={row.currency} value={row.value}/>}</b>
     </div>
     const period=row.hours?row.hours+' '+t(row.hours===1?'hour':'hours'):t(row.period==='weekly'||row.period==='monthly'||['mcpQuota','premium_interactions','chat','completions'].includes(row.period)?row.period:'subscription')
     return <div className="intel-window" key={index}>
      <span>{period}</span>
      {row.value===null?<span>{t('unlimitedWindow')}</span>:!Number.isFinite(row.value)?<span>—</span>:<span className={'quota-value '+(quotaLevel(row.value)||'')}>
       <span className="progress-track"><span style={{width:row.value+'%'}}/></span>
-      <b>{ui.lang==='zh'?t('remaining')+' '+row.value+'%':row.value+'% '+t('remaining')}</b>
+      <b>{ui.lang==='zh'?t('remaining')+' '+percentage(row.value):percentage(row.value)+' '+t('remaining')}</b>
      </span>}
      <small>{row.reset?<time title={fullTime(resetTimestamp(row.reset))}>{t('reset')} {eventTime(resetTimestamp(row.reset))}</time>:null}</small>
     </div>
@@ -178,11 +180,11 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
        <option value="">{t('accountLabel')} · {t('allProviders')}</option>{accounts.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
       </select>
       <select aria-label={t('newsAll')} value={kind} onChange={e=>filter(e.target.value)}>
-       <option value="">{t('newsAll')} ({matches.length})</option>
-       {(['resetNews','releaseNews','featureNews'] as const).map(k=><option key={k} value={k}>{t(k)} ({matches.filter(i=>i.kind===k).length})</option>)}
+       <option value="">{t('newsAll')} ({compactCount(matches.length)})</option>
+       {(['resetNews','releaseNews','featureNews'] as const).map(k=><option key={k} value={k}>{t(k)} ({compactCount(matches.filter(i=>i.kind===k).length)})</option>)}
       </select>
       <input type="search" placeholder={t('newsFilter')} value={query} onChange={e=>search(e.target.value)}/>
-      <label><input type="checkbox" checked={only} onChange={()=>limit(!only)}/> {t('newsUnread')} ({list.filter(n.unread).length})</label>
+      <label><input type="checkbox" checked={only} onChange={()=>limit(!only)}/> {t('newsUnread')} ({compactCount(list.filter(n.unread).length)})</label>
       <button disabled={!list.length} onClick={()=>n.mark(list)}>{t('newsRead')}</button>
      </div>
      <div className="intel-list">{list.map(i=><button key={key(i)} ref={i===current?selected:null} aria-pressed={i===current} onClick={()=>open(i)}>

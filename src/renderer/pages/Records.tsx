@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {compactCount,percentage} from '../../shared/count'
 import React from 'react'
 import type {Display} from '../display'
 import {Tier} from './Tier'
@@ -18,14 +19,13 @@ function fallback(event:RoutingEvent,ui:Display){
 }
 
 export function Records({d,ui}:{d:{events?:RoutingEvent[]},ui:Display}){
- const {t,time,number}=ui
+ const {t,time}=ui
  const [query,setQuery]=React.useState('')
  const search=React.useRef<HTMLInputElement>(null)
  const label=t('session')+' / '+t('models')
  const events=d.events??[]
  const term=query.trim().toLowerCase()
  const matches=events.filter(x=>!term||[x.session,x.model].some(v=>String(v??'').toLowerCase().includes(term))).reverse()
- const percent=(value?:number|null)=>value==null?'—':number(value)+'%'
  function filterSession(id:string){
    setQuery(id)
    search.current?.focus()
@@ -39,7 +39,7 @@ export function Records({d,ui}:{d:{events?:RoutingEvent[]},ui:Display}){
          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M12 12L18 18"/></svg>
          <input type="search" ref={search} aria-label={label} placeholder={label} value={query} onChange={e=>setQuery(e.target.value)}/>
        </label>
-       <span role="status" aria-atomic="true">{number(matches.length)} / {number(events.length)}</span>
+       <span role="status" aria-atomic="true">{compactCount(matches.length)} / {compactCount(events.length)}</span>
      </div>
    </div>
    <article className="records-card">
@@ -61,7 +61,7 @@ export function Records({d,ui}:{d:{events?:RoutingEvent[]},ui:Display}){
            <td>{session?<button className="record-session" title={session} aria-label={t('session')+' '+session}
              onClick={()=>filterSession(session)}>{session}</button>:'—'}</td>
            <td className="record-quota">{trigger==='system'&&go==null&&codex==null?'—':
-             <><b>Go {percent(go)}</b><small>Codex {percent(codex)}</small></>}</td>
+             <><b>Go {percentage(go)}</b><small>Codex {percentage(codex)}</small></>}</td>
            <td>{trigger?<span className="record-kind" data-kind={trigger} title={ui.value(trigger)}>
              {ui.value(trigger==='prompt'?'new-task':trigger)}
            </span>:'—'}</td>

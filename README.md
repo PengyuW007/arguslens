@@ -33,9 +33,17 @@ See the [mobile read contract](supabase/mobile-read.md) for rollout, enrollment,
 
 ## Usage values
 
-Task scheduling, spending trends and account settings shorten counts and token limits starting at 1,000. K means thousand, M million, B billion and T trillion. For example, 128,000 appears as 128K and 26,970,827 as 26.97M. Monetary values and percentages keep their precision.
+Desktop and mobile use the same display rules in English and Chinese. Formatting leaves calculations, sorting, alerts and saved values unchanged.
 
-Hover over a numeric button or focus it to see the full value. Click it or press Enter to copy the ungrouped number. Chart bars and navigation controls keep their selection actions. The task table pins the time and session while you scroll horizontally.
+| Value | Display rule |
+| --- | --- |
+| Counts, tokens and limits | Starting at 1,000, use K for thousands, M for millions, B for billions and T for trillions. Keep at most two decimal places and drop trailing zeros. Rounding can promote a value to the next unit. For example, 26,970,827 becomes 26.97M and 999,995 becomes 1M. |
+| USD and CNY totals, estimates, balances and budgets | Use two decimal places below 1,000 and the same abbreviations above that threshold. For example, 117.7122044 becomes 117.71 and 66.8559872 becomes 66.86. Zero is 0.00. A nonzero amount below one cent in magnitude appears as `<0.01` or `−(<0.01)` for debt. A dash means the amount is missing or no calls have a known price. |
+| Model prices per million tokens | Keep up to six decimal places, use scientific notation with up to three significant digits below 0.000001 and abbreviate large prices. A quoted zero stays 0. |
+| Percentages | Show at most two decimal places. Cache hit rates use two. Values between 0% and 0.01% show `<0.01%` and values between 99.99% and 100% show `>99.99%`. |
+| Other currencies, provider text and editable thresholds | Keep the supplied values and units. |
+
+Hover over a dotted value, focus it with the keyboard or tap it on mobile to see the original number. Expand an account to inspect balances and limits. On desktop, task and trend number buttons show the full value on hover or focus. Click or press Enter to copy the unrounded number. Chart bars and navigation controls keep their selection actions. The task table pins the time and session while you scroll horizontally.
 
 ## Start on Windows or macOS
 
@@ -91,7 +99,7 @@ After upgrading, review the new sharing scope and enable sync on each publishing
 
 ## Mobile monitoring
 
-On **Quotas**, tap the sort button to see both orders below it. If space runs out, the menu opens above when there is more room there. Use the arrow keys and Enter to choose an order or Escape to cancel. A **last seen** label marks a historical balance or percentage. The amount keeps its reported precision.
+On **Quotas**, tap the sort button to see both orders below it. If space runs out, the menu opens above when there is more room there. Use the arrow keys and Enter to choose an order or Escape to cancel. A **last seen** label marks a historical balance or percentage. Tap a dotted amount to see the reported value.
 
 Mobile counts use the same K, M, B and T suffixes as desktop in both languages. For example, 128000 calls display as 128K and 26970827 tokens as 26.97M.
 
@@ -222,7 +230,7 @@ Tap **Calls** or **Total tokens** to sort all model groups. Tap again to reverse
 
 In **All sessions**, consecutive calls in the same session share a row until the provider, model or reasoning tier changes. Switching back starts a new row. Time gaps and activity in other sessions leave the group intact. Within a session, each new turn and each intervening event also starts a new group so you can follow the sequence of work.
 
-Hover over the time to see the full range. Select the call count below it to show or hide the individual calls. A group shows the latest call's time and status, with separate indicators for earlier failures, interruptions or cancellations. Token columns add up the calls in the group. **USD** uses recorded amounts, including zero, then estimates missing amounts from matching model rates in the saved catalog. Amounts show two decimal places. Positive amounts below one cent display as `<0.01`, while zero displays as `0.00`. Hover over **USD ⓘ** for pricing rules or over an amount to see its full value and source. Clicking copies the unrounded number. Shared OpenAI history may show an API estimate even when the account type is unknown. Dedicated subscription providers show **Plan**. Groups show a total only when every call has a price. Expand a group to check individual prices. When another call joins an open group, its details appear automatically. The summary cards and model breakdown always count each call once.
+Hover over the time to see the full range. Select the call count below it to show or hide the individual calls. A group shows the latest call's time and status, with separate indicators for earlier failures, interruptions or cancellations. Token columns add up the calls in the group. **USD** uses recorded amounts, including zero, then estimates missing amounts from matching model rates in the saved catalog. Amounts follow the [usage display rules](#usage-values). Hover over **USD ⓘ** for pricing rules or over an amount to see its full value and source. Clicking copies the unrounded number. Shared OpenAI history may show an API estimate even when the account type is unknown. Dedicated subscription providers show **Plan**. Groups show a total only when every call has a price. Expand a group to check individual prices. When another call joins an open group, its details appear automatically. The summary cards and model breakdown always count each call once.
 
 Eight cards stay in one row. The second card totals all five token categories. Cache hit rate divides cache reads by the sum of uncached input, cache reads and cache writes. A dash means there is no input to measure. Hover over a card for its description in narrow windows. In **All sessions**, each model shows its provider and reasoning tier below its name. Common statuses show both an icon and a label beside the USD column. Open a session to see the tier in a separate column. **Total** sums the five token counts.
 
@@ -277,7 +285,7 @@ The USD total includes only priced calls. The breakdown counts calls from each s
 - **OpenCode estimate** uses the locally recorded cost. It can differ from the bill.
 - **API catalog estimate** shows what the usage would cost at API rates, even for shared `openai` history from Codex. It does not indicate a subscription charge. It uses the latest saved Models.dev prices when a cost is missing and the provider, model and required token rates match. Historical estimates can change after a catalog update.
 - **Subscription** counts calls to dedicated plan providers without assigning a per-call price.
-- **Unpriced** includes missing models, incomplete pricing and invalid cost records. A dash means no priced calls. A reported zero can appear as zero.
+- **Unpriced** includes missing models, incomplete pricing and invalid cost records. A dash means no priced calls. A reported zero appears as `0.00`.
 
 Provider-reported spend, balances and limits stay in the account cards and list. They can cover other clients or billing periods. ArgusLens keeps currencies separate and never adds those figures to local estimates.
 

@@ -2,7 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {compactCount} from '../../shared/count'
+import {Count} from '../../shared/NumberDetail'
 import {useLabels} from '../language'
 import {TimePicker} from '../TimePicker'
 import React, {useEffect, useMemo, useState} from 'react'
@@ -132,12 +132,12 @@ export default function UsagePage({data,now,missing}: {missing?: boolean, now?: 
           <>
             <article className="au-overview">
               <div className="au-totals" aria-live="polite" aria-atomic="true">
-                <div>{t('Model calls')}<strong>{compactCount(calls)}</strong></div>
-                <div>{t('Total tokens')}<strong>{compactCount(tokens)}</strong></div>
+                <div>{t('Model calls')}<strong><Count value={calls}/></strong></div>
+                <div>{t('Total tokens')}<strong><Count value={tokens}/></strong></div>
               </div>
               <div className="au-rate">{t('Cache hit rate')} <b>{rate === null ? '—' : formatRate(rate)}</b></div>
               <div className="au-track"><div style={{width: (rate ?? 0) + '%'}} /></div>
-              <dl>{keys.map(key => <div key={key}><dt>{t(categories[key])}</dt><dd>{compactCount(counts[key])}</dd></div>)}</dl>
+              <dl>{keys.map(key => <div key={key}><dt>{t(categories[key])}</dt><dd><Count value={counts[key]}/></dd></div>)}</dl>
             </article>
             <article className="au-models">
               <h2>{t('Model breakdown')}</h2>
@@ -148,9 +148,9 @@ export default function UsagePage({data,now,missing}: {missing?: boolean, now?: 
                   <th scope="row">{row.model}
                     <small>{row.provider} · <span className="au-tier" title={t('Reasoning tier')}>{tierLabel(row.tier)}</span></small>
                   </th>
-                  <td>{compactCount(row.calls)}</td><td>{compactCount(row.tokens)}</td>
+                  <td><Count value={row.calls}/></td><td><Count value={row.tokens}/></td>
                 </tr>)}</tbody>
-                <tfoot><tr><th scope="row">{t('Total')}</th><td>{compactCount(calls)}</td><td>{compactCount(tokens)}</td></tr></tfoot>
+                <tfoot><tr><th scope="row">{t('Total')}</th><td><Count value={calls}/></td><td><Count value={tokens}/></td></tr></tfoot>
               </table>
               {visible.length < rows.length && pager}
               <small className="au-note">{t('Calls include subsessions. Tokens include cache reads and writes.')}</small>

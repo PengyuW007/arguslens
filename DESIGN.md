@@ -28,7 +28,11 @@ Anonymous verification runs separately, with no API token passed to the verifier
 
 ## Usage values
 
-The renderer uses one English compact number formatter with up to two decimal places for task counts, spending trends, model limits and request counts in both interface languages. Calculations use the original numbers. Currency and percentage formatting stays separate. Numeric buttons expose the localized value in accessible labels and hints. Each modal has its own hint above the backdrop. Only a user action writes the raw number to the clipboard. The renderer never reads the clipboard.
+The desktop renderer and mobile views format numbers at the point of display using `src/shared/count.ts`. Both languages use English K/M/B/T suffixes, with at most two fractional digits and promotion on rounding. Integer text goes through BigInt. Wallet decimal strings go directly to Intl for rounding. USD and CNY totals use cents before abbreviation. Signed sub-cent values remain distinct from zero. Model rates use up to six fractional digits and scientific notation for smaller nonzero prices. Percentages use at most two decimals and distinguish partial readings from empty and full. See [Usage values](README.md#usage-values) for examples.
+
+The trend chart, period, provider and model totals use the recorded and catalog call counts to distinguish a priced zero from an unpriced period. Recent calls use their nullable USD amount. Synced account summaries receive numeric USD totals without per-call price flags and display those totals as supplied. The renderer never infers pricing from a rounded string. Bar heights, ordering, aggregations and alert comparisons use the original numbers. Threshold inputs remain unformatted.
+
+The shared `NumberDetail` controls reveal the original value on hover, focus or tap above scroll containers and dialogs. Expandable account buttons expose the value in the expanded content. Desktop task and trend number buttons use a separate hint in each modal and copy only the raw number on activation. The renderer never reads the clipboard.
 
 ## Process boundaries
 
@@ -148,7 +152,7 @@ The authentication shell uses a single column on phones and gives the ArgusLens 
 
 Email registration discards its PKCE verifier as on desktop. Confirmation and resend links lead back to separate password sign-in. Never accept credentials from URL fragments. OAuth keeps a single short-lived S256 verifier in tab storage. The Auth client persists only the owner and refresh token for session restoration in that tab. It checks owner continuity on rotation, coalesces refresh calls, hides expired sessions and invalidates pending rotations before local sign-out. Server sign-out targets the current session. Browser storage is accessible to same-origin scripts.
 
-Both clients use the shared compact count formatter at render time. Mobile keeps integer text exact through BigInt for review quotas. Usage aggregation and sorting retain numeric inputs. Money, percentages, times and source text keep their existing formats.
+Mobile keeps review counts and caps as integer text until rendering. Wallet rows carry the decoded currency and spend separately so the view can format amounts without parsing provider text. Dates, identifiers and source text retain their original handling.
 
 The three monitoring pages share a sticky title row with a safe-area offset and 44 px controls. Usage pairs a native device selector with an action. Quotas uses a menu button because the browser controls native picker placement. The menu follows the sticky toolbar and measures space inside the visual viewport, safe insets and bottom navigation. It prefers the lower side, switches above only when the full menu cannot fit below and more space is available above, and scrolls internally when necessary. Balances and percentages share the same caption and value styles. Intelligence pairs two dialog buttons. The separator disappears when only one action is available. The quota bulk action reserves space for both labels so toggling accounts keeps the sort menu in place.
 

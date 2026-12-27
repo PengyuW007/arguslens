@@ -2,7 +2,8 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {compactCount} from '../../shared/count'
+import {Money,NumberDetail,Percent} from '../../shared/NumberDetail'
+import {compactCount,percentage} from '../../shared/count'
 import {subscriptions} from './aggregate'
 import {useLabels} from '../language'
 import {useLayoutEffect, useRef, useState} from 'react'
@@ -29,6 +30,9 @@ const statusLabels = {
 }
 
 function windowLabel(label:string, labels:ReturnType<typeof useLabels>) {
+  if (label === 'Balance') return translate(labels.language,'shortBalance')
+  if (label === 'Credit balance') return translate(labels.language,'accountCredit')
+  if (label === 'Key limit') return translate(labels.language,'keyLimit')
   if (label === 'weekly') return labels.t('Weekly')
   const hours = label.match(/^(\d+) hours$/)
   return hours ? hours[1] + ' ' + translate(labels.language,'hours') : labels.t(label)
@@ -55,9 +59,12 @@ function Meter({account, reading, now, grouped, showTime, expanded}: {expanded:b
   const detail = reviews ? t('{remaining} of {limit} reviews', {
     remaining:compactCount(reviews[1]), limit:compactCount(reviews[2])
   }) : reading.amount && t(reading.amount)
-  const amount = (reading.amount ?? '').replace(/ remaining$/, '')
-  const value = reading.balance ? amount : number(reading.remaining) + '%'
-  const showCaption = outdated || !reading.balance || reading.amount?.endsWith(' remaining')
+  const fullReviews = reviews ? t('{remaining} of {limit} reviews', {remaining:reviews[1],limit:reviews[2]}) : ''
+  const annotate = (value:string) => t(outdated ? '{value} last seen' : '{value} remaining', {value})
+  const {balance,remaining} = reading
+  const spent = balance && remaining == null
+  const value = balance ? <Money currency={balance.currency} value={remaining ?? balance.spent}/> : <Percent value={remaining}/>
+  const showCaption = outdated || !spent
   const captionKey = outdated ? 'last seen' : reading.balance && language === 'en' ? 'remaining' : 'left'
   const caption = showCaption && <span>{t(captionKey)}</span>
   return <section data-state={state}>
@@ -66,11 +73,14 @@ function Meter({account, reading, now, grouped, showTime, expanded}: {expanded:b
         <strong>{label}</strong>
         {(state !== 'Current' && !(state === 'Stale' && grouped)) && <small>{t(statusLabels[state])}</small>}
       </div>
-      <b>{language === 'zh' && caption} {value} {language === 'en' && caption}</b>
+      <b>{language === 'zh' && caption} {spent && translate(language,'amountSpent').replace('{amount}','')}{value} {language === 'en' && caption}</b>
     </div>
+    {spent && <div>{translate(language,'keyLimit')} · {t('Unknown')}</div>}
     {!reading.balance && <>
       <meter aria-label={t(outdated ? '{value} last seen' : '{value} remaining', {value:label})} min="0" max="100" value={reading.remaining}/>
-      {detail && <div>{t(outdated ? '{value} last seen' : '{value} remaining', {value:detail})}</div>}
+      {detail && <div>{reviews && detail !== fullReviews
+        ? <NumberDetail text={annotate(detail)} exact={annotate(fullReviews)}/>
+        : annotate(detail)}</div>}
       {reading.unknownReset && <div>{language === 'zh' ? t('Official reset') + ' · ' + t('Unknown') : t('Official reset unavailable')}</div>}
       {!reading.unknownReset && reading.detail?.state !== 'active' && <div className="aq-row">
         {t(past ? 'Reset passed' : 'Reset')} · {local.format(reading.reset)}
@@ -96,7 +106,7 @@ export default function Quotas({accounts,now: snapshot,notices=[],warned=false}:
     ...pools.flatMap(a => a.windows.map(w => w.forecast?.estimate ?? 0)))
   const now = useResetClock(snapshot, deadline)
   const labels = useLabels()
-  const {t,local,language,number} = labels
+  const {t,local,language} = labels
   const [sort, setSort] = useState<typeof sorts[number]>(sorts[0])
   const visible = ordered(pools.map(a => withResets(a, notices, now)), now, sort)
   const [preferences, setPreferences] = useState<Record<string,boolean>>({})
@@ -177,7 +187,7 @@ export default function Quotas({accounts,now: snapshot,notices=[],warned=false}:
                 const state = status(account,w,now)
                 if (state === 'Current' || (state === 'Stale' && grouped)) return null
                 return <div className="aq-risk" key={i}>{windowLabel(w.label,labels)} · {t(statusLabels[state])}
-                  {state === 'Low' && ' · ' + number(w.remaining) + '%'}</div>
+                  {state === 'Low' && ' · ' + percentage(w.remaining)}</div>
               })}
             </div>
             {(open ? windows : windows.slice(0,1)).map((reading,i) =>

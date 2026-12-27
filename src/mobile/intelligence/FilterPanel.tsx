@@ -94,10 +94,10 @@ function ProviderChoices({options, selected, onChange}: {
   return <fieldset className="intel-providers">
     <legend>
       <div className="intel-provider-heading">
-        <div>{t("Provider")} <span>{selected.length ? t("{n} selected", {n:selected.length}) : t("Multi-select")}</span></div>
+        <div>{t("Provider")} <span>{selected.length ? t("{n} selected", {n:compactCount(selected.length)}) : t("Multi-select")}</span></div>
         {limit && <button aria-expanded={expanded} aria-controls="intel-provider-list"
           onClick={() => expanded ? reset() : setExpanded(true)}>
-          {expanded ? t("Collapse") : t("Expand all ({n})", {n:options.length})}
+          {expanded ? t("Collapse") : t("Expand all ({n})", {n:compactCount(options.length)})}
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
         </button>}
       </div>

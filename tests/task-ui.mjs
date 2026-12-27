@@ -341,7 +341,7 @@ async function test(win,width,height,lang){
  assert.deepEqual(await run("Array.from(document.querySelectorAll('.token-summary b'),el=>el.textContent)"),
    ['220','1.41B','98.02%','26.97M','2.17M','645.55K','1.38B','1M'])
  assert.deepEqual(await run("Array.from(document.querySelectorAll('.timeline tbody tr:first-child .numeric button'),el=>el.textContent)"),
-   ['12.35M','1M','500K','1B','500K','1.01B','1234567.99'])
+   ['12.35M','1M','500K','1B','500K','1.01B','1.23M'])
  assert.ok(await run("[...document.querySelectorAll('td.timeline-cost button')].every(b=>b.scrollWidth<=b.parentElement.clientWidth)"))
  await run("Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.copied=text}})")
  const point=await query(cost,'getBoundingClientRect().toJSON()')
