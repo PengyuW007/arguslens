@@ -8,6 +8,7 @@ import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
 import {translate} from '../src/shared/i18n.ts'
+import {calendarIn,calendarStart} from '../src/shared/calendar.ts'
 import {meter} from '../src/main/adapters.ts'
 
 // Use a temporary bridge and an in-memory session, never the account services.
@@ -25,6 +26,16 @@ const accounts=[
  {id:'claude-code',identity:'c•••@example.org',...meter('claude-code',{five_hour:{used_percentage:7},seven_day:{used_percentage:62}})}
 ].map(account=>({...account,at:1800000000000}))
 const uncapped=meter('openrouter',{data:{limit:null,limit_remaining:null,limit_reset:null,usage:0}})
+// The week containing Sunday, January 3 starts in the previous year.
+const starts=Object.fromEntries(['UTC','Asia/Shanghai','America/Toronto'].map(zone=>{
+ const day=calendarIn(zone)
+ const periods=date=>Array.from({length:8},(_,i)=>calendarStart(new Date(date(i-7)),day))
+ return [zone,{
+   daily:periods(i=>Date.UTC(2027,0,3+i)),
+   weekly:periods(i=>Date.UTC(2026,11,28+7*i)),
+   monthly:periods(i=>Date.UTC(2027,i,1))
+ }]
+}))
 writeFileSync(preload,`
  const {contextBridge}=require('electron')
  const go={id:'go',left:3,rows:[3,75,100].map(value=>({
@@ -49,20 +60,22 @@ writeFileSync(preload,`
 
  let count=0
  let monthRequests=0
- function trend(interval,zone){
-   if(interval==='monthly'&&++monthRequests%2)return 'failed'
-   const at=Date.now()
-   return {interval,at,buckets:Array.from({length:8},(_,i)=>{
-     const today=new Date(at)
-     const start=interval==='monthly'?new Date(today.getFullYear(),today.getMonth()+i-7,1).getTime():
-       Date.UTC(2026,11,25+i-7)-(zone==='Asia/Shanghai'?8*3600000:0)
+ const starts=${JSON.stringify(starts)}
+ let pending,release
+ async function trend(interval,zone){
+   if(zone==='Asia/Shanghai'&&interval==='monthly'&&++monthRequests%2)return 'failed'
+   if(pending)await pending
+   return {interval,at:Date.UTC(2027,0,3,12),buckets:(starts[zone]??starts.UTC)[interval].map((start,i)=>{
      const model='long-model-name-'.repeat(10)
      const totals={calls:i===3?999994:2+i,tokens:257100,recorded:i===3?999992:i,catalogPrice:1,unpriced:1,subscription:0,usd:[0,0.006,0,999994,117.7122044,999995,8.1345508,66.8559872][i]}
+     if(interval==='monthly'&&i===5)Object.assign(totals,{calls:999994321,recorded:999994319,usd:999994321})
      const groups=[{provider:'deepseek',...totals,models:[{...totals,model}],recent:[{at:start,model,tokens:1012,usd:0.001,source:'recorded'}]}]
-     return {start,groups:i&&interval!=='weekly'?groups:[]}
+     return {start,groups:i&&(zone==='America/Toronto'||interval!=='weekly')?groups:[]}
    })}
  }
  contextBridge.exposeInMainWorld('lens',{
+   holdTrend:()=>{pending=new Promise(resolve=>{release=resolve})},
+   releaseTrend:()=>{release();pending=undefined},
    previewGrants:async()=>document.querySelector('.api-credits details')?'unsupported':{at:Date.now(),grants:[
      {kind:'Unclassified',received:'2026-11-01',expires:new Date(Date.now()+14*3600000).toISOString().slice(0,10),remaining:1075,granted:1850},
      {kind:'Purchased',received:'2026-11-02',expires:'2099-01-01',remaining:123400,granted:155000}
@@ -204,7 +217,31 @@ async function test(win){
      writeFileSync(join(process.env.ARGUS_UI_CAPTURE,name+'.png'),(await win.webContents.capturePage()).toPNG())
    }
  }
- for(const [width,height] of [[940,650],[1250,820],[1920,1000]]){
+ async function trendLayout(){
+   const {frame,rows,overflow}=await run(`(()=>{
+     const chart=document.querySelector('.trend-chart')
+     const total=document.querySelector('.trend-total').getBoundingClientRect()
+     const box=el=>{const {x,y,width,height}=el.getBoundingClientRect();return [x,y,width,height]}
+     const columns=[...chart.children]
+     const frame=[box(chart),[total.x,total.y,total.width],...columns.map(box)]
+     const rows=columns.map(button=>[...button.children].map(el=>{
+       const {y,height}=el.getBoundingClientRect()
+       return [y,height]
+     }))
+     const overflow=[chart,...columns].some(el=>el.scrollWidth>el.clientWidth+1) ||
+       columns.some(button=>[...button.children].some(el=>{
+         const cell=button.getBoundingClientRect(), text=el.getBoundingClientRect()
+         const wrapped=!el.matches('.trend-bars')&&text.height>parseFloat(getComputedStyle(el).lineHeight)+1
+         return text.left<cell.left || text.right>cell.right || wrapped
+       }))
+     return {frame,rows,overflow}
+   })()`)
+   assert.equal(overflow,false,'Keep all trend labels on one line inside their columns')
+   assert.equal(rows.length,8)
+   for(const row of rows)assert.deepEqual(row,rows[0],'Align values, bars, calls and dates across all periods')
+   return {frame,rows:rows[0]}
+ }
+ for(const [width,height] of [[940,650],[1250,820],[1920,992]]){
    win.setContentSize(width,height)
    await until(`innerWidth===${width} && innerHeight===${height}`)
    for(const lang of ['en','zh']){
@@ -308,9 +345,34 @@ async function test(win){
      await until("document.querySelector('.usage-group')")
      await run("document.querySelector('.trend-tools button:last-child').click()")
      await until("document.querySelector('.usage-group')")
-     await capture(prefix+'-monthly')
      await click('.trend-tools button:nth-child(2)')
      await until("document.querySelector('.trend-empty')")
+     await switchZone('America/Toronto')
+     await until("document.querySelector('.usage-group')")
+     const weekly=await trendLayout()
+     assert.equal(weekly.rows.length,4)
+     await capture(prefix+'-weekly')
+     for(const interval of ['monthly','daily','weekly','monthly','weekly']){
+       const index=['daily','weekly','monthly'].indexOf(interval)+1
+       await run('window.lens.holdTrend()')
+       await press('.trend-tools button:nth-child('+index+')')
+       await until("document.querySelector('.trend-chart[aria-busy=true]')")
+       assert.deepEqual((await trendLayout()).frame,weekly.frame,prefix+' loading '+interval)
+       await run('window.lens.releaseTrend()')
+       await until("document.querySelector('.usage-group')")
+       assert.deepEqual(await trendLayout(),weekly,prefix+' '+interval)
+       if(interval==='monthly'){
+         assert.deepEqual(await run("Array.from(document.querySelectorAll('.trend-chart small'),el=>el.textContent).slice(-4)"),
+           ['2026-10','2026-11','2026-12','2027-01'])
+         const december=new Intl.DateTimeFormat(lang,{month:'long',year:'numeric',timeZone:'America/Toronto'}).format(starts['America/Toronto'].monthly[6])
+         assert.ok(await run(`document.querySelector('.trend-chart button:nth-child(7)').ariaLabel.startsWith(${JSON.stringify(december)})`))
+         await capture(prefix+'-monthly')
+       }
+     }
+     await filter('openai')
+     await until("document.querySelector('.trend-empty')")
+     assert.deepEqual(await trendLayout(),weekly,prefix+' empty filter')
+     await filter('')
      await click('.drawer-close')
      await until("!document.querySelector('.quota-drawer')")
      await run("scrollTo(0,100);document.querySelector('.monitor-tools button').click()")

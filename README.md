@@ -278,6 +278,8 @@ ArgusLens downloads the public catalog at first launch and refreshes it daily wh
 
 In **Subscription & quota**, select **Spending trends** above either account view. Choose **Daily**, **Weekly** or **Monthly** to compare the current period with the previous seven. Periods use calendar boundaries in the selected zone and weeks start on Monday. Each bar pair shows the local USD estimate and the call count on separate scales. The chart refreshes once a minute while open.
 
+The eight columns stay aligned when you switch intervals. Monthly labels use `YYYY-MM` to keep the year visible across December and January. Hover over a column or use a screen reader to read the full date or month in your selected language.
+
 Choose a supported provider or a provider ID found in local Codex or DeepSeek Harness usage. For example, `deepseek-account` and `deepseek` have separate totals. Select a period and expand a provider for model totals and the latest 20 calls. Counts include older sessions outside the task preview. Each call belongs to its recorded provider, even when the provider serves another company's model. A provider ID cannot verify a particular key. The shared `openai` group includes possible Codex and OpenAI API activity without assigning it to either account.
 
 The USD total includes only priced calls. The breakdown counts calls from each source.
