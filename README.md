@@ -288,6 +288,8 @@ The eight columns stay aligned when you switch intervals. Monthly labels use `YY
 
 Choose a supported provider or a provider ID found in local Codex or DeepSeek Harness usage. For example, `deepseek-account` and `deepseek` have separate totals. Select a period and expand a provider for model totals and the latest 20 calls. Counts include older sessions outside the task preview. Each call belongs to its recorded provider, even when the provider serves another company's model. A provider ID cannot verify a particular key. The shared `openai` group includes possible Codex and OpenAI API activity without assigning it to either account.
 
+With the provider list open, use the arrow keys to browse or Home and End to jump to either end. Enter applies the filter. Escape cancels the choice and leaves the drawer open.
+
 The USD total includes only priced calls. The breakdown counts calls from each source.
 
 - **OpenCode estimate** uses the locally recorded cost. It can differ from the bill.
