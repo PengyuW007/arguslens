@@ -53,8 +53,10 @@ try {
       if (path === "/auth/v1/token") return route.fulfill({ json: {
         user: { id: owner }, access_token: "private-fixture", refresh_token: "fixture", expires_in: 3600,
       } });
-      const cards = ["cards", "multiple", "providers", "navigation", "overnight", "revised", "elapsed", "recovered", "cancelled", "none"].includes(mode);
-      const now = ["elapsed", "recovered"].includes(mode) ? Date.parse("2026-12-27T00:00Z") :
+      const morning = ["expired", "morning"].includes(mode);
+      const cards = morning || ["cards", "multiple", "providers", "navigation", "overnight", "revised", "elapsed", "recovered", "cancelled", "none"].includes(mode);
+      const now = morning ? Date.parse("2026-12-27T08:44:12-05:00") :
+        ["elapsed", "recovered"].includes(mode) ? Date.parse("2026-12-27T00:00Z") :
         mode === "resets" || cards ? Date.parse("2026-12-26T23:40Z") : Date.now();
       if (path === "/rest/v1/rpc/read_monitor") {
         if (mode === "sync-error") return route.fulfill({ status: 503 });
@@ -74,6 +76,11 @@ try {
             { id: "go", at: now, rows: [{ value: 60, period: "weekly", reset: now + 1800000 }] },
           ], forecasts: mode === "none" ? [] : [{ index: 0, row: 1, estimate: Date.parse("2026-12-27T00:00Z"), source: "thsottiaux", by: true,
             at: Date.parse("2026-12-25T22:49Z") }] } });
+        if (morning) {
+          const payload = devices[0].payload;
+          payload.meters[0].rows = [{ value: 89, period: "hours", hours: 168, reset: Date.parse("2027-01-02T17:56:54-05:00") }];
+          payload.forecasts[0].row = 0;
+        }
         if (["providers", "navigation", "revised", "overnight"].includes(mode)) {
           const payload = devices[0].payload;
           payload.meters[0].rows.shift();
@@ -138,6 +145,10 @@ try {
         const resets = mode === "resets" || cards && mode !== "none" ? { checked: now, failed: false, posts: [{
           url: "https://x.com/thsottiaux/status/2136595292728484104", reply: true, at: Date.parse("2026-12-25T22:49Z"),
           text: cards ? "Codex weekly reset tomorrow by 4pm PST." : "A second Codex reset tomorrow by 4pm PST." }] } : undefined;
+        if (mode === "morning") resets.posts.push({
+          url: "https://x.com/thsottiaux/status/2136595292728484105", reply: true, at: Date.parse("2026-12-26T22:49Z"),
+          text: "A second Codex weekly reset tomorrow by 4pm PST.",
+        });
         if (mode === "multiple" || mode === "cancelled") resets.posts.push({
           url: "https://x.com/thsottiaux/status/2136595292728484105", reply: true, at: now - 10000,
           reference: resets.posts[0].url, text: mode === "multiple" ? "Another Codex 5h reset at 4:15pm PST." : "Cancelled",
@@ -357,6 +368,22 @@ try {
           assert.equal(await page.locator('.aq h2 button[aria-expanded=true]').count(), 2);
           await checkWidth();
           await shot("jump-go");
+          for (mode of ["morning", "expired"]) {
+            await page.goto(origin + "/?sample=" + reads + "#quota");
+            const codex = page.locator('.aq article[data-provider="Codex"]');
+            await codex.waitFor();
+            if (mode === "morning") {
+              await codex.locator(".reset-clock").waitFor();
+              assert.match(await codex.innerText(), language === "zh" ? /12.*27.*19:00/ : /Dec 27.*7:00 PM/);
+              assert.equal(await summary.count(), 1);
+            } else {
+              assert.equal(await page.locator(".aq-reset,.quota-resets").count(), 0);
+            }
+            assert.equal(await codex.locator("meter").getAttribute("value"), "89");
+            await checkWidth();
+            await codex.evaluate(node => node.scrollIntoView({block: "center"}));
+            await shot(mode);
+          }
           if (width === 390) {
             for (mode of ["multiple", "elapsed", "cancelled", "recovered", "none"]) {
               await page.goto(origin + "/?sample=" + reads + "#quota");

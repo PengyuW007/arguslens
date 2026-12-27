@@ -45,7 +45,7 @@ export function display(lang:Language,clock:ViewerClock){
    return day.slice(0,4)===clock.day.slice(0,4)?shortDate(at)+' '+minutes(at):stamp(at)
  }
  return {
-   lang,clock,stamp,shortDate,eventTime,taskTime,turnTime,offsetAt,fullTime,periodTime,currentOffset:utcOffset(clock.offset),
+   lang,clock,calendar,stamp,shortDate,eventTime,taskTime,turnTime,offsetAt,fullTime,periodTime,currentOffset:utcOffset(clock.offset),
    t:(key:Message)=>translate(lang,key),
    value:(code?:string)=>displayValue(lang,code),
    ...values

@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {decodePublicFeed} from '../src/mobile/intelligence/public.ts'
+import {calendarIn} from '../src/shared/calendar.ts'
 import {readings} from '../src/mobile/readings.ts'
 import {subscriptions} from '../src/mobile/quota/aggregate.ts'
 import {hour, ordered, status} from '../src/mobile/quota/mock.ts'
@@ -29,10 +30,24 @@ function device(rows, forecasts=[], account='a', time=now) {
   return {device:account, platform:'Mac', received:time, payload:{collected:time, tasks:[], forecasts,
     meters:[{id:'codex', account, at:time, rows}]}}
 }
-function cards(devices, events=[], time=now, offline=false) {
+function cards(devices, events=[], time=now, offline=false, zone='America/Toronto') {
   const {accounts} = readings(devices,time,offline,false)
-  return subscriptions(accounts,time).map(a=>withResets(a,events,time))
+  return subscriptions(accounts,time).map(a=>withResets(a,events,time,calendarIn(zone)))
 }
+
+test('Public and personal waits follow the selected midnight without reviving earlier revisions',()=>{
+  const midnight = Date.parse('2026-12-27T00:00-05:00')
+  const show = (time,posts,zone) => cards([device([week],[],'a',time)],notices(posts,time),time,false,zone)[0].windows[0]
+  assert.equal(show(midnight-1,[weekly]).detail.state,'elapsed')
+  assert.equal(show(midnight,[weekly]).detail,undefined)
+  assert.equal(show(midnight,[weekly],'UTC').detail.state,'elapsed')
+  const later = {...revise('A second Codex weekly reset tomorrow by 4pm PST.'),at:deadline+1000}
+  assert.equal(show(midnight,[weekly,later]).detail.at,deadline+24*hour)
+  assert.equal(show(midnight,[weekly,{...revise('Reset completed'),at:midnight}]).detail,undefined)
+  const account = device([week],[{...synced,row:0,estimate:midnight-1000}],'a',midnight-2000)
+  assert.equal(cards([account],[],midnight-1)[0].windows[0].detail.state,'elapsed')
+  assert.equal(cards([account],[],midnight)[0].windows[0].detail,undefined)
+})
 
 test('The Toronto deadline leads the card without changing the January cycle, risk or percentage order',()=>{
   const zone = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto', month:'short', day:'numeric',
@@ -65,7 +80,7 @@ test('Personal matches stay on the newest device, account, pool and original row
   assert.equal(a.windows[1].detail.source,forecast.source)
   assert.equal(a.windows[0].detail,undefined)
   assert.ok([go,b].every(card=>card.windows.every(w=>!w.detail)))
-  assert.equal(withResets(go,notices([weekly]),now).windows[1].detail,undefined)
+  assert.equal(withResets(go,notices([weekly]),now,calendarIn('America/Toronto')).windows[1].detail,undefined)
   for (const list of [
     cards([input,device([week,short],[],'a',now+1)],[],now+1),
     cards([input],[],now,true), cards([input],[],now+60000),

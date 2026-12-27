@@ -83,18 +83,18 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
  const stamp=React.useMemo(()=>forecastClock(ui),[ui])
  const events:Forecast[]=news.failed?[]:meters.flatMap(m=>{
    const account=accounts.get(m.id)!
-   return account.metric==='subscription'?quotaForecasts(m,account.name,news.items,now):[]
+   return account.metric==='subscription'?quotaForecasts(m,account.name,news.items,now,ui.calendar):[]
  }).sort((a:Forecast,b:Forecast)=>a.at-b.at)
  const [,tick]=useState(0)
  const [destination,locate]=useState<Forecast>()
  const [selected,select]=useState<string>()
  const [checking,check]=useState<string>()
- const future=events.some(e=>e.state==='active')
+ const hasForecasts=events.length>0
  useEffect(()=>{
-   if(!future)return
+   if(!hasForecasts)return
    const timer=setInterval(()=>tick(n=>n+1),1000)
    return ()=>clearInterval(timer)
- },[future])
+ },[hasForecasts])
  const previous=useRef(new Set<string>())
  const queued=useRef(new Set<string>())
  function recheck(id:string){
@@ -104,20 +104,14 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
  // Only request a targeted check for a live transition on this page.
  // Late discovery and revisiting the page use the normal minute poll.
  useEffect(()=>{
-   const next=new Set<string>()
-   for(const e of events){
-     const key=e.target
-     if(e.state==='active')next.add(key)
-     if(e.state==='waiting'&&previous.current.has(key))queued.current.add(e.id)
-   }
-   previous.current=next
-   if(busy||checking)return
-   for(const id of queued.current){
-     queued.current.delete(id)
-     if(events.some(e=>e.id===id&&e.state==='waiting')){
-       recheck(id)
-       break
-     }
+   const waiting=events.filter(e=>e.state==='waiting'&&
+     (previous.current.has(e.target)||queued.current.has(e.target)))
+   previous.current=new Set(events.filter(e=>e.state==='active').map(e=>e.target))
+   queued.current=new Set(waiting.map(e=>e.target))
+   if(!busy&&!checking&&waiting.length){
+     const id=waiting[0].id
+     for(const e of waiting)if(e.id===id)queued.current.delete(e.target)
+     recheck(id)
    }
  })
  React.useLayoutEffect(()=>{
