@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-27 - Match the spending trends provider picker to Intelligence
+
+- Use the same dark menu and option styles in the desktop spending trends drawer. Keep the filters in place as results change, wrap long provider IDs in the list and let Escape cancel a choice without closing the drawer.
+- Exercise mouse and keyboard selection, scrolling to the last provider and filter retention in both languages with mock usage. Rebuild and restart the desktop app to see the change. No migration is required.
+
 ### 2026-12-27 - Refresh mobile quotas independently of desktop sync
 
 - Open Quotas immediately and let authorized mobile accounts refresh on demand, on return or after network recovery without waiting for a desktop snapshot. Keep grants in the signed-in tab and preserve their original deadlines.

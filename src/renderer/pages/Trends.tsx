@@ -82,7 +82,7 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
   </div>
   return <article className="trends">
     <div className="trend-tools">
-      <select aria-label={t('providerDirectory')} value={provider} onChange={e=>filter(e.target.value)}>
+      <select aria-label={t('providerDirectory')} title={providers.get(provider)} value={provider} onChange={e=>filter(e.target.value)}>
         <option value="">{t('monitoredProviders')}</option>
         {Array.from(providers,([id,name])=><option key={id} value={id}>{name}</option>)}
       </select>

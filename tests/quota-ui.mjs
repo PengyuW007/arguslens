@@ -69,7 +69,8 @@ writeFileSync(preload,`
      const model='long-model-name-'.repeat(10)
      const totals={calls:i===3?999994:2+i,tokens:257100,recorded:i===3?999992:i,catalogPrice:1,unpriced:1,subscription:0,usd:[0,0.006,0,999994,117.7122044,999995,8.1345508,66.8559872][i]}
      if(interval==='monthly'&&i===5)Object.assign(totals,{calls:999994321,recorded:999994319,usd:999994321})
-     const groups=[{provider:'deepseek',...totals,models:[{...totals,model}],recent:[{at:start,model,tokens:1012,usd:0.001,source:'recorded'}]}]
+     const provider=i===2?'local-provider-'+'x'.repeat(48):'deepseek'
+     const groups=[{provider,...totals,models:[{...totals,model}],recent:[{at:start,model,tokens:1012,usd:0.001,source:'recorded'}]}]
      return {start,groups:i&&(zone==='America/Toronto'||interval!=='weekly')?groups:[]}
    })}
  }
@@ -133,6 +134,11 @@ async function test(win){
      win.webContents.sendInputEvent({type,...position,button:'left',clickCount:1})
    }
  }
+ function key(keyCode,modifiers=[]){
+   win.webContents.sendInputEvent({type:'keyDown',keyCode,modifiers})
+   if(keyCode==='Enter'||keyCode==='Space')win.webContents.sendInputEvent({type:'char',keyCode:keyCode==='Enter'?'\r':' '})
+   win.webContents.sendInputEvent({type:'keyUp',keyCode,modifiers})
+ }
  async function checkRows(...expanded){
    await until("document.querySelectorAll('.quota-summary').length===3")
    const names=predicate=>run(`[...document.querySelectorAll('.quota-group')]
@@ -165,9 +171,7 @@ async function test(win){
  await click('.quota-summary .quota-state')
  await checkRows(codex)
  for(const [keyCode,expected] of [['Enter',[go,codex]],['Space',[codex]]]){
-   win.webContents.sendInputEvent({type:'keyDown',keyCode})
-   win.webContents.sendInputEvent({type:'char',keyCode:keyCode==='Enter'?'\r':' '})
-   win.webContents.sendInputEvent({type:'keyUp',keyCode})
+   key(keyCode)
    await checkRows(...expected)
  }
  await click('.app-trigger')
@@ -241,6 +245,51 @@ async function test(win){
    for(const row of rows)assert.deepEqual(row,rows[0],'Align values, bars, calls and dates across all periods')
    return {frame,rows:rows[0]}
  }
+ const picker='.trend-tools select'
+ const toolbar=()=>run(`Array.from(document.querySelectorAll('.trend-tools select,.trend-tools button'),el=>{
+   const {x,y,width,height}=el.getBoundingClientRect()
+   return [x,y,width,height]
+ })`)
+ async function checkProviderPicker(prefix,layout){
+   await click(picker)
+   await until("!!document.querySelector('.trend-tools select:open')")
+   assert.equal(await run("getComputedStyle(document.querySelector('.trend-tools select')).appearance"),'base-select')
+   assert.deepEqual(await toolbar(),layout)
+   await capture(prefix+'-providers')
+   key('Down')
+   await until("document.activeElement.matches('.trend-tools option:nth-child(2)')")
+   key('Escape')
+   await until("document.activeElement.matches('.quota-drawer[open] .trend-tools select:not(:open)')")
+   assert.equal(await run("document.querySelector('.trend-tools select').value"),'')
+   key('Tab')
+   await until("document.activeElement.matches('.trend-tools button:first-child')")
+   key('Tab',['shift'])
+   await until("document.activeElement.matches('.trend-tools select')")
+   key('Space')
+   await until("!!document.querySelector('.trend-tools select:open')")
+   key('End')
+   await until("document.activeElement.matches('.trend-tools option:last-child')")
+   key('Enter')
+   await until("!!document.querySelector('.trend-empty') && !document.querySelector('.trend-tools select:open')")
+   assert.deepEqual(await toolbar(),layout)
+   assert.equal(await run("document.querySelector('.trend-tools select').value"),'local-provider-'+'x'.repeat(48))
+   await capture(prefix+'-provider-selected')
+   await click(picker)
+   await until("!!document.querySelector('.trend-tools select:open')")
+   // The selected long ID must wrap inside the picker and remain clickable above the chart.
+   assert.ok(await run(`(()=>{
+     const select=document.querySelector('.trend-tools select'),box=select.getBoundingClientRect()
+     const last=select.selectedOptions[0],rect=last.getBoundingClientRect()
+     return rect.top>box.bottom && rect.bottom<=box.bottom+244 && rect.bottom<=innerHeight &&
+       rect.left>=box.left && rect.right<=box.right && rect.height>box.height &&
+       last.scrollWidth<=last.clientWidth && document.elementFromPoint(rect.left+20,rect.bottom-5)===last
+   })()`))
+   await capture(prefix+'-providers-end')
+   key('Home')
+   await until("document.activeElement.matches('.trend-tools option:first-child')")
+   await click('.trend-tools option:first-child')
+   await until("!!document.querySelector('.usage-group')")
+ }
  for(const [width,height] of [[940,650],[1250,820],[1920,992]]){
    win.setContentSize(width,height)
    await until(`innerWidth===${width} && innerHeight===${height}`)
@@ -302,6 +351,8 @@ async function test(win){
      await until("document.querySelector('.quota-drawer')?.getBoundingClientRect().right===innerWidth")
      assert.ok(await run("document.querySelector('.quota-drawer').offsetHeight===innerHeight && !document.querySelector('.usage-group[open]')"))
      await capture(prefix+'-trends')
+     const layout=await toolbar()
+     await checkProviderPicker(prefix,layout)
      assert.deepEqual(await run("Array.from(document.querySelectorAll('.trend-chart b'),b=>b.textContent)"),
        ['—','<0.01','0.00','999.99K','117.71','1M','8.13','66.86'])
      assert.ok(await run("Array.from(document.querySelectorAll('.trend-chart b,.trend-chart button>span:last-of-type')).every(e=>e.scrollWidth<=e.clientWidth+1 && e.offsetHeight<20)"))
@@ -337,14 +388,17 @@ async function test(win){
      await run("scrollTo(0,0);document.querySelector('.trend-tools button:nth-child(2)').click()")
      await until("document.querySelector('.trend-empty')")
      await capture(prefix+'-no-calls')
+     assert.deepEqual(await toolbar(),layout)
      await run("document.querySelector('.trend-tools button:last-child').click()")
      await until(`document.querySelector('.trends .empty')?.textContent===${JSON.stringify(translate(lang,'dbError'))}`)
      assert.ok(await run("document.querySelector('.quota-drawer').offsetHeight===innerHeight"))
      await capture(prefix+'-error')
+     assert.deepEqual(await toolbar(),layout)
      await run("document.querySelector('.trend-tools button:first-child').click()")
      await until("document.querySelector('.usage-group')")
      await run("document.querySelector('.trend-tools button:last-child').click()")
      await until("document.querySelector('.usage-group')")
+     assert.deepEqual(await toolbar(),layout)
      await click('.trend-tools button:nth-child(2)')
      await until("document.querySelector('.trend-empty')")
      await switchZone('America/Toronto')
@@ -361,6 +415,7 @@ async function test(win){
        await run('window.lens.releaseTrend()')
        await until("document.querySelector('.usage-group')")
        assert.deepEqual(await trendLayout(),weekly,prefix+' '+interval)
+       assert.deepEqual(await toolbar(),layout,prefix+' toolbar '+interval)
        if(interval==='monthly'){
          assert.deepEqual(await run("Array.from(document.querySelectorAll('.trend-chart small'),el=>el.textContent).slice(-4)"),
            ['2026-10','2026-11','2026-12','2027-01'])
@@ -372,12 +427,14 @@ async function test(win){
      await filter('openai')
      await until("document.querySelector('.trend-empty')")
      assert.deepEqual(await trendLayout(),weekly,prefix+' empty filter')
-     await filter('')
+     await filter('deepseek')
+     await until("document.querySelector('.usage-group')")
      await click('.drawer-close')
      await until("!document.querySelector('.quota-drawer')")
      await run("scrollTo(0,100);document.querySelector('.monitor-tools button').click()")
      await until("document.querySelector('.quota-drawer')?.getBoundingClientRect().right===innerWidth")
      await until("document.querySelector('.trend-tools button:nth-child(2)[aria-pressed=true]')")
+     assert.equal(await run("document.querySelector('.trend-tools select').value"),'deepseek')
      await click('.drawer-close')
      await until("!document.querySelector('.quota-drawer')")
      assert.equal(await run('scrollY'),100)
