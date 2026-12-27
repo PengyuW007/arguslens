@@ -32,28 +32,28 @@
 .al-usage .au-excluded { margin-top: 8px; color: var(--muted); font-size: 13px; }
 .al-usage .au-totals {
   display: grid;
-  grid-template-columns: 42% 58%;
+  row-gap: 8px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 12px;
   color: var(--muted);
   font-size: 13px;
 }
-.al-usage .au-totals > div + div { padding-left: 16px; border-left: 1px solid var(--line); }
-.al-usage strong {
-  display: block;
+.al-usage .au-totals > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: clamp(10px, 1.5vw, 16px);
+}
+.al-usage .au-totals strong {
   color: var(--mint);
-  font-size: clamp(20px, 6.4vw, 32px);
+  font-size: 20px;
   letter-spacing: -.035em;
   line-height: 1.2;
-  margin-top: 4px;
 }
+.al-usage .au-rate strong { color: var(--blue); }
 .al-usage small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
-.al-usage .au-rate { display: flex; justify-content: space-between; align-items: center; }
-.al-usage b { color: var(--blue); font-size: 17px; }
-.al-usage .au-track { background: var(--line); margin: 7px 0 14px; border-radius: 4px; }
-.al-usage .au-track div { background: var(--blue); height: 6px; border-radius: inherit; }
-.al-usage dl { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px 4px; }
+.al-usage dl { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px 4px; text-align: center; }
 .al-usage dl div { grid-column: span 2; }
 .al-usage dl div:nth-child(n+4) { grid-column: span 3; }
 .al-usage dt { color: var(--muted); font-size: 12px; }
@@ -86,8 +86,10 @@
   .al-usage table { font-size: 15px; }
 }
 @media (min-width: 760px) {
-  .al-usage .au-excluded { margin-top: 8px; color: var(--muted); font-size: 13px; }
-.al-usage .au-totals { grid-template-columns: 1fr 1fr; }
+  .al-usage .au-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .al-usage .au-totals > div { justify-content: center; }
+  .al-usage .au-totals > div + div { border-left: 1px solid var(--line); }
+  .al-usage .au-totals strong { font-size: min(3vw, 29px); }
 }
 
 .al-usage button:disabled { opacity: .45; cursor: default; }
