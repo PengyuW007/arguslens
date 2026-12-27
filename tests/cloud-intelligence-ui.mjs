@@ -228,11 +228,32 @@ try {
           assert.match(await early.innerText(), /Tibo.*thsottiaux/);
           assert.equal(await early.locator("a").getAttribute("rel"), "noopener noreferrer");
           assert.equal(await card.locator("meter").first().getAttribute("value"), "32");
+          const wide = width >= 940;
+          assert.equal(await page.locator(".aq-columns").isVisible(), wide);
+          const columns = await page.locator(".aq-meter").evaluateAll(rows => rows.map(row => {
+            const heading = row.closest("article").querySelector("h2").getBoundingClientRect();
+            const value = row.querySelector(".aq-reading").getBoundingClientRect();
+            const status = row.querySelector(".aq-status").getBoundingClientRect();
+            return { value: value.left, status: status.left, stacked: value.top >= heading.bottom && status.top >= value.bottom };
+          }));
+          assert.equal(columns.length, 3);
+          assert.ok(columns.every(row => row.stacked === !wide && row.value === columns[0].value &&
+            row.status === columns[0].status && (!wide || row.status > row.value)));
+          const source = early.locator("a");
+          assert.ok(await source.evaluate(link => {
+            const box = link.getClientRects()[0];
+            return document.elementFromPoint(box.left + 2, box.top + 2)?.closest("a") === link;
+          }));
           await checkWidth();
           const shot = name => page.screenshot({ animations: "disabled", path: directory + "/" + language + "-" + width + "-" + name + ".png" });
           await page.locator(".aq").evaluate(node => node.scrollIntoView());
           await shot("expanded");
-          await card.locator("h2 button").click();
+          // The reading area toggles the account unless it contains its own control.
+          const meter = await card.locator("meter").first().boundingBox();
+          await page.mouse.click(meter.x + meter.width / 2, meter.y + meter.height / 2);
+          await card.locator('h2 button[aria-expanded="false"]').waitFor();
+          assert.equal(await card.locator("meter").count(), 1);
+          assert.equal(await page.locator('.aq-grid h2 button[aria-expanded="true"]').count(), 1);
           assert.equal(await early.locator(".reset-clock").count(), 1);
           assert.doesNotMatch(await early.innerText(), /Jan 1|America\/Toronto/);
           assert.match(await early.innerText(), /Tibo/);

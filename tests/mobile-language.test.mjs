@@ -219,6 +219,27 @@ test('Mobile wallets keep sub-cent debt, large limits and spend without a cap di
   }
 })
 
+test('Mobile quota summaries align the first sorted reading with its own status and keep additional windows inside the account', () => {
+  const now = Date.now()
+  const plan = {provider:'OpenCode Go', name:'Sample', device:'Mac', scope:'Shared', synced:now,
+    windows:[{label:'Monthly',remaining:60,reset:now+900000}, {label:'Weekly',remaining:40,reset:now+300000}]}
+  const wallet = {provider:'DeepSeek API', name:'Wallet', scope:'Account funds', synced:now,
+    windows:[{label:'Balance',balance:{currency:'USD'},remaining:12}]}
+  for (const language of ['en','zh']) {
+    const label = key => language === 'zh' ? chinese[key] : key
+    const html = preview(language).quotas([wallet,plan],now)
+    const [subscription,balance] = html.match(/<article .*?<\/article>/gs)
+    const [summary,details] = subscription.split('class="aq-details"')
+    assert.ok(html.includes(label('Quota reading')))
+    assert.ok(summary.includes(label('Weekly')) && !summary.includes(label('Monthly')))
+    assert.ok(details.includes(label('Monthly')) && !details.includes(label('Weekly')))
+    assert.match(summary,/40%.*aq-status.*<time>/)
+    assert.match(details,/60%.*aq-status.*<time>/)
+    assert.match(balance,/USD.*12.00.*aq-status.*aq-updated/)
+    assert.doesNotMatch(balance,/<meter|aq-deadline/)
+  }
+})
+
 test('Quota history groups by page, account or window and preserves reset risk', () => {
   const now = Date.now()
   const {quotas} = preview('en')
