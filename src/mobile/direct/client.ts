@@ -16,9 +16,9 @@ export type Connection = {ticket:string, until:number, at:number, reading:
 type Payload = {action:'available'} | {action:'connect',provider:Provider,key?:string} |
   {action:'refresh'|'poll',ticket:string}
 
-export type SetupIssue = 'providers_disabled' | 'setup_incomplete'
+export type SetupIssue = 'providers_disabled' | 'provider_unavailable' | 'setup_incomplete'
 export function setupIssue(value:unknown):SetupIssue|undefined {
-  return value==='providers_disabled' || value==='setup_incomplete' ? value : undefined
+  return value==='providers_disabled' || value==='provider_unavailable' || value==='setup_incomplete' ? value : undefined
 }
 export function readError(reason:unknown) {
   return typeof reason==='number' ? reason : setupIssue(reason) ?? 502
@@ -47,15 +47,15 @@ export async function send(session:Session, signal:AbortSignal, body:Payload) {
 export function connection(provider:Provider, value:Connection, previous?:Connection):Connection {
   const {ticket, until, at, reading} = value
   // Refresh can rotate the ticket, never its original deadline or provider.
-  if (previous && (previous.reading.provider!==provider || previous.until!==until || at<previous.at)) throw 502
+  if (previous && (previous.reading.provider!==provider || previous.until!==until || at<=previous.at)) throw 502
   if (typeof ticket !== 'string' || !ticket || !Number.isSafeInteger(until) || until <= Date.now() ||
-      !Number.isSafeInteger(at) || !Number.isFinite(new Date(at).getTime()) ||
+      !Number.isSafeInteger(at) || at<=0 || !Number.isFinite(new Date(at).getTime()) ||
       at >= until || until-at > 3600000 || reading?.provider !== provider) throw 502
   if (reading.provider === 'go' && (!Array.isArray(reading.windows) || reading.windows.length !== 3 ||
       !reading.windows.every(w => Number.isInteger(w.remaining) && w.remaining >= 0 && w.remaining <= 100 &&
-        Number.isFinite(new Date(w.reset).getTime()) && Number.isSafeInteger(w.reset)))) throw 502
+        Number.isFinite(new Date(w.reset).getTime()) && Number.isSafeInteger(w.reset) && w.reset>at))) throw 502
   if (reading.provider === 'xai' && !Number.isSafeInteger(reading.cents)) throw 502
-  if (reading.provider === 'copilot' && (!/^\d{4}-\d{2}$/.test(reading.period) ||
+  if (reading.provider === 'copilot' && (reading.period!==new Date(at).toISOString().slice(0,7) ||
       (reading.used !== null && (!Number.isFinite(reading.used) || reading.used < 0)))) throw 502
   return {ticket,until,at,reading}
 }

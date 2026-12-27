@@ -142,17 +142,29 @@ test('Go reads only three quota windows and rechecks scopes for the same session
   assert.equal(calls.length,5)
 })
 
-test('Mobile refresh rejects older observations, provider swaps and changed ticket deadlines',()=>{
+test('Mobile refresh rejects repeated or older observations, provider swaps and changed ticket deadlines',()=>{
   const at=Date.now()-5000
   const previous={at,until:at+600000,ticket:'first',reading:{provider:'xai',cents:1499}}
   const next={...previous,at:at+2000,ticket:'second',reading:{provider:'xai',cents:998}}
   assert.deepEqual(connection('xai',next,previous),next)
-  for (const change of [{at:at-1},{until:next.until+1},{until:next.until-1},
+  for (const change of [{at},{at:at-1},{until:next.until+1},{until:next.until-1},
     {reading:{provider:'copilot',period:'2026-12',used:1}}]) {
     assert.throws(()=>connection('xai',{...next,...change},previous),error=>error===502)
   }
   assert.equal(previous.reading.cents,1499)
   assert.equal(previous.at,at)
+})
+
+test('Mobile readings require active Go windows and a matching UTC credit month',()=>{
+  const at=Date.now()
+  const grant={at,until:at+600000,ticket:'sample'}
+  const meter={remaining:80,reset:at+1000}
+  const go=reset=>connection('go',{...grant,reading:{provider:'go',windows:[meter,meter,{...meter,reset}]}})
+  assert.equal(go(at+1).reading.windows.length,3)
+  assert.throws(()=>go(at),error=>error===502)
+  const credits=period=>connection('copilot',{...grant,reading:{provider:'copilot',period,used:null}})
+  assert.equal(credits(new Date(at).toISOString().slice(0,7)).reading.used,null)
+  assert.throws(()=>credits(new Date(at-32*86400000).toISOString().slice(0,7)),error=>error===502)
 })
 
 test('Reject excess privileges, sessions, unknown scopes and malformed readings',async ()=>{

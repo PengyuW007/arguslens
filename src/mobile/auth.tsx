@@ -113,7 +113,7 @@ export function useMobileAuth() {
     {!window.isSecureContext ? <p><AuthText label="Open this page over HTTPS to sign in."/></p> :
       !ready ? <p role="status">{t('Checking session…')}</p> : <>
       <h1><AuthText label={register ? title : 'Welcome back'}/></h1>
-      <p><AuthText label={register ? 'One account for all devices.' : 'Use your desktop account.'}/></p>
+      <p><AuthText label={register ? 'One account for all devices.' : 'Use your ArgusLens account.'}/></p>
       <form onSubmit={event => {
         event.preventDefault()
         const password = event.currentTarget.elements.namedItem('password') as HTMLInputElement

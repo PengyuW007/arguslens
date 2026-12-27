@@ -191,7 +191,7 @@ export default function Intelligence({ snapshot: desktop, cloud = { enabled: fal
   const unavailable = cloud.failed || !!cloud.feed && state==="unavailable";
   const notice = unavailable ? labels.failed + (!cloud.feed?.items.length && feed.news.length ? " · " + labels.fallback : "") :
     cloud.enabled && !cloud.feed ? (feed.news.length ? "" : labels.loading) :
-    state==="waiting" ? t("Waiting for a desktop") :
+    state==="waiting" ? t("No desktop news yet") :
     state==="paused" ? t("Sources")+" · "+t("Paused") :
     state==="unconfigured" ? t("Connect an account to match public sources automatically.") :
     state==="unavailable" ? t("News")+" · "+t("Unavailable") :

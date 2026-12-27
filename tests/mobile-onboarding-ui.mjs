@@ -70,17 +70,18 @@ try {
     if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/'+name+'.png'})
   }
 
-  // The first attempt fails. No default page or linking prompt should appear until retry succeeds.
+  // The first desktop lookup fails. Quotas stays available without inferring a device count.
   failed = true
   await login()
   await wait('.reader-refresh:enabled')
-  await wait('.desktop-read p')
-  assert.equal(await page.locator('nav [aria-current]').count(), 0)
+  await wait('.desktop-read strong')
+  await current('quota')
   assert.equal(await link.count(), 0)
   failed = false
   await page.click('.reader-refresh')
-  await current('intelligence')
+  await current('quota')
   assert.equal(page.url(), origin+'/')
+  await visit('intelligence')
   await wait('.mobile-intelligence')
   assert.equal(await page.locator('.reader-notice').count(), 0)
   for (const [width,height] of [[320,640],[390,844],[940,650],[1250,820]]) {
@@ -93,11 +94,18 @@ try {
       await wait('html[lang^='+lang+']')
       for (const id of ['intelligence','quota','usage']) {
         await visit(id)
+        if (id==='quota') {
+          await wait('.direct')
+          assert.equal(await link.count(),0)
+          await capture(id+'-'+lang+'-'+width)
+          continue
+        }
+        await link.waitFor()
         const box = await link.boundingBox()
         assert.ok(box.height >= 44 && box.y+box.height <= (await page.locator('nav').boundingBox()).y)
         await capture(id+'-'+lang+'-'+width)
         await link.click()
-        await wait('.profile')
+        await wait('.profile-connection[open]')
         await page.click('.account-close')
         await current(id)
         await wait('.brand-trigger:focus')
@@ -117,22 +125,23 @@ try {
       await capture('accounts-'+lang+'-'+width)
       devices = []
       await page.click('.reader-refresh')
-      await link.waitFor()
+      await page.locator('.desktop-empty').waitFor({state:'detached'})
+      assert.equal(await link.count(),0)
     }
   }
 
   // The first delivery removes the hint in place, preserving the current filter and focus.
   await page.setViewportSize({width:390,height:844})
   await page.goto(origin+'/')
-  await current('intelligence')
+  await visit('intelligence')
   await page.click('.intel-shortcuts button:nth-child(2)')
   devices = [desktop]
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-  await wait('.sync-status')
+  await link.waitFor({state:'detached'})
   await current('intelligence')
   assert.equal(await link.count(), 0)
   await wait('.intel-shortcuts button:nth-child(2)[aria-current]:focus')
-  await page.reload()
+  await page.goto(origin+'/')
   await current('quota')
   await page.context().setOffline(true)
   await wait('.reader-refresh:disabled')
@@ -143,29 +152,33 @@ try {
   devices = [{...desktop, received:now-300000}]
   await page.reload()
   await current('quota')
+  await wait('.desktop-empty')
+  assert.equal(await page.locator('.reader-warnings').count(),0)
+  await visit('usage')
   await wait('.reader-warnings')
   assert.equal(await link.count(), 0)
   devices = []
   hold = Promise.withResolvers()
-  await page.reload()
-  await wait('.reader-refresh[aria-busy=true]')
-  assert.equal(await page.locator('nav [aria-current]').count(), 0)
-  await capture('loading')
-  await visit('quota')
-  hold.resolve()
-  await wait('.aq .desktop-empty')
+  await page.goto(origin+'/')
+  await wait('.direct')
   await current('quota')
-  await page.goBack()
+  await capture('loading')
+  await visit('intelligence')
+  hold.resolve()
+  await wait('.desktop-hint')
   await current('intelligence')
+  await page.goBack()
+  await current('quota')
   for (const id of ['quota','usage','intelligence']) {
     await page.goto(origin+'/#'+id)
     await page.reload()
     await current(id)
-    await link.waitFor()
+    if (id==='quota') await wait('.direct')
+    else await link.waitFor()
   }
   await visit('usage')
   await page.context().setOffline(true)
-  await wait('.desktop-read p')
+  await wait('.desktop-read strong')
   await capture('offline-empty')
   assert.equal(await link.count(), 0)
   await page.context().setOffline(false)

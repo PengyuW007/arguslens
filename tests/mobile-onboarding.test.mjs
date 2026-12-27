@@ -6,7 +6,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {buildSync} from 'esbuild'
-import {landingPage} from '../src/mobile/onboarding/landing.ts'
 
 const now = Date.now()
 const snapshot = devices => ({data:{owner:'sample', now, devices}, now, message:'', offline:false})
@@ -17,23 +16,14 @@ const desktop = {
 const empty = snapshot([])
 const linked = snapshot([desktop])
 
-test('Only a successful device read decides the default mobile page', () => {
-  assert.equal(landingPage({pending:true}), undefined)
-  assert.equal(landingPage({...empty, message:'Invalid sync response'}), undefined)
-  assert.equal(landingPage({...empty, offline:true}), undefined)
-  assert.equal(landingPage(empty), 'intelligence')
-  assert.equal(landingPage(linked), 'quota')
-  assert.equal(landingPage(snapshot([{...desktop, received:now-500000}])), 'quota')
-})
-
 const bundle = buildSync({
   stdin:{resolveDir:process.cwd(), loader:'tsx', contents:`
     import {renderToStaticMarkup} from 'react-dom/server'
     import {LanguageProvider} from './src/mobile/language'
     import {Monitor} from './src/mobile/Monitor'
-    export function render(page, reader) {
+    export function render(page, reader, connected=false) {
       return renderToStaticMarkup(<LanguageProvider>
-        <Monitor page={page} reader={reader} onOpenProfile={()=>{}}/>
+        <Monitor page={page} reader={reader} connected={connected} onOpenProfile={()=>{}}/>
       </LanguageProvider>)
     }
   `},
@@ -51,9 +41,14 @@ for (const language of ['en','zh']) {
   const render = preview(language)
   // Verify the localized link action without depending on the global label table.
   const action = language === 'zh' ? '\u5173\u8054\u684c\u9762\u7aef' : 'Link a desktop'
-  test('Zero devices keep Intelligence mounted and offer Profile once per page in ' + language, () => {
+  test('Zero devices leave AI accounts independent of optional desktop setup in ' + language, () => {
     for (const page of ['usage','quota','intelligence']) {
       const html = render(page, empty)
+      if (page==='quota') {
+        assert.ok(!html.includes(action))
+        assert.doesNotMatch(html,/desktop-empty|reader-notice/)
+        continue
+      }
       assert.equal(html.split('>'+action+'<').length, 2)
       assert.doesNotMatch(html, /reader-notice/)
       assert.match(html, page === 'intelligence' ? /mobile-intelligence/ : /desktop-empty/)
@@ -61,14 +56,27 @@ for (const language of ['en','zh']) {
   })
 
   test('Loading, offline and failed reads do not invite linking in ' + language, () => {
-    for (const reader of [{now, pending:true}, {...empty, offline:true}, {...empty, message:'Sync unavailable · stale'}]) {
+    for (const reader of [{now, pending:true}, {...empty, offline:true}, {...empty, message:'Couldn’t load desktop snapshots. Tap Refresh to retry.'}]) {
       for (const page of ['usage','quota','intelligence']) {
         const html = render(page, reader)
-        assert.match(html, /reader-notice/)
+        assert.equal(html.includes('reader-notice'),!!reader.data || page==='usage')
         assert.ok(!html.includes(action))
         if (page === 'intelligence' && reader.data) assert.match(html, /mobile-intelligence/)
       }
     }
+  })
+
+  test('Keep stale delivery notices on task history and scope reading failures in '+language,()=>{
+    const stale = snapshot([{...desktop,received:now-600000,payload:{...desktop.payload,
+      collected:now-600000,failed:['cursor'],meters:[{id:'go',at:now-600000,rows:[{hours:5,value:37}]}]}}])
+    const quotas = render('quota',stale)
+    assert.match(quotas,/Cursor/)
+    assert.match(quotas,/aq-history/)
+    assert.doesNotMatch(quotas,/may be off|No recent sync|Waiting for a desktop/)
+    assert.doesNotMatch(render('intelligence',stale),/reader-warnings/)
+    const usage=render('usage',stale)
+    assert.match(usage,/reader-warnings/)
+    assert.doesNotMatch(usage,/Cursor/)
   })
 
   test('A desktop without accounts still has its own usage history in ' + language, () => {
@@ -78,5 +86,16 @@ for (const language of ['en','zh']) {
     const failed = snapshot([{...desktop, payload:{...desktop.payload, failed:['cursor']}}])
     assert.match(render('quota', failed), /reader-warnings/)
     assert.doesNotMatch(render('quota', failed), /desktop-empty/)
+  })
+
+  test('Connected phone accounts keep desktop setup and outages out of quota status in '+language,()=>{
+    for (const state of [empty,linked,{...linked,offline:true,message:'Offline'},{now,pending:true}]) {
+      assert.doesNotMatch(render('quota',state,true),/desktop-empty|reader-notice|desktop-read/)
+    }
+    const failed=render('quota',{now,message:'Couldn’t load desktop snapshots. Tap Refresh to retry.'},true)
+    assert.match(failed,/<details class="reader-warnings reader-notice"><summary>/)
+    assert.doesNotMatch(failed,/role="status"|<details[^>]+open=/)
+    assert.match(render('usage',empty,true),/desktop-empty/)
+    assert.match(render('usage',linked,true),/time-trigger/)
   })
 }

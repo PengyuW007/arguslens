@@ -9,6 +9,18 @@ export type ReaderSession={owner:string,access:string,expires:number}
 export type ReaderInput={session:ReaderSession|null,refresh:()=>Promise<void>}
 type Snapshot={owner:string,now:number,at:number,devices:Device[]}
 
+// A malformed desktop response must not tear down the signed-in provider view.
+function validDevice(device:Device) {
+ const payload=device?.payload
+ return typeof device?.device==='string' && typeof device.platform==='string' &&
+   Number.isSafeInteger(device.received) && device.received>0 && Number.isFinite(new Date(device.received).getTime()) &&
+   Array.isArray(payload?.meters) && payload.meters.every(m=>Array.isArray(m?.rows) &&
+     (!m.account || typeof m.account==='string') && m.rows.every(r=>r && typeof r==='object')) &&
+   (payload.failed==null || Array.isArray(payload.failed)) &&
+   (payload.tasks==null || Array.isArray(payload.tasks)) &&
+   (payload.forecasts==null || Array.isArray(payload.forecasts))
+}
+
 // The account layer owns token rotation and sign-out. This hook never persists data.
 export function useReader({session,refresh}:ReaderInput){
  const owner=session?.owner
@@ -56,16 +68,17 @@ export function useReader({session,refresh}:ReaderInput){
        if(signal.aborted)return
        if(response.status===401||response.status===403){
          setData(undefined)
-         setMessage('Session unavailable')
+         setMessage('Desktop access denied. Check your sign-in.')
          if(response.status===401)await renew()
          return
        }
        if(!response.ok)throw Error()
        const result=await response.json()
        if(signal.aborted)return
-       if(result.owner!==owner||!Array.isArray(result.devices)||!Number.isFinite(result.now)){
+       if(result?.owner!==owner||!Array.isArray(result.devices)||!result.devices.every(validDevice)||
+          !Number.isFinite(new Date(result.now).getTime())||!Number.isFinite(result.now)){
          setData(undefined)
-         setMessage('Invalid sync response')
+         setMessage('Invalid desktop response')
          return
        }
        const at=Date.now()
@@ -73,7 +86,7 @@ export function useReader({session,refresh}:ReaderInput){
        setData({owner:result.owner,now:result.now,devices:result.devices,at})
        setMessage('')
      }catch{
-       if(!signal.aborted)setMessage(navigator.onLine?'Sync unavailable · stale':'Offline · stale')
+       if(!signal.aborted)setMessage(navigator.onLine?'Couldn’t load desktop snapshots. Tap Refresh to retry.':'Checking desktop snapshots…')
      }finally{
        if(!signal.aborted)setPending(false)
      }
@@ -84,6 +97,7 @@ export function useReader({session,refresh}:ReaderInput){
 
  const expired=!!session&&(!expires||Math.max(now,Date.now())>=expires)
  const visible=owner&&access&&!expired&&data?.owner===owner?data:undefined
- return {pending,offline:!navigator.onLine,data:visible,now:visible?visible.now+Math.max(0,now-visible.at):now,
-   message:expired?'Session expired · reconnect to refresh':message,retry}
+ const offline=!navigator.onLine
+ return {pending,offline,data:visible,now:visible?visible.now+Math.max(0,now-visible.at):now,
+   message:expired?'Session expired · reconnect to refresh':offline?'Offline':message,retry}
 }

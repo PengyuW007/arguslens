@@ -13,6 +13,10 @@ import {guide} from './device-guide/copy'
 import './profile.css'
 
 type ProfileProps = {
+  manageAccounts?:()=>void
+  showSetup?:boolean
+  connections?:string[]
+  desktopMessage?:string
   update?:React.ReactNode
   owner:string
   devices:{platform:string,device:string,status:string,received:number}[]
@@ -38,7 +42,7 @@ function DeviceIllustration() {
   </svg>
 }
 
-export function Profile({update, owner, email, devices, selfEnrollment = enrollmentForDownloads(), logout}:ProfileProps) {
+export function Profile({manageAccounts, showSetup=false, connections=[], desktopMessage, update, owner, email, devices, selfEnrollment = enrollmentForDownloads(), logout}:ProfileProps) {
   const {t,language,local,zone} = useLabels()
   const label = guide[language]
   const confirm = useRef<HTMLDialogElement>(null)
@@ -57,11 +61,19 @@ export function Profile({update, owner, email, devices, selfEnrollment = enrollm
         <bdi>{email || owner}</bdi>
       </div>
     </section>
-    <section className="profile-card profile-connection dg-card">
-      <div className="dg-heading">
-        <h2>{receipts.length ? t('Desktop devices') : label.connect}</h2>
-        {!receipts.length && <DeviceIllustration/>}
-      </div>
+    <section className="profile-card profile-providers">
+      <h2>{t('AI accounts')}</h2>
+      <p>{connections.length ? t('Connected in this tab')+' · '+connections.join(' · ') : t('Connect an AI account to check its quota or balance.')}</p>
+      {manageAccounts && <button onClick={manageAccounts}>{t('Manage AI accounts')}<AccountIcon name="right"/></button>}
+    </section>
+    <details className="profile-card profile-connection dg-card" open={showSetup || receipts.length>0}>
+      <summary>{t('Desktop devices')}<AccountIcon name="down"/></summary>
+      <p>{t('Desktop sync is optional. It shares local readings and task history.')}</p>
+      {desktopMessage && <p role="status">{t(desktopMessage)}</p>}
+      {!receipts.length && <div className="dg-heading">
+        <h2>{label.connect}</h2>
+        <DeviceIllustration/>
+      </div>}
       <div aria-live="polite">
         {receipts.map(d=><div key={d.device} className="dg-device">
           <div><bdi>{d.platform} · {d.device}</bdi><span data-online={recent(d.status)}>{t(d.status)}</span></div>
@@ -69,7 +81,7 @@ export function Profile({update, owner, email, devices, selfEnrollment = enrollm
         </div>)}
       </div>
       <DeviceGuide key={owner} hasDevices={receipts.length > 0} selfEnrollment={selfEnrollment}/>
-    </section>
+    </details>
     <button className="profile-exit" onClick={() => confirm.current?.showModal()}>
       <AccountIcon name="exit"/>
       <AuthText label="Sign out"/>

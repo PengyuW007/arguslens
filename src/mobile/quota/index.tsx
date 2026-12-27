@@ -4,6 +4,7 @@
 
 import {Money,NumberDetail,Percent} from '../../shared/NumberDetail'
 import {compactCount,percentage} from '../../shared/count'
+import {labels as providerLabels} from '../direct/labels'
 import {subscriptions} from './aggregate'
 import {useLabels} from '../language'
 import {useLayoutEffect, useRef, useState} from 'react'
@@ -88,7 +89,7 @@ function Meter({account, reading, now, grouped, showTime, expanded}: {expanded:b
       </div>}
       <ResetTime reading={reading} now={now} expanded={expanded}/>
     </>}
-    {showTime && <div className="aq-updated">{t('Updated')} · {local.format(reading.at ?? account.synced)}</div>}
+    {showTime && <div className="aq-updated">{t(outdated ? 'Last successful reading' : 'Updated')} · {local.format(reading.at ?? account.synced)}</div>}
     {!reading.balance && !outdated && !!reading.earlyHours && <aside>{t('Forecast · Runs out {n}h before reset', {n:number(reading.earlyHours)})}</aside>}
   </section>
 }
@@ -98,8 +99,8 @@ function cardKey(account: Account) {
     ?? JSON.stringify([account.provider, account.name, account.device, account.scope])
 }
 
-export default function Quotas({accounts,now: snapshot,notices=[],warned=false}: {
-  warned?:boolean, accounts: Account[] | null, now: number, notices?: PublicReset[]
+export default function Quotas({accounts,now: snapshot,notices=[],children}: {
+  accounts: Account[] | null, now: number, notices?: PublicReset[], children?: React.ReactNode
 }) {
   const pools = subscriptions(accounts ?? [], snapshot)
   const deadline = Math.max(0, ...notices.map(n => n.story.plan?.at ?? 0),
@@ -134,12 +135,12 @@ export default function Quotas({accounts,now: snapshot,notices=[],warned=false}:
     const times = list.flatMap(a => a.windows.map(w => w.at ?? a.synced))
     const first = local.format(Math.min(...times))
     const last = local.format(Math.max(...times))
-    return {distinct:first !== last, text:t('Updated') + ' · ' + (first === last ? last : first + ' – ' + last)}
+    return {distinct:first !== last, text:t(list.every(allExpired) ? 'Last successful reading' : 'Updated') + ' · ' + (first === last ? last : first + ' – ' + last)}
   }
   const history = historical && visible.length ? timesFor(visible) : null
   return <main className="aq">
     <div className="monitor-toolbar">
-      <h1>{t('Quotas')}</h1>
+      <h1 aria-label={providerLabels[language].desktop}>{language==='zh' ? providerLabels[language].desktop : t('Desktop')}</h1>
       {visible.length > 0 && <div className="monitor-tools">
         <QuotaSort sort={sort} onChange={setSort}/>
         <button className="aq-bulk" aria-controls="quota-accounts" onClick={()=>expand(visible,!allOpen)}>
@@ -154,14 +155,16 @@ export default function Quotas({accounts,now: snapshot,notices=[],warned=false}:
         </button>
       </div>}
     </div>
+    <div className="aq-source">{providerLabels[language].desktopDetail}</div>
+    {children}
     <QuotaResets notices={notices} accounts={visible} now={now} onShowAccount={showAccount}/>
     {!visible.length ? <article role={accounts?.length === 0 ? 'status' : 'alert'}>
-      {t(!accounts ? 'Could not load quotas.' : accounts.length ? 'No valid readings available.' : 'No subscriptions synced yet.')}
+      {t(!accounts ? 'Could not load quotas.' : accounts.length ? 'No valid readings available.' : 'No desktop quota readings available.')}
 
     </article> : (
       <>
         {history && <div className="aq-history" role="status">
-          {!warned && <strong>{t('Outdated')} · </strong>}{history.text}
+          <strong>{t('Historical snapshot')} · </strong>{history.text}
         </div>}
         <div className="aq-grid" id="quota-accounts">{visible.map(account => {
           const key = cardKey(account)

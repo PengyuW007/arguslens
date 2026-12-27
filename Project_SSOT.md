@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-27 - Refresh mobile quotas independently of desktop sync
+
+- Open Quotas immediately and let authorized mobile accounts refresh on demand, on return or after network recovery without waiting for a desktop snapshot. Keep grants in the signed-in tab and preserve their original deadlines.
+- Separate mobile readings from desktop history, forecasts and task notices. Distinguish failed checks, historical values and expired access in English and Chinese. Keep desktop sync available for all other sources.
+- Cover missing, stalled and recovering desktop reads, offline recovery, provider errors and reconnection with synthetic browser tests. The release uses the existing read-only proxy and requires no new provider or database configuration.
+
 ### 2026-12-27 - Keep desktop spending trends aligned when switching intervals
 
 - Reserve eight equal columns, label rows and scrollbar space in the quota drawer while daily, weekly and monthly readings load. Show months as `YYYY-MM` with localized dates in tooltips and accessible names. Keep the chart and period total aligned without changing usage calculations. Recompile the desktop app to apply the fix. No data migration is required.

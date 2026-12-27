@@ -20,13 +20,14 @@ function Reading({item,now,historical}:{item:Connection,now:number,historical:bo
   const {language,fullStamp,zone} = useLabels()
   const t = labels[language]
   const data = item.reading
+  const caption = historical ? t.lastSeen : t.left
   return <>
     <small>{t.metrics[data.provider]}</small>
     {data.provider === 'go' && data.windows.map(({remaining,reset},i) =>
       <div key={i} className="direct-window">
         <span>{t.windows[i]}</span>
         {reset <= now ? <small>{t.refreshDue}</small> : <>
-          <b><Percent value={remaining}/> {t.left}</b>
+          <b>{language==='zh' && caption+' '}<Percent value={remaining}/>{language==='en' && ' '+caption}</b>
           <progress value={remaining} max={100} aria-label={t.windows[i]}/>
           <small>{t.resets} · {fullStamp(reset)}</small>
         </>}
@@ -36,15 +37,16 @@ function Reading({item,now,historical}:{item:Connection,now:number,historical:bo
       <strong>{data.used === null ? t.noUsage : <Count value={data.used}/>}</strong>
       <small>{data.period} · UTC</small>
     </>}
-    <small>{historical || now-item.at >= 60000 ? t.stale : t.ago} · {fullStamp(item.at)} · {zone}</small>
+    <small>{historical ? t.stale : t.ago} · {fullStamp(item.at)} · {zone}</small>
   </>
 }
 
-type Props = {session:Session, visible:boolean, offline:boolean, desktop:boolean,
+type Props = {session:Session, visible:boolean, offline:boolean,
   reads:ReturnType<typeof useProviderReads>, availability:ReturnType<typeof useDirectAvailability>}
 
-export function Direct({session,visible,offline,desktop,reads,availability}:Props) {
-  const t = labels[useLabels().language]
+export function Direct({session,visible,offline,reads,availability}:Props) {
+  const {language,fullStamp} = useLabels()
+  const t = labels[language]
   const dialog = useRef<HTMLDialogElement>(null)
   const field = useRef<HTMLInputElement>(null)
   const task = useRef<AbortController|null>(null)
@@ -60,6 +62,7 @@ export function Direct({session,visible,offline,desktop,reads,availability}:Prop
   const available = (enabled ?? []).filter(id=>!accounts[id]?.item)
   const offered = availability.enabled
   const canAdd = offered?.some(id=>!accounts[id]?.item)
+  const first = !ids.some(id=>accounts[id]) && !!offered?.length
   function message(code:number|SetupIssue) {
     return Object.hasOwn(t.errors,code) ? t.errors[code as keyof typeof t.errors] : t.failed
   }
@@ -100,15 +103,16 @@ export function Direct({session,visible,offline,desktop,reads,availability}:Prop
     try {
       if (!provider) {
         const supported = await discover(session,signal)
+        if (!supported.length) throw 'providers_disabled'
+        if (reconnect && !supported.includes(reconnect)) throw 'provider_unavailable'
         if (!supported.some(id=>!accounts[id]?.item)) throw 503
         setEnabled(supported)
-        if (reconnect && supported.includes(reconnect)) select(reconnect)
-        else if (reconnect) setError(503)
+        if (reconnect) select(reconnect)
         return
       }
-      const key = field.current?.value.trim()
+      const key = provider==='copilot' ? undefined : field.current?.value.trim()
       if (field.current) field.current.value = ''
-      if (provider !== 'copilot') {
+      if (provider!=='copilot') {
         const format = provider === 'go' ? /^oc_sk_[a-zA-Z0-9_-]{16,256}$/ : /^xai-[a-zA-Z0-9_-]{16,256}$/
         if (!key || !format.test(key)) throw 400
       }
@@ -133,11 +137,15 @@ export function Direct({session,visible,offline,desktop,reads,availability}:Prop
           result = await send(session,signal,{action:'poll',ticket:result.ticket})
         }
       }
-      const account = connection(provider,result)
-      replace(provider,{item:account})
+      replace(provider,{item:connection(provider,result)})
       close()
     } catch (reason) {
       if (signal.aborted) return
+      if (reason==='provider_unavailable' || reason==='providers_disabled') {
+        select(undefined)
+        setEnabled(undefined)
+        availability.recheck()
+      }
       setError(readError(reason))
       setCode('')
     } finally {
@@ -148,16 +156,31 @@ export function Direct({session,visible,offline,desktop,reads,availability}:Prop
     }
   }
   if (!visible || expired) return null
-  const intro = connected.length ? t.active : offline ? t.offline : availability.checking ? t.working
-    : availability.issue ? message(availability.issue)
-    : !offered ? t.unavailable : offered.length ? t.intro : t.errors.providers_disabled
+  const discovery = availability.issue ? message(availability.issue) :
+    !offered ? t.unavailable : !offered.length ? t.errors.providers_disabled : undefined
+  const intro = offline ? t.offline : availability.issue===401 ? message(401) : connected.length ? t.active :
+    availability.checking ? t.working : discovery ?? t.intro
+  const option = (id:Provider,choose:()=>void)=>
+    <button key={id} className="direct-option" disabled={busy||offline} onClick={choose}>
+      <i aria-hidden="true">{marks[id]}</i><span>{providers[id]}<small>{t.metrics[id]}</small></span><AccountIcon name="right"/>
+    </button>
   return <section className="direct" aria-label={t.title}>
     <div className="direct-top">
       <div><h2>{t.title}</h2><small>{intro}</small></div>
-      {canAdd ? <button disabled={busy||offline} onClick={()=>open()}>{t.add}</button>
+      {canAdd && !first ? <button disabled={busy||offline} onClick={()=>open()}>{t.add}</button>
         : !offered?.length && <button disabled={offline||availability.checking} onClick={availability.recheck}>{t.check}</button>}
     </div>
-    {offline && !!connected.length && <p role="status">{t.offline}</p>}
+    {first && <div className="direct-first">
+      {offered.map(id=>option(id,()=>open(id)))}
+    </div>}
+    <details>
+      <summary>{t.limits}</summary>
+      {!!connected.length && discovery && !availability.checking && <small>{discovery}</small>}
+      {!first && !!offered?.length && <bdi>{offered.map(id=>providers[id]).join(' · ')}</bdi>}
+      <small>{t.scope}</small>
+      <small>{t.requires}</small>
+      <small>{t.personal}</small>
+    </details>
     {removed && <p role="status">{t.removed}</p>}
     <div className="direct-grid">
       {ids.map(id=>{
@@ -165,13 +188,21 @@ export function Direct({session,visible,offline,desktop,reads,availability}:Prop
         if (!account) return null
         const {item,error,pending} = account
         const valid = item && item.until>now
-        return <article key={id} aria-busy={!!pending}>
-          <h3><i aria-hidden="true">{marks[id]}</i>{providers[id]}</h3>
-          <small>{t.source}</small>
-          {valid && <Reading item={item} now={now} historical={!!error||offline}/>}
+        const withdrawn = (error==='provider_unavailable' || error==='providers_disabled') && !offered?.includes(id)
+        const historical = !!error || offline || !!account.interrupted || !!item && (now-item.at>=60000 || now<item.at)
+        return <article key={id} data-provider={id} aria-busy={!!pending} data-historical={historical}>
+          <div className="direct-heading">
+            <h3><i aria-hidden="true">{marks[id]}</i>{providers[id]}</h3>
+            {valid && <small>{t.source}</small>}
+          </div>
+          {valid && <Reading item={item} now={now} historical={historical}/>}
+          {valid &&
+            <small>{t.expires} · {fullStamp(item.until)}</small>}
           {error && <p role="alert">{message(error)}</p>}
           <div className="direct-actions direct-tools">
-            {valid ? <button disabled={pending||offline} onClick={()=>void reads.refresh(id)}>{pending?t.working:t.refresh}</button>
+            {withdrawn
+              ? <button disabled={busy||availability.checking||offline} onClick={availability.recheck}>{t.check}</button>
+              : valid ? <button disabled={pending||offline} onClick={()=>void reads.refresh(id)}>{pending?t.working:t.refresh}</button>
               : <button disabled={busy||offline} onClick={()=>open(id)}>{t.reconnect}</button>}
             <button onClick={()=>{replace(id);setRemoved(true)}}>{valid?t.remove:t.dismiss}</button>
           </div>
@@ -180,19 +211,15 @@ export function Direct({session,visible,offline,desktop,reads,availability}:Prop
       })}
     </div>
     {!!connected.length && <small>{t.safe}</small>}
-    {desktop && <><h2 className="direct-desktop">{t.desktop}</h2><small>{t.desktopDetail}</small></>}
     <dialog ref={dialog} aria-labelledby="direct-heading" onCancel={close}>
       <div className="direct-top">
         <h2 id="direct-heading">{selected ? providers[selected] : t.select}</h2>
         <button aria-label={t.close} onClick={close}><AccountIcon name="close"/></button>
       </div>
-      {!selected && enabled !== undefined && available.map(id =>
-        <button key={id} className="direct-option" onClick={()=>select(id)}>
-          <i aria-hidden="true">{marks[id]}</i><span>{providers[id]}<small>{t.metrics[id]}</small></span><AccountIcon name="right"/>
-        </button>)}
+      {!selected && enabled !== undefined && available.map(id=>option(id,()=>select(id)))}
       {selected && <>
         <p>{t[selected]}</p>
-        {selected !== 'copilot' && <>
+        {selected!=='copilot' && <>
           <a href={settings[selected]} target="_blank" rel="noopener noreferrer">{t.manage} ↗</a>
           <p>{t.trust}</p>
           <label>{t.key}<input ref={field} type="password" autoComplete="off" autoCapitalize="none"
@@ -208,6 +235,7 @@ export function Direct({session,visible,offline,desktop,reads,availability}:Prop
         {!code && <button disabled={busy||offline} onClick={()=>void run(selected)}>{selected==='copilot'?t.github:t.next}</button>}
       </div>}
       {!selected && error && !available.length && <button disabled={busy||offline} onClick={()=>void run()}>{t.again}</button>}
+      {selected && <small>{t.automatic}</small>}
       <small>{t.safe}</small>
     </dialog>
   </section>

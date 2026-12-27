@@ -102,9 +102,9 @@ async function checkLayout() {
   find('[name=password]').value = 'test-password'
   find('.primary').click()
   await waitFor('nav')
-  await waitFor(".desktop-hint")
+  await waitFor(".direct")
   location.hash = "quota"
-  await waitFor(".aq .desktop-empty")
+  if (find('.aq .desktop-empty')) throw Error('Unexpected desktop prompt on Quotas')
   const action = '.reader-refresh'
   await waitFor(action + '[aria-label="Refresh"]:enabled')
   if (find(action).textContent || !find(action + ' svg')) throw Error('Expected icon-only refresh')
@@ -132,12 +132,12 @@ async function checkLayout() {
   let finish
   window.fetch = url => url.endsWith('/read_monitor') ? new Promise(resolve => {finish = resolve}) : success(url)
   find(action).click()
-  await waitFor(action + '[aria-busy=true]:disabled')
+  await waitFor(action + '[aria-busy=false]:enabled')
   finish(new Response(null,{status:503}))
-  await waitFor(action + '[aria-label="Retry"]:enabled')
-  if (find(action).textContent !== 'Retry') throw Error('Missing retry text')
+  await waitFor('.desktop-read strong')
+  if (!find('.desktop-read').textContent.includes('desktop snapshots')) throw Error('Missing desktop error')
   await expand()
-  if (!find('.account-open small').textContent.includes('Sync unavailable')) throw Error('Missing sync error')
+  if (find('.account-open small').textContent !== 'Signed in') throw Error('Incorrect sign-in state')
   history.back()
   await waitFor('.brand-trigger[aria-expanded=false]')
   const now = Date.now()
@@ -149,11 +149,14 @@ async function checkLayout() {
   find(action).click()
   await waitFor(action + '[aria-label="Refresh"]:enabled')
   await expand()
-  if (find('.account-open small').textContent !== 'Some snapshots are old · 1 recent sync')
-    throw Error('Expected only the fresh device')
+  if (find('.account-open small').textContent !== 'Signed in' || find('.sync-status'))
+    throw Error('Desktop delivery affected the account or quota header')
   find('.brand-trigger').click()
   await waitFor('.brand-trigger[aria-expanded=false]')
+  location.hash = 'usage'
+  await waitFor('.sync-status')
   checkSync(new Intl.DateTimeFormat().resolvedOptions().timeZone)
+  location.hash = 'quota'
   await waitFor('.api-credits')
   const links=document.querySelectorAll('.api-credits a')
   if(links.length!==2||!Array.from(links).every(a=>a.rel.includes('noreferrer')&&a.hostname==='platform.openai.com'))
@@ -316,7 +319,8 @@ async function checkLayout() {
     throw Error('Missing account quota meter or overflow')
   window.fetch = success
   find(action).click()
-  await waitFor('.aq article[role=status]')
+  await waitFor('.al-shell:not(:has(.aq-grid)) .direct')
+  if (find('.desktop-empty')) throw Error('Desktop prompt replaced account access after refresh')
   if (find('.quota-badge') || tab('alert')) throw Error('Alert survived an empty refresh')
   function checkIcon(selector, label) {
     const button = find(selector)
@@ -338,7 +342,8 @@ async function checkLayout() {
       await waitFor('html[lang^=' + lang + '] header [aria-pressed=true][lang^=' + lang + ']')
       if (localStorage.getItem('arguslens.mobile.language') !== lang || location.hash !== '#' + page)
         throw Error('Language preference or route lost '+page+' '+location.hash+' '+lang)
-      if (!find('.account-open small').textContent.includes('0')) throw Error('Expected no online devices')
+      if (find('.account-open small').textContent !== (lang === 'zh' ? '\u5df2\u767b\u5f55' : 'Signed in'))
+        throw Error('Expected the current sign-in state')
       if (document.documentElement.scrollWidth > innerWidth || find('header').offsetHeight > 80)
         throw Error('Header overflow')
       if (page !== 'quota') {

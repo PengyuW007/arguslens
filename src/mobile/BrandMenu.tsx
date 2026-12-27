@@ -93,7 +93,7 @@ export function BrandMenu({summary, pinSession, enter, restore, children}:Props)
       <button className="account-open" onClick={()=>{dismiss(); enter()}}>
         <span className="brand-avatar"><AccountIcon name="account"/></span>
         <span>{t(summary?'Account & devices':'Sign in to ArgusLens')}
-          <small>{summary ?? t('Use your desktop account.')}</small></span>
+          <small>{summary ?? t('Use your ArgusLens account.')}</small></span>
         <AccountIcon name="right"/>
       </button>
       <div className="brand-language"><AccountIcon name="globe"/>{t('Language')}<LanguageSwitch segmented/></div>

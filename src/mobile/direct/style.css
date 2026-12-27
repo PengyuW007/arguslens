@@ -29,9 +29,10 @@
 .direct dialog .direct-actions button:first-child,.direct-tools button:last-child,.direct .direct-option,.direct dialog .direct-top button {
   background:#192b3c; border-color:#334c60; color:inherit;
 }
-.direct .direct-desktop {margin:20px 0 0; color:#afc5d8; font-size:14px}
+.direct summary {cursor:pointer; color:#afc5d8; padding:12px 2px; font-size:14px}
+.direct article[data-historical=true] :is(b,strong) {color:#afc5d8}
+.direct article[data-historical=true] progress {opacity:.5}
 @media (max-height:700px) {
-  .direct ~ .aq .desktop-graphic {display:none}
   .direct ~ .aq .desktop-empty {padding-block:14px}
 }
 .direct dialog {
@@ -59,6 +60,11 @@
 }
 
 .direct .direct-option span {flex:1}
+.direct-heading {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px}
+.direct-heading small {
+  margin:0; padding:4px 8px; border-radius:6px; background:#193248;
+  font-size:12px; font-weight:600; color:#aad9ff;
+}
 .direct h3 {display:flex; align-items:center; gap:10px}
 .direct i {
   display:grid; place-items:center; width:34px; height:34px; border-radius:10px;
@@ -68,3 +74,9 @@
 .direct-window progress {-webkit-appearance:none; appearance:none; border:0; background:#304357; border-radius:6px; overflow:hidden}
 .direct-window progress::-webkit-progress-bar {background:#304357}
 .direct-window progress::-webkit-progress-value {background:#6bedcf}
+
+.direct-first {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); column-gap:12px}
+.direct-first .direct-option {color:#edf5fc; min-height:76px}
+.direct-first .direct-option:hover {border-color:#6bedcf}
+.direct-first .direct-option svg {width:18px; height:18px; fill:none; stroke:#6bedcf}
+.direct-first .direct-option i {flex:none}

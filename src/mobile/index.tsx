@@ -2,7 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {DirectAvailable,useDirectAvailability} from './direct/availability'
+import {useDirectAvailability} from './direct/availability'
 import {Direct} from './direct'
 import {useProviderReads} from './direct/readings'
 import type {Session} from './auth-client'
@@ -16,8 +16,7 @@ import {useReader} from './reader'
 import {Profile} from './Profile'
 import {LanguageProvider,useLabels} from './language'
 import {useMobileAuth} from './auth'
-import {compactCount} from '../shared/count'
-import {landingPage} from './onboarding/landing'
+import {providers} from './direct/client'
 import './shell.css'
 
 const pages = [
@@ -26,7 +25,7 @@ const pages = [
   {id: 'intelligence', title: 'Intelligence', path: 'M10 4Q11 12 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 4Z M19 2v6m-3-3h6'}
 ]
 function current() {
-  return pages.find(page => '#' + page.id === location.hash)?.id
+  return pages.find(page => '#' + page.id === location.hash)?.id ?? 'quota'
 }
 
 function Shell() {
@@ -47,19 +46,13 @@ function SignedIn({session,refresh,logout,profile,openProfile,update}:{
   profile:boolean,openProfile:(open:boolean)=>void,update:React.ReactNode
 }) {
   const restoreFocus = useRef(false)
+  const [showSetup,setShowSetup]=useState(false)
   const reader=useReader({session,refresh})
   const {t}=useLabels()
-  const [route, setPage] = useState(current)
-  const [home, setHome] = useState<string>()
+  const [id, setPage] = useState(current)
   const availability = useDirectAvailability(session,reader.offline)
-  const reads = useProviderReads(session)
-  const available = !!availability.enabled?.length || reads.connected.length>0
-  const initial = landingPage(reader)
-  // Keep the first successful choice for Back, including while Profile is open.
-  useEffect(() => {
-    if (initial && !home) setHome(initial)
-  }, [initial, home])
-  const id = route ?? home ?? initial
+  const quotasVisible = !profile && id==='quota'
+  const reads = useProviderReads(session,quotasVisible)
   useEffect(() => {
     const change = () => {
       setPage(current())
@@ -70,10 +63,10 @@ function SignedIn({session,refresh,logout,profile,openProfile,update}:{
   }, [])
   const devices=(reader.data?.devices??[]).map(({platform,device,received})=>({
     platform,device:device.slice(0,8),received,
-    status:!reader.offline&&!reader.message&&reader.now-received<180000?'Recent sync':'No recent sync'
+    status:reader.now-received>180000?'Historical snapshot':'Recent sync'
   }))
-  const direct = <Direct key="providers" session={session} visible={!profile && (id==='quota' || (!id && !!reader.message))}
-    offline={reader.offline} desktop={devices.length>0} availability={availability} reads={reads}/>
+  const direct = <Direct key="providers" session={session} visible={quotasVisible}
+    offline={reader.offline} availability={availability} reads={reads}/>
   if(profile)return <div className="al-shell auth-shell">
     <header>
       <button className="account-close" autoFocus aria-label={t('Close')} onClick={()=>{
@@ -82,33 +75,39 @@ function SignedIn({session,refresh,logout,profile,openProfile,update}:{
       }}><AccountIcon name="close"/></button>
     </header>
     {direct}
-    <Profile update={update} owner={session.owner} email={session.email} devices={devices} logout={()=>{openProfile(false);logout()}}/>
+    <Profile showSetup={showSetup} manageAccounts={()=>{
+      openProfile(false)
+      if (id!=='quota') location.hash='quota'
+      setPage('quota')
+      window.scrollTo(0,0)
+      requestAnimationFrame(()=>document.querySelector<HTMLElement>('.direct-top button:enabled, .direct-first button:enabled, .direct summary')?.focus())
+    }} connections={reads.connected.map(id=>providers[id])} desktopMessage={reader.message}
+      update={update} owner={session.owner} email={session.email} devices={devices} logout={()=>{openProfile(false);logout()}}/>
   </div>
-  const recent = devices.filter(device=>device.status==='Recent sync').length
-  const status = reader.offline ? 'Offline' : reader.message || (!reader.data ? 'Connecting…'
-    : !devices.length ? 'Waiting for a desktop' : !recent ? 'No recent sync'
-    : recent < devices.length ? 'Some snapshots are old' : 'Synced')
-  const summary = t(status) + (reader.data ? ' · ' + t(recent===1?'1 recent sync':'{count} recent syncs',{count:compactCount(recent)}) : '')
+  const summary = reader.offline ? t('Signed in')+' · '+t('Offline') : t('Signed in')
   function refreshAll() {
     if (!reader.pending) reader.retry()
     reads.refreshAll()
     if (!availability.checking) availability.recheck()
   }
-  function onOpenProfile() {
+  function onOpenProfile(setup=false) {
+    setShowSetup(setup)
     restoreFocus.current = false
     openProfile(true)
   }
   return <div className="al-shell">
-    <BrandMenu summary={summary} pinSession={session} restore={restoreFocus.current} enter={onOpenProfile}>
-      <SyncStatus reader={reader} onRefresh={refreshAll} connected={!!reads.connected.length} reading={reads.pending}/>
+    <BrandMenu summary={summary} pinSession={session} restore={restoreFocus.current} enter={()=>onOpenProfile()}>
+      <SyncStatus reader={reader} onRefresh={refreshAll} connected={reads.connected.length} reading={reads.pending}
+        usage={id==='usage'} checking={availability.checking}/>
     </BrandMenu>
     {update}
     {direct}
-    <DirectAvailable.Provider value={available}>
-      <Monitor key={session.owner} page={id} reader={reader} onOpenProfile={onOpenProfile}/>
-    </DirectAvailable.Provider>
+    <Monitor key={session.owner} page={id} reader={reader} connected={reads.connected.length>0}
+      onOpenProfile={()=>onOpenProfile(true)}/>
     <nav aria-label={t('Mobile pages')}>{pages.map(page =>
-      <a key={page.id} href={'#' + page.id} aria-current={page.id === id ? 'page' : undefined}>
+      <a key={page.id} onClick={event=>{
+        if (page.id==='quota' && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) reads.refreshAll()
+      }} href={'#' + page.id} aria-current={page.id === id ? 'page' : undefined}>
         <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={page.path}/></svg>
         {t(page.title)}
       </a>)}</nav>
