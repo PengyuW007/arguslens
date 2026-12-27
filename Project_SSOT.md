@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-27 - Expire quota reset reminders at local midnight
+
+- Clear unconfirmed desktop and mobile resets at the end of the reset day in the selected time zone. Drop obsolete sync requests and keep later rounds, original schedules, provider readings and Intelligence history intact. Rebuild both clients. No migration or settings change is required.
+- Replay the Toronto morning with two rounds in both languages. Check list, card, drawer and bell behavior, mobile reminders, time zone changes, year boundaries and daylight saving transitions with synthetic data.
+
 ### 2026-12-26 - Compare desktop reset forecasts across providers and rounds
 
 - Group pending resets in one desktop quota drawer and focus the matching account window from each forecast. Show the earlier estimate or deadline alongside the provider schedule in lists and cards, with the source in account details. Recheck the affected monitor at a live deadline and wait for a reading before confirming recovery. Keep quota values and routing decisions independent of announcements. No migration is required.

@@ -2,7 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {resetTargets} from '../../renderer/early-resets.ts'
+import {resetExpired, resetSchedule, resetTargets} from '../../renderer/early-resets.ts'
 import {publicCodexReset, reminderPhase, type Story} from '../../shared/announcements.ts'
 import {resetReminder} from '../intelligence/feed.ts'
 import {mergeIntelligence, type PublicFeed} from '../intelligence/public.ts'
@@ -22,18 +22,18 @@ export function publicResets(now: number, feed?: PublicFeed, offline = false): P
       [{story: item.reset, cachedAt: item.cachedAt}] : [])
 }
 
-function announcement(notice: PublicReset, now: number): ResetDetail | undefined {
+function announcement(notice: PublicReset, now: number, day: (at: number) => string): ResetDetail | undefined {
   const {story, cachedAt} = notice
   const plan = story.plan!
   // Mobile snapshots do not identify a plan tier or a separate review pool.
   const restricted = /\b(?:code reviews?|(?:pro|plus|enterprise|business|free|team) (?:plans?|tiers?|users?|accounts?|only)|(?:for|only) (?:pro|plus|enterprise|business|free|team))\b/i
   if (plan.history.some(post => restricted.test(post.text))) return
+  if (resetExpired(resetSchedule(story).due, now, day)) return
   const source = {notice, source: story.feed.author!, published: story.date, by: plan.by}
   if (plan.cancelled || !plan.at) {
-    if (plan.history.length < 2 || now - story.date >= 24 * hour) return
+    if (plan.history.length < 2) return
     return {...source, state: plan.reportedComplete ? 'reported' : plan.cancelled ? 'cancelled' : 'unknown'}
   }
-  if (now - plan.at >= 24 * hour) return
   return {...source, at: plan.at, state: plan.at <= now ? 'elapsed' : cachedAt ? 'cached' : 'active'}
 }
 
@@ -57,7 +57,7 @@ function selectReset(candidates: ResetDetail[], reading: WindowReading, observed
 
 // Apply only to aggregated display rows. Keep the provider reset, percentage
 // and observation time intact for freshness, risk and remaining-quota order.
-export function withResets(account: Account, notices: PublicReset[], now: number): Account {
+export function withResets(account: Account, notices: PublicReset[], now: number, day: (at: number) => string): Account {
   // Keep a lapsed row in the scope check so a timer tick alone cannot move
   // its unscoped announcement onto the following window.
   const windows = account.windows.filter(w => !w.balance && !w.unknownReset && w.reset > (w.at ?? account.synced))
@@ -67,14 +67,14 @@ export function withResets(account: Account, notices: PublicReset[], now: number
     for (const notice of notices) {
       const plan = notice.story.plan!
       for (const post of plan.history) revisions.add(post.date)
-      const detail = announcement(notice, now)
+      const detail = announcement(notice, now, day)
       if (!detail) continue
       for (const w of resetTargets(plan, windows)) candidates.get(w)?.push(detail)
     }
   }
   for (const [w, list] of candidates) {
     const f = w.forecast
-    if (!f || (w.stale ?? account.stale) || now - (w.at ?? account.synced) >= 60000 ||
+    if (!f || resetExpired(f.estimate, now, day) || (w.stale ?? account.stale) || now - (w.at ?? account.synced) >= 60000 ||
         f.source === 'thsottiaux' && (account.poolId !== 'codex' || revisions.has(f.at))) continue
     list.push({source: f.source, published: f.at, by: !!f.by, at: f.estimate,
       state: f.estimate > now ? 'active' : 'elapsed'})

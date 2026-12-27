@@ -3,10 +3,22 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {resetTimestamp} from './alerts.ts'
-import type {Story} from '../shared/announcements.ts'
+import {stories,type Story} from '../shared/announcements.ts'
 
 type Window={period?:string,hours?:number,value:number|null,reset?:unknown}
 export type EarlyReset={story:Story,at:number,by:boolean}
+
+// A completion reply can end a wait early, but a late reply cannot renew it.
+export function resetSchedule(story:Story){
+ const plan=story.plan!
+ const timed=plan.reportedComplete?stories(plan.history.slice(0,-1))[0]?.plan:plan
+ const due=plan.reportedComplete?Math.min(timed?.at??story.date,story.date):plan.at??story.date
+ return {timed,due}
+}
+
+export function resetExpired(due:number,now:number,day:(at:number)=>string){
+ return due<=now&&day(due)!==day(now)
+}
 
 // A shared feed can cover other products even when only one account is connected.
 export function matchesProduct(id:string,author:string,text:string){

@@ -54,7 +54,7 @@ function createLabels(language: Language, zone: string, clock?:ViewerClock) {
     return label.replace(/\{(\w+)\}/g, (match, name) => String(values[name] ?? match))
   }
   return {language, locale, t, zone, clock, local, syncTime:syncTime.format, stamp: local.format, fullStamp: full.format,
-    timeOfDay: time.format, forecastDay,
+    timeOfDay: time.format, forecastDay, dayInZone,
     calendarDate: (iso: string) => day.format(new Date(iso + 'T00:00:00Z')),
     number: formatters(language,zone).number, rate: (value:number) => percentage(value,true),
     retry: displayValue(language, 'retry')}

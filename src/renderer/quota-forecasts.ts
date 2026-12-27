@@ -2,9 +2,9 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {additionalReset,stories,type Story} from '../shared/announcements.ts'
+import {additionalReset,type Story} from '../shared/announcements.ts'
 import {resetTimestamp} from './alerts.ts'
-import {matchesProduct,resetTargets} from './early-resets.ts'
+import {matchesProduct,resetExpired,resetSchedule,resetTargets} from './early-resets.ts'
 
 type Window={period?:string,hours?:number,value:number|null,reset?:unknown}
 type Meter={id:string,at:number,error?:unknown,rows?:Window[]}
@@ -14,15 +14,8 @@ export type Forecast={
 }
 
 const hour=3600000
-// A completion reply has no target time. Only use its own previous schedule
-// to explain an unconfirmed reading, never to start another countdown.
-function schedule(story:Story){
- const plan=story.plan!
- if(!plan.reportedComplete)return plan
- return stories(plan.history.slice(0,-1))[0]?.plan
-}
 
-export function quotaForecasts(meter:Meter,name:string,items:Story[],now:number){
+export function quotaForecasts(meter:Meter,name:string,items:Story[],now:number,day:(at:number)=>string){
  const {id,at:observed}=meter
  const result:Forecast[]=[]
  if(meter.error||!Number.isSafeInteger(observed)||observed>now||now-observed>=60000)return result
@@ -34,11 +27,9 @@ export function quotaForecasts(meter:Meter,name:string,items:Story[],now:number)
      !Number.isFinite(f.at)||f.at>now||now-f.at>=hour))continue
   const text=plan.history.map(post=>post.text).join(' ')
   if(!matchesProduct(id,feed.author,text)||/\b(?:code reviews?|(?:pro|plus|enterprise|business|free|team) (?:plans?|tiers?|users?|accounts?|only)|(?:for|only) (?:pro|plus|enterprise|business|free|team))\b/i.test(text))continue
-  const timed=schedule(story)
-  if(!timed?.at||timed.cancelled)continue
+  const {timed,due}=resetSchedule(story)
+  if(!timed?.at||timed.cancelled||resetExpired(due,now,day))continue
   const {at,by}=timed
-  const due=plan.reportedComplete?Math.min(at,story.date):at
-  if(now-due>=24*hour)continue
   for(const row of resetTargets(timed,windows)){
    const original=resetTimestamp(row.reset)
    if(original<=now||at>=original)continue

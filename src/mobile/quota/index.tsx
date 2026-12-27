@@ -108,7 +108,7 @@ export default function Quotas({accounts,now: snapshot,notices=[],warned=false}:
   const labels = useLabels()
   const {t,local,language} = labels
   const [sort, setSort] = useState<typeof sorts[number]>(sorts[0])
-  const visible = ordered(pools.map(a => withResets(a, notices, now)), now, sort)
+  const visible = ordered(pools.map(a => withResets(a, notices, now, labels.dayInZone)), now, sort)
   const [preferences, setPreferences] = useState<Record<string,boolean>>({})
   const isOpen = (account:Account) => expandedQuota(preferences, cardKey(account), visible.length)
   function expand(list:Account[], open:boolean) {

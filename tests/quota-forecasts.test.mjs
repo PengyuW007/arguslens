@@ -5,6 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {stories} from '../src/shared/announcements.ts'
+import {calendarIn} from '../src/shared/calendar.ts'
 import {nextForecast,quotaForecasts} from '../src/renderer/quota-forecasts.ts'
 import {assess,defaults} from '../src/renderer/alerts.ts'
 
@@ -17,7 +18,37 @@ const meter=Object.freeze({id:'codex',rows:Object.freeze([short,week]),left:32,a
 const feed={author:'thsottiaux',ids:['codex'],at:now}
 const first={feed,text:'Codex weekly reset tomorrow by 4pm PST.',url:'one',date:now-3600000}
 const reply=text=>({...first,url:'two',reference:'one',date:now-60000,text})
-const project=(posts=[first],m=meter,time=now)=>quotaForecasts(m,'Codex',stories(posts),time)
+const project=(posts=[first],m=meter,time=now,zone='America/Toronto')=>
+ quotaForecasts(m,'Codex',stories(posts),time,calendarIn(zone))
+
+test('Toronto drops yesterday’s wait but keeps today’s round announced yesterday',()=>{
+ const time=Date.parse('2026-12-27T08:44:12-05:00')
+ const past={...first,date:now-86400000}
+ const next={...first,url:'next',text:'A second Codex weekly reset tomorrow by 4pm PST.'}
+ const reading={...meter,at:time-2000,rows:[{...week,value:89}]}
+ const show=(posts,zone)=>project(posts.map(p=>({...p,feed:{...feed,at:time}})),reading,time,zone)
+ assert.deepEqual(show([past,next]).map(e=>[e.state,e.at,e.original,e.row.value]),[['active',deadline,regular,89]])
+ assert.deepEqual(show([past]),[])
+ assert.equal(show([past],'UTC')[0].state,'waiting')
+ const reported={...reply('Reset completed'),date:time-1000}
+ assert.deepEqual(show([past,reported]),[])
+ assert.equal(show([past,{...reported,text:'Correction: today by 4pm PST'}])[0].at,deadline)
+})
+
+test('Waiting ends at local midnight across year boundaries and short and long Toronto days',()=>{
+ for(const [at,end] of [
+   ['2026-12-31T23:59:55-05:00','2027-01-01T00:00:00-05:00'],
+   ['2026-03-08T00:05:00-05:00','2026-03-09T00:00:00-04:00'],
+   ['2026-11-01T00:05:00-04:00','2026-11-02T00:00:00-05:00']
+ ]){
+   const due=Date.parse(at),midnight=Date.parse(end)
+   const check=time=>project([{...first,date:due-3600000,text:'Codex weekly reset in 1 hour.',
+     feed:{...feed,at:time}}],{...meter,rows:[{...week,reset:due+5*86400000}],at:time},time)
+   assert.equal(check(due)[0].state,'waiting')
+   assert.equal(check(midnight-1)[0].state,'waiting')
+   assert.deepEqual(check(midnight),[])
+ }
+})
 
 test('Toronto deadline applies only to the matching weekly window and never changes raw readings or alerts',()=>{
  const before=assess([meter],defaults,{},now)

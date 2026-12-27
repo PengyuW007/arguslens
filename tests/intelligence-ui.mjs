@@ -13,7 +13,11 @@ const preload=join(directory,'mock.cjs')
 writeFileSync(preload,`
 const {contextBridge}=require('electron')
 const args=new URLSearchParams(location.search),toronto=args.has('toronto')
-const deadline=Date.parse('2026-12-27T19:00:00-05:00'),now=toronto?deadline-30000:Date.now()
+const morning=args.has('morning')
+const deadline=Date.parse('2026-12-27T19:00:00-05:00')
+const now=morning?Date.parse('2026-12-27T08:44:10-05:00'):
+ args.has('midnight')?Date.parse('2026-12-27T23:59:50-05:00'):toronto?deadline-30000:Date.now()
+const remaining=morning?89:93
 let checks=[]
 const item={kind:'resetNews',date:now-600000,text:'Sample announcement: Reset in 2 hours.'+(args.has('long')?'LongLabel'.repeat(22):''),url:'https://x.com/example/status/1',reply:true}
 const feed={id:'https://example.com/rss',author:'example',ids:['codex'],at:now,items:[item]}
@@ -65,7 +69,11 @@ if(args.has('multi')){
 }
 if(toronto){
  feed.author='thsottiaux'
- feed.items=[{...item,text:'Codex weekly reset by 4pm PST today.'}]
+ feed.items=[{...item,date:deadline-600000,text:'Codex weekly reset by 4pm PST today.'}]
+ if(morning)feed.items=[
+   {...item,date:Date.parse('2026-12-25T22:49Z'),text:'Codex weekly reset tomorrow by 4pm PST.'},
+   {...item,date:Date.parse('2026-12-26T22:49Z'),url:item.url+'4',text:'A second Codex weekly reset tomorrow by 4pm PST.'}
+ ]
 }
 const early=args.has('early')
 if(early){
@@ -83,8 +91,8 @@ contextBridge.exposeInMainWorld('lens',{
  sync:async id=>{checks.push(id);return 'synced'},
  dashboard:async()=>({rows:[],sessions:[],events:[],meters:toronto?[
    {id:'go',at:now,left:100,rows:[{period:'hours',hours:5,value:100,reset:now+18000000}]},
-   {id:'codex',at:checks.length?deadline+1000:now,left:checks.length>1?100:93,
-     rows:[{period:'hours',hours:168,value:checks.length>1?100:93,reset:checks.length>1?deadline+168*3600000:Date.parse('2027-01-02T17:56:54-05:00')}]}
+   {id:'codex',at:checks.length?deadline+1000:now,left:checks.length>1?100:remaining,
+     rows:[{period:'hours',hours:168,value:checks.length>1?100:remaining,reset:checks.length>1?deadline+168*3600000:Date.parse('2027-01-02T17:56:54-05:00')}]}
  ]:[...(args.has('multi')?[{id:'go',at:now,left:72,rows:[{period:'hours',hours:5,value:72,reset:now+14400000}]}]:[]),{id:'codex',at:now,left:args.has('multi')?51:early?82:null,error:args.has('reports')?'codexUnavailable':undefined,
   rows:args.has('multi')||args.has('busy')||args.has('rounds')||early?[{period:'hours',hours:5,value:82,reset:now+7200000},{period:'weekly',value:early?91:51,reset:now+172800000}]:[{period:'weekly',value:50}]},
   {id:'deepseek',at:now,left:true,rows:[{currency:'CNY',value:'95.50',paid:'95.50',bonus:'0'}]},
@@ -115,10 +123,13 @@ async function click(selector){
  await run('document.querySelector("'+selector+'").click()')
  await delay(100)
 }
+// Offscreen windows can deliver a paint frame even when capturePage fails on Windows.
+let frame
+if(process.env.ARGUS_NEWS_CAPTURE)win.webContents.on('paint',(_,dirty,image)=>{frame=image})
 async function capture(name){
  if(!process.env.ARGUS_NEWS_CAPTURE)return
  await delay(100)
- writeFileSync(join(process.env.ARGUS_NEWS_CAPTURE,name+'.png'),(await win.webContents.capturePage()).toPNG())
+ writeFileSync(join(process.env.ARGUS_NEWS_CAPTURE,name+'.png'),frame.toPNG())
 }
 async function checkPicker(index,name,scrolled=false){
  const selector='.intel-tools select:nth-child('+index+')'
@@ -272,6 +283,47 @@ try{
   assert.ok(await run("!document.querySelector('.early-reset')"))
   await run('localStorage.clear()')
   await run("localStorage.setItem('arguslens.timeZone','America/Toronto')")
+  await win.loadFile('../out/renderer/index.html',{query:{lang,toronto:'1',morning:'1'}})
+  await run("Date.now=()=>Date.parse('2026-12-27T08:44:12-05:00');void 0")
+  await click('nav button:nth-child(2)')
+  await wait("document.querySelector('.forecast-source')?.textContent.includes('10:15:48')")
+  const checkMorning=async()=>{
+   assert.ok(await run(`document.querySelectorAll('.forecast-source').length===1&&
+     document.querySelectorAll('.forecast-source button').length===1&&
+     document.querySelector('.forecast-source').textContent.includes('12/27 19:00')&&
+     document.querySelector('.early-reset small').textContent.includes('01/02 17:56')&&
+     document.querySelector('.quota-page').textContent.includes('89%')&&
+     !document.querySelector('.quota-state.quotaLow,.early-reset[data-phase=waiting]')&&
+     document.body.scrollWidth<=innerWidth`))
+   assert.deepEqual(await run("window.lens.checks()"),[])
+  }
+  await checkMorning()
+  await capture('morning-list-'+lang+width)
+  await click('.bell')
+  await wait("document.querySelectorAll('.news-link').length===1&&document.querySelector('.news-link strong')?.textContent==='10:15:48'")
+  await click('.bell')
+  await click('.quota-announcement')
+  assert.equal(await run("document.querySelectorAll('.forecast-jump').length"),1)
+  await capture('morning-drawer-'+lang+width)
+  await click('.forecast-jump')
+  await click('.quota-switch button:first-child')
+  await checkMorning()
+  await capture('morning-cards-'+lang+width)
+  const changeZone=zone=>run(`localStorage.setItem('arguslens.timeZone','${zone}');
+   window.dispatchEvent(new StorageEvent('storage',{key:'arguslens.timeZone',storageArea:localStorage}))`)
+  await changeZone('UTC')
+  await wait("document.querySelectorAll('.forecast-source').length===2")
+  await changeZone('America/Toronto')
+  await wait("document.querySelectorAll('.forecast-source').length===1")
+  await checkMorning()
+  await run("localStorage.clear();localStorage.setItem('arguslens.timeZone','America/Toronto')")
+  await win.loadFile('../out/renderer/index.html',{query:{lang,toronto:'1',midnight:'1'}})
+  await run("Date.now=()=>Date.parse('2026-12-27T23:59:59-05:00');void 0")
+  await click('nav button:nth-child(2)')
+  await wait("!!document.querySelector('.early-reset[data-phase=waiting]')")
+  await run("Date.now=()=>Date.parse('2026-12-28T00:00:00-05:00');void 0")
+  await wait("!document.querySelector('.forecast-source,.early-reset,.quota-state.quotaLow,.quota-announcement')")
+  assert.deepEqual(await run("window.lens.checks()"),[])
   await win.loadFile('../out/renderer/index.html',{query:{lang,toronto:'1'}})
   await run("Date.now=()=>Date.parse('2026-12-27T18:59:30-05:00');void 0")
   await click('nav button:nth-child(2)')
