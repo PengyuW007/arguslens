@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-27 - Distinguish Codex launch failures from missing quota readings
+
+- Retry Windows Store discovery on manual checks and use the desktop bundle if the operating system cannot start a standalone Codex client. Keep the selected client after startup and distinguish sign-out, incompatible account types, invalid readings and timeouts.
+- Show the failed step in desktop account details and remove the installation prompt for clients without readings. Cover simulated processes, discovery failures and bilingual account views. Update the desktop app and check the signed-in client again. No data migration is required.
+
 ### 2026-12-27 - Find bundled Codex clients and clarify quota setup
 
 - Let desktop quota checks and explicit sign-in find the Windows Store or macOS Codex bundle when a standalone CLI is unavailable. Keep account checks separate from session history and hide sign-in when the executable is missing.
