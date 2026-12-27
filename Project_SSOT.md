@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-27 - Keep desktop spending trends aligned when switching intervals
+
+- Reserve eight equal columns, label rows and scrollbar space in the quota drawer while daily, weekly and monthly readings load. Show months as `YYYY-MM` with localized dates in tooltips and accessible names. Keep the chart and period total aligned without changing usage calculations. Recompile the desktop app to apply the fix. No data migration is required.
+- Check column dimensions, row alignment, overflow and the position of the period total in both languages at three window sizes with simulated Toronto usage, including a year boundary, large numbers and an empty provider filter.
+
 ### 2026-12-27 - Expire quota reset reminders at local midnight
 
 - Clear unconfirmed desktop and mobile resets at the end of the reset day in the selected time zone. Drop obsolete sync requests and keep later rounds, original schedules, provider readings and Intelligence history intact. Rebuild both clients. No migration or settings change is required.

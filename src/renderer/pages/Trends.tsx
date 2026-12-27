@@ -46,8 +46,9 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
   const result=useTrend(api,interval,busy,catalogAt,ui.clock)
   const locale=lang==='zh'?'zh-CN':'en-US'
   const timeZone=ui.clock.zone
-  const date=new Intl.DateTimeFormat(locale,{timeZone,month:'short',
-    year:interval==='monthly'?'numeric':undefined,day:interval==='monthly'?undefined:'numeric'})
+  const date=new Intl.DateTimeFormat(locale,{timeZone,month:'short',day:'numeric'})
+  const fullDate=new Intl.DateTimeFormat(locale,{timeZone,year:'numeric',month:'long',
+    day:interval==='monthly'?undefined:'numeric'})
   function estimate(sum:Totals){
     return sum.recorded+sum.catalogPrice ? sum.usd : null
   }
@@ -89,19 +90,27 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
         {intervals.map(key=><button key={key} aria-pressed={interval===key} onClick={()=>{selectInterval(key);select(undefined)}}>{t(key)}</button>)}
       </div>
     </div>
-    {!focus?<p className="empty">{t(result===null?'dbError':'loading')}</p>:<>
+    {result===null?<p className="empty">{t('dbError')}</p>:<>
       <div className="trend-caption"><span>{t('estimateUSD')}</span><span>{t('modelCalls')}</span><small>{t('periodHelp').replace('{zone}',timeZone)}</small></div>
-      <div className="trend-chart">
-        {buckets.map(b=><button key={b.start} aria-pressed={focus===b} onClick={()=>select(b.day)} title={[estimate(b)===null?'—':'USD '+b.usd,number(b.calls)+' '+t('modelCalls'),breakdown(b,number)].filter(Boolean).join(' · ')}>
-          <b>{formatMoney(estimate(b))}</b>
-          <span className="trend-bars" aria-hidden="true">
-            <i style={{height:(max?100*b.usd/max:0)+'%'}}/>
-            <i style={{height:(mostCalls?100*b.calls/mostCalls:0)+'%'}}/>
-          </span>
-          <span aria-label={number(b.calls)+' '+t(b.calls===1?'call':'calls')}>{compactCount(b.calls)}</span>
-          <small>{date.format(b.start)}</small>
-        </button>)}
+      <div className="trend-chart" aria-busy={!focus}>
+        {!focus&&Array.from({length:8},(_,i)=><button key={i} disabled aria-hidden="true"/>)}
+        {buckets.map(b=>{
+          const label=[fullDate.format(b.start),estimate(b)===null?'—':'USD '+b.usd,
+            number(b.calls)+' '+t('modelCalls'),breakdown(b,number)].filter(Boolean).join(' · ')
+          return <button key={b.start} aria-pressed={focus===b} onClick={()=>select(b.day)} title={label} aria-label={label}>
+            <b>{formatMoney(estimate(b))}</b>
+            <span className="trend-bars" aria-hidden="true">
+              <i style={{height:(max?100*b.usd/max:0)+'%'}}/>
+              <i style={{height:(mostCalls?100*b.calls/mostCalls:0)+'%'}}/>
+            </span>
+            <span>{compactCount(b.calls)}</span>
+            <small>{interval==='monthly'?b.day.slice(0,7):date.format(b.start)}</small>
+          </button>
+        })}
       </div>
+      {!focus&&<div className="trend-total" role="status"><b>{t('loading')}</b></div>}
+    </>}
+    {focus&&<>
       <div className="trend-total">
         <b>{period} · {t('periodTotal')}</b>
         <span><small>{t('modelCalls')}</small><UsageNumber ui={ui} amount={focus.calls}/></span>
