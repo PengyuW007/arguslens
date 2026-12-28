@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-28 - Show only enabled mobile providers
+
+- Limit quota help in Manage AI accounts to the providers available for mobile authorization. Hide it when the list is empty or unavailable. Remove the Codex and Gemini notes without changing desktop snapshots.
+- Record the approved production trial of OpenCode Go, xAI and GitHub Copilot. Test individual enablement, session isolation, withdrawal and bilingual layouts with synthetic accounts. Publish the mobile client after backend review. No desktop upgrade is required.
+
 ### 2026-12-28 - Match the desktop device picker to other filters
 
 - Reuse the desktop dropdown styles in Account & devices. Cover keyboard selection, scrolling, focus and Escape with simulated devices. Rebuild the desktop app. No migration is required.

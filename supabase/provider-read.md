@@ -25,6 +25,12 @@ For other credentials, see the [DeepSeek and OpenRouter assessment](../src/mobil
 5. Verify the provider contracts below against approved test accounts before release. The offline tests use synthetic responses. Stop rollout if any scope, sign, reset or field differs. Never add model, write or wildcard scopes to work around a denial. Follow the [mobile rollout checks](mobile-read.md#rollout-and-access) and renew backend approval only after review. Enable only individually verified providers in production, then publish the matching client.
 6. For rollback, remove affected IDs from the allowlist or unset it to block all provider calls, including refreshes and device polls. Rotate the ticket key to prevent reuse if the provider is re-enabled before tickets expire. Restore the previous compatible site. Rotation invalidates all existing tickets. Revoke any exposed credentials at the provider.
 
+## Production trial on December 28, 2026 (UTC)
+
+The operator approved a production trial of `go`, `xai` and `copilot` for signed-in users before dedicated account testing was complete. The only production change was setting `PROVIDER_READ_ENABLED` on the existing deployment. The mobile client at `ce7b8f1e204d` already supports all three. Refresh **Manage AI accounts** to repeat discovery.
+
+The hosted gateway and public GitHub App checks passed. Synthetic tests covered individual enablement, session isolation and withdrawal. The trial still needs the provider comparisons below. Treat an empty report as unknown and remove any provider that fails its contract. This approval covers only this trial. Keep new deployments disabled by default.
+
 ## Contracts to verify
 
 - [OpenCode credential inspection](https://opencode.ai/docs/console/api/management) must return a restricted personal or service key with exactly `usage:read`. This grant can expose workspace usage. Check that [Go usage](https://opencode.ai/docs/console/go/) accepts that permission on the intended plan. The Go documentation does not guarantee that combination. Compare the three remaining percentages and reset times against Console. A rejected key produces no reading.

@@ -184,17 +184,13 @@ export function Direct({session,offline,reads,availability}:Props) {
     {first && <div className="direct-first">
       {offered.map(id=>option(id,()=>open(id)))}
     </div>}
-    <details className="direct-help">
+    {offered.length>0 && <details className="direct-help">
       <summary>{t.limits}</summary>
-      <b>{offered.length ? t.enabled : t.supported}</b>
-      <ul>{(offered.length ? offered : ids).map(id=>
+      <b>{t.enabled}</b>
+      <ul>{offered.map(id=>
         <li key={id}><bdi>{providers[id]}</bdi> · {t.metrics[id]}</li>)}</ul>
       <small>{t.scope}</small>
-      <b>Codex · {t.desktop}</b>
-      <small>{t.codex}</small>
-      <b>Gemini</b>
-      <small>{t.personal}</small>
-    </details>
+    </details>}
     {removed && <p role="status">{t.removed}</p>}
     <div className="direct-grid">
       {ids.map(id=>{
