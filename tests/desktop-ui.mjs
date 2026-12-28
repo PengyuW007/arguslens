@@ -22,6 +22,10 @@ writeFileSync(preload,`
  devices[0].payload={...payload,meters:[{id:'codex',at:through,account:'a'.repeat(64),rows:[{period:'hours',hours:5,value:82},{period:'monthly',value:40}]}],usage:[{hour:0,provider:'openai',calls:1,tokens:100,usd:0.5}],
    usageSlotsV1:{through,groups:[{...shared,at:shared.at-900000},shared,current]}}
  const legacy={...devices[0],payload:{...devices[0].payload,usageSlotsV1:undefined}}
+ // Keep Windows beyond the first screen of options without changing usage totals.
+ devices.splice(1,0,...Array.from({length:12},(_,i)=>({
+   platform:'Mac',device:String(100000+i),payload:{...payload,meters:[],usageSlotsV1:{through,groups:[]}}
+ })))
  let cancel,firstBrowser=true,firstLogin=true
  let state={reviewRequired:location.search.includes('review'),syncMode:'mac',configured:true,enabled:false,devices:[],device:'91c7fa'}
  require('electron').contextBridge.exposeInMainWorld('lens',{
@@ -40,7 +44,7 @@ writeFileSync(preload,`
      if(sync)Object.assign(state,{enabled:true,devices,last:through})
    }
    if(action==='start')Object.assign(state,{enabled:true,reviewRequired:false})
-   if(action==='refresh')Object.assign(state,{devices:state.devices.length===2?[legacy]:devices,message:'Snapshot download · Offline or local storage unavailable. Check your connection and retry.',last:through})
+   if(action==='refresh')Object.assign(state,{devices:state.devices.length===devices.length?[legacy]:devices,message:'Snapshot download · Offline or local storage unavailable. Check your connection and retry.',last:through})
    if(action==='stop')Object.assign(state,{enabled:false,devices:[],message:''})
    if(action==='logout')Object.assign(state,{syncMode:'mac',email:'',enabled:false,devices:[],last:undefined,message:''})
    return state
@@ -235,13 +239,36 @@ try{
      })()`)
      assert.deepEqual(bounds,[true,true,true,true])
      async function selectWindows(){
-       await run(`(()=>{
-         document.querySelector('.desk-source summary').click()
-         const picker=document.querySelector('.desk-source select')
-         picker.value='2ed43a'
-         picker.dispatchEvent(new Event('change',{bubbles:true}))
-       })()`)
-       await delay(80)
+       const picker="document.querySelector('.desk-source select')"
+       async function press(keyCode,focus){
+         win.webContents.sendInputEvent({type:'keyDown',keyCode})
+         if(keyCode==='Space'||keyCode==='Enter')win.webContents.sendInputEvent({type:'char',keyCode:keyCode==='Space'?' ':'\r'})
+         win.webContents.sendInputEvent({type:'keyUp',keyCode})
+         for(let i=0;i<40;i++){
+           await delay(25)
+           if(await run(`document.activeElement.matches('.desktop[open] .desk-source ${focus}')`))return
+         }
+         assert.fail(keyCode+' did not focus '+focus)
+       }
+       await run(`document.querySelector('.desk-source summary').click(); ${picker}.focus()`)
+       assert.equal(await run(`getComputedStyle(${picker}).appearance`),'base-select')
+       assert.ok((await run(`${picker}.options[1].text`)).includes(t('thisDevice')))
+       await press('Space','option:checked')
+       await press('Down','option:nth-child(2)')
+       await press('Escape','select:not(:open)')
+       assert.equal(await run(`${picker}.value`),'')
+       await press('Space','option:checked')
+       await press('End','option:last-child')
+       await delay(100)
+       assert.ok(await run(`(()=>{
+         const box=${picker}.getBoundingClientRect(),last=document.activeElement.getBoundingClientRect()
+         return ${picker}.options[0].getBoundingClientRect().top<box.bottom &&
+           last.top>box.bottom && last.bottom<=innerHeight && last.left>=box.left && last.right<=box.right
+       })()`))
+       if(process.env.ARGUS_UI_CAPTURE)
+         writeFileSync(join(process.env.ARGUS_UI_CAPTURE,width+'-source-'+lang+'.png'),(await win.webContents.capturePage()).toPNG())
+       await press('Enter','select:not(:open)')
+       assert.equal(await run(`${picker}.value`),'2ed43a')
      }
      await selectWindows()
      assert.ok(await run("document.querySelector('.desk-source summary').innerText.includes('Windows')"))

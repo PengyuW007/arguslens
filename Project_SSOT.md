@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-28 - Match the desktop device picker to other filters
+
+- Reuse the desktop dropdown styles in Account & devices. Cover keyboard selection, scrolling, focus and Escape with simulated devices. Rebuild the desktop app. No migration is required.
+
 ### 2026-12-28 - Monitor Qwen and MiniMax independently of OpenCode
 
 - Read Qwen Code monthly ledgers and MiniMax Code V2 usage rows for desktop task analysis and trends. Keep response IDs private and distinguish model counts from quota readings.
