@@ -98,8 +98,8 @@ main:has(.analytics-page,.task-page) header{flex:none}
 .token-parts b{margin-left:auto;color:var(--text);font-weight:500}
 .detail-bar{min-height:28px;gap:12px;flex:none}
 .detail-bar h3{white-space:nowrap}
-.detail-bar>.export-trigger,.chart-panel .detail-bar>small{margin-left:auto}
-.chart-panel .detail-bar>.export-trigger{margin-left:0}
+.chart-actions{display:flex;align-items:center;gap:6px;flex:none}
+.chart-panel .detail-bar>small{margin-left:auto}
 .detail-bar .export-trigger{color:#b9d2df;font-size:12px;flex:none}
 .task-page .export-trigger{padding-inline:7px}
 .detail-bar .maximize{flex:none}
@@ -143,3 +143,20 @@ main:has(.analytics-page,.task-page) header{flex:none}
  .analysis-heading{gap:4px}
  .analysis-heading button{padding-inline:6px}
 }
+
+.daily-chart{position:relative}
+.chart-line{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.chart-line polyline{fill:none;stroke:#8bf4d5;stroke-width:2}
+.chart-line circle{fill:#8bf4d5}
+.daily-chart[data-mode=both] i{opacity:.45}
+.chart-modes{flex:none}
+.daily-chart button:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
+
+.daily-chart button[data-state=missing]::after,.daily-chart button[data-state=future]::after,.daily-chart button[data-state=unpriced]::after{content:'·';position:absolute;bottom:0;color:#8094a4;font-style:normal}
+.daily-chart button[data-state=future]::after{content:'–';opacity:.45}
+.daily-chart button[data-state=unpriced]::after{content:'?'}
+.daily-chart button[aria-disabled=true]{cursor:default}
+
+.chart-legend{display:block;padding-top:25px;color:var(--muted);font-size:10px;white-space:nowrap}
+.day-scroll:has(.chart-legend) .daily-chart{height:calc(100% - 34px)}
+.day-scroll:has(.chart-legend){overflow-y:hidden}

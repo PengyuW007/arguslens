@@ -162,6 +162,7 @@ export function usageAnalysis(file:string,interval:number,catalog:ProviderModels
   const start=calendarStart(new Date(date(at,1-interval*2)),date)
   const groups=new Map<string,Activity>()
   const activity=new Map<string,number[]>()
+  const hourly=new Map<string,Activity & {hour:number}>()
   const hour=new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'2-digit',hourCycle:'h23'})
   const weekdays=new Map(days.map(day=>[day,(new Date(day).getUTCDay()+6)%7]))
   const error=scan(file,start,at,local,true,(time,provider,model,counts,cost,project='',elapsed)=>{
@@ -180,17 +181,29 @@ export function usageAnalysis(file:string,interval:number,catalog:ProviderModels
       groups.set(key,row)
     }
     const price=sources.has(provider)?estimate(provider,model,cost,counts,catalog):taskPrice(provider,model,cost,counts,catalog)
-    row.calls++
-    const [input,,,read,write]=counts
-    row.inputVolume+=[input,read,write].filter(validCount).reduce((sum,n)=>sum+n,0)
-    if(validCount(read))row.cacheRead+=read
-    row.tokens+=counts.filter(validCount).reduce((sum,n)=>sum+n,0)
-    row[price.source]++
-    row.usd+=price.usd??0
-    if(elapsed!==undefined){
-      row.timed++
-      row.elapsed+=elapsed
+    const targets=[row]
+    if(day&&interval===1){
+      const h=Number(hour.format(time)),key=JSON.stringify([provider,h])
+      let bucket=hourly.get(key)
+      if(!bucket){
+        bucket={day,provider,project:'',model:'',hour:h,...totals(),elapsed:0,timed:0,inputVolume:0,cacheRead:0}
+        hourly.set(key,bucket)
+      }
+      targets.push(bucket)
+    }
+    for(const row of targets){
+      row.calls++
+      const [input,,,read,write]=counts
+      row.inputVolume+=[input,read,write].filter(validCount).reduce((sum,n)=>sum+n,0)
+      if(validCount(read))row.cacheRead+=read
+      row.tokens+=counts.filter(validCount).reduce((sum,n)=>sum+n,0)
+      row[price.source]++
+      row.usd+=price.usd??0
+      if(elapsed!==undefined){
+        row.timed++
+        row.elapsed+=elapsed
+      }
     }
   })
-  return {interval,at,days,error,rows:[...groups.values()],activity:Array.from(activity,([provider,hours])=>({provider,hours}))}
+  return {interval,at,days,error,rows:[...groups.values()],hourly:[...hourly.values()],activity:Array.from(activity,([provider,hours])=>({provider,hours}))}
 }

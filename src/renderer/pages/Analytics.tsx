@@ -12,6 +12,7 @@ import {UsageFilters,providerName,slotLabel,type Filters,type Drill} from './Usa
 import {ExportMenu} from './ExportMenu'
 import {UsageNumber,useUsageNumbers} from './UsageNumber'
 import {HistoryWarning,Trends,useTrend,type useTrendSelection} from './Trends'
+import {usePreference} from '../hooks/useQuotaPreferences'
 
 const projectMetrics=['usd','tokens','calls','seconds'] as const
 type Metric='usd'|'tokens'
@@ -58,22 +59,43 @@ function dailyRows(daily:Daily,ui:Display){
 }
 
 type Inspect=(drill:Drill)=>void
-function Chart({daily,metric,ui,inspect}:{ui:Display,daily:Daily,metric:Metric,inspect:Inspect}){
- const peak=Math.max(0,...daily.map(row=>value(metric,row)??0))
- const crossYear=daily[0].day.slice(0,4)!==daily.at(-1)!.day.slice(0,4)
- const step=Math.ceil(daily.length/(crossYear?9:14))
- return <div className="day-scroll" data-years={crossYear}><div className="daily-chart" style={{minWidth:daily.length*9}}>
-   {daily.map((row,i)=>{
-     const n=value(metric,row)
-     const usd=value('usd',row)
-     const tooltip=ui.t('usageTokens')+'  '+ui.number(row.tokens)+' · '+ui.t('cost')+'  '+(usd===null?'—':'$'+formatNumber(usd,'money','detail'))
-     return <button key={row.day} aria-label={row.day+' · '+tooltip} data-tooltip={tooltip} disabled={!row.calls}
-       onClick={()=>inspect({day:row.day})}>
-       <i style={{height:(peak&&n?n*100/peak:0)+'%'}}/>
-       <small>{i%step===0&&(crossYear?row.day:row.day.slice(5))}</small>
+type ChartMode='bar'|'line'|'both'
+function Chart({daily,metric,ui,inspect,mode,result,provider}:{ui:Display,daily:Daily,metric:Metric,inspect:Inspect,mode:ChartMode,result:Analysis,provider:string}){
+ const hourly=daily.length===1&&Array.isArray(result.hourly)
+ const day=daily[0].day
+ const currentHour=Number(new Intl.DateTimeFormat('en-US',{timeZone:ui.clock.zone,hour:'2-digit',hourCycle:'h23'}).format(result.at))
+ const rows=hourly?Array.from({length:24},(_,hour)=>({day,...measure(result.hourly!.filter(r=>r.hour===hour&&(!provider||r.provider===provider))),hour})):
+   daily.map(row=>({...row,hour:undefined}))
+ const peak=Math.max(0,...rows.map(row=>value(metric,row)??0))
+ const crossYear=!hourly&&daily[0].day.slice(0,4)!==daily.at(-1)!.day.slice(0,4)
+ const step=hourly?3:Math.ceil(rows.length/(crossYear?9:14))
+ const point=(n:number)=>peak?100-n*100/peak:100
+ const segments:string[]=[]
+ let segment:string[]=[]
+ rows.forEach((row,i)=>{
+   const n=value(metric,row)
+   if(n===null||!row.calls){if(segment.length)segments.push(segment.join(' '));segment=[];return}
+   segment.push(((i+.5)*100/rows.length)+','+point(n))
+ })
+ if(segment.length)segments.push(segment.join(' '))
+ return <div className="day-scroll" data-years={crossYear}><div className="daily-chart" data-mode={mode} style={{minWidth:rows.length*(hourly?20:9)}}>
+   {mode!=='bar'&&<svg className="chart-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+     {segments.map((points,i)=><polyline key={i} points={points} vectorEffect="non-scaling-stroke"/>)}
+     {rows.map((row,i)=>{const n=value(metric,row);return n!==null&&row.calls>0?<circle key={i} cx={(i+.5)*100/rows.length} cy={point(n)} r="0.5"/>:null})}
+   </svg>}
+   {rows.map((row,i)=>{
+     const n=value(metric,row),usd=value('usd',row)
+     const future=hourly&&day===ui.clock.day&&i>currentHour
+     const period=hourly?day+' '+String(i).padStart(2,'0')+':00':row.day
+     const tooltip=future?ui.t('chartFuture'):!row.calls?ui.t('chartMissing'):ui.t('usageCalls')+'  '+ui.number(row.calls)+' · '+ui.t('usageTokens')+'  '+ui.number(row.tokens)+' · '+ui.t('cost')+'  '+(usd===null?ui.t('chartUnpriced'):'$'+formatNumber(usd,'money','detail'))
+     const slot=hourly?((new Date(day).getUTCDay()+6)%7)*24+i:undefined
+     return <button key={period} aria-label={period+' · '+tooltip} data-tooltip={tooltip} aria-disabled={!row.calls||future} data-state={future?'future':!row.calls?'missing':n===null?'unpriced':n===0?'zero':'value'}
+       onClick={()=>{if(row.calls&&!future)inspect({day:row.day,slot})}}>
+       {mode!=='line'&&n!==null&&row.calls>0&&<i style={{height:(peak?n*100/peak:0)+'%'}}/>}
+       <small>{i%step===0&&(hourly?String(i).padStart(2,'0')+':00':crossYear?row.day:row.day.slice(5))}</small>
      </button>
    })}
- </div></div>
+ </div>{hourly&&<small className="chart-legend">· {ui.t('chartMissing')}　– {ui.t('chartFuture')}　? {ui.t('chartUnpriced')}　0 {ui.t('chartZero')}</small>}</div>
 }
 
 function Ranking({rows,ui,metric,providers=false,inspect}:{rows:Activity[],ui:Display,metric:Metric,providers?:boolean,inspect:Inspect}){
@@ -159,6 +181,7 @@ export function Analytics(props:Props){
  const {provider,dates}=filters
  const range=dayCount(dates)
  const [dialog,open]=useState<'projects'|'periods'>()
+ const [mode,setMode]=usePreference<ChartMode>('costChartMode',raw=>raw==='line'||raw==='both'?raw:'bar',value=>value)
  const {root,hint}=useUsageNumbers<HTMLDivElement>(ui,JSON.stringify([showTrends,heat,dates,provider,dialog]))
  const result=useTrend(api,range,busy,catalogAt,ui.clock,dates)
  const summary=useMemo(()=>result&&summarize(result,provider),[result,provider])
@@ -206,17 +229,20 @@ export function Analytics(props:Props){
      </div>
      <article className="chart-panel">
        <div className="detail-bar">
-         {showTrends?<h3>{t('dailyCost')} · USD</h3>:<div className="usage-tabs">
-           <button aria-pressed={!heat} onClick={()=>setHeat(false)}>{t('dailyUsage')}</button>
+         {showTrends?<h3>{t(range===1?'hourlyCost':'dailyCost')} · USD</h3>:<div className="usage-tabs">
+           <button aria-pressed={!heat} onClick={()=>setHeat(false)}>{t(range===1?'hourlyTokens':'dailyUsage')}</button>
            <button aria-pressed={heat} onClick={()=>setHeat(true)}>{t('activityGrid')}</button>
          </div>}
+         <div className="chart-actions">
+           {(showTrends||!heat)&&<div className="usage-tabs chart-modes" role="group" aria-label={t('chartMode')}>{(['bar','line','both'] as const).map(m=><button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{t(m==='bar'?'chartBar':m==='line'?'chartLine':'chartBoth')}</button>)}</div>}
+           <ExportMenu ui={ui} dates={dates} disabled={!!result.error||!!result.historyErrors?.length} contents={()=>dailyRows(summary.daily,ui)}/>
+         </div>
          <small title={showTrends?t('estimateHelp')+' '+t('sharedHelp'):t('activityHelp')}>
            {showTrends?t('pricedCalls')+' '+compactCount(total.recorded+total.catalogPrice)+' / '+compactCount(total.calls):heat?ui.clock.zone:t('usageTokens')}
          </small>
-         <ExportMenu ui={ui} dates={dates} disabled={!!result.error||!!result.historyErrors?.length} contents={()=>dailyRows(summary.daily,ui)}/>
        </div>
        {heat&&!showTrends?<Heatmap {...{result,provider,ui,inspect}}/>:
-         showTrends&&usd===null?<div className="empty">{t('usageNotPriced')}</div>:<Chart daily={summary.daily} {...{metric,ui,inspect}}/>}
+         <Chart daily={summary.daily} {...{metric,ui,inspect,mode,result,provider}}/>}
      </article>
    </>}
    {dialog&&<dialog className="usage-dialog" ref={el=>{if(el&&!el.open)el.showModal()}} onClose={()=>open(undefined)}>

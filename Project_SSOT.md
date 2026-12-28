@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-28 - Add selectable usage and cost chart modes
+
+- Add bar, line and combined charts for desktop token usage and estimated costs. Remember the selection and group the compact Export button beside chart controls. Preserve its complete tooltip and accessible label.
+- Aggregate single-day charts by recorded local call hour, distinguish future, missing, unpriced and measured zero values, and retain task drill-down and daily exports. Update both guides and verify bilingual mock layouts at two window sizes. No migration is required.
+
 ### 2026-12-28 - Link desktop task details to usage and cost filters
 
 - Share date and provider filters across Task scheduling and Usage & costs. Open matching task details from daily bars, weekday and hour cells, model rankings and providers. Place Cost trends shortcuts beside subscription names in both list and card views, including collapsed accounts.

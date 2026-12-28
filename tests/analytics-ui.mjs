@@ -45,7 +45,8 @@ writeFileSync(preload,`
      }
      return {provider,hours}
    })
-   return {interval,days,rows,at:now,activity,...(state==='partial'?{error:'historySchema',historyErrors:['Codex']}:{})}
+   const hourly=interval===1?rows.filter(r=>r.day).map((r,i)=>({...r,hour:i})):[]
+   return {interval,days,rows,hourly,at:now,activity,...(state==='partial'?{error:'historySchema',historyErrors:['Codex']}:{})}
  }
  contextBridge.exposeInMainWorld('lens',{language:async next=>next||params.get('lang'),dashboard:async view=>dashboard(view),
    routingCheck:async()=>({opencode:true,detected:true,models:[{ref:'opencode-go/gpt-6-luna',source:'configuration',free:false}]})})
@@ -77,7 +78,40 @@ async function test(win,width,height,lang){
  win.setContentSize(width,height)
  await load('full')
  const bars=n=>until("document.querySelectorAll('.daily-chart button').length==="+n)
- await bars(1)
+ await bars(24)
+ assert.equal(await run("document.querySelector('.daily-chart').dataset.mode"),'bar')
+ assert.deepEqual(await run("Array.from(document.querySelectorAll('.chart-modes button'),b=>b.textContent)"),
+   ['chartBar','chartLine','chartBoth'].map(key=>translate(lang,key)))
+ assert.equal(await run("document.querySelector('.chart-modes').ariaLabel"),translate(lang,'chartMode'))
+ assert.ok(await run("document.querySelector('.chart-actions .chart-modes') && document.querySelector('.chart-actions .export-trigger')"))
+ assert.ok(await run("(()=>{const a=document.querySelector('.chart-actions .chart-modes').getBoundingClientRect(),b=document.querySelector('.chart-actions .export-trigger').getBoundingClientRect();return Math.abs(a.top-b.top)<2&&b.left>=a.right})()"),'Keep export next to chart mode controls')
+ assert.ok(await run("document.querySelector('.chart-legend').textContent.includes("+JSON.stringify(translate(lang,'chartMissing'))+")"))
+ assert.ok(await run("document.querySelector('.daily-chart button:nth-of-type(8)').ariaLabel.includes("+JSON.stringify(translate(lang,'chartMissing'))+")"))
+ for(const [index,mode] of [[2,'line'],[3,'both'],[1,'bar']]){
+   await click('.chart-modes button:nth-child('+index+')')
+   assert.equal(await run("document.querySelector('.daily-chart').dataset.mode"),mode)
+   assert.equal(await run("!!document.querySelector('.chart-line')"),mode!=='bar')
+ }
+ await click('.chart-modes button:nth-child(3)')
+ await capture('tokens-hourly-both')
+ assert.equal(await run("localStorage.getItem('costChartMode')"),'both')
+ await click('.analysis-heading .usage-tabs button:last-child')
+ await bars(24)
+ assert.equal(await run("document.querySelector('.daily-chart').dataset.mode"),'both')
+ assert.equal(await run("document.querySelector('.chart-panel h3').textContent"),translate(lang,'hourlyCost')+' · USD')
+ await capture('cost-hourly-both')
+ assert.equal(await run("document.querySelector('.daily-chart button:nth-of-type(2)').dataset.state"),'unpriced')
+ assert.equal(await run("document.querySelector('.daily-chart button:nth-of-type(8)').dataset.state"),'missing')
+ await run("document.querySelector('.daily-chart button').focus();document.activeElement.click()")
+ await until("document.querySelector('.task-path button')")
+ await click('.task-path button')
+ await bars(24)
+ assert.equal(await run("document.querySelector('.daily-chart').dataset.mode"),'both')
+ await click('.chart-modes button:nth-child(2)')
+ await capture('cost-hourly-line')
+ await click('.chart-modes button:first-child')
+ await capture('cost-hourly-bar')
+ await click('.analysis-heading .usage-tabs button:first-child')
  const bounds=()=>run(`(()=>{
    const rect=selector=>{const {left,right,top}=document.querySelector(selector).getBoundingClientRect();return [left,right,top].map(Math.round)}
    return [rect('.usage-filters'),rect('.usage-filters .filter-trigger'),rect('.usage-filters .picker:last-child')]
@@ -132,6 +166,11 @@ async function test(win,width,height,lang){
  await click('.analysis-heading .usage-tabs button:last-child')
  await bars(7)
  await capture('cost')
+ await click('.chart-modes button:nth-child(3)')
+ await capture('cost-both')
+ await click('.chart-modes button:nth-child(2)')
+ await capture('cost-line')
+ await click('.chart-modes button:first-child')
  assert.ok(await run("!document.querySelector('.daily-chart button').dataset.tooltip.includes(document.querySelector('.daily-chart button small').textContent)"))
  await click('.daily-chart button')
  await until("document.querySelector('.task-path button')")
@@ -168,6 +207,8 @@ async function test(win,width,height,lang){
    await click('header [lang='+language+']')
    await until("document.querySelector('nav button:nth-child(3)').textContent==="+JSON.stringify(translate(language,'analytics')))
    assert.equal(await run("document.querySelector('.export-trigger').ariaLabel"),translate(language,'analyticsExport'))
+   assert.equal(await run("document.querySelector('.export-trigger').title"),translate(language,'analyticsExport'))
+   assert.equal((await run("document.querySelector('.export-trigger').textContent")).trim(),translate(language,'dailyExport'))
    await bars(90)
  }
  await capture('plan')
