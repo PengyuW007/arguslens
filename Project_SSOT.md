@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-28 - Balance the desktop usage and cost chart toolbar
+
+- Place the token unit, time zone or priced call count beside the view controls or cost title. Show the selected time zone for hourly usage because the view already names the unit. Keep chart modes and Export together on the right, with Export in the same position on the heatmap.
+- Update both guides and check toolbar alignment in Chinese and English at both window sizes. Capture mock previews from fresh Electron paint events on Windows. Rebuild the desktop client. No migration is required.
+
 ### 2026-12-28 - Add selectable usage and cost chart modes
 
 - Add bar, line and combined charts for desktop token usage and estimated costs. Remember the selection and group the compact Export button beside chart controls. Preserve its complete tooltip and accessible label.
