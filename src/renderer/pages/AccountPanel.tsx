@@ -10,7 +10,7 @@ import React,{useEffect,useMemo,useState} from 'react'
 import {ModelList,StatusBadge} from './ModelList'
 import {SavedKey} from './SavedKey'
 import {accountState} from '../quota-view'
-import {isDashScope,accountModels,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
+import {codexSetupUrl,isDashScope,accountModels,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
 import type {ViewerClock} from '../../shared/useSystemTime'
 import {displayValue,type Language,type Message} from '../../shared/i18n'
 
@@ -143,7 +143,12 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
         {!dashScope&&monitor?.metric==='connectionOnly'&&<p>{t('connectionHelp')}</p>}
         {meter?.creditError&&<p className="quotaLow">{t('balance')} · {t(meter.creditError)}</p>}
         {monitor?.metric==='subscription'&&key&&monitor.id!=='go'&&<p>{t('planHelp')}</p>}
-        {meter?.error&&<p className="quotaEmpty">
+        {codex&&meter?.error==='codexMissing'?<>
+          <p>{t('codexMissing')}</p>
+          <p>{lang==='zh'?<>ChatGPT (Codex) / Codex CLI · {t('clientMissing')}</>:
+            <>ChatGPT sign-in alone cannot provide a quota reading. Update the ChatGPT desktop app to use Codex or install the official Codex CLI. Sign in with your ChatGPT account, then choose “{t('clientCheck')}”.</>}</p>
+          <button className="codex-setup" onClick={()=>api.openBulletin(codexSetupUrl)}>Codex CLI ↗</button>
+        </>:meter?.error&&<p className="quotaEmpty">
           {t(meter.error)}
           {step&&<small> · {[source,step==='apiKey'?t('apiKey'):step,meter.codexTimeout&&displayValue(lang,'timeout')].filter(Boolean).join(' · ')}</small>}
         </p>}
