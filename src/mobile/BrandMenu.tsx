@@ -10,12 +10,14 @@ import {LanguageSwitch, useLabels} from './language'
 import {running} from './release'
 import {ModelCatalog} from './model-catalog'
 import {labels} from './model-catalog/labels'
-import type {PinSession} from './model-catalog/account-pins'
+import type {Session} from './auth-client'
+import {menuIdentity} from '../shared/accountIdentity'
 
-type Props = {pinSession?:PinSession, children?:ReactNode, summary?:string, enter:()=>void, restore?:boolean}
+type Props = {pinSession?:Session, children?:ReactNode, notice?:string, enter:()=>void, restore?:boolean}
 
-export function BrandMenu({summary, pinSession, enter, restore, children}:Props) {
+export function BrandMenu({notice, pinSession, enter, restore, children}:Props) {
   const {t, language, clock} = useLabels()
+  const {avatar,address} = menuIdentity(pinSession?.email,pinSession?.initial)
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const about = useRef<HTMLDialogElement>(null)
@@ -91,9 +93,10 @@ export function BrandMenu({summary, pinSession, enter, restore, children}:Props)
     {children}
     <div id="brand-menu" popover="auto" ref={menu} onToggle={event=>setOpen(event.newState==='open')}>
       <button className="account-open" onClick={()=>{dismiss(); enter()}}>
-        <span className="brand-avatar"><AccountIcon name="account"/></span>
-        <span>{t(summary?'Account & devices':'Sign in to ArgusLens')}
-          <small>{summary ?? t('Use your ArgusLens account.')}</small></span>
+        <span className="brand-avatar" aria-hidden="true">{avatar || <AccountIcon name="account"/>}</span>
+        <span>{t(pinSession?'Account & devices':'Sign in to ArgusLens')}
+          <small dir={address?'ltr':undefined}>{address || t(pinSession?'Signed in':'Use your ArgusLens account.')}</small>
+          {notice && <small className="account-note">{t(notice)}</small>}</span>
         <AccountIcon name="right"/>
       </button>
       <div className="brand-language"><AccountIcon name="globe"/>{t('Language')}<LanguageSwitch segmented/></div>

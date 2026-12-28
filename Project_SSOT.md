@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-28 - Identify the signed-in account and group desktop sync controls
+
+- Show a name or email initial and a masked address in the desktop and mobile brand menus. Keep sync warnings visible and count desktop snapshot sources in account details.
+- Group the desktop source picker and local sync result below the account header. Keep sign-out separate from sync controls and restore focus after cancellation. Reduce sign-in spacing on short windows.
+- Update the guides and test identity, layout, keyboard navigation and sync recovery with synthetic data. Rebuild both clients and review the mobile security revision before publication. No migration is required.
+
 ### 2026-12-28 - Show only enabled mobile providers
 
 - Limit quota help in Manage AI accounts to the providers available for mobile authorization. Hide it when the list is empty or unavailable. Remove the Codex and Gemini notes without changing desktop snapshots.

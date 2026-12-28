@@ -395,8 +395,6 @@ export const messages = {
   syncOff:['同步未开启','Sync off'],
   readerMode:['只读模式','Read only'],
   syncPending:['等待首次同步','First sync pending'],
-  oneDevice:['同步正常 · 1 台设备','Sync active · 1 device'],
-  deviceCount:['同步正常 · {count} 台设备','Sync active · {count} devices'],
   accountUnavailable:['账户服务不可用','Account service unavailable'],
   menuLanguage:['语言','Language'],
   aboutApp:['关于 ArgusLens','About ArgusLens'],

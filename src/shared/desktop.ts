@@ -83,7 +83,7 @@ export function project(meters:any[],groups:any[],day:number,costs?:CostWindow){
  })}
 }
 export type Snapshot={device:string,platform:string,payload:ReturnType<typeof project>&{tasks?:import('./task-sync.ts').TaskSnapshot['tasks']}}
-export type DesktopState={reviewRequired?:boolean,syncMode?:'mac'|'windows'|'read-only',configured:boolean,email?:string,enabled:boolean,device:string,devices:Snapshot[],last?:number,message?:string,confirmationSent?:boolean}
+export type DesktopState={reviewRequired?:boolean,syncMode?:'mac'|'windows'|'read-only',configured:boolean,email?:string,initial?:string,enabled:boolean,device:string,devices:Snapshot[],last?:number,message?:string,confirmationSent?:boolean}
 export type Command={sync?:boolean,action:'status'|'login'|'signup'|'github'|'google'|'cancel'|'start'|'stop'|'refresh'|'logout',email?:string,password?:string}
 
 export function summary(devices:Snapshot[],now:number,zone?:string){

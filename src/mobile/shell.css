@@ -144,7 +144,10 @@
 #brand-menu > button {cursor:pointer}
 #brand-menu > button:focus-visible {outline-offset:-3px}
 #brand-menu .account-open {padding-block:16px; font-weight:680}
-.brand-avatar {display:grid; place-items:center; width:40px; height:40px; flex:none; background:#173c3c; border-radius:50%}
+.account-open > span:last-of-type {min-width:0}
+.account-open small[dir] {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.account-open .account-note {color:#f3c685}
+.brand-avatar {color:#65e7cb; font-size:18px; overflow:hidden; display:grid; place-items:center; width:40px; height:40px; flex:none; background:#173c3c; border-radius:50%}
 #brand-menu .brand-avatar svg {color:#65e7cb}
 .account-open small {display:block; margin-top:3px; font:500 13px/1.45 system-ui,sans-serif; color:#abc0d1}
 .account-open > svg {margin-left:auto}
