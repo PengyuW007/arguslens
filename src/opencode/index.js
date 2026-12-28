@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, appendFileSync, renameSync, statSync } fro
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
-import { choose, codexPricing, difficulty, fresh, quotaError, tiers, GO, CODEX, FREE, zero } from './policy.js'
+import { choose, codexPricing, difficulty, fresh, quotaError, routingModels, trusted, tiers, GO, CODEX, FREE, zero } from './policy.js'
 
 const root=dirname(dirname(fileURLToPath(import.meta.url)))
 const routed=new Set(['go-auto','go-dev','go-expert','go-deep'])
@@ -62,17 +62,6 @@ async function meters(blocked){
 }
 function same(x,y){return x?.providerID===y.providerID&&x.id===y.id&&(x.variant||'default')===(y.variant||'default')}
 function ref(m){return m.providerID+'/'+m.id+(m.variant?'#'+m.variant:'')}
-function trusted(m){
-  if(!m)return false
-  const base=m.settings?.baseURL
-  if(!base)return true
-  try{
-    const url=new URL(base)
-    if(m.providerID===CODEX)return url.origin==='https://chatgpt.com'||url.origin==='https://chat.openai.com'
-    if(url.origin!=='https://opencode.ai')return false
-    return m.providerID!==GO||/\/go(\/|$)/.test(url.pathname)
-  }catch{return false}
-}
 async function isSubscription(ctx){
   try{
     const active=await ctx.integration.connection.active('openai')
@@ -181,9 +170,9 @@ export default {id:'monitor.quota-router',async setup(ctx){
     const q=await meters(m.providerID===CODEX?[GO]:[])
     let ok=false
     if(listed&&trusted(listed)&&listed.enabled!==false){
-      if(m.providerID===GO)ok=q.go>0&&['deepseek-v4.1-flash','gpt-6-luna'].includes(m.id)
-      if(m.providerID===CODEX)ok=q.codex>0&&codexPricing(listed)&&['gpt-6-luna','gpt-5.6-luna'].includes(m.id)&&await isSubscription(ctx)
-      if(m.providerID===FREE)ok=m.id==='big-pickle'&&zero(listed)&&read('routing.json').allowFree===true
+      if(m.providerID===GO)ok=q.go>0&&routingModels[GO].includes(m.id)
+      if(m.providerID===CODEX)ok=q.codex>0&&codexPricing(listed)&&routingModels[CODEX].includes(m.id)&&await isSubscription(ctx)
+      if(m.providerID===FREE)ok=routingModels[FREE].includes(m.id)&&zero(listed)&&read('routing.json').allowFree===true
     }
     if(ok&&(cooldown.get(m.providerID)||0)<=Date.now())return
     const model=await select(e.sessionID,e.agent,record?.tier??0,'guard')

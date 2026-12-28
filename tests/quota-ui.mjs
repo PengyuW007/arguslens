@@ -93,6 +93,7 @@ writeFileSync(preload,`
    dashboard:async view=>typeof view?.interval==='string'&&view.interval!=='today'?trend(view.interval,view.zone):({sessions:[],rows:[],
      meters:meters.map(m=>!extended&&m.at?{...m,at:Date.now()}:m),excluded:paused?{'monitor:codex':'monitorPaused','monitor:go':'monitorIgnored'}:{},savedKeys:login?{}:Object.fromEntries(more.map(m=>[m.id,true]))}),
    discover:async()=>({configuration:[{provider:'openai',model:'local-model'}],history:[],plugin:[],warnings:[]}),
+   routingCheck:async()=>({opencode:true,detected:true,models:[{ref:'opencode-go/gpt-6-luna',source:'configuration',free:false}]}),
    catalog:async()=>({at:1,providers:{opencode:{id:'opencode',models:{
      other:{id:'other',limit:{context:1048576,output:128000},cost:{input:0.001,output:2}}
    }}},failed:false}),

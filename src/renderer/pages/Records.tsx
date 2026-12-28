@@ -19,7 +19,7 @@ function fallback(event:RoutingEvent,ui:Display){
  return ['codex','codex-save','free','stop'].includes(event.reason??'')?ui.t('reasonMissing'):'—'
 }
 
-export function Records({d,ui,close,initialQuery=''}:{initialQuery?:string,close:()=>void,d:{events?:RoutingEvent[]},ui:Display}){
+export function Records({d,ui,close,initialQuery=''}:{initialQuery?:string,close?:()=>void,d:{events?:RoutingEvent[]},ui:Display}){
  const {t,time}=ui
  const [query,setQuery]=React.useState(initialQuery)
  const search=React.useRef<HTMLInputElement>(null)
@@ -34,14 +34,14 @@ export function Records({d,ui,close,initialQuery=''}:{initialQuery?:string,close
  }
  return <div className="records-page">
    <div className="page-title">
-     <div><h2>{t('routingRecords')}</h2><small>{t('recordsHelp')}</small></div>
+     <div><small>{t('recordsHelp')}</small></div>
      <div className="records-tools">
        <label className="records-search">
          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M12 12L18 18"/></svg>
-         <input type="search" ref={search} aria-label={label} placeholder={label} value={query} onChange={e=>setQuery(e.target.value)}/>
+         <input type="search" ref={search} aria-label={label} placeholder={label} value={query} onKeyDown={e=>{if(e.key==='Escape'&&query){e.preventDefault();setQuery('')}}} onChange={e=>setQuery(e.target.value)}/>
        </label>
        <span role="status" aria-atomic="true">{compactCount(matches.length)} / {compactCount(events.length)}</span>
-       <button aria-label={t('close')} onClick={close}>×</button>
+       {close&&<button aria-label={t('close')} onClick={close}>×</button>}
      </div>
    </div>
    <article className="records-card">

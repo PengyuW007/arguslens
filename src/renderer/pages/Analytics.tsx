@@ -238,7 +238,7 @@ export function Analytics(props:Props){
    <output ref={hint} className="number-hint" hidden/>
    <div className="page-title">
      <div className="analysis-heading">
-       {origin!==null&&<button className="analytics-back" onClick={back}>‹ {t('back')}{' · '}{t(origin?'quota':'taskScheduling')}</button>}
+       {origin!==null&&<button className="analytics-back" onClick={back}>‹ {t('back')}{' · '}{t(origin?'quota':'taskAnalysis')}</button>}
        <h2>{t('analytics')}</h2>
      </div>
      {!showTrends&&<div className="trend-tools">

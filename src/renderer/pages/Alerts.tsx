@@ -21,14 +21,14 @@ ok:<><path d="m5 12 4 4L19 6"/></>,
 refresh:<><path d="M3 11a9 9 0 0 1 15-6l3 3M21 3v5h-5M21 13a9 9 0 0 1-15 6l-3-3m0 5v-5h5"/></>,
 }
 
-function icon(id:keyof typeof paths,size=18){
+export function icon(id:keyof typeof paths,size=18){
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
     strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[id]}</svg>
 }
 
 import {NewsLabel,Schedule,type News} from './Intelligence'
 export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof useAlerts>,ui:Display,meters:any[],news:News,navigate:()=>void}){
-  const {options,configure,alerts,dismiss,restore,hasMuted}=state
+  const {options,alerts,dismiss}=state
   const {t,time,number,lang}=ui
   const [settings,show]=useState(false)
   const latest=Math.max(0,...meters.filter(m=>!m.error&&Number.isSafeInteger(m.at)&&m.at<=Date.now()).map(m=>m.at))
@@ -58,18 +58,6 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
       </div>
     </div>
   }
-  function field(key:'percent'|'USD'|'CNY'){
-    const percent=key==='percent'
-    return <label key={key}>{percent?t('remaining')+' ≤':key}
-      <input type="number" min="0" max={percent?99:undefined} step={percent?1:'any'}
-        disabled={percent?!options.quota:!options.balance} defaultValue={options[key]}
-        onBlur={e=>{
-          const input=e.currentTarget
-          if(input.validity.valid&&Number.isFinite(input.valueAsNumber))configure({...options,[key]:input.valueAsNumber})
-          else input.value=String(options[key])
-        }} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/>{percent&&'%'}
-    </label>
-  }
   const attention=alerts.filter(a=>a.kind!=='reset').sort((a,b)=>a.kind.localeCompare(b.kind))
   const resets=alerts.filter(a=>a.kind==='reset').sort((a,b)=>a.reset!-b.reset!)
   const count=alerts.length+news.alerts.length
@@ -84,7 +72,42 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
         {!settings&&<button className="textbtn" onClick={()=>show(true)}>{icon('gear',16)}{t('alertSettings')}</button>}
         <button className="x" popoverTarget="notifications" popoverTargetAction="hide" aria-label={t('close')}>{icon('x')}</button>
       </div>
-      {settings?<div className="prefs alert-options">
+      {settings?<AlertPreferences state={state} ui={ui}/>:<div className="inside">
+        {attention.map(line)}
+        {resets.map(line)}
+        {news.alerts.map(item=><button className="news-link" key={item.url} popoverTarget="notifications" popoverTargetAction="hide"
+          onClick={()=>{news.open(item);navigate()}}>
+          <small><NewsLabel item={item} ui={ui}/> {item.kind==='incident'&&<time>{time(item.date)}</time>}</small>
+          {item.text.slice(0,105)}
+          <small>{item.feed.author||new URL(item.feed.id).hostname}</small>
+            <Schedule item={item} ui={ui}/>
+        </button>)}
+        {!count&&<div className="blank"><div className="silent">{icon('bell',32)}<b>{icon('ok',14)}</b></div>
+          <h3>{t('emptyCenter')}</h3><p>{t('noAlerts')}</p></div>}
+      </div>}
+      {!settings&&
+        <div className="foot">{icon('refresh',15)}{t('lastCheck')} {latest?time(latest):'—'}<i/><span className="alert-zone" title={ui.clock.zone}>{ui.clock.choice || t('localClock')}</span></div>}
+    </aside>
+  </>
+}
+
+export function AlertPreferences({state,ui}:{state:ReturnType<typeof useAlerts>,ui:Display}){
+  const {options,configure,restore,hasMuted}=state
+  const {t}=ui
+  function field(key:'percent'|'USD'|'CNY'){
+    const percent=key==='percent'
+    return <label key={key}>{percent?t('remaining')+' ≤':key}
+      <input type="number" min="0" max={percent?99:undefined} step={percent?1:'any'}
+        disabled={percent?!options.quota:!options.balance} defaultValue={options[key]}
+        onBlur={e=>{
+          const input=e.currentTarget
+          if(input.validity.valid&&Number.isFinite(input.valueAsNumber))configure({...options,[key]:input.valueAsNumber})
+          else input.value=String(options[key])
+        }} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/>{percent&&'%'}
+    </label>
+  }
+  return <>
+    <div className="prefs alert-options">
         {(['balance','quota','reset'] as const).map(kind=>{
           const symbol=kind==='balance'?'wallet':kind==='quota'?'gauge':'clock'
           const suggested=kind==='quota'?options.percent===defaults.percent:options.USD===defaults.USD&&options.CNY===defaults.CNY
@@ -99,22 +122,8 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
             </div>}
           </div>
         })}
-      </div>:<div className="inside">
-        {attention.map(line)}
-        {resets.map(line)}
-        {news.alerts.map(item=><button className="news-link" key={item.url} popoverTarget="notifications" popoverTargetAction="hide"
-          onClick={()=>{news.open(item);navigate()}}>
-          <small><NewsLabel item={item} ui={ui}/> {item.kind==='incident'&&<time>{time(item.date)}</time>}</small>
-          {item.text.slice(0,105)}
-          <small>{item.feed.author||new URL(item.feed.id).hostname}</small>
-            <Schedule item={item} ui={ui}/>
-        </button>)}
-        {!count&&<div className="blank"><div className="silent">{icon('bell',32)}<b>{icon('ok',14)}</b></div>
-          <h3>{t('emptyCenter')}</h3><p>{t('noAlerts')}</p></div>}
-      </div>}
-      {settings?<div className="foot save"><span>{icon('ok',16)}{t('savedLocally')}</span><i/>
-        <button disabled={!hasMuted} onClick={restore}>{t('restoreAlerts')}</button></div>:
-        <div className="foot">{icon('refresh',15)}{t('lastCheck')} {latest?time(latest):'—'}<i/><span className="alert-zone" title={ui.clock.zone}>{ui.clock.choice || t('localClock')}</span></div>}
-    </aside>
+      </div>
+    <div className="foot save"><span>{icon('ok',16)}{t('savedLocally')}</span><i/>
+        <button disabled={!hasMuted} onClick={restore}>{t('restoreAlerts')}</button></div>
   </>
 }

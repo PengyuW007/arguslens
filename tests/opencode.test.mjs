@@ -7,6 +7,7 @@ import {writeFileSync,readFileSync,mkdtempSync,rmSync,mkdirSync,existsSync} from
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {pathToFileURL} from 'node:url'
+import {DatabaseSync} from 'node:sqlite'
 import {after} from 'node:test'
 import {parse} from 'jsonc-parser'
 import {createRouting} from '../src/main/routing.ts'
@@ -19,11 +20,50 @@ const resources=join(import.meta.dirname,'../src/opencode')
 const configDir=join(folder,'config','opencode')
 const cfg=join(configDir,'opencode.jsonc')
 const runtime={exe:join(folder,'mock.exe'),args:['mock-app']}
-const routing=createRouting(files,configDir,resources,runtime)
+const routing=createRouting(files,join(folder,'opencode.db'),configDir,resources,runtime)
 const pkg=join(folder,'quota-router')
 const old='// Existing settings\n{"agents":{"explore":{"model":"custom"}}}\n'
 mkdirSync(configDir,{recursive:true})
+files.put('listed-models.json',[{provider:'openai',model:'gpt-6-luna'}])
+assert.equal(routing.check().opencode,false)
+assert.equal(routing.enable(false),'noModels')
+const cli=createRouting(files,join(folder,'opencode.db'),configDir,resources,runtime,()=>true)
+assert.equal(cli.check().opencode,true)
+assert.equal(existsSync(cfg),false)
+files.put('listed-models.json',[])
 writeFileSync(cfg,old)
+assert.equal(routing.check().opencode,true)
+assert.equal(routing.enable(false),'noModels')
+assert.equal(existsSync(pkg),false)
+assert.equal(readFileSync(cfg,'utf8'),old)
+files.put('listed-models.json',[{provider:'deepseek',model:'gpt-6-luna'}])
+assert.equal(routing.enable(true),'noModelMatches')
+files.put('listed-models.json',[{provider:'opencode',model:'big-pickle'}])
+assert.equal(routing.enable(false),'noModelMatches')
+files.put('listed-models.json',[])
+writeFileSync(cfg,'{"model":"openai/gpt-6-luna#high"}')
+assert.equal(routing.check().models.find(m=>m.source).ref,'openai/gpt-6-luna')
+writeFileSync(cfg,'{"disabled_providers":["openai"],"model":"openai/gpt-6-luna"}')
+assert.equal(routing.enable(false),'noModelMatches')
+for(const model of [{enabled:false},{type:'image'},{cost:{input:1,output:1}},
+ {options:{baseURL:'https://example.com'}},{variants:[]},{variants:['custom']},
+ {variants:Object.fromEntries(['low','medium','high','xhigh'].map(t=>[t,{disabled:true}]))}]){
+ writeFileSync(cfg,JSON.stringify({provider:{openai:{models:{'gpt-6-luna':model}}}}))
+ assert.equal(routing.enable(false),'noModelMatches')
+}
+writeFileSync(cfg,JSON.stringify({provider:{'opencode-go':{models:{'deepseek-v4.1-flash':{variants:['xhigh']}}}}}))
+assert.equal(routing.enable(false),'noModelMatches')
+writeFileSync(cfg,JSON.stringify({provider:{openai:{models:{'gpt-6-luna':{variants:['high']}}}}}))
+assert.equal(routing.check().models.find(m=>m.source)?.ref,'openai/gpt-6-luna')
+writeFileSync(cfg,old)
+const db=new DatabaseSync(join(folder,'opencode.db'))
+db.exec("CREATE TABLE session_v2(id TEXT); CREATE TABLE session_message(session_id TEXT,type TEXT,data TEXT); INSERT INTO session_v2 VALUES('test')")
+db.prepare("INSERT INTO session_message VALUES('test','assistant',?)").run(JSON.stringify({model:{providerID:'openai',id:'gpt-5.6-luna'}}))
+assert.equal(routing.check().models.find(m=>m.source)?.source,'history')
+db.exec('DELETE FROM session_message')
+db.close()
+assert.equal(routing.enable(false),'noModels')
+files.put('listed-models.json',[{provider:'opencode-go',model:'deepseek-v4.1-flash'}])
 assert.equal(routing.enable(false),'enabled')
 assert.equal(routing.enable(true),'restoreFirst')
 const installed=readFileSync(cfg,'utf8')
@@ -45,6 +85,7 @@ writeFileSync(cfg,installed)
 assert.equal(routing.restore(),'restored')
 assert.equal(readFileSync(cfg,'utf8'),old)
 rmSync(cfg)
+files.put('listed-models.json',[{provider:'opencode',model:'big-pickle'}])
 assert.equal(routing.enable(true),'enabled')
 assert.deepEqual(files.get('routing.json'),{allowFree:true})
 assert.equal(routing.restore(),'restored')

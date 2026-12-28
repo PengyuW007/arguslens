@@ -17,7 +17,8 @@ import {displayValue,type Language,type Message} from '../../shared/i18n'
 const empty:Discovery={configuration:[],history:[],plugin:[],warnings:[]}
 const filters=['allProviders','connected','canConnect','needsAttention','detectedOnly','localDetection','excludedMonitors','onlineCatalog'] as const
 
-export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,number,clear}:{
+export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,number,clear,initialMonitor}:{
+  initialMonitor?:string,
   lang:Language,api:Lens,dashboard:any,busy:boolean,msg?:Message,act:(action:Action,input?:unknown)=>Promise<void>,
   clock:ViewerClock,t:(key:Message)=>string,time:(timestamp:number)=>string,number:(value:number)=>string,clear:()=>void
 }){
@@ -28,7 +29,7 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
   const [loading,setLoading]=useState(true)
   const [search,setSearch]=useState('')
   const [filter,setFilter]=useState<typeof filters[number]>('allProviders')
-  const [selected,select]=useState<string>()
+  const [selected,select]=useState<string>(initialMonitor?'monitor:'+initialMonitor:undefined)
   const [loggingIn,setLoggingIn]=useState(false)
   useEffect(()=>{
     if(loggingIn)return ()=>{void api.cancelLogin()}

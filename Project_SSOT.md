@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-28 - Add tool integrations and check OpenCode routing compatibility
+
+- Rename the desktop task page to Task analysis. Open Tool integrations from Settings and move routing records there. Keep the Manage accounts shortcut for matching OpenCode subscription models and existing installations. Check local model references before setup and require explicit consent for free fallback. Keep records and restore available when detection fails.
+- Update the guides and test navigation, compatibility and local client scenarios with synthetic data. Rebuild the desktop app to use the new settings. Existing installations need no migration.
+
 ### 2026-12-27 - Separate daily tasks, subscription limits and usage history
 
 - Open Task scheduling on today’s calls, total tokens and cache hit rate in the selected time zone. Keep expandable token details and full session and turn histories with model breakdowns.

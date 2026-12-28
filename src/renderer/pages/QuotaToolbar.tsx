@@ -12,8 +12,8 @@ function icon(path:string){
    strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>
 }
 
-export function QuotaActions({ui:{t,lang},installed,trends,showSettings}:{
- ui:Display,installed:boolean,trends:()=>void,showSettings:(value:Settings)=>void
+export function QuotaActions({ui:{t,lang},installed,routingVisible,trends,showSettings}:{
+ ui:Display,installed:boolean,routingVisible:boolean,trends:()=>void,showSettings:(value:Settings)=>void
 }){
  const menu=useRef<HTMLDivElement>(null)
  const trigger=useRef<HTMLButtonElement>(null)
@@ -36,7 +36,7 @@ export function QuotaActions({ui:{t,lang},installed,trends,showSettings}:{
        if(e.key==='ArrowDown'||e.key==='ArrowUp'){
          e.preventDefault()
          const [first,last]=e.currentTarget.querySelectorAll('button')
-         const next=e.target===first?last:first
+         const next=e.target===first&&last?last:first
          next.focus()
        }
      }}>
@@ -44,10 +44,10 @@ export function QuotaActions({ui:{t,lang},installed,trends,showSettings}:{
          {icon('M7 2v4m6-4v4M4 6h12v2a6 6 0 0 1-12 0zM10 14v4')}
          <span>{t('accountSettings')}<small>{t('addConnection')} · {t('signIn')} · {t('manage')}</small></span>
        </button>
-       <button aria-haspopup="dialog" onClick={()=>choose('routing')}>
+       {routingVisible&&<button className="routing-open" aria-haspopup="dialog" onClick={()=>choose('routing')}>
          {icon('M5 7v6M5 10h6q4 0 4-4M3 3h4v4H3zM3 13h4v4H3zM13 2h4v4h-4z')}
-         <span>{t('routeSettings')}<small>OpenCode · {t(installed?'active':'inactive')}</small></span>
-       </button>
+         <span>{t(installed?'manageRouting':'routeSettings')}<small>OpenCode · {t(installed?'active':'inactive')}</small></span>
+       </button>}
      </div>
    </div>
  </div>
