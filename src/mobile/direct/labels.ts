@@ -12,10 +12,7 @@ export const labels = {
     automatic:'Returning to AI accounts or reconnecting to the internet refreshes outdated readings.',
     limits:'Which quotas can I check on my phone?',
     enabled:'Available on mobile now',
-    supported:'Mobile checks available if enabled by this site',
     scope:'Each mobile connection requires separate authorization.',
-    codex:'The percentage shows how much quota was left at the last successful desktop check. Your phone needs a new desktop upload to see a newer reading.',
-    personal:'This app cannot read Google AI Pro or Ultra personal quotas. Gemini API usage is counted separately by project.',
     source:'Mobile check', expires:'Access ends', check:'Check again', reconnect:'Reconnect', dismiss:'Dismiss',
     unavailable:'Couldn’t load the list of providers for mobile authorization.',
     select:'Choose a provider', back:'Back', close:'Close', next:'Connect read-only', working:'Checking…',
@@ -36,7 +33,7 @@ export const labels = {
       setup_incomplete:'AI account connections are not ready yet. Try again later.',
       400:'Check the key format and provider.',401:'Sign in again to connect.',403:'Access denied. Check the exact read permissions and account eligibility.',
       410:'The connection expired or the account changed. Reconnect to continue.',429:'Too many requests. Try again later.',502:'Could not verify the provider response. Try again later.',503:'This connection is currently unavailable. Try again later.'},
-    failed:'Could not verify the reading. Try again later.', removed:'Disconnected from this tab.', desktop:'Desktop snapshots'
+    failed:'Could not verify the reading. Try again later.', removed:'Disconnected from this tab.'
   },
   zh:{
     title:'AI 账号', add:'连接 AI 账号', intro:'选择你的 AI 账号，授权后即可查看额度或余额。',
@@ -47,10 +44,7 @@ export const labels = {
     automatic:'返回 AI 账号页或恢复网络时，会自动更新过期的读数。',
     limits:'手机上能查哪些额度？',
     enabled:'当前可在手机上授权查询的项目',
-    supported:'本站启用后可在手机上查询的项目',
     scope:'手机查询需要为每个账号单独授权。',
-    codex:'百分比是电脑上次成功读取时的剩余额度。手机无法直接查询，需等电脑上传新快照才会更新。',
-    personal:'本应用无法读取 Google AI Pro 或 Ultra 个人订阅额度。Gemini API 用量按项目单独计算。',
     source:'手机独立查询', expires:'连接到期', check:'重新检查', reconnect:'重新连接', dismiss:'关闭提示',
     unavailable:'无法加载支持手机授权的服务商列表。',
     select:'选择服务商', back:'返回', close:'关闭', next:'只读连接', working:'正在验证…',
@@ -71,6 +65,6 @@ export const labels = {
       setup_incomplete:'AI 账号连接功能尚未就绪，请稍后重试。',
       400:'请检查密钥格式和服务商。',401:'请重新登录后连接。',403:'未获访问权限，请核对只读权限及账号资格。',
       410:'连接已过期或账号已变更，请重新连接。',429:'请求过于频繁，请稍后重试。',502:'无法验证服务商返回的数据，请稍后重试。',503:'当前无法连接此服务商，请稍后再试。'},
-    failed:'无法验证读数，请稍后重试。', removed:'已断开当前标签页的连接。', desktop:'桌面快照'
+    failed:'无法验证读数，请稍后重试。', removed:'已断开当前标签页的连接。'
   }
 }

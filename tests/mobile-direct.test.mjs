@@ -135,6 +135,60 @@ test('Rollout defaults to off and applies to discovery, new connections and outs
   await run(start,503)
 })
 
+const starts = {...client,copilot:{action:'connect',provider:'copilot'}}
+for (const provider of Object.keys(starts)) {
+  test(`Enable ${provider} alone and reject its tickets after withdrawal`,async t=>{
+    t.mock.timers.enable({apis:['Date'],now:Date.UTC(2026,9,10)})
+    t.after(()=>t.mock.timers.reset())
+    const secret = randomBytes(32).toString('base64')
+    const {run,calls,responses} = fixture({secret,enabled:provider})
+    const others = Object.keys(starts).filter(id=>id!==provider)
+    assert.deepEqual(await run({action:'available'}),{owner,providers:[provider]})
+    for (const id of others) await run(starts[id],503)
+    assert.equal(calls.length,0)
+
+    const login = 'fixture-user'
+    const reads = {
+      go:[me,{usage}],
+      xai:[access,{total:{val:'0'},changes:['private invoice']}],
+      copilot:[appData,{login},{user:login,timePeriod:{year:2026,month:10},usageItems:[]}]
+    }
+    const withdrawn = fixture({secret,enabled:others.join(',')})
+    responses.push(...(provider==='copilot' ? [appData,device] : reads[provider]))
+    let result = await run(starts[provider])
+    if (provider==='copilot') {
+      t.mock.timers.tick(5000)
+      const poll = {action:'poll',ticket:result.ticket}
+      await run(poll,410,randomUUID())
+      await withdrawn.run(poll,503)
+      responses.push({access_token:token},...reads.copilot)
+      result = await run(poll)
+    }
+    assert.equal(result.reading.provider,provider)
+    if (provider==='xai') assert.equal(result.reading.cents,0)
+    if (provider==='copilot') assert.equal(result.reading.used,null)
+
+    t.mock.timers.tick(60000)
+    responses.push(...reads[provider])
+    const updated = await run({action:'refresh',ticket:result.ticket})
+    assert.equal(updated.until,result.until)
+    assert.deepEqual(updated.reading,result.reading)
+    assert.equal(responses.length,0)
+    const refresh = {action:'refresh',ticket:updated.ticket}
+    const before = calls.length
+    await run(refresh,410,randomUUID())
+    await withdrawn.run(refresh,503)
+    assert.equal(calls.length,before)
+    assert.deepEqual(withdrawn.calls,[])
+
+    // GitHub checks the public app before requesting the user with the revoked token.
+    if (provider==='copilot') responses.push(appData)
+    responses.push(new Response('private invoice',{status:401}))
+    await run(refresh,403)
+    assert.equal(responses.length,0)
+  })
+}
+
 test('Only authenticated owners receive setup guidance, without inspecting credentials or contacting providers',async()=>{
   for (const [config,reason] of [
     [{enabled:''},'providers_disabled'],

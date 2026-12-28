@@ -38,7 +38,6 @@
 .direct-top small span {display:block; margin-top:4px}
 .direct-help[open] {padding-bottom:12px; font-size:14px; line-height:1.5}
 .direct-help b {display:block; font-weight:600}
-.direct-help small + b {margin-top:12px}
 .direct-help ul {margin:4px 0; padding-inline-start:20px; color:#afc5d8; font-size:13px}
 .direct-help bdi {color:#edf5fc}
 .direct article[data-historical=true] :is(b,strong) {color:#afc5d8}

@@ -139,7 +139,7 @@ The app checks for desktop uploads when it returns to the foreground and every 3
 
 For isolated checks with approved test accounts, see the [Copilot test](supabase/provider-read.md#local-copilot-authorization) and [OpenCode Go test](supabase/provider-read.md#local-opencode-go-check). GitHub may return no personal usage data even after successful authorization. Only a measured zero appears as zero.
 
-Open **ArgusLens → Account & devices → Manage AI accounts** to check a provider without a desktop. Only this screen checks which providers the site offers. It repeats the check when you reopen it or reconnect to the internet. Expand **Which quotas can I check on my phone?** to see the available providers and what each measures. When no list is available, the guide shows which checks the site could enable. Only the provider buttons start authorization.
+Open **ArgusLens → Account & devices → Manage AI accounts** to check a provider without a desktop. Only this screen checks which providers the site offers. It repeats the check when you reopen it or reconnect to the internet. Expand **Which quotas can I check on my phone?** to see the available providers and what each measures. The guide appears only when at least one provider is available. Only the provider buttons start authorization.
 
 An empty list or a site with mobile checks disabled requires no action from you. Desktop snapshots sync separately. Use the header refresh after the operator enables a provider. If the list fails to load, use **Check again**. Incomplete proxy setup requires the site operator. If prompted to sign in again, renew your ArgusLens session. You can refresh authorized providers even when desktop sync or provider discovery fails.
 
