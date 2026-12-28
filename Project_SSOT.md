@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-28 - Align desktop call detail actions
+
+- Grouped export and maximize controls on the right of the desktop call details toolbar and added a subtle divider between them. No upgrade steps are required.
+
 ### 2026-12-28 - Balance the desktop usage and cost chart toolbar
 
 - Place the token unit, time zone or priced call count beside the view controls or cost title. Show the selected time zone for hourly usage because the view already names the unit. Keep chart modes and Export together on the right, with Export in the same position on the heatmap.

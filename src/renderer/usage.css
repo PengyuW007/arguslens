@@ -100,9 +100,11 @@ main:has(.analytics-page,.task-page) header{flex:none}
 .detail-bar h3{white-space:nowrap}
 .chart-panel .detail-bar{gap:var(--gap)}
 .chart-actions{display:flex;align-items:center;gap:var(--gap);flex:none;margin-left:auto}
-.detail-bar .export-trigger{color:#b9d2df;font-size:12px;flex:none}
-.task-page .export-trigger{padding-inline:7px}
-.detail-bar .maximize{flex:none}
+.task-page .detail-bar{gap:6px}
+.task-page .detail-bar>button{flex:none;height:28px;padding-inline:7px}
+.task-page .detail-bar .export-trigger{margin-left:auto;color:#b9d2df}
+.task-page .maximize{position:relative}
+.task-page .maximize::before{content:"";position:absolute;left:-3px;top:6px;width:1px;height:16px;background:#344656;pointer-events:none}
 .task-controls{padding:0;flex:none}
 .token-parts .usage-number{min-height:0}
 .task-split .rank-row b{color:#c7dbeb}

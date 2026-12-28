@@ -180,7 +180,25 @@ async function test(win,width,height,lang){
  await until("document.querySelector('.session-title')")
  assert.equal(await run("document.querySelectorAll('.token-summary article').length"),3)
  assert.equal(await query('.all-sessions','firstChild.textContent'),t('allSessions'))
+ async function checkToolbar(view){
+   const [bar,title,trigger,toggle]=await run(`[...document.querySelectorAll('.detail-bar,.detail-bar h3,.detail-bar .export-trigger,.detail-bar .maximize')]
+     .map(element=>element.getBoundingClientRect().toJSON())`)
+   assert.equal(title.left,bar.left)
+   assert.ok(title.right<=trigger.left)
+   assert.equal(toggle.right,bar.right)
+   assert.equal(toggle.left-trigger.right,6)
+   assert.equal(trigger.top,toggle.top)
+   assert.equal(trigger.height,toggle.height)
+   await query('.detail-bar .export-trigger','click()')
+   await until("document.querySelector('#export-formats:popover-open')")
+   const menu=await query('#export-formats','getBoundingClientRect().toJSON()')
+   assert.ok(menu.left>=0&&menu.right<=width&&menu.top>=0&&menu.bottom<=height)
+   assert.ok(menu.top>=trigger.bottom||menu.bottom<=trigger.top)
+   await capture(view)
+   await query('#export-formats','hidePopover()')
+ }
  await capture('overview')
+ await checkToolbar('formats')
  // A detail export covers all filtered calls even when the table only renders the first page.
  await run(`
    const create=URL.createObjectURL.bind(URL)
@@ -410,6 +428,7 @@ async function test(win,width,height,lang){
  await query('.detail-bar .maximize','click()')
  await until("document.querySelector('.task-layout[data-full=true]')")
  assert.equal(await run("document.querySelectorAll('.call-detail').length"),12)
+ await checkToolbar('maximized')
  await query('.detail-bar .maximize','click()')
  await until("document.querySelector('.task-split')")
  await query('.call-group','click()')
