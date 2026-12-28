@@ -46,7 +46,8 @@ for(const key of ['browserWaiting','continueWith','quotaLeft','moreReadings','re
 // Localized sentence order can differ. Both languages need the same replacements.
 for(const key of ['taskAnalysis','trends','taskOverview','allSessions','callDetails','maximizeTable','restoreTable',
  'composition','everyProvider','today','yesterday','applyDates','customDates','dateLimit','modelUsage','modelCosts',
- 'dailyUsage','dailyCost','dailyAverage','averageCost','peakCost','costChange','moreCalls','periods','startDate','endDate',
+ 'dailyUsage','dailyCost','hourlyCost','hourlyTokens','chartMode','chartBar','chartLine','chartBoth',
+ 'chartFuture','chartMissing','chartUnpriced','chartZero','dailyAverage','averageCost','peakCost','costChange','moreCalls','periods','startDate','endDate',
  'projectHelp','projects','detailExport','detailExportHelp','dailyExport','callTimestamp','callSessionId','callModel','callPriceSource',
  'todayOverview','todayPreview','historyUsage','usageOverview','providerShare','activityGrid',
  'activityHelp','rateChange','tokenDetails','usageNotPriced','analytics','analyticsRange','analyticsDays','analyticsCompare','analyticsExport','exportFormat',

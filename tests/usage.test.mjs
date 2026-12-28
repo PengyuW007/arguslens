@@ -307,6 +307,20 @@ test('attribute repeated hours to the same local slot and weight cache reads by 
   assert.equal(activity.find(a=>a.provider==='deepseek').hours[6*24],1)
 })
 
+test('aggregate single-day hours from calls without inventing prices',t=>{
+  const {file,db,add}=fixture(t)
+  db.exec("ALTER TABLE session_v2 ADD COLUMN directory TEXT")
+  const at=Date.parse('2026-11-01T08:00Z')
+  add(Date.parse('2026-11-01T05:30Z'),'openai','m',{cost:0})
+  add(Date.parse('2026-11-01T06:30Z'),'openai','m',{cost:2})
+  add(Date.parse('2026-11-01T07:30Z'),'opencode-go','m')
+  const {rows,hourly}=usageAnalysis(file,1,catalog,at,[],'America/New_York')
+  assert.deepEqual(hourly.map(r=>[r.provider,r.hour,r.calls,r.usd,r.recorded,r.subscription]),[
+    ['openai',1,2,2,2,0],['opencode-go',2,1,0,0,1]])
+  assert.deepEqual(measure(hourly),measure(rows.filter(r=>r.day)))
+  assert.equal(usageAnalysis(file,7,catalog,at,[],'America/New_York').hourly.length,0)
+})
+
 test('quota pace needs a known, active window and enough elapsed time',()=>{
   const hour=3600000
   const row={period:'hours',hours:4,reset:now+2*hour,value:75}
