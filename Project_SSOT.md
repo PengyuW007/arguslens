@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-27 - Group desktop quota settings and account controls
+
+- Put connection and routing dialogs under Manage accounts and keep spending trends directly accessible. Place search, counts, a single bulk action and the layout switch together below reset forecasts. Support keyboard search and collapsible cards without changing saved list preferences.
+- Update the desktop documentation and bilingual mock UI checks for menu focus, account states and filtered expansion. Rebuild the desktop app to apply the layout. No data migration is required.
+
 ### 2026-12-27 - Distinguish Codex launch failures from missing quota readings
 
 - Retry Windows Store discovery on manual checks and use the desktop bundle if the operating system cannot start a standalone Codex client. Keep the selected client after startup and distinguish sign-out, incompatible account types, invalid readings and timeouts.

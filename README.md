@@ -73,7 +73,7 @@ The app reads local sessions without API keys. You can use each client independe
 
 Search for `Codex` or `DeepSeek Harness` in **Task scheduling** to find those sessions. The app reads session titles, directories, activity and reported usage locally. Local client monitors can use existing sign-ins. API monitors use provider keys. Activity from other devices or clients needs a local record in one of these sources.
 
-Local history remains visible even when an account check fails. In **Subscription & quota**, open **Account connection settings** and choose **Codex**. Use **Check signed-in client** first. ArgusLens looks for a standalone CLI, including NVM installations on macOS and Linux. If none is found, it checks the registered Windows Store app or Codex.app in /Applications or ~/Applications on macOS.
+Local history remains visible even when an account check fails. In **Subscription & quota**, open **Manage accounts** and select **Account connection settings**. Choose **Codex**. Use **Check signed-in client** first. ArgusLens looks for a standalone CLI, including NVM installations on macOS and Linux. If none is found, it checks the registered Windows Store app or Codex.app in /Applications or ~/Applications on macOS.
 
 Two installers can show the same version. Open **ArgusLens → About ArgusLens → Source code** and compare the commit at the end of the address with the build you received. For support, share the short commit, operating system, provider and status line. Keep account details and credentials private.
 
@@ -274,7 +274,7 @@ If the database cannot be read, check that OpenCode uses the V2 schema and that 
 
 ## Check account usage
 
-In **Subscription & quota**, open **Account connection settings**. Search for providers and models by name or ID. Select **Add connection** to see available API monitors. Open an account to see its sign-in options. Check the message beside the action buttons for the result. Use the language switch in account settings to change the sign-in instructions and feedback. For a manual connection, enter its key and select **Save and sync**. All models under that account share one key. Codex uses the CLI sign-in. ArgusLens encrypts keys with Electron `safeStorage` in its local user data directory. **Saved locally** means a key file exists. **Connected** means the latest monitor query succeeded. Check **Needs attention** for pending or failed checks.
+In **Subscription & quota**, open **Manage accounts** and select **Account connection settings**. Search for providers and models by name or ID. Select **Add connection** to see available API monitors. Open an account to see its sign-in options. Check the message beside the action buttons for the result. Use the language switch in account settings to change the sign-in instructions and feedback. For a manual connection, enter its key and select **Save and sync**. All models under that account share one key. Codex uses the CLI sign-in. ArgusLens encrypts keys with Electron `safeStorage` in its local user data directory. **Saved locally** means a key file exists. **Connected** means the latest monitor query succeeded. Check **Needs attention** for pending or failed checks.
 
 Open a saved account and select the eye icon to show its full API key. Select it again to hide the key. The key also hides after 30 seconds, when the window loses focus or when you leave the account. **Copy** works while the key is hidden. The confirmation appears beside the saved key label in the selected language. It always copies the saved key, even if you have typed a replacement under **Edit API key**. Select **Save and sync** to apply the replacement.
 
@@ -367,11 +367,11 @@ Pausing keeps keys and sign-ins. Resume first to remove a saved key or disconnec
 
 Choose **Cards** to compare accounts side by side. The grid fits as many columns as the window allows and keeps cards compact even when a search returns only one or two accounts. Cards in each row share a height and show up to three details. Select **View all** to see all available details for that account. Close the dialog with Escape or the close button. Choose **List** to expand individual accounts and inspect reset times or balances by currency. The list is the default. Up to three accounts expand by default. Larger lists start collapsed. ArgusLens remembers your view and expanded rows separately on this device.
 
-Search by account name or monitor ID in the **Account** field. Switching between cards and list keeps your search. Bulk actions apply only to matching accounts with details. Clear the field to see all accounts again.
+Press `/` to focus the **Account** field below any reset forecasts. Search by account name or monitor ID. Switching between cards and list keeps your search. Bulk actions apply only to matching accounts with details. Clear the field to see all accounts again.
 
 **Resets** shows when the subscription window with the lowest remaining percentage resets. Expand the row or use cards to see each window. Hover over a future reset time for the countdown. **Last checked** shows the latest account check, including failed attempts.
 
-Click anywhere on a row with a chevron or focus it and press Enter or Space. The chevron points right when collapsed and down when expanded. A dot marks an account with no details. The list header shows how many accounts with details are open. **Expand all accounts** and **Collapse all accounts** both work when some rows are open. These controls appear only in list view when at least one account has details.
+Click anywhere on a row with a chevron or focus it and press Enter or Space. The chevron points right when collapsed and down when expanded. A dot marks an account with no details. Click a card title with a chevron to toggle its details. Cards start expanded and keep their state until you leave the page. **Expand all** changes to **Collapse all** when every matching account with details is open. The action disappears when none have details.
 
 Leave the field blank to check an existing key. Choose **Remove** and confirm to clear that local key and its reading. The dashboard's **Sync now** refreshes the CLI and all configured monitors. Go and Codex always appear. DeepSeek Harness appears when its home directory exists. ArgusLens also looks for the local clients below. Other API monitors appear after you save a key.
 
@@ -436,7 +436,7 @@ For [subscription credits](https://help.openai.com/en/articles/20001626-api-cred
 Routing changes the global OpenCode configuration for your user. It requires a V2 build with `session.hook` support. Manual agents and project settings can bypass the router, so charges are still possible.
 
 1. Check that the accounts shown in ArgusLens match the ones used by OpenCode. Turn off **Use balance** in Go and automatic top-ups in Codex. Remove any older copy of the routing plugin.
-2. Close OpenCode. In **Subscription & quota**, open **Routing settings** and decide whether to allow Big Pickle as a free fallback. Its provider may use submitted data for training. This option is off by default.
+2. Close OpenCode. In **Subscription & quota**, open **Manage accounts** and select **Routing settings**. Decide whether to allow Big Pickle as a free fallback. Its provider may use submitted data for training. This option is off by default.
 3. Select **Back up and enable** and confirm. ArgusLens backs up and edits `~/.config/opencode/opencode.jsonc` or `$XDG_CONFIG_HOME/opencode/opencode.jsonc`. If only `opencode.json` exists, setup stops.
 4. Restart OpenCode and select `go-auto`. Look for **Plugin loaded** in **Routing records**. After a task, compare the routing events with its actual assistant messages.
 
@@ -454,7 +454,7 @@ OpenCode 2.4.4 reports an empty price list for models covered by ChatGPT. ArgusL
 
 ### Restore the previous configuration
 
-Closing ArgusLens leaves the plugin installed. It can start a background quota refresh. **Before moving or uninstalling ArgusLens**, close OpenCode, open **Routing settings** and select **Restore configuration**, and restart OpenCode. Restore first if you want to change the free fallback setting.
+Closing ArgusLens leaves the plugin installed. It can start a background quota refresh. **Before moving or uninstalling ArgusLens**, close OpenCode, open **Manage accounts** → **Routing settings**, select **Restore configuration**, and restart OpenCode. Restore first if you want to change the free fallback setting.
 
 ArgusLens refuses to overwrite a configuration that changed after setup. If this happens, preserve your edits and compare the current file with `installed.txt` and `original.json` before reconciling changes manually. Keep the Electron user data directory private. It contains account data, configuration copies, quota snapshots, and routing logs.
 

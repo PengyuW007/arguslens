@@ -53,6 +53,7 @@ async function test(win){
    await click('nav button:nth-child(2)')
    await wait('.quota-actions .primary')
    await click('.quota-actions .primary')
+   await click('#quota-menu button')
    await wait('.provider-row')
    const filter=key=>run(`[...document.querySelectorAll('.connection-filters button')].find(e=>e.innerText.startsWith('${translate(lang,key)}')).click()`)
    const open=name=>run(`[...document.querySelectorAll('.provider-row')].find(e=>e.innerText.includes('${name}')).click()`)
@@ -60,7 +61,7 @@ async function test(win){
    await filter('localDetection')
    await capture('local')
    const states=()=>run("[...document.querySelectorAll('.provider-row .source-status:has(svg)')].map(e=>e.dataset.state)")
-   assert.deepEqual(await states(),['connected','detectedOnly','canConnect','canConnect','detectedOnly'])
+   assert.deepEqual(await states(),['connected','pendingCheck','canConnect','canConnect','detectedOnly'])
    for(const name of ['Codex','Cursor']){
      await open(name)
      await wait('.monitor-control button')
