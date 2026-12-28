@@ -4,6 +4,7 @@
 
 import {app,BrowserWindow} from 'electron'
 import assert from 'node:assert/strict'
+import {once} from 'node:events'
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -72,8 +73,34 @@ async function test(win,width,height,lang){
    await delay(100)
    assert.ok(await run('document.documentElement.scrollWidth<=document.documentElement.clientWidth'))
    if(!process.env.ARGUSLENS_PREVIEW)return
-   const image=await win.webContents.capturePage()
+   // Offscreen capturePage can fail on Windows. Request a fresh paint for each preview.
+   const frame=once(win.webContents,'paint',{signal:AbortSignal.timeout(5000)})
+   win.webContents.invalidate()
+   const [,,image]=await frame
+   assert.deepEqual(image.getSize(),{width,height})
    writeFileSync(join(process.env.ARGUSLENS_PREVIEW,[state,lang,width].join('-')+'.png'),image.toPNG())
+ }
+ async function checkToolbar(view){
+   const {label,aligned,hasModes}=await run(`(()=>{
+     const bar=document.querySelector('.chart-panel .detail-bar')
+     const note=bar.querySelector('small')
+     const rect=el=>el.getBoundingClientRect()
+     const row=rect(bar),heading=rect(bar.firstElementChild),info=rect(note)
+     const modes=bar.querySelector('.chart-modes')?.getBoundingClientRect()
+     const trigger=rect(bar.querySelector('.chart-actions .export-trigger'))
+     const adjacent=(a,b)=>b.left>a.right && b.left-a.right<=16
+     const centered=box=>Math.abs(box.top+box.height/2-row.top-row.height/2)<1
+     return {label:note.textContent,hasModes:!!modes,
+       aligned:heading.left===row.left && adjacent(heading,info) && note.scrollWidth<=note.clientWidth &&
+         info.right<(modes??trigger).left && trigger.right===row.right &&
+         [heading,info,trigger].every(centered) && trigger.height===row.height &&
+         (!modes || (adjacent(modes,trigger) && modes.height===trigger.height && centered(modes)))}
+   })()`)
+   assert.ok(aligned,'Keep chart details on the left and aligned actions at the right edge in '+view)
+   assert.equal(hasModes,view!=='heat')
+   if(view==='cost')assert.ok(label.startsWith(translate(lang,'pricedCalls')))
+   else if(view==='daily')assert.equal(label,translate(lang,'usageTokens'))
+   else assert.equal(label,await run("document.querySelector('.clock-status small').textContent"))
  }
  win.setContentSize(width,height)
  await load('full')
@@ -83,8 +110,7 @@ async function test(win,width,height,lang){
  assert.deepEqual(await run("Array.from(document.querySelectorAll('.chart-modes button'),b=>b.textContent)"),
    ['chartBar','chartLine','chartBoth'].map(key=>translate(lang,key)))
  assert.equal(await run("document.querySelector('.chart-modes').ariaLabel"),translate(lang,'chartMode'))
- assert.ok(await run("document.querySelector('.chart-actions .chart-modes') && document.querySelector('.chart-actions .export-trigger')"))
- assert.ok(await run("(()=>{const a=document.querySelector('.chart-actions .chart-modes').getBoundingClientRect(),b=document.querySelector('.chart-actions .export-trigger').getBoundingClientRect();return Math.abs(a.top-b.top)<2&&b.left>=a.right})()"),'Keep export next to chart mode controls')
+ await checkToolbar('hourly')
  assert.ok(await run("document.querySelector('.chart-legend').textContent.includes("+JSON.stringify(translate(lang,'chartMissing'))+")"))
  assert.ok(await run("document.querySelector('.daily-chart button:nth-of-type(8)').ariaLabel.includes("+JSON.stringify(translate(lang,'chartMissing'))+")"))
  for(const [index,mode] of [[2,'line'],[3,'both'],[1,'bar']]){
@@ -99,6 +125,7 @@ async function test(win,width,height,lang){
  await bars(24)
  assert.equal(await run("document.querySelector('.daily-chart').dataset.mode"),'both')
  assert.equal(await run("document.querySelector('.chart-panel h3').textContent"),translate(lang,'hourlyCost')+' · USD')
+ await checkToolbar('cost')
  await capture('cost-hourly-both')
  assert.equal(await run("document.querySelector('.daily-chart button:nth-of-type(2)').dataset.state"),'unpriced')
  assert.equal(await run("document.querySelector('.daily-chart button:nth-of-type(8)').dataset.state"),'missing')
@@ -151,6 +178,11 @@ async function test(win,width,height,lang){
  await click('nav button:nth-child(3)')
  await bars(366)
  await click('.usage-filters .filter-trigger')
+ await click('.date-popup>div button:nth-child(4)')
+ await bars(30)
+ await checkToolbar('daily')
+ await capture('usage-month')
+ await click('.usage-filters .filter-trigger')
  await click('.date-popup>div button:nth-child(3)')
  await bars(7)
  await until("document.querySelectorAll('.usage-split article').length===2")
@@ -158,6 +190,8 @@ async function test(win,width,height,lang){
  await capture('usage')
  await click('.chart-panel .usage-tabs button:last-child')
  await until("document.querySelectorAll('.heat-grid button').length===168")
+ await checkToolbar('heat')
+ await capture('heatmap')
  await click('.heat-grid button[aria-disabled=false]')
  await until("document.querySelector('.task-path button')")
  assert.deepEqual(await bounds(),initial)
@@ -165,6 +199,7 @@ async function test(win,width,height,lang){
  await until("document.querySelector('.heat-grid')")
  await click('.analysis-heading .usage-tabs button:last-child')
  await bars(7)
+ await checkToolbar('cost')
  await capture('cost')
  await click('.chart-modes button:nth-child(3)')
  await capture('cost-both')
@@ -224,6 +259,7 @@ async function test(win,width,height,lang){
    const menu=document.querySelector('#export-formats').getBoundingClientRect()
    return Math.abs(menu.right-box.right)<1 && Math.abs(menu.top-box.bottom-6)<1
  })()`),'Align the export menu below its button')
+ await capture('export-menu')
  await click('#export-formats button:first-child')
  await until("!document.querySelector('#export-formats:popover-open')")
  assert.match(await run('window.filename'),/^ArgusLens-.*\.csv$/)

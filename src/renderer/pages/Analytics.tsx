@@ -233,13 +233,15 @@ export function Analytics(props:Props){
            <button aria-pressed={!heat} onClick={()=>setHeat(false)}>{t(range===1?'hourlyTokens':'dailyUsage')}</button>
            <button aria-pressed={heat} onClick={()=>setHeat(true)}>{t('activityGrid')}</button>
          </div>}
+         {showTrends?<small title={t('estimateHelp')+' '+t('sharedHelp')}>
+           {t('pricedCalls')} {compactCount(total.recorded+total.catalogPrice)} / {compactCount(total.calls)}
+         </small>:<small title={heat?t('activityHelp'):undefined}>
+           {heat||range===1?ui.clock.zone:t('usageTokens')}
+         </small>}
          <div className="chart-actions">
            {(showTrends||!heat)&&<div className="usage-tabs chart-modes" role="group" aria-label={t('chartMode')}>{(['bar','line','both'] as const).map(m=><button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{t(m==='bar'?'chartBar':m==='line'?'chartLine':'chartBoth')}</button>)}</div>}
            <ExportMenu ui={ui} dates={dates} disabled={!!result.error||!!result.historyErrors?.length} contents={()=>dailyRows(summary.daily,ui)}/>
          </div>
-         <small title={showTrends?t('estimateHelp')+' '+t('sharedHelp'):t('activityHelp')}>
-           {showTrends?t('pricedCalls')+' '+compactCount(total.recorded+total.catalogPrice)+' / '+compactCount(total.calls):heat?ui.clock.zone:t('usageTokens')}
-         </small>
        </div>
        {heat&&!showTrends?<Heatmap {...{result,provider,ui,inspect}}/>:
          <Chart daily={summary.daily} {...{metric,ui,inspect,mode,result,provider}}/>}

@@ -98,8 +98,8 @@ main:has(.analytics-page,.task-page) header{flex:none}
 .token-parts b{margin-left:auto;color:var(--text);font-weight:500}
 .detail-bar{min-height:28px;gap:12px;flex:none}
 .detail-bar h3{white-space:nowrap}
-.chart-actions{display:flex;align-items:center;gap:6px;flex:none}
-.chart-panel .detail-bar>small{margin-left:auto}
+.chart-panel .detail-bar{gap:var(--gap)}
+.chart-actions{display:flex;align-items:center;gap:var(--gap);flex:none;margin-left:auto}
 .detail-bar .export-trigger{color:#b9d2df;font-size:12px;flex:none}
 .task-page .export-trigger{padding-inline:7px}
 .detail-bar .maximize{flex:none}
