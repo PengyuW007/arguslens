@@ -94,14 +94,15 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
 export function AlertPreferences({state,ui}:{state:ReturnType<typeof useAlerts>,ui:Display}){
   const {options,configure,restore,hasMuted}=state
   const {t}=ui
-  function field(key:'percent'|'USD'|'CNY'){
+  function field(key:'percent'|'USD'|'CNY'|'resetAmount'){
     const percent=key==='percent'
-    return <label key={key}>{percent?t('remaining')+' ≤':key}
-      <input type="number" min="0" max={percent?99:undefined} step={percent?1:'any'}
-        disabled={percent?!options.quota:!options.balance} defaultValue={options[key]}
+    const reset=key==='resetAmount'
+    return <label key={key}>{reset?t('quotaResetLead'):percent?t('remaining')+' ≤':key}
+      <input key={options[key]} name={key} type="number" min={reset?1:0} max={percent?99:undefined} step={percent||reset?1:'any'}
+        disabled={reset?!options.reset:percent?!options.quota:!options.balance} defaultValue={options[key]}
         onBlur={e=>{
           const input=e.currentTarget
-          if(input.validity.valid&&Number.isFinite(input.valueAsNumber))configure({...options,[key]:input.valueAsNumber})
+          if(input.validity.valid&&(reset?Number.isSafeInteger(input.valueAsNumber):Number.isFinite(input.valueAsNumber)))configure({...options,[key]:input.valueAsNumber})
           else input.value=String(options[key])
         }} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/>{percent&&'%'}
     </label>
@@ -110,16 +111,27 @@ export function AlertPreferences({state,ui}:{state:ReturnType<typeof useAlerts>,
     <div className="prefs alert-options">
         {(['balance','quota','reset'] as const).map(kind=>{
           const symbol=kind==='balance'?'wallet':kind==='quota'?'gauge':'clock'
-          const suggested=kind==='quota'?options.percent===defaults.percent:options.USD===defaults.USD&&options.CNY===defaults.CNY
+          const suggested=kind==='reset'?options.resetAmount===defaults.resetAmount&&options.resetUnit===defaults.resetUnit:
+            kind==='quota'?options.percent===defaults.percent:options.USD===defaults.USD&&options.CNY===defaults.CNY
           return <div key={kind} className={'pref '+symbol}>
             <label className="row">{icon(symbol,19)}<b>{t(kind==='balance'?'lowBalance':kind==='quota'?'quotaAlert':'resetAlert')}</b>
               <input type="checkbox" role="switch" checked={options[kind]} onChange={e=>configure({...options,[kind]:e.target.checked})}/>
             </label>
             <div className="help">{t(kind==='balance'?'balanceHelp':kind==='quota'?'quotaHelp':'resetHelp')}</div>
-            {kind==='reset'?<div className="fixed">{t('resetSoon')}</div>:<div className="fields">
-              {kind==='quota'?field('percent'):<>{field('USD')}{field('CNY')}</>}
+            <div className="fields">
+              {kind==='reset'?<>
+                {field('resetAmount')}
+                <div className="reset-units" role="group" aria-label={t('resetUnit')}>
+                  {(['minutes','hours'] as const).map(unit=><button key={unit} disabled={!options.reset}
+                    aria-pressed={options.resetUnit===unit} onClick={()=>configure({...options,resetUnit:unit})}>
+                    {t(unit==='minutes'?'minutes':'resetHours')}
+                  </button>)}
+                </div>
+              </>:kind==='quota'?field('percent'):<>{field('USD')}{field('CNY')}</>}
               {suggested&&<small>{t('suggested')}</small>}
-            </div>}
+              {kind==='reset'&&!suggested&&<button className="restore-lead" disabled={!options.reset}
+                onClick={()=>configure({...options,resetAmount:defaults.resetAmount,resetUnit:defaults.resetUnit})}>{t('restoreSuggested')}</button>}
+            </div>
           </div>
         })}
       </div>

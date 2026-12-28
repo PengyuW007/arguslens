@@ -39,7 +39,7 @@ export const ranges=[7,30,90] as const
 export type RangeDays=typeof ranges[number]
 export type Measurement=Totals & {elapsed:number,timed:number,inputVolume:number,cacheRead:number}
 export type Activity=Measurement & {day:string,provider:string,project:string,model:string}
-export type Analysis=HistoryStatus&{interval:RangeDays,at:number,days:string[],rows:Activity[],activity:{provider:string,hours:number[]}[]}
+export type Analysis=HistoryStatus&{interval:number,at:number,days:string[],rows:Activity[],activity:{provider:string,hours:number[]}[]}
 
 export function measure(rows:Measurement[]):Measurement{
   const sum={...combine(rows),elapsed:0,timed:0,inputVolume:0,cacheRead:0}

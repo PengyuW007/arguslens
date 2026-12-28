@@ -48,6 +48,13 @@ db.exec("INSERT INTO session_v2 VALUES('old199',null,'oldest','',0,0,null,-199)"
 message(10,'go','low','assistant','old199')
 message(11,'go','high','assistant','missing-session')
 db.close()
+// A date-scoped query includes older sessions and ignores orphaned records.
+const range={start:9,through:11,days:1,zone:'UTC',day:'1970-01-01'}
+const scoped=snapshot(path,range,[{session:{id:'native'},rows:[8,9,12].map(at=>({
+  session:'native',kind:'assistant',at,provider:'openai',model:'m',tokens:[1,2,3,4,5]
+}))}])
+assert.deepEqual(scoped.sessions.map(s=>s.id).sort(),['b','native','old199'])
+assert.deepEqual(scoped.rows.map(r=>r.at).sort((a,b)=>a-b),[9,9,10])
 const config=dirname(path)
 writeFileSync(join(config,'opencode.jsonc'),`{// Local declarations
  "provider":{"opencode-go":{"models":{"shared-model":{},"unused":{}},"options":{"apiKey":"synthetic"}},

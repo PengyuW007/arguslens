@@ -9,7 +9,7 @@ import {Collapsible,CollapsibleContent,CollapsibleTrigger} from '../collapsible'
 import {isDashScope,monitors} from '../../shared/connections'
 import {RoutingPanel} from './RoutingPanel'
 import type {useRoutingCheck} from './SettingsPage'
-import {QuotaActions,AccountTools} from './QuotaToolbar'
+import {QuotaActions,AccountTools,TrendIcon} from './QuotaToolbar'
 import {AccountPanel} from './AccountPanel'
 import {compactCount,UsageNumber,useUsageNumbers} from './UsageNumber'
 import React,{useEffect,useRef,useState} from 'react'
@@ -220,8 +220,10 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
      {pace.exhausted!==undefined?t('paceExhausted').replace('{time}',stamp(pace.exhausted)):
        t('paceRemaining').replace('{value}',percentage(pace.remaining))}
    </small>
-   const trendLink=metric==='subscription'&&limiting&&<button className="provider-trends" onClick={()=>analyze(provider)}>
-     {t('trends')} ↗
+   const trendLabel=name+' · '+t('trends')
+   const trendLink=metric==='subscription'&&limiting&&<button className="provider-trends" aria-label={trendLabel}
+     data-tooltip={trendLabel} onClick={()=>analyze(provider)}>
+     <TrendIcon/><span>{t('trends')}</span>
    </button>
    let level:Message|null=null
    let summary:React.ReactNode=null
@@ -263,20 +265,21 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
      }
    }
    const credits=m.id==='openai-api'&&<OpenAICredits display={ui} open={api.openBulletin} preview={api.previewGrants}/>
-   const service=dashScope?<button className="provider-trends model-limits" onClick={()=>{openMonitor(m.id);showSettings('accounts')}}>
+   const service=dashScope?<button className="model-limits" onClick={()=>{openMonitor(m.id);showSettings('accounts')}}>
      {m.error?t('accountSettings'):'View model limits'} ↗
    </button>:m.id==='cursor'?<div className="cursor-actions">
      {(!m.cursorEnabled||m.error)&&<button className="cursor-usage" disabled={busy} onClick={()=>act('cursorConnect')}>{t('cursorConnect')}</button>}
      <button className="cursor-usage" onClick={()=>api.openBulletin('https://cursor.com/dashboard?tab=usage')}>{t('cursorUsage')} ↗</button></div>:report?.stage&&<button className="service-report" data-stage={report.stage} title={t('incidentNote')} onClick={()=>api.openBulletin(report.url)}>
     <b>{t('incident')} · {t(report.stage)}</b> · {time(report.date)} · {report.text} ↗
    </button>
+   const cardHeader=<div className="panel-heading"><div className="quota-title">{heading}{trendLink}</div>{badge}</div>
    if(layout==='cards'&&m.id==='cursor')return <article key={name} className="quota-card cursor-card">
-     <div className="panel-heading">{heading}{badge}</div>
+     {cardHeader}
      <div className="card-period"><span>{t('accountLabel')}</span><b>{m.identity||'—'}</b></div>
      <div className="card-period"><span>{t('cursorRemaining')}</span>{limiting?percent(m.left):<small>{t('cursorUnavailable')}</small>}</div>
      {(!rows.length||open)&&cursorDetails.map(([label,value])=><div className="card-period" key={label}><span>{label}</span><b>{value}</b></div>)}
      {open&&limiting?.reset&&<div className="card-period"><span>{t('reset')}</span>{resetTime(limiting.reset,undefined)}</div>}
-     {open&&projection}{open&&trendLink}{service}
+     {open&&projection}{service}
      <small className="card-check">{t('lastCheck')}<span>{time(m.at)}</span></small>
    </article>
    const wallet=(r:any,value:number|string)=><Money currency={r.currency} value={value} prefix=""/>
@@ -311,25 +314,32 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
        </div>{matches(r).map(source)}</React.Fragment>)
      }
      return <article key={name} className="quota-card">
-       <div className="panel-heading">{heading}{badge}</div>
+       {cardHeader}
        {service}<small>{metricLabel}{m.identity&&!m.notice&&' · '+m.identity}{connection&&limiting?.partial&&' · '+(dashScope?'Partial results':t('partialList'))}</small>
        {total!==null&&<div className="card-total" title={modelCount}>{total}{modelCount&&<small>{t('modelCount').replace('{count}','').trim()}</small>}</div>}
        {open&&projection}
        {open&&(forecasts.length?items:<CardDetails name={name} items={items} ui={ui}/>)}
-       {open&&trendLink}
        {(!rows.length||open)&&credits}
        <small className="card-check">{t('lastCheck')}<span>{time(m.at)}</span></small>
      </article>
    }
    return <Collapsible className="quota-group" key={name} disabled={!rows.length} open={open} onOpenChange={next=>expand([name],next)}>
-     <CollapsibleTrigger className="quota-line quota-summary">
-       <b>
-         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-           {rows.length?<path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>:
-             <circle cx="8" cy="8" r="2" fill="currentColor"/>}
-         </svg>
-         {name}
-       </b>
+     <div className="quota-line quota-overview" onClick={event=>{
+       if(!rows.length||(event.target as Element).closest('button'))return
+       const trigger=event.currentTarget.querySelector<HTMLButtonElement>('.quota-summary')!
+       trigger.focus({preventScroll:true})
+       trigger.click()
+     }}>
+       <div className="quota-title">
+         <CollapsibleTrigger className="quota-summary">
+           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+             {rows.length?<path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>:
+               <circle cx="8" cy="8" r="2" fill="currentColor"/>}
+           </svg>
+           <b>{name}</b>
+         </CollapsibleTrigger>
+         {trendLink}
+       </div>
        {summary!==null?<span title={modelCount}>{modelCount?t('modelCount').replace('{count}',String(summary)):summary}</span>:balance?
          <b>{rows.map((r:any,i:number)=><React.Fragment key={i}>{i>0&&' · '}<Money currency={r.currency} value={r.value} summary/></React.Fragment>)}</b>:percent(m.left,true)}
        <span>{metric==='subscription'&&limiting?period(limiting):metricLabel}</span>
@@ -337,7 +347,7 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
          {resetTime(soonest?.original??limiting?.reset,soonest,'summary')}{projection}</span>
        {badge}
        <span>{time(m.at)}</span>
-     </CollapsibleTrigger>
+     </div>
      {service}
      {(!rows.length||open)&&credits}
      <CollapsibleContent>
@@ -348,7 +358,6 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
        rows.map((r:any,j:number)=>balance?
          <div className="quota-line quota-detail" key={j}><span>{r.currency}</span><b>{wallet(r,r.value)}</b><span>{paid} {wallet(r,r.cash??r.paid)}</span><span>—</span><span>{bonus} {wallet(r,r.voucher??r.bonus)}</span></div>:
          <React.Fragment key={j}><div className="quota-line quota-detail"><span></span>{percent(r.value)}<span>{period(r)}</span><span>{resetTime(r.reset,nextForecast(matches(r)))}</span><span className={quotaLevel(r.value)||undefined}>{rowStatus(r)}</span></div>{matches(r).map(source)}</React.Fragment>)}
-       {trendLink}
      </CollapsibleContent>
    </Collapsible>
  }

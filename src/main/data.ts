@@ -20,7 +20,11 @@ export function todayWindow(zone:string,through=Date.now()){
  return {start:calendarStart(new Date(day),calendar),through,day,zone}
 }
 
-type Scope=boolean|ReturnType<typeof todayWindow>
+type Scope=boolean|(ReturnType<typeof todayWindow>&{days?:number})
+
+function bounds(scope:Scope){
+ return typeof scope==='object'&&scope.days?[scope.start,scope.through]:undefined
+}
 
 function overviewFor(rows:Iterable<{session:string,kind:string,at:number,tokens?:number[]}>,scope:Scope,count:number){
  if(typeof scope==='boolean')return {count,...summarizeCalls(rows)}
@@ -37,16 +41,18 @@ function overviewFor(rows:Iterable<{session:string,kind:string,at:number,tokens?
 }
 
 export function snapshot(file:string,includeAll:Scope=false,local:LocalSession[]=[],catalog:ProviderModels={}){
- const extra=local.flatMap(item=>item.rows)
+ const range=bounds(includeAll)
+ const extra=local.flatMap(item=>item.rows).filter(row=>!range||row.at>=range[0]&&row.at<=range[1])
+ const active=range?new Set(extra.map(row=>row.session)):undefined
  let data
  let error
  try{data=openCodeSnapshot(file,includeAll,extra)}catch(cause){error=historyError(cause)}
  if(!data){
-   const overview=includeAll?overviewFor(extra,includeAll,local.length):undefined
+   const overview=includeAll&&!range?overviewFor(extra,includeAll,local.length):undefined
    data={sessions:[],rows:[],overview}
  }else if(data.overview&&includeAll===true)data.overview.count+=local.length
- const sessions=[...data.sessions,...local.map(item=>item.session)]
-   .sort((a,b)=>Number(b.time_updated)-Number(a.time_updated)).slice(0,200)
+ const sessions=[...data.sessions,...local.map(item=>item.session).filter(s=>!active||active.has(s.id))]
+   .sort((a,b)=>Number(b.time_updated)-Number(a.time_updated)).slice(0,range?undefined:200)
  const visible=new Set(sessions.map(item=>item.id))
  const rows=[...data.rows,...extra].filter(row=>visible.has(row.session)).map(row=>{
    if(row.kind!=='assistant')return row
@@ -60,11 +66,15 @@ function openCodeSnapshot(file:string,includeAll:Scope,extra:LocalSession['rows'
  const db=openHistory(file)
  if(!db)return
  try{
- const sessions=db.prepare("SELECT id,parent_id,title,directory,time_updated,time_busy,time_idle,idle_outcome FROM session_v2 ORDER BY time_updated DESC LIMIT 200").all()
- const ids=sessions.map(()=>'?').join(',')
+ const range=bounds(includeAll)
+ const restriction=range?' WHERE id IN (SELECT session_id FROM session_message WHERE time_created BETWEEN ? AND ?) ORDER BY time_updated DESC':' ORDER BY time_updated DESC LIMIT 200'
+ const sessions=db.prepare("SELECT id,parent_id,title,directory,time_updated,time_busy,time_idle,idle_outcome FROM session_v2"+restriction).all(...(range??[]))
+ const ids=range?'':sessions.map(()=>'?').join(',')
+ const where=range?'time_created BETWEEN ? AND ? AND session_id IN (SELECT id FROM session_v2)':'session_id IN ('+ids+')'
+ const args=range??sessions.map(s=>s.id)
  const rows:any[]=[]
  const turns=new Map(),links=new Map()
- for(const r of db.prepare("SELECT id,session_id,type,time_created,data FROM session_message WHERE session_id IN ("+ids+") AND type IN ('user','assistant','model-switched','agent-switched','idle') ORDER BY session_id,seq").iterate(...sessions.map(s=>s.id))){
+ for(const r of db.prepare("SELECT id,session_id,type,time_created,data FROM session_message WHERE "+where+" AND type IN ('user','assistant','model-switched','agent-switched','idle') ORDER BY session_id,seq").iterate(...args)){
  const d=JSON.parse(String(r.data||'{}'))||{}
  if(r.type==='user')turns.set(r.session_id,r.id)
  const turn=turns.get(r.session_id)
@@ -72,11 +82,11 @@ function openCodeSnapshot(file:string,includeAll:Scope,extra:LocalSession['rows'
  const status=r.type==='idle'?d.outcome:r.type==='assistant'?d.finish||(d.time?.completed?'completed':'running'):''
  rows.push({session:r.session_id,turn,at:r.time_created,kind:r.type,text:r.type==='user'?String(d.text||'').slice(0,220):'',agent:d.agent,...usageFields(d),status,cost:d.cost})
  }
- for(const r of db.prepare("SELECT session_id,message_id,time_created,data FROM session_part WHERE type='tool' AND session_id IN ("+ids+")").iterate(...sessions.map(s=>s.id))){
+ for(const r of db.prepare("SELECT session_id,message_id,time_created,data FROM session_part WHERE type='tool' AND "+where).iterate(...args)){
  const d=JSON.parse(String(r.data||'{}')),s=d?.state||{},i=s.input||{}
  if(['task','subagent'].includes(d?.name))rows.push({session:r.session_id,turn:links.get(r.message_id),kind:'delegate',at:r.time_created,agent:i.agent||i.subagent_type,status:s.status,child:s.metadata?.sessionID||s.metadata?.sessionId||i.sessionID,text:String(i.description||'').slice(0,180)})
  }
- if(!includeAll)return {sessions,rows}
+ if(range||!includeAll)return {sessions,rows}
  const count=Number(db.prepare('SELECT COUNT(*) AS n FROM session_v2').get()!.n)
  // Reuse recent rows and stream only assistant records outside the detail window.
  function* history(){

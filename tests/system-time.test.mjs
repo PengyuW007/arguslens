@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {display} from '../src/renderer/display.ts'
-import {localDay, validZone} from '../src/shared/calendar.ts'
+import {historyWindow, hourSlot, localDay, validZone} from '../src/shared/calendar.ts'
 import {formatters} from '../src/shared/i18n.ts'
 import {syncUsage,usageTrend} from '../src/main/usage.ts'
 import {initialFilters, matchesFilters, dateError} from '../src/mobile/intelligence/filters.ts'
@@ -152,4 +152,22 @@ test('Selected zone handles a missing midnight and a repeated hour on a UTC host
   for (const hour of ['05','06']) {
     assert.equal(start('2026-11-01T'+hour+':30Z','America/New_York'),Date.parse('2026-11-01T04:00Z'))
   }
+})
+
+test('task and usage windows cover complete calendar days and reject invalid ranges',()=>{
+ const zone='America/Toronto'
+ const now=Date.parse('2026-12-28T16:00:00Z')
+ const window=(a,b=a)=>historyWindow(a,b,zone,now)
+ for(const [day,hours] of [['2026-03-08',23],['2026-11-01',25]]){
+   const {start,through}=window(day)
+   assert.equal(through-start+1,hours*3600000)
+ }
+ const slot=hourSlot(zone)
+ assert.equal(slot(Date.parse('2026-11-01T05:15Z')),145)
+ assert.equal(slot(Date.parse('2026-11-01T06:15Z')),145)
+ assert.equal(window('2026-12-22','2026-12-28').days,7)
+ assert.equal(window('2026-12-28').through,now)
+ for(const args of [['2026-02-30'],['2026-12-29'],['2026-05-01','2026-01-01'],['2024-01-01','2026-01-01'],[null]]){
+   assert.equal(window(...args),undefined)
+ }
 })

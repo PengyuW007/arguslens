@@ -31,7 +31,7 @@ export function useUsageNumbers<T extends HTMLElement=HTMLElement>(ui:Display,vi
      tip.hidden=true
    }
    function target(e:Event){
-     return (e.target as Element).closest<HTMLButtonElement>('.usage-number,.trend-chart button')
+     return (e.target as Element).closest<HTMLButtonElement>('.usage-number,.trend-chart button,[data-tooltip]')
    }
    function show(button:HTMLButtonElement,text:string){
      window.clearTimeout(timer)
@@ -49,7 +49,8 @@ export function useUsageNumbers<T extends HTMLElement=HTMLElement>(ui:Display,vi
    function enter(e:Event){
      const button=target(e)
      if(!button||button===active)return
-     if(button.dataset.full)show(button,button.dataset.full+' · '+ui.t('copy'))
+     if(button.dataset.tooltip)show(button,button.dataset.tooltip)
+     else if(button.dataset.full)show(button,button.dataset.full+' · '+ui.t('copy'))
      else if(button.ariaDescription)show(button,button.ariaLabel+'\n'+button.ariaDescription)
    }
    function leave(e:Event){

@@ -8,7 +8,7 @@ import {calendarIn,calendarStart} from '../shared/calendar.ts'
 import type {LocalSession} from './local-history.ts'
 import {openHistory,historyError} from './opencode-history.ts'
 import type {ProviderModels} from '../shared/connections.ts'
-import {sources,combine,totals,type HistoryStatus,type Activity,type Analysis,type RangeDays,type Interval,type Trend,type Estimate,type ModelUsage,type Call} from '../shared/usage.ts'
+import {sources,combine,totals,type HistoryStatus,type Activity,type Analysis,type Interval,type Trend,type Estimate,type ModelUsage,type Call} from '../shared/usage.ts'
 
 function boundaries(interval:Interval,now:number,zone?:string){
   const dayInZone=calendarIn(zone)
@@ -156,7 +156,7 @@ function scan(file:string,start:number,now:number,local:LocalSession[],projects:
 
 // Only the local analysis view needs directories. Collapse the comparison
 // period to one total per provider before sending it to the renderer.
-export function usageAnalysis(file:string,interval:RangeDays,catalog:ProviderModels,at=Date.now(),local:LocalSession[]=[],zone?:string):Analysis{
+export function usageAnalysis(file:string,interval:number,catalog:ProviderModels,at=Date.now(),local:LocalSession[]=[],zone?:string):Analysis{
   const date=calendarIn(zone)
   const days=Array.from({length:interval},(_,i)=>date(at,i-interval+1))
   const start=calendarStart(new Date(date(at,1-interval*2)),date)

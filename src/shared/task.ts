@@ -82,7 +82,7 @@ function timelineEntry(calls:TaskRow[]):TimelineEntry{
   return {...latest,calls,tokens,missingWrite,priceSource,cost:cost===undefined?undefined:Number(cost.toPrecision(15))}
 }
 
-export function timelineRows(rows:TaskRow[],overview:boolean){
+export function timelineRows(rows:TaskRow[],overview:boolean,limit=200){
   const ordered=overview?rows.filter(row=>row.kind==='assistant'):[...rows]
   ordered.sort((a,b)=>a.at-b.at).reverse()
   const groups:TaskRow[][]=[]
@@ -99,7 +99,7 @@ export function timelineRows(rows:TaskRow[],overview:boolean){
     }
   }
   // Limit complete groups so a long run never loses its earliest calls.
-  return (overview?groups.slice(0,200):groups).map(timelineEntry)
+  return (overview?groups.slice(0,limit):groups).map(timelineEntry)
 }
 
 export function taskUsage(rows:TaskRow[],session:string|undefined,turn:string){

@@ -11,7 +11,7 @@ export function Tier({ui,variant,requested}:{ui:Display,variant?:string,requeste
  const level=tiers.indexOf(variant)
  if(level<0)return <span className="event-value" title={variant}>{variant}</span>
  const label=ui.value(variant)
- const help=ui.t('variant')+' · '+label+(label.toLowerCase()===variant?'':' ('+variant+')')+
+ const help=ui.t('variant')+' · '+label+
    (requested&&requested!==variant?' · '+ui.t('requestedTier')+' '+ui.value(requested):'')
  return <span className="tier-bars" title={help} role="img" aria-label={help}>
    <svg width="21" height="16" viewBox="0 0 21 16" fill="currentColor" aria-hidden="true">
