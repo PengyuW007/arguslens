@@ -57,7 +57,13 @@ async function test(win,width,height,lang){
  async function load(state){
    await win.loadFile('../out/renderer/index.html',{query:{lang,state}})
    await until("document.querySelector('.task-page')")
-   await run("document.querySelector('nav button:nth-child(3)').click()")
+   await run("document.querySelector('nav button:nth-child(2)').click()")
+   await until("document.querySelector('.quota-actions .primary')")
+   await run("document.querySelector('.quota-actions .primary').click()")
+   await until("document.querySelector('#quota-menu:popover-open')")
+   await run("document.querySelector('#quota-menu button:last-child').click()")
+   await until("document.querySelector('.open-log')")
+   await run("document.querySelector('.open-log').click()")
    await until("document.querySelector('.records-card')")
    assert.deepEqual(await run('[document.documentElement.scrollWidth,document.documentElement.scrollHeight]'),[width,height])
  }
@@ -70,7 +76,7 @@ async function test(win,width,height,lang){
  win.setContentSize(width,height)
  await load('full')
  assert.deepEqual(await run("Array.from(document.querySelectorAll('.records-head th'),th=>th.textContent)"),
-   [...['time','session','quotaSnapshot','trigger'].map(t),'Agent',...['decision','fallbackReason','models','variant'].map(t)])
+   [...['time','session','quotaSnapshot','trigger','routingAgent'].map(t),...['decision','fallbackReason','models','variant'].map(t)])
  assert.equal(await run("document.querySelectorAll('.record-row').length"),events.length)
  const rows=await run(`Array.from(document.querySelectorAll('.record-row'),row=>{
    const kind=row.cells[3].querySelector('.record-kind')
@@ -113,7 +119,7 @@ async function test(win,width,height,lang){
  await capture('filtered')
  await run("document.querySelector('.languages [aria-pressed=false]').click()")
  await until("document.querySelector('.record-kind').textContent==='"+displayValue(lang==='zh'?'en':'zh','new-task')+"'")
- assert.equal(await run("document.querySelector('input[type=search]').value"),'ae92c15f')
+ assert.equal(await run("document.querySelector('.records-search input').value"),'ae92c15f')
  await win.webContents.insertText('  PICKLE  ')
  await until("document.querySelectorAll('.record-row').length===3 && document.querySelector('.record-model').textContent==='opencode/big-pickle'")
  await win.webContents.insertText('missing')

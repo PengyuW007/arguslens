@@ -43,6 +43,16 @@ for(const key of ['browserWaiting','continueWith','quotaLeft','moreReadings','re
  assert.match(translate('zh',key),/\p{Script=Han}/u,key)
  assert.deepEqual(translate('zh',key).match(/\{\w+\}/g),translate('en',key).match(/\{\w+\}/g),key)
 }
+// Localized sentence order can differ. Both languages need the same replacements.
+for(const key of ['todayOverview','todayPreview','historyUsage','usageOverview','providerShare','activityGrid',
+ 'activityHelp','rateChange','tokenDetails','usageNotPriced','analytics','analyticsRange','analyticsDays','analyticsCompare','analyticsExport','exportFormat',
+ 'averageTime','durationSeconds','pricedCoverage','projects','projectDirectory','unknownDirectory',
+ 'topProjects','allProjects','projectTimed','projectPriced','paceExhausted','paceRemaining',
+ 'usageDate','estimatedCost','averageSeconds','timedCalls','pricedCalls','planCalls','unpricedCalls','routingAgent']){
+ const fields=lang=>translate(lang,key).match(/\{\w+\}/g)?.sort()
+ assert.match(translate('zh',key),/\p{Script=Han}/u,key)
+ assert.deepEqual(fields('zh'),fields('en'),key)
+}
 assert.equal(displayValue('en','go-save'),'Conserve Go quota')
 for(const note of ['Go rate limit reached','Go quota unknown','Go quota exhausted','No eligible Go model',
  'Codex rate limit reached','Codex quota unknown','Codex quota exhausted','Codex subscription sign-in unverified',

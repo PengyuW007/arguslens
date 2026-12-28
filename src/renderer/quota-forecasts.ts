@@ -62,3 +62,19 @@ export function quotaForecasts(meter:Meter,name:string,items:Story[],now:number,
 export function nextForecast(events:Forecast[]){
  return events.find(e=>e.state==='active')??events.at(-1)
 }
+
+// A display-only scenario for the limiting window. Very early samples are
+// too sensitive to rounding to extrapolate over the whole period.
+export function quotaPace(row:Window,observed:number){
+ const end=resetTimestamp(row.reset)
+ const hours=row.period==='weekly'?168:row.period==='hours'?row.hours:undefined
+ const left=row.value
+ if(!hours||!Number.isFinite(hours)||hours<=0||!Number.isFinite(end)||end<=observed||
+    left===null||!Number.isFinite(left)||left<=0||left>=100)return
+ const duration=hours*3600000
+ const elapsed=observed-(end-duration)
+ if(elapsed<duration/10)return
+ const rate=(100-left)/elapsed
+ const remaining=left-rate*(end-observed)
+ return remaining<0?{exhausted:observed+left/rate}:{remaining}
+}

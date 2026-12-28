@@ -12,6 +12,14 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-27 - Separate daily tasks, subscription limits and usage history
+
+- Open Task scheduling on today’s calls, total tokens and cache hit rate in the selected time zone. Keep expandable token details and full session and turn histories with model breakdowns.
+- Replace the routing tab with Analytics. Open searchable logs from OpenCode routing settings or a planned task entry. Hide the inactive routing indicator. Routing consent and configuration remain unchanged.
+- Show pace estimates beside subscription limits and resets. Open spending trends in Analytics with optional provider filtering and return to the previous account search and scroll position.
+- Compare daily costs, tokens, calls and weighted cache hit rates with model and provider shares, aligned project columns, response times and a weekday and hour heatmap. Keep local directories out of sync and CSV and JSON summaries.
+- Localize the three desktop views and CSV headings in Chinese and English. Test time boundaries, projections, exports, navigation, language changes and mock desktop layouts. Rebuild the desktop app to use these changes. No migration is required.
+
 ### 2026-12-27 - Group desktop quota settings and account controls
 
 - Put connection and routing dialogs under Manage accounts and keep spending trends directly accessible. Place search, counts, a single bulk action and the layout switch together below reset forecasts. Support keyboard search and collapsible cards without changing saved list preferences.

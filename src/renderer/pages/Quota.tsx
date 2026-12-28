@@ -2,17 +2,18 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {percentage} from '../../shared/count'
 import {Money,Percent} from '../../shared/NumberDetail'
 import {OpenAICredits} from '../../shared/OpenAICredits'
 import {Collapsible,CollapsibleContent,CollapsibleTrigger} from '../collapsible'
 import {monitors} from '../../shared/connections'
 import {QuotaActions,AccountTools} from './QuotaToolbar'
+import {Records} from './Records'
 import {AccountPanel} from './AccountPanel'
 import {compactCount,UsageNumber,useUsageNumbers} from './UsageNumber'
 import React,{useEffect,useRef,useState} from 'react'
-import {Trends,useTrendSelection} from './Trends'
 import {resetTimestamp,type Options} from '../alerts'
-import {quotaForecasts,nextForecast,type Forecast} from '../quota-forecasts'
+import {quotaForecasts,nextForecast,quotaPace,type Forecast} from '../quota-forecasts'
 import {Forecasts,ForecastTime,forecastClock} from './QuotaForecasts'
 import {countdown} from '../../shared/announcements'
 import type {News} from './Intelligence'
@@ -50,8 +51,9 @@ function CardDetails({name,items,ui}:{name:string,items:React.ReactNode[],ui:Dis
 
 export type Settings='accounts'|'routing'|null
 
-export function Quota({news,navigate,api,options,languages,clear,d,ui,views,settings,showSettings,busy,msg,act}:{
- news:News,navigate:()=>void,
+export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api,options,languages,clear,d,ui,views,settings,showSettings,busy,msg,act}:{
+ folded:Set<string>,setFolded:React.Dispatch<React.SetStateAction<Set<string>>>,
+ query:string,setQuery:(v:string)=>void,analyze:(provider?:string)=>void,news:News,navigate:()=>void,
  options:Options,
  api:Lens,languages:React.ReactNode,clear:()=>void,
  d:any,ui:Display,views:ReturnType<typeof useQuotaPreferences>,
@@ -60,13 +62,9 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
 }){
  const {lang,t,time,number}=ui
  const {layout,switchLayout,preferences,expand}=views
+ const log=useRef<HTMLDialogElement>(null)
  const dialog=useRef<HTMLDialogElement>(null)
- const drawer=useRef<HTMLDialogElement>(null)
- const [trends,showTrends]=useState(false)
- const [query,setQuery]=useState('')
- const selection=useTrendSelection()
- const {root,hint}=useUsageNumbers<HTMLDivElement>(ui,settings??(trends?'trends':layout))
- useEffect(()=>{if(trends)drawer.current?.showModal()},[trends])
+ const {root,hint}=useUsageNumbers<HTMLDivElement>(ui,settings??layout)
  useEffect(()=>{if(settings)dialog.current?.showModal()},[settings])
  function period(row:any){
    if(row.period==='hours')return number(row.hours)+' '+t(row.hours===1?'hour':'hours')
@@ -79,7 +77,6 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
    t('noReadings')+' '+t('accountSettings')+' › '+t('excludedMonitors'):t('checking')
  const names=visible.filter(m=>m.rows?.length&&!m.error).map(m=>accounts.get(m.id)!.name)
  const isOpen=(name:string)=>expandedQuota(preferences,name,meters.length)
- const [folded,setFolded]=useState(new Set<string>())
  const expanded=(name:string)=>layout==='list'?isOpen(name):!folded.has(name)
  function toggle(targets:string[],open:boolean){
    if(layout==='list')return expand(targets,open)
@@ -197,7 +194,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
    return items
  }
  function meterGroup(m:any){
-   const {name,metric}=accounts.get(m.id)!
+   const {name,metric,provider}=accounts.get(m.id)!
    const balance=metric==='balance',budget=metric==='keyLimit',connection=metric==='connectionOnly'
    const deepseek=m.id==='deepseek'||m.id==='harness'
    const paid=t(deepseek?'paid':'cash'),bonus=t(deepseek?'bonus':'voucher')
@@ -210,6 +207,15 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="2"/></svg>{name}
    </button>:name}</h3>
    const limiting=rows.find((r:any)=>r.value===m.left)||rows[0]
+   const fresh=Number.isSafeInteger(m.at)&&m.at<=now&&now-m.at<60000
+   const pace=metric==='subscription'&&limiting&&fresh&&!soonest?quotaPace(limiting,m.at):undefined
+   const projection=pace&&<small className="pace" data-risk={pace.exhausted!==undefined}>
+     {pace.exhausted!==undefined?t('paceExhausted').replace('{time}',stamp(pace.exhausted)):
+       t('paceRemaining').replace('{value}',percentage(pace.remaining))}
+   </small>
+   const trendLink=metric==='subscription'&&limiting&&<button className="provider-trends" onClick={()=>analyze(provider)}>
+     {t('trends')} ↗
+   </button>
    let level:Message|null=null
    let summary:React.ReactNode=null
    let details:[string,React.ReactNode][]=[]
@@ -261,7 +267,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
      <div className="card-period"><span>{t('cursorRemaining')}</span>{limiting?percent(m.left):<small>{t('cursorUnavailable')}</small>}</div>
      {(!rows.length||open)&&cursorDetails.map(([label,value])=><div className="card-period" key={label}><span>{label}</span><b>{value}</b></div>)}
      {open&&limiting?.reset&&<div className="card-period"><span>{t('reset')}</span>{resetTime(limiting.reset,undefined)}</div>}
-     {service}
+     {open&&projection}{open&&trendLink}{service}
      <small className="card-check">{t('lastCheck')}<span>{time(m.at)}</span></small>
    </article>
    const wallet=(r:any,value:number|string)=><Money currency={r.currency} value={value} prefix=""/>
@@ -299,7 +305,9 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
        <div className="panel-heading">{heading}{badge}</div>
        {service}<small>{t(metric)}{m.identity&&!m.notice&&' · '+m.identity}{connection&&limiting?.partial&&' · '+t('partialList')}</small>
        {total!==null&&<div className="card-total" title={modelCount}>{total}{m.id==='openai-api'&&modelCount&&<small>models</small>}</div>}
+       {open&&projection}
        {open&&(forecasts.length?items:<CardDetails name={name} items={items} ui={ui}/>)}
+       {open&&trendLink}
        {(!rows.length||open)&&credits}
        <small className="card-check">{t('lastCheck')}<span>{time(m.at)}</span></small>
      </article>
@@ -317,7 +325,7 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
          <b>{rows.map((r:any,i:number)=><React.Fragment key={i}>{i>0&&' · '}<Money currency={r.currency} value={r.value} summary/></React.Fragment>)}</b>:percent(m.left,true)}
        <span>{metric==='subscription'&&limiting?period(limiting):t(metric)}</span>
        <span>{soonest&&soonest.row!==limiting&&<small className="forecast-period">{period(soonest.row)}</small>}
-         {resetTime(soonest?.original??limiting?.reset,soonest,'summary')}</span>
+         {resetTime(soonest?.original??limiting?.reset,soonest,'summary')}{projection}</span>
        {badge}
        <span>{time(m.at)}</span>
      </CollapsibleTrigger>
@@ -331,26 +339,16 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
        rows.map((r:any,j:number)=>balance?
          <div className="quota-line quota-detail" key={j}><span>{r.currency}</span><b>{wallet(r,r.value)}</b><span>{paid} {wallet(r,r.cash??r.paid)}</span><span>—</span><span>{bonus} {wallet(r,r.voucher??r.bonus)}</span></div>:
          <React.Fragment key={j}><div className="quota-line quota-detail"><span></span>{percent(r.value)}<span>{period(r)}</span><span>{resetTime(r.reset,nextForecast(matches(r)))}</span><span className={quotaLevel(r.value)||undefined}>{rowStatus(r)}</span></div>{matches(r).map(source)}</React.Fragment>)}
+       {trendLink}
      </CollapsibleContent>
    </Collapsible>
  }
  return <div className="quota-page" ref={root}>
      <output ref={hint} className="number-hint" hidden/>
-     <QuotaActions ui={ui} installed={d.installed} trends={()=>showTrends(true)} showSettings={showSettings}/>
+     <QuotaActions ui={ui} installed={d.installed} trends={()=>analyze()} showSettings={showSettings}/>
      <Forecasts {...{ui,stamp,events,now,choose,period}}/>
      <AccountTools {...{ui,query,setQuery,layout,switchLayout}} count={visible.length} total={meters.length}
        canExpand={names.length>0} allOpen={names.every(expanded)} toggle={open=>toggle(names,open)}/>
-     {trends&&<dialog ref={drawer} className="quota-drawer" aria-label={t('trends')} onClose={()=>showTrends(false)}
-       onClick={e=>{if(e.target===e.currentTarget&&e.clientX<e.currentTarget.getBoundingClientRect().left)e.currentTarget.close()}}>
-       <output className="number-hint" hidden/>
-       <div className="panel-heading">
-         <h3>{t('trends')}</h3>
-         <button className="drawer-close" aria-label={t('close')} onClick={()=>drawer.current?.close()}>×</button>
-       </div>
-       <div className="drawer-body">
-         <Trends api={api} ui={ui} busy={busy} catalogAt={d.catalog?.at} selection={selection}/>
-       </div>
-     </dialog>}
      {layout==='cards'?<div className="quota-cards">
        {visible.length?visible.map(meterGroup):<div className="empty">{emptyMessage}</div>}
      </div>:<article className="quota-list">
@@ -362,12 +360,16 @@ export function Quota({news,navigate,api,options,languages,clear,d,ui,views,sett
      <small>{t('quotaNote')}</small>
      {settings&&<dialog ref={dialog} className={settings==='accounts'?'settings connections':'settings'} aria-labelledby="settings-title" onClose={()=>showSettings(null)}>
        <output className="number-hint" hidden/>
-       <div className="panel-heading"><h2 id="settings-title">{t(settings==='accounts'?'accountSettings':'routeSettings')}</h2>
+       <div className="panel-heading"><h2 id="settings-title">{settings==='routing'&&'OpenCode · '}{t(settings==='accounts'?'accountSettings':'routeSettings')}</h2>
          {settings==='accounts'&&languages}
          <button aria-label={t('close')} onClick={()=>dialog.current?.close()}>×</button>
        </div>
        {settings==='accounts'?<AccountPanel lang={lang} clock={ui.clock} msg={msg} api={api} dashboard={d} busy={busy} act={act} t={t} time={time} number={number} clear={clear}/>:<div><div className="panel-heading"><div><h3>{t('routing')}</h3><small>{t('routeOrder')}</small></div><span className={'tag '+(d.installed?'good':'')}>{t(d.installed?'active':'inactive')}</span></div>
          <p className="help-text">{t('routingHelp')}</p>
+         <button className="open-log" aria-haspopup="dialog" onClick={()=>log.current?.showModal()}>{t('routingRecords')} ↗</button>
+         <dialog ref={log} className="routing-log" aria-label={t('routingRecords')}>
+           <Records d={d} ui={ui} close={()=>log.current?.close()}/>
+         </dialog>
          <form onSubmit={e=>{e.preventDefault();act('enable',new FormData(e.currentTarget).has('free'))}}>
            <label className="free-option"><input name="free" type="checkbox" defaultChecked={d.free} disabled={d.installed}/> {t('free')}</label>
            <div className="form-actions"><button disabled={busy||d.installed} className="primary">{t('enable')}</button><button type="button" disabled={busy||!d.installed} onClick={()=>act('restore')}>{t('restore')}</button></div>

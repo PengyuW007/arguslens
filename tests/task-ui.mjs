@@ -91,7 +91,12 @@ writeFileSync(preload,[
  "   }",
  "   return new Promise(resolve=>setTimeout(()=>resolve('synced'),300))",
  " },",
- " dashboard:async()=>state==='grouped'?grouped:state==='empty'?empty:state==='error'?{rows:[],sessions:[],error:'dbError'}:data",
+ " dashboard:async view=>{",
+ "   const out=state==='grouped'?grouped:state==='empty'?empty:state==='error'?{rows:[],sessions:[],error:'dbError'}:data",
+ "   if(view?.interval!=='today'||!out.overview)return out",
+ "   const zone=view.zone,day=new Intl.DateTimeFormat('sv-SE',{timeZone:zone}).format(Date.now())",
+ "   return {...out,overview:{...out.overview,zone,day,start:"+(now-2000000)+",through:"+(now+2000000)+"}}",
+ " }",
  '})'
 ].join('\n'))
 
@@ -124,7 +129,7 @@ async function test(win,width,height,lang){
  assert.equal(await query('header strong','textContent'),'ArgusLens')
  assert.equal(await query('header strong','title'),t('subtitle'))
  assert.equal(await query('header .statusbar button','getAttribute("aria-label")'),t('sync'))
- assert.equal(await query('.statusbar b','textContent'),t('monitorOnly'))
+ assert.equal(await run("document.querySelector('.statusbar b')===null"),true)
  async function checkHeader(){
    const rect=selector=>query(selector,'getBoundingClientRect().toJSON()')
    const brand=await rect('header strong'),nav=await rect('nav'),tools=await rect('.header-tools')
@@ -137,7 +142,7 @@ async function test(win,width,height,lang){
    return run(`(()=>{
      const rect=el=>{const {x,y,width,height}=el.getBoundingClientRect();return [x,y,width,height]}
      const controls=[...document.querySelectorAll('header,header strong,nav,nav button,.statusbar,.statusbar button,header .languages,.bell')]
-     const {left,right,top}=document.querySelector('.task-page,.quota-page,.records-page,.intel').getBoundingClientRect()
+     const {left,right,top}=document.querySelector('.task-page,.quota-page,.analytics-page,.intel').getBoundingClientRect()
      return {controls:controls.map(rect),content:[left,right,top]}
    })()`)
  }
@@ -168,16 +173,25 @@ async function test(win,width,height,lang){
    await check('cards')
    await query('.quota-switch button:first-child','click()')
    await until("document.querySelector('.quota-detail')")
-   await open(3,'.records-page')
-   await check('records')
+   await open(3,'.analytics-page')
+   await check('analytics')
    await open(4,'.intel')
    await check('intelligence')
    await open(1,'.task-page')
    await check('returned')
  }
  await checkHeader()
+ await until("document.querySelector('.session-title')")
+ assert.equal(await run("document.querySelectorAll('.token-summary article').length"),3)
+ assert.equal(await query('.all-sessions','firstChild.textContent'),t('todayOverview'))
  await capture('overview')
+ await query('.history-link','click()')
+ await until("document.querySelector('.analytics-back')")
+ await query('.analytics-back','click()')
+ await until("document.querySelector('.session-title')")
  await checkNavigation()
+ await until("document.querySelector('.session-title')")
+ await query('.token-toggle','click()')
  const sync=await query('.statusbar button','getBoundingClientRect().toJSON()')
  win.webContents.sendInputEvent({type:'mouseMove',x:Math.round(sync.left+18),y:Math.round(sync.top+18)})
  await until("document.querySelector('.sync-hint')")
@@ -189,11 +203,7 @@ async function test(win,width,height,lang){
  win.webContents.sendInputEvent({type:'mouseMove',x:1,y:1})
  assert.equal(await query('.token-summary b','textContent'),'220')
  assert.equal(await run("document.querySelectorAll('.timeline tbody tr').length"),200)
- assert.equal(await run("document.querySelectorAll('.distribution tbody tr').length"),data.overview.distribution.length)
- assert.equal(await query(".distribution tbody td:last-child button","dataset.raw"),String(data.overview.distribution[0].totalTokens))
- assert.ok(await run("document.querySelector('.distribution-list').scrollWidth<=document.querySelector('.distribution-list').clientWidth"))
- assert.equal(await query('.distribution .model-name','title'),'opencode-go/deepseek-v4.1-flash')
- assert.equal(await query('.distribution .event-value[title^="extended"]','textContent'),'extended-'.repeat(8))
+ assert.ok(await run("!document.querySelector('.distribution')"))
  assert.equal(await query('.timeline-main[title^="provider-"]','title'),models[5].join('/'))
  assert.equal(await query('.timeline tbody tr:nth-child(20) .timeline-tier span','title'),t('variantMissing'))
  for(const [index,tier] of ['low','medium','high','xhigh'].entries()){
@@ -222,7 +232,7 @@ async function test(win,width,height,lang){
  assert.equal(await query('.timeline tbody tr:nth-child(4) .session-title span','textContent'),titles[3])
  assert.equal(await query('.timeline tbody tr:nth-child(4) .session-title','title'),sessions[3].title)
  assert.equal(await query('.model-meta small','textContent'),models[0][0])
- assert.equal(await query('.timeline-main .tier-bars','title'),await query('.distribution .tier-bars','title'))
+
  assert.equal(await query('.timeline-status .stop','title'),displayValue(lang,'stop'))
  assert.equal(await query('.timeline-status .tool','getAttribute("aria-label")'),displayValue(lang,'tool-calls'))
  assert.equal(await query('.timeline-status .event-value','textContent'),'custom-finish')
@@ -244,7 +254,7 @@ async function test(win,width,height,lang){
  })()`),width>=1200?1:0)
  const positioning=await run("("+function(){
    const get=selector=>document.querySelector(selector)
-   const tree=get('.session-list'),models=get('.distribution-list'),table=get('.timeline')
+   const tree=get('.session-list'),table=get('.timeline')
    const rect=element=>element.getBoundingClientRect()
    const cards=document.querySelectorAll('.token-summary article')
    const sidebar=rect(get('.task-sidebar')),detail=rect(get('.task-detail'))
@@ -252,24 +262,22 @@ async function test(win,width,height,lang){
      rect(card).top===rect(cards[0]).top&&card.scrollWidth<=card.clientWidth)
    const gridAligned=singleRow&&Math.abs(rect(cards[1]).right-sidebar.right)<1&&
      Math.abs(rect(cards[2]).left-detail.left)<1&&sidebar.width<detail.width/2
-   const pinned=[get('.all-sessions'),models.querySelector('th'),table.querySelector('th')]
+   const pinned=[get('.all-sessions'),table.querySelector('th')]
    const tops=pinned.map(e=>rect(e).top)
-   const fourthVisible=rect(models.querySelector('tbody tr:nth-child(4)')).bottom<=rect(models).bottom+1
    const time=get('.timeline-time'),left=rect(time).left
    const first=table.querySelector('tbody tr')
    const stamp=time.querySelector('time')
    const timeFits=stamp.scrollWidth<=stamp.clientWidth&&rect(time).right<=rect(first.cells[1]).left+1
    const modelWidth=rect(get('td.timeline-main')).width,costWidth=rect(get('td.timeline-cost')).width
    const aligned=[...table.querySelectorAll('th')].every((th,i)=>rect(th).left===rect(first.cells[i]).left)
-   models.scrollTop=models.scrollHeight
    const independent=tree.scrollTop===0&&table.scrollTop===0
    table.scrollLeft=table.scrollWidth
    tree.scrollTop=table.scrollTop=100
-   return {aligned,gridAligned,timeFits,fourthVisible,independent,modelWidth,costWidth,scrolled:[tree,models,table].every(e=>e.scrollTop>0),
+   return {aligned,gridAligned,timeFits,independent,modelWidth,costWidth,scrolled:[tree,table].every(e=>e.scrollTop>0),
      horizontal:table.scrollLeft,pinned:left===rect(time).left&&pinned.every((e,i)=>tops[i]===rect(e).top),
-     fits:models.scrollWidth===models.clientWidth&&tree.scrollWidth===tree.clientWidth}
+     fits:tree.scrollWidth===tree.clientWidth}
  }+")()")
- for(const key of ['aligned','gridAligned','timeFits','fourthVisible','independent','scrolled','pinned','fits']){
+ for(const key of ['aligned','gridAligned','timeFits','independent','scrolled','pinned','fits']){
    assert.ok(positioning[key],key+' at '+width+' in '+lang)
  }
  if(width===940)assert.ok(positioning.horizontal>0)
@@ -279,6 +287,8 @@ async function test(win,width,height,lang){
  await query('.session-title','click()')
  await until("document.querySelector('.kind-idle')")
  await capture('detail')
+ assert.ok(await run("document.querySelector('.distribution tbody tr')&&document.querySelector('.distribution-list').scrollWidth<=document.querySelector('.distribution-list').clientWidth"))
+ assert.equal(await query('.distribution .model-name','title'),'opencode-go/deepseek-v4.1-flash')
  for(const kind of ['route','assistant','delegate','user','agent-switched','model-switched','idle']){
    assert.ok(await run("!!document.querySelector('.kind-"+kind+"')"))
  }
@@ -290,12 +300,18 @@ async function test(win,width,height,lang){
  const edge=await query('td.timeline-status','getBoundingClientRect().right')
  await query('.timeline','scrollLeft=1000')
  assert.ok(Math.abs(await query('td.timeline-status','getBoundingClientRect().right')-edge)<1)
- assert.equal(await query('.timeline .small-button','disabled'),true)
+ assert.equal(await query('.timeline .small-button:not(.task-log)','disabled'),true)
  await query('.task-controls select',"value='last'")
  await query('.task-controls select',"dispatchEvent(new Event('change',{bubbles:true}))")
  await until("document.querySelector('.token-summary b').textContent==='1'")
  assert.ok((await query('.timeline','textContent')).includes(t('planned')))
- await query('.timeline .small-button:enabled','click()')
+ await query('.task-log','click()')
+ await until("document.querySelector('.routing-log[open] .record-session')")
+ assert.equal(await query('.records-search input','value'),session.slice(-8))
+ await capture('session-log')
+ await query('.records-tools button','click()')
+ await until("!document.querySelector('.routing-log[open]')")
+ await query('.timeline .small-button:not(.task-log):enabled','click()')
  await until("document.querySelector('.detail-heading .small-button')")
  assert.equal(await query('.detail-heading h3','textContent'),titles[2])
  await query('.detail-heading .small-button','click()')
@@ -320,6 +336,7 @@ async function test(win,width,height,lang){
  await query('.notice button','click()')
  await until("!document.querySelector('.notice')")
  await load('large')
+ await query('.token-toggle','click()')
  await until("document.querySelector('td.timeline-cost button')")
  const cost='td.timeline-cost button'
  const pinnedLeft=await query('.session-title','getBoundingClientRect().left')
@@ -434,7 +451,8 @@ app.whenReady().then(async()=>{
        await contents.debugger.sendCommand('Emulation.setTimezoneOverride',{timezoneId})
        await contents.executeJavaScript("window.dispatchEvent(new Event('pageshow'))")
        for(let i=0;i<100;i++){
-         if(await contents.executeJavaScript("document.querySelector('.clock-status small')?.textContent")===timezoneId)break
+         const title=await contents.executeJavaScript("document.querySelector('.timeline-time time')?.title")
+         if(title?.endsWith(timezoneId))break
          await delay(25)
        }
        assert.equal(await contents.executeJavaScript("document.querySelector('.clock-status small').textContent"),timezoneId)

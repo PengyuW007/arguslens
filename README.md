@@ -244,17 +244,17 @@ Tap **Calls** or **Total tokens** to sort all model groups. Tap again to reverse
 
 ## Inspect a task
 
-1. Open **Task scheduling**. The default **All sessions** view totals calls and tokens across all three local sources, including child sessions. The model breakdown covers the same history. Switching between English and Chinese keeps the overview columns aligned. The timeline previews the latest 200 groups of calls from the 200 most recently updated sessions. Select a title to open the session, or search the recent list by title or directory. The **All sessions** row stays below the search box as you scroll. Select it to clear the filters and return to the totals.
+1. Open **Task scheduling**. **Today’s overview** shows model calls, total tokens and cache hit rate since midnight in the selected time zone. Totals include child sessions and all three local sources. Choose **Token details** to see all five categories or **Usage history** for longer comparisons. The timeline previews today’s latest 200 call groups from the 200 most recently updated sessions. Select a title or search the tree by title or directory to open a full session, including earlier days. Choose **Today’s overview** to clear the filters.
 2. Select a session and choose a turn or **All turns**. The eight cards, **Model call breakdown** and timeline follow that selection. Each child has its own totals. Follow a delegation to inspect the child or return to its parent. Links outside the latest 200 sessions are unavailable.
-3. Check **Model calls** for OpenCode assistant messages, Codex usage records and DeepSeek Harness responses or attempts with positive usage. Interrupted Harness attempts without usage appear only in session details. The breakdown groups those calls by provider, model and reasoning tier, with the most frequent combinations first. **Total Tokens** shows the sum of all five token categories for each combination. Hover over a count or focus it to see all digits with thousands separators. Click to copy the digits without separators. A dash means a field was missing. **Planned** timeline entries match routing decisions by session ID suffix and time, so the association is approximate. Only **Actual** calls contribute to the totals.
+3. Check **Model calls** for OpenCode assistant messages, Codex usage records and DeepSeek Harness responses or attempts with positive usage. Interrupted Harness attempts without usage appear only in session details. The breakdown groups those calls by provider, model and reasoning tier, with the most frequent combinations first. **Total Tokens** shows the sum of all five token categories for each combination. Hover over a count or focus it to see all digits with thousands separators. Click to copy the digits without separators. A dash means a field was missing. **Planned** timeline entries match routing decisions by session ID suffix and time, so the association is approximate. Select **Log** on a planned entry to review matching records. Only **Actual** calls contribute to the totals.
 
-In **All sessions**, consecutive calls in the same session share a row until the provider, model or reasoning tier changes. Switching back starts a new row. Time gaps and activity in other sessions leave the group intact. Within a session, each new turn and each intervening event also starts a new group so you can follow the sequence of work.
+In **Today’s overview**, consecutive calls in the same session share a row until the provider, model or reasoning tier changes. Switching back starts a new row. Time gaps and activity in other sessions leave the group intact. Within a session, each new turn and each intervening event also starts a new group so you can follow the sequence of work.
 
 Hover over the time to see the full range. Select the call count below it to show or hide the individual calls. A group shows the latest call's time and status, with separate indicators for earlier failures, interruptions or cancellations. Token columns add up the calls in the group. **USD** uses recorded amounts, including zero, then estimates missing amounts from matching model rates in the saved catalog. Amounts follow the [usage display rules](#usage-values). Hover over **USD ⓘ** for pricing rules. Hover over an amount or focus it to see more decimal places and the price source. Clicking copies the unrounded number. Shared OpenAI history may show an API estimate even when the account type is unknown. Dedicated subscription providers show **Plan**. Groups show a total only when every call has a price. Expand a group to check individual prices. When another call joins an open group, its details appear automatically. The summary cards and model breakdown always count each call once.
 
-Eight cards stay in one row. The second card totals all five token categories. Cache hit rate divides cache reads by the sum of uncached input, cache reads and cache writes. A dash means there is no input to measure. Hover over a card for its description in narrow windows. In **All sessions**, each model shows its provider and reasoning tier below its name. Common statuses show both an icon and a label beside the USD column. Open a session to see the tier in a separate column. **Total** sums the five token counts.
+The expanded overview and session details show eight cards in one row. The second card totals all five token categories. Cache hit rate divides cache reads by the sum of uncached input, cache reads and cache writes. A dash means there is no input to measure. Hover over a card for its description in narrow windows. In **Today’s overview**, each model shows its provider and reasoning tier below its name. Common statuses show both an icon and a label beside the USD column. Open a session to see the tier in a separate column. **Total** sums the five token counts.
 
-The session tree, model breakdown and timeline scroll independently. Hover over a shortened title, model or tier to read it in full. In smaller windows, scroll the timeline horizontally to see the remaining columns. **All sessions** keeps the time and session visible. A single session keeps the time and status visible.
+The session tree, model breakdown and timeline scroll independently. Hover over a shortened title, model or tier to read it in full. In smaller windows, scroll the timeline horizontally to see the remaining columns. **Today’s overview** keeps the time and session visible. A single session keeps the time and status visible.
 
 Use the arrow beside a parent session to hide or show its children. **Collapse all** and **Expand all** beside **Tasks and subsessions** apply to every level. Collapsing a branch keeps the current details and turn open. Branches start expanded. ArgusLens remembers collapsed branches on this device when you reopen the app.
 
@@ -271,6 +271,12 @@ Input tokens measure prompts and context. Output tokens cover replies and tool c
 Codex input excludes tokens shown under cache reads, and output excludes tokens shown under reasoning. This keeps the total consistent with the client. DeepSeek Harness reports cache usage separately. While Harness is writing a compressed record, ArgusLens shows completed records and retries the unfinished one on the next scan. A missing usage record cannot establish how much a provider billed.
 
 If the database cannot be read, check that OpenCode uses the V2 schema and that both apps share the same home directory and `XDG_DATA_HOME`. The default database is `~/.local/share/opencode/opencode.db`.
+
+## Analyze local usage
+
+Open **Analytics** to compare 7, 30 or 90 calendar days including today with the preceding period of the same length. Today is incomplete. In **Usage overview**, choose a provider and select estimated cost, tokens, model calls or cache hit rate. Hover over or focus a date to see its value. The cost card shows price coverage. Cache hit rate uses input volume across the whole range and changes in percentage points. A dash means no measurement. Only OpenCode calls with valid creation and completion timestamps contribute to response time.
+
+The ring groups model IDs and the bars compare providers. Both use call counts for cache hit rate or when the selected total is zero. The activity grid counts calls by weekday and hour in the selected time zone. Hover, click or use the arrow keys to inspect a cell. Expand a project to see its full local directory, cache hit rate and provider/model breakdown. **View all** includes directories outside the top five. Use the download icon beside the date range to choose **Export CSV** or **Export JSON**. Both formats contain the same daily totals for the selected provider filter and calendar without directory names. CSV headings follow the interface language. JSON uses stable English field names and represents missing estimates and response times as `null`. Switching between Chinese and English keeps the selected metric, provider, date range and expanded projects.
 
 ## Check account usage
 
@@ -292,17 +298,19 @@ Context and maximum output are token counts. Input and output prices are base es
 
 ArgusLens downloads the public catalog at first launch and refreshes it daily while open. The request sends no account, project or search data. **Update catalog** checks immediately. If an update fails, the dialog keeps the last successful snapshot and shows its timestamp. Without a snapshot, local discovery and built-in entries still work.
 
-**Spending trends** opens a full-height drawer on the right. Select a period to compare calls, tokens and estimated cost. Expand a provider to see models and recent calls. Press Escape, click outside or use the close button to return to the same account position. Trend filters and the selected period stay in place while you remain on the quota page.
+In **Subscription & quota**, check remaining quota and reset times in the list or cards. The pace estimate uses a recent reading from the most constrained subscription window. For hourly or weekly windows with a known reset, **At this pace** extrapolates consumption since the assumed window start once at least 10% of the window has elapsed. It assumes a constant rate and no replenishment before reset. Rolling limits and bursts can invalidate this estimate. A matching reset forecast takes precedence. Neither estimate controls routing.
+
+Choose **Spending trends** above either view to open Analytics. The shortcut on a subscription card or expanded row filters trends by provider. Select **Back** to return to the same account search and scroll position.
 
 ### Review spending trends
 
-In **Subscription & quota**, select **Spending trends** above either account view. Choose **Daily**, **Weekly** or **Monthly** to compare the current period with the previous seven. Periods use calendar boundaries in the selected zone and weeks start on Monday. Each bar pair shows the local USD estimate and the call count on separate scales. The chart refreshes once a minute while open.
+Open **Analytics** and select **Spending trends**. Choose **Daily**, **Weekly** or **Monthly** to compare the current period with the previous seven. Periods use calendar boundaries in the selected zone and weeks start on Monday. Each bar pair shows the local USD estimate and the call count on separate scales. The chart refreshes once a minute while open.
 
 The eight columns stay aligned when you switch intervals. Monthly labels use `YYYY-MM` to keep the year visible across December and January. Hover over a column or use a screen reader to read the full date or month in your selected language.
 
 Choose a supported provider or a provider ID found in local Codex or DeepSeek Harness usage. For example, `deepseek-account` and `deepseek` have separate totals. Select a period and expand a provider for model totals and the latest 20 calls. Counts include older sessions outside the task preview. Each call belongs to its recorded provider, even when the provider serves another company's model. A provider ID cannot verify a particular key. The shared `openai` group includes possible Codex and OpenAI API activity without assigning it to either account.
 
-With the provider list open, use the arrow keys to browse or Home and End to jump to either end. Enter applies the filter. Escape cancels the choice and leaves the drawer open.
+With the provider list open, use the arrow keys to browse or Home and End to jump to either end. Enter applies the filter. Escape cancels the choice and keeps the current filter.
 
 The USD total includes only priced calls. The breakdown counts calls from each source.
 
@@ -446,7 +454,7 @@ OpenCode 2.4.4 reports an empty price list for models covered by ChatGPT. ArgusL
 
 ### Read routing records
 
-**Routing records** shows up to 200 recent log entries, newest first. Search by model or session ID suffix, or select a session suffix to fill the search box. The count shows matches against the current log sample. Clear the search to see all entries again. The column headings stay visible as you scroll.
+**Subscription & quota → Manage accounts → Routing settings → Routing records** shows up to 200 recent log entries, newest first. Search by model or session ID suffix, or select a session suffix to fill the search box. The count shows matches against the current log sample. Clear the search to see all entries again. The column headings stay visible as you scroll.
 
 - **Trigger** identifies a new task, subtask, delegation, continuation, retry, request check or system event. **Agent** shows the agent recorded by OpenCode.
 - **Decision** shows the subscription, quota conservation, free fallback or stop. **Fallback reason** explains why the router skipped Go or Codex. For example, Go can have remaining quota but hit a rate limit. Compare the reason with **Quota snapshot** for the readings at that time. Older entries may lack a recorded reason.
@@ -513,6 +521,7 @@ Run all npm commands from the repository root. The desktop app and the optional 
 | Command | Result |
 | --- | --- |
 | `npm test` | Runs offline policy, mock hook, SQLite, quota, commit message and change record tests. |
+| `npx --no-install electron tests/analytics-ui.mjs` | Checks Analytics after compilation with synthetic usage and subscription readings. |
 | `npm run test:records-ui` | Compiles the app and checks routing badges, filters and table layout in both languages using synthetic logs in an offscreen Electron window. |
 | `npm run test:task-ui` | Compiles the app and checks task tables, scrolling and alignment across all four pages in both languages with mock data in an offscreen Electron window. |
 | `npm run test:mobile-auth-ui` | Checks sign-in, error, registration, profile and sign-out layouts, focus and input retention when switching languages at four sizes in a hidden Electron window. Uses a temporary build and simulated Auth responses. |

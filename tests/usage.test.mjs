@@ -9,10 +9,11 @@ import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {project,summary} from '../src/shared/desktop.ts'
-import {usageTrend,syncUsage} from '../src/main/usage.ts'
+import {usageTrend,syncUsage,usageAnalysis} from '../src/main/usage.ts'
 import {parseCatalog} from '../src/main/catalog.ts'
 import {meter} from '../src/main/adapters.ts'
-import {combine} from '../src/shared/usage.ts'
+import {combine,measure} from '../src/shared/usage.ts'
+import {quotaPace} from '../src/renderer/quota-forecasts.ts'
 import {assess,defaults,preferences} from '../src/renderer/alerts.ts'
 
 const now=new Date(2026,0,5,12).getTime()
@@ -36,7 +37,7 @@ function fixture(t){
   function add(at,providerID='deepseek',id='m',extra={},session='s201',type='assistant'){
     insert.run(session,type,at,JSON.stringify({text:'private fixture',model:{providerID,id},tokens,...extra}))
   }
-  return {file,add,trend:(interval='daily',end=now)=>usageTrend(file,interval,catalog,end).buckets}
+  return {file,db,add,trend:(interval='daily',end=now)=>usageTrend(file,interval,catalog,end).buckets}
 }
 
 test('use local calendar boundaries, include older sessions and omit orphan, planned and future calls',t=>{
@@ -207,5 +208,73 @@ test('Account costs retain both repeated hours and all calls on 23 and 25 hour d
     assert.equal(result.usage[0].calls,hours)
     assert.equal(result.usage[0].usd,hours*5)
     assert.deepEqual(result.gaps,[])
+  }
+})
+
+test('analytics groups local projects and compares equal calendar ranges across DST',t=>{
+  const {file,db,add}=fixture(t)
+  db.exec("ALTER TABLE session_v2 ADD COLUMN directory TEXT DEFAULT '/today'")
+  const at=Date.parse('2026-03-10T12:00Z')
+  const start=Date.parse('2026-03-04T05:00Z')
+  const time={created:at-1200,completed:at}
+  add(start)
+  add(start-1)
+  add(Date.parse('2026-02-25T04:59Z'))
+  add(at,'deepseek','m',{time})
+  add(at,'deepseek','m',{time:{created:at,completed:at-1}})
+  add(at,'opencode-go')
+  add(at+1)
+  add(at,'openai','m',{},'s1','user')
+  const local=[{session:{directory:'/other'},rows:[
+    {kind:'assistant',at,provider:'openai',model:'m',tokens:[1,2,3,4,5]},
+    {kind:'user',at}
+  ]}]
+  const {days,rows}=usageAnalysis(file,7,catalog,at,local,'America/New_York')
+  assert.equal(days.length,7)
+  assert.equal(days[0],'2026-03-04')
+  assert.equal(days.at(-1),'2026-03-10')
+  const prior=rows.filter(r=>!r.day)
+  assert.equal(prior.length,1)
+  assert.equal(prior[0].calls,1)
+  assert.equal(prior[0].project,'')
+  const total=measure(rows.filter(r=>r.day))
+  assert.equal(total.calls,5)
+  assert.equal(total.tokens,12000015)
+  assert.equal(total.timed,1)
+  assert.equal(total.elapsed,1200)
+  assert.equal(total.subscription,1)
+  assert.equal(total.catalogPrice,4)
+  assert.equal(rows.find(r=>r.project==='/other').tokens,15)
+  assert.equal(rows.find(r=>r.day===days.at(-1)&&r.provider==='deepseek').calls,2)
+  assert.doesNotMatch(JSON.stringify(rows),/private fixture|s201/)
+  assert.doesNotMatch(JSON.stringify(usageTrend(file,'daily',catalog,at,local)),/today|other/)
+})
+
+test('attribute repeated hours to the same local slot and weight cache reads by input volume',t=>{
+  const {file,db,add}=fixture(t)
+  db.exec("ALTER TABLE session_v2 ADD COLUMN directory TEXT")
+  const call=(at,input,read)=>add(Date.parse(at),'openai','m',{tokens:{input,output:50,cache:{read,write:5}}})
+  call('2026-10-25T05:00Z',10,100)
+  call('2026-11-01T05:30Z',5,90)
+  call('2026-11-01T06:30Z',15,0)
+  add(Date.parse('2026-11-01T04:30Z'))
+  const {rows,activity}=usageAnalysis(file,7,catalog,Date.parse('2026-11-01T08:00Z'),[],'America/New_York')
+  const current=measure(rows.filter(r=>r.day&&r.provider==='openai'))
+  assert.equal(current.inputVolume,120)
+  assert.equal(current.cacheRead,90)
+  const hours=activity.find(a=>a.provider==='openai').hours
+  assert.equal(hours.length,168)
+  assert.equal(hours[6*24+1],2)
+  assert.equal(hours.reduce((sum,n)=>sum+n,0),2)
+  assert.equal(activity.find(a=>a.provider==='deepseek').hours[6*24],1)
+})
+
+test('quota pace needs a known, active window and enough elapsed time',()=>{
+  const hour=3600000
+  const row={period:'hours',hours:4,reset:now+2*hour,value:75}
+  assert.deepEqual(quotaPace(row,now),{remaining:50})
+  assert.deepEqual(quotaPace({...row,value:25},now),{exhausted:now+2*hour/3})
+  for(const change of [{value:null},{value:0},{value:100},{period:'monthly'},{reset:now},{reset:now+4*hour}]){
+    assert.equal(quotaPace({...row,...change},now),undefined)
   }
 })

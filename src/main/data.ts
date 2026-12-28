@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {calendarIn,calendarStart} from '../shared/calendar.ts'
 import {existsSync} from 'node:fs'
 import type {LocalSession} from './local-history.ts'
 import {DatabaseSync} from 'node:sqlite'
@@ -14,7 +15,29 @@ export function usageFields(d:any){
  return {missingWrite:t.cache?.write==null,model:m.id,provider:m.providerID,variant:m.variant,tokens:[t.input,t.output,t.reasoning,t.cache?.read,t.cache?.write].map(x=>Number(x)||0)}
 }
 
-export function snapshot(file:string,includeAll=false,local:LocalSession[]=[],catalog:ProviderModels={}){
+export function todayWindow(zone:string,through=Date.now()){
+ const calendar=calendarIn(zone)
+ const day=calendar(through)
+ return {start:calendarStart(new Date(day),calendar),through,day,zone}
+}
+
+type Scope=boolean|ReturnType<typeof todayWindow>
+
+function overviewFor(rows:Iterable<{session:string,kind:string,at:number,tokens?:number[]}>,scope:Scope,count:number){
+ if(typeof scope==='boolean')return {count,...summarizeCalls(rows)}
+ const sessions=new Set<string>()
+ function* today(){
+   for(const row of rows){
+     if(row.kind!=='assistant'||!(row.at>=scope.start&&row.at<=scope.through))continue
+     sessions.add(row.session)
+     yield row
+   }
+ }
+ const {calls,totals}=summarizeCalls(today(),false)
+ return {...scope,calls,totals,count:sessions.size}
+}
+
+export function snapshot(file:string,includeAll:Scope=false,local:LocalSession[]=[],catalog:ProviderModels={}){
  const extra=local.flatMap(item=>item.rows)
  let data
  let error
@@ -22,9 +45,9 @@ export function snapshot(file:string,includeAll=false,local:LocalSession[]=[],ca
    try{data=openCodeSnapshot(file,includeAll,extra)}catch{error='dbError'}
  }
  if(!data){
-   const overview=includeAll?{count:local.length,...summarizeCalls(extra)}:undefined
+   const overview=includeAll?overviewFor(extra,includeAll,local.length):undefined
    data={sessions:[],rows:[],overview}
- }else if(data.overview)data.overview.count+=local.length
+ }else if(data.overview&&includeAll===true)data.overview.count+=local.length
  const sessions=[...data.sessions,...local.map(item=>item.session)]
    .sort((a,b)=>Number(b.time_updated)-Number(a.time_updated)).slice(0,200)
  const visible=new Set(sessions.map(item=>item.id))
@@ -36,7 +59,7 @@ export function snapshot(file:string,includeAll=false,local:LocalSession[]=[],ca
  return {sessions,rows,overview:data.overview,error}
 }
 
-function openCodeSnapshot(file:string,includeAll:boolean,extra:LocalSession['rows']){
+function openCodeSnapshot(file:string,includeAll:Scope,extra:LocalSession['rows']){
  const db=new DatabaseSync(file,{readOnly:true})
  try{
  db.exec("BEGIN")
@@ -63,12 +86,13 @@ function openCodeSnapshot(file:string,includeAll:boolean,extra:LocalSession['row
    yield* extra
    yield* rows
    if(count<=sessions.length)return
-   const older=db.prepare("SELECT m.data FROM session_v2 s JOIN session_message m ON m.session_id=s.id WHERE s.id NOT IN ("+ids+") AND m.type='assistant'")
-   for(const row of older.iterate(...sessions.map(s=>s.id))){
-     yield {kind:'assistant',...usageFields(JSON.parse(String(row.data||'{}'))||{})}
+   const range=typeof includeAll==='object'?[includeAll.start,includeAll.through]:[]
+   const older=db.prepare("SELECT m.session_id,m.time_created,m.data FROM session_v2 s JOIN session_message m ON m.session_id=s.id WHERE s.id NOT IN ("+ids+") AND m.type='assistant'"+(range.length?' AND m.time_created BETWEEN ? AND ?':''))
+   for(const row of older.iterate(...sessions.map(s=>s.id),...range)){
+     yield {session:String(row.session_id),at:Number(row.time_created),kind:'assistant',...usageFields(JSON.parse(String(row.data||'{}'))||{})}
    }
  }
- return {sessions,rows,overview:{count,...summarizeCalls(history())}}
+ return {sessions,rows,overview:overviewFor(history(),includeAll,count)}
  }finally{db.close()}
 }
 export {meter} from './adapters.ts'

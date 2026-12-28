@@ -5,7 +5,7 @@
 import type {Command,DesktopState} from './desktop'
 import type {Catalog,Discovery} from './connections'
 import type {Language,Message} from './i18n'
-import type {Interval} from './usage'
+import type {Interval,RangeDays} from './usage'
 
 export type IncidentStage='investigating'|'identified'|'monitoring'|'resolved'
 export type Bulletin={url:string,date:number,text:string,headline?:string,reply:boolean,reference?:string,stage?:IncidentStage,
@@ -25,5 +25,5 @@ export type Lens={
  language:(next?:Language)=>Promise<Language|'failed'>
  catalog:(refresh?:boolean)=>Promise<(Catalog & {failed:boolean})|'failed'>
  discover:()=>Promise<Discovery|'failed'>
- dashboard:(view:boolean|Interval|{interval:Interval,zone:string})=>Promise<any>
+ dashboard:(view:boolean|Interval|{interval:Interval|RangeDays|'today',zone:string})=>Promise<any>
 } & Record<Action,(value?:unknown)=>Promise<Message>>

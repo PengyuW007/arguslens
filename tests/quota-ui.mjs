@@ -90,7 +90,7 @@ writeFileSync(preload,`
    },
    language:async next=>next||'en',
    // Simulate fresh checks during long screenshot runs without extending the alert freshness window.
-   dashboard:async view=>view?.interval?trend(view.interval,view.zone):({sessions:[],rows:[],
+   dashboard:async view=>typeof view?.interval==='string'&&view.interval!=='today'?trend(view.interval,view.zone):({sessions:[],rows:[],
      meters:meters.map(m=>!extended&&m.at?{...m,at:Date.now()}:m),excluded:paused?{'monitor:codex':'monitorPaused','monitor:go':'monitorIgnored'}:{},savedKeys:login?{}:Object.fromEntries(more.map(m=>[m.id,true]))}),
    discover:async()=>({configuration:[{provider:'openai',model:'local-model'}],history:[],plugin:[],warnings:[]}),
    catalog:async()=>({at:1,providers:{opencode:{id:'opencode',models:{
@@ -147,7 +147,7 @@ async function test(win){
    win.webContents.sendInputEvent({type:'keyUp',keyCode,modifiers})
  }
  async function checkRows(...expanded){
-   await until("document.querySelectorAll('.quota-summary').length===3")
+   await until("document.querySelectorAll('.quota-summary').length===3 && document.querySelectorAll('.quota-group:has(.quota-detail)').length==="+expanded.length)
    const names=predicate=>run(`[...document.querySelectorAll('.quota-group')]
      .filter(group=>group.querySelector('${predicate}'))
      .map(group=>group.querySelector('.quota-summary b').textContent)`)
@@ -267,7 +267,7 @@ async function test(win){
    key('Down')
    await until("document.activeElement.matches('.trend-tools option:nth-child(2)')")
    key('Escape')
-   await until("document.activeElement.matches('.quota-drawer[open] .trend-tools select:not(:open)')")
+   await until("document.activeElement.matches('.trends .trend-tools select:not(:open)')")
    assert.equal(await run("document.querySelector('.trend-tools select').value"),'')
    key('Tab')
    await until("document.activeElement.matches('.trend-tools button:first-child')")
@@ -309,8 +309,8 @@ async function test(win){
      await until("document.querySelector('.task-page')")
      await capture(prefix+'-tasks')
      await run("document.querySelector('nav button:nth-child(3)').click()")
-     await until("document.querySelector('.records-page')")
-     await capture(prefix+'-records')
+     await until("document.querySelector('.analytics-page')")
+     await capture(prefix+'-analytics')
      await run("document.querySelector('nav button:nth-child(2)').click()")
      await until("document.querySelector('.monitor-tools')")
      const remaining=translate(lang,'remaining')
@@ -374,8 +374,8 @@ async function test(win){
      await switchZone('UTC')
      await run("scrollTo(0,0);document.querySelector('.monitor-tools button').click()")
      await until("document.querySelector('.usage-group') && !document.querySelector('.alerts')")
-     await until("document.querySelector('.quota-drawer')?.getBoundingClientRect().right===innerWidth")
-     assert.ok(await run("document.querySelector('.quota-drawer').offsetHeight===innerHeight && !document.querySelector('.usage-group[open]')"))
+     await until("document.querySelector('.analytics-page .trends')")
+     assert.ok(await run("document.querySelector('nav button:nth-child(3)').ariaPressed==='true' && !document.querySelector('.usage-group[open]')"))
      await capture(prefix+'-trends')
      const layout=await toolbar()
      await checkProviderPicker(prefix,layout)
@@ -384,20 +384,20 @@ async function test(win){
      const details=await run("Array.from(document.querySelectorAll('.trend-chart button'),b=>b.ariaDescription)")
      assert.deepEqual(details.map(text=>text.split('\n')[0]),
        ['—','0.006','0.00','999,994.00','117.7122','999,995.00','8.1346','66.856'].map(value=>translate(lang,'estimateUSD')+'  '+value))
-     assert.ok(details[3].includes(translate(lang,'modelCalls')+'  999,994\nTokens  257,100'))
+     assert.ok(details[3].includes(translate(lang,'modelCalls')+'  999,994\n'+translate(lang,'usageTokens')+'  257,100'))
      await run("document.querySelector('.trend-chart button:nth-child(5) b').dispatchEvent(new MouseEvent('mouseover',{bubbles:true}))")
-     assert.equal(await run("document.querySelector('.quota-drawer .number-hint:not([hidden])').textContent"),
+     assert.equal(await run("document.querySelector('.analytics-page .number-hint:not([hidden])').textContent"),
        await run("document.querySelector('.trend-chart button:nth-child(5)').ariaLabel")+'\n'+details[4])
      await capture(prefix+'-trend-detail')
      assert.ok(await run("Array.from(document.querySelectorAll('.trend-chart b,.trend-chart button>span:last-of-type')).every(e=>e.scrollWidth<=e.clientWidth+1 && e.offsetHeight<20)"))
      assert.equal(await run("document.querySelector('.trend-total b:last-child button').dataset.raw"),'66.8559872')
      assert.ok(await run("document.querySelector('.usage-group>summary').textContent.includes('USD 66.86')"))
      await run("document.querySelector('.trend-total b:last-child button').dispatchEvent(new FocusEvent('focusin',{bubbles:true}))")
-     await until("document.querySelector('.quota-drawer .number-hint:not([hidden])')?.textContent.startsWith('66.856 · ')")
+     await until("document.querySelector('.analytics-page .number-hint:not([hidden])')?.textContent.startsWith('66.856 · ')")
      await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>window.copied=text}})")
      await run("document.querySelector('.trend-total b:last-child button').click()")
      await until("window.copied==='66.8559872'")
-     const feedback=await run("document.querySelector('.quota-drawer .number-hint:not([hidden])').textContent")
+     const feedback=await run("document.querySelector('.analytics-page .number-hint:not([hidden])').textContent")
      assert.equal(feedback,'✓ '+translate(lang,'copy')+' · 66.856')
      await run("document.querySelector('.trend-chart button:nth-child(2)').click()")
      await until("document.querySelector('.trend-total').innerText.includes('<0.01')")
@@ -410,7 +410,7 @@ async function test(win){
      // Let the scroll event settle before testing the hint, which hides on scroll.
      await run('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))')
      await run(`document.querySelector('.trend-total span:nth-child(3) button').click()`)
-     await until("window.copied==='257100' && document.querySelector('.quota-drawer .number-hint:not([hidden])')")
+     await until("window.copied==='257100' && document.querySelector('.analytics-page .number-hint:not([hidden])')")
      assert.equal(await run("document.querySelector('.usage-group>.usage-line:last-of-type span:last-child button').dataset.raw"),'0.006')
      assert.equal(await run("document.querySelector('.usage-calls .usage-line span:last-child').textContent"),'USD <0.01')
      await capture(prefix+'-calls')
@@ -429,7 +429,7 @@ async function test(win){
      assert.deepEqual(await toolbar(),layout)
      await run("document.querySelector('.trend-tools button:last-child').click()")
      await until(`document.querySelector('.trends .empty')?.textContent===${JSON.stringify(translate(lang,'dbError'))}`)
-     assert.ok(await run("document.querySelector('.quota-drawer').offsetHeight===innerHeight"))
+     assert.ok(await run("document.querySelector('nav button:nth-child(3)').ariaPressed==='true'"))
      await capture(prefix+'-error')
      assert.deepEqual(await toolbar(),layout)
      await run("document.querySelector('.trend-tools button:first-child').click()")
@@ -467,14 +467,14 @@ async function test(win){
      assert.deepEqual(await trendLayout(),weekly,prefix+' empty filter')
      await filter('deepseek')
      await until("document.querySelector('.usage-group')")
-     await click('.drawer-close')
-     await until("!document.querySelector('.quota-drawer')")
+     await click('.analytics-back')
+     await until("document.querySelector('.quota-page')")
      await run("scrollTo(0,100);document.querySelector('.monitor-tools button').click()")
-     await until("document.querySelector('.quota-drawer')?.getBoundingClientRect().right===innerWidth")
+     await until("document.querySelector('.analytics-page .trends')")
      await until("document.querySelector('.trend-tools button:nth-child(2)[aria-pressed=true]')")
      assert.equal(await run("document.querySelector('.trend-tools select').value"),'deepseek')
-     await click('.drawer-close')
-     await until("!document.querySelector('.quota-drawer')")
+     await click('.analytics-back')
+     await until("document.querySelector('.quota-page')")
      assert.equal(await run('scrollY'),100)
      assert.equal(await run("document.querySelectorAll('.quota-summary[aria-expanded=true]').length"),8)
      await run("scrollTo(0,0)")

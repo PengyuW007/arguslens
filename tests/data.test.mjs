@@ -2,7 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {snapshot,meter} from '../src/main/data.ts'
+import {snapshot,meter,todayWindow} from '../src/main/data.ts'
 import {revealAncestors,savedBranches,sessionList,sessionStatus,sessionTree,taskUsage} from '../src/shared/task.ts'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
@@ -81,6 +81,16 @@ assert.deepEqual(keyChange({id:'deepseek',remove:true}),{id:'deepseek',remove:tr
 for(const input of [{id:'codex',key:'a'},{id:'other',remove:true},{id:'go',key:' '},{id:'go',key:'x',remove:true},null]){
  assert.equal(keyChange(input),undefined)
 }
+const window=todayWindow('America/New_York',Date.parse('2026-11-01T23:00Z'))
+assert.equal(window.start,Date.parse('2026-11-01T04:00Z'))
+assert.equal(window.day,'2026-11-01')
+const today=snapshot(path,{...window,start:9,through:10},[{session:{id:'native',time_updated:20},
+ rows:[8,9,10,11].map(at=>({session:'native',kind:'assistant',at,tokens:[1,2,3,4,5]}))}])
+assert.equal(today.overview.count,3)
+assert.equal(today.overview.calls,4)
+assert.deepEqual(today.overview.totals,[22,14,12,22,12])
+assert.ok(!today.rows.some(row=>row.session==='old199'))
+assert.ok(today.rows.some(row=>row.at===1))
 const globalView=snapshot(path,true)
 assert.equal(globalView.sessions.length,200)
 assert.ok(!globalView.rows.some(row=>row.session==='old199'))
