@@ -42,7 +42,7 @@ writeFileSync(preload,`
    title:'Extended subscription usage window for multiple projects',value,reset:1893456000+value*3600
  }))}
  const codex={id:'codex',at:Date.now(),left:20,rows:[{period:'hours',hours:5,value:20,reset:Date.now()+1800000}]}
- const error={id:'deepseek',error:'noKey',rows:[{currency:'USD',value:'12'}]}
+ const error={id:'deepseek',error:'checkKey',rows:[{currency:'USD',value:'12'}]}
  const more=[
    {id:'openrouter',creditError:'permissionDenied',rows:[{cap:10,value:0,spent:34.502,daily:0,weekly:3,monthly:5,window:'monthly',freeRequests:1}]},
    {id:'zen',rows:[{models:['long-model-'.repeat(15),'other',...Array.from({length:30},(_,i)=>'model-'+i)],partial:true}]},
@@ -52,12 +52,15 @@ writeFileSync(preload,`
    {id:'zhipuai-coding-plan',at:Date.now(),left:6,rows:[{period:'weekly',value:6}]},
    {id:'minimax-coding-plan',left:null,rows:[{period:'hours',hours:5,value:null}]}
  ]
+ const single=location.search.includes('single')
  const login=location.search.includes('login')
  const paused=location.search.includes('paused')
  let cancel
  const extended=location.search.includes('accounts')
  const accounts=${JSON.stringify(accounts)}
- let meters=paused?[]:login?[{id:'codex',error:'codexMissing'},{id:'cursor',notice:'cachedAccount'}]:extended?[go,codex,...accounts]:[go,codex,error]
+ let meters=single?[{id:'go',error:'noKey'},{id:'codex',error:'codexSignedOut'},
+   {id:'minimax-cn',rows:[{models:Array.from({length:11},(_,i)=>'MiniMax-'+i)}]},
+   {id:'cursor',cursorEnabled:false,notice:'cachedAccount'}]:paused?[]:login?[{id:'codex',error:'codexMissing'},{id:'cursor',notice:'cachedAccount'}]:extended?[go,codex,...accounts]:[go,codex,error]
 
  let count=0
  let monthRequests=0
@@ -91,7 +94,10 @@ writeFileSync(preload,`
    language:async next=>next||'en',
    // Simulate fresh checks during long screenshot runs without extending the alert freshness window.
    dashboard:async view=>typeof view?.interval==='string'&&view.interval!=='today'?trend(view.interval,view.zone):({sessions:[],rows:[],
-     meters:meters.map(m=>!extended&&m.at?{...m,at:Date.now()}:m),excluded:paused?{'monitor:codex':'monitorPaused','monitor:go':'monitorIgnored'}:{},savedKeys:login?{}:Object.fromEntries(more.map(m=>[m.id,true]))}),
+     meters:meters.map(m=>!extended&&m.at?{...m,at:Date.now()}:m),
+     excluded:paused?{'monitor:codex':'monitorPaused','monitor:go':'monitorIgnored'}:{},
+     error:'dbError',historyErrors:['Codex'],
+     savedKeys:single?{'minimax-cn':true}:login?{}:{go:true,deepseek:true,moonshotai:true,...Object.fromEntries(more.map(m=>[m.id,true]))}}),
    discover:async()=>({configuration:[{provider:'openai',model:'local-model'}],history:[],plugin:[],warnings:[]}),
    routingCheck:async()=>({opencode:true,detected:true,models:[{ref:'opencode-go/gpt-6-luna',source:'configuration',free:false}]}),
    catalog:async()=>({at:1,providers:{opencode:{id:'opencode',models:{
@@ -108,7 +114,7 @@ writeFileSync(preload,`
        m.id==='harness'?{id:'harness',error:'harnessSignedOut'}:m)
      else {
        count++
-       meters=count>2?[go,codex,error,...more]:meters[0].error?[go,codex,error]:[{...error,id:'go'},{id:'codex',error:'codexMissing'},error]
+       meters=count>2?[go,codex,error,...more]:meters[0].error?[go,codex,error]:[{...error,id:'go'},{id:'codex',error:'codexUnavailable',previouslyConnected:true},error]
      }
      return 'synced'
    }
@@ -206,7 +212,7 @@ async function test(win){
  await checkRows(codex)
  await click('.statusbar button')
  await until("document.querySelector('.quota-page:not(:has(.account-bulk)) .quota-list')")
- await until("document.body.innerText.includes('Codex CLI not found')")
+ await until("document.body.innerText.includes('Quota check failed')")
  await checkRows()
  await click('.statusbar button')
  await until("document.querySelector('.expand-all:enabled')")
@@ -429,7 +435,7 @@ async function test(win){
      await capture(prefix+'-no-calls')
      assert.deepEqual(await toolbar(),layout)
      await run("document.querySelector('.trend-tools button:last-child').click()")
-     await until(`document.querySelector('.trends .empty')?.textContent===${JSON.stringify(translate(lang,'dbError'))}`)
+     await until(`document.querySelector('.trends .empty')?.textContent===${JSON.stringify(translate(lang,'unavailableSources').replace('{sources}',translate(lang,'history')))}`)
      assert.ok(await run("document.querySelector('nav button:nth-child(3)').ariaPressed==='true'"))
      await capture(prefix+'-error')
      assert.deepEqual(await toolbar(),layout)
@@ -636,7 +642,7 @@ async function test(win){
      await capture(prefix+'-permission')
      await press('dialog .connection-tools button')
      await until("document.querySelector('.provider-row')")
-     await run(`[...document.querySelectorAll('.provider-row')].find(el=>el.innerText.includes('DeepSeek API')).click()`)
+     await run(`[...document.querySelectorAll('.provider-row')].find(el=>el.innerText.includes('Anthropic')).click()`)
      await until("document.querySelector('#monitor-key')?.required")
      assert.equal(await run("!!document.querySelector('.saved-key')"),false)
      await run("document.querySelector('dialog').close()")
@@ -649,6 +655,18 @@ async function test(win){
  }
  for(const [width,height] of [[940,650],[1250,820]]){
    win.setContentSize(width,height)
+   await win.loadFile('../out/renderer/index.html',{query:{single:String(width)}})
+   await until("document.querySelector('nav')")
+   await press('nav button:nth-child(2)')
+   await until("document.querySelector('.view-tools [role=status]')?.textContent==='1 / 1'")
+   assert.ok(!await run("document.querySelector('.dashboard-error')"))
+   for(const selector of ['.quota-list','.quota-cards']){
+     await press('.quota-switch button:'+(selector==='.quota-list'?'first':'last')+'-child')
+     await until("document.querySelector('"+selector+"')?.textContent.includes('MiniMax API (CN)')")
+     assert.match(await run("document.querySelector('"+selector+"').textContent"),/11\s*models/)
+     await fits('.quota-line,.quota-card,.card-period')
+   }
+   await press('.quota-switch button:first-child')
    await win.loadFile('../out/renderer/index.html',{query:{paused:String(width)}})
    await until("document.querySelector('nav')")
    await press('nav button:nth-child(2)')
@@ -657,8 +675,8 @@ async function test(win){
    await win.loadFile('../out/renderer/index.html',{query:{login:String(width)}})
    await until("document.querySelector('nav')")
    await press('nav button:nth-child(2)')
-   await press('.quota-actions .primary')
-   await press('#quota-menu button')
+   await until("document.querySelector('.empty button')")
+   await press('.empty button')
    await until("document.querySelector('.provider-row')")
    await press('.connection-filters button:nth-child(4)')
    await until("document.querySelector('.provider-row [data-state=pendingCheck]')")
@@ -721,7 +739,7 @@ async function test(win){
    await win.loadFile('../out/renderer/index.html',{query:{accounts:String(width)}})
    await until(`innerWidth===${width} && innerHeight===${height} && document.querySelector('nav')`)
    await press('nav button:nth-child(2)')
-   await until("document.querySelectorAll('.quota-summary').length===11")
+   await until("document.querySelectorAll('.quota-summary').length===10")
    if(await run("!!document.querySelector('.collapse-all')"))await press('.collapse-all')
    await press('.expand-all')
    await until("document.querySelectorAll('.quota-group:nth-child(4) .quota-detail').length>=2")
@@ -731,7 +749,7 @@ async function test(win){
      await until(`document.documentElement.lang.startsWith('${lang}')`)
      for(const view of ['.quota-group','.quota-card']){
        if(view==='.quota-card')await press('.quota-switch button:last-child')
-       await until(`document.querySelectorAll('${view}').length===11`)
+       await until(`document.querySelectorAll('${view}').length===10`)
        const texts=await run(`[...document.querySelectorAll('${view}')].map(e=>e.textContent)`)
        for(const [index,fields] of [
          [2,['OpenRouter',t('keyLimit'),t('quotaEmpty'),t('monthly'),'120.5']],
@@ -744,14 +762,11 @@ async function test(win){
          assert.doesNotMatch(texts[index],/%|undefined|NaN/)
        }
        for(const [i,fields] of [[7,['GitHub Copilot','42%',t('premium_interactions'),t('unlimitedWindow')]],
-         [8,['Kimi Code','10%','75%']],[9,['Cursor',t('cachedAccount'),'c•••@long-account-name.example.org',t('cursorUsage')]],
-         [10,['Claude Code','93%','38%']]]){
+         [8,['Kimi Code','10%','75%']],
+         [9,['Claude Code','93%','38%']]]){
          for(const field of fields)assert.ok(texts[i].includes(field),texts[i])
        }
-       if(view==='.quota-card'){
-         assert.ok(texts[9].includes(t('cursorRemaining'))&&texts[9].includes(t('cursorUnavailable')))
-         assert.ok(await run("!document.querySelector('.cursor-card .card-total') && document.querySelector('.cursor-card .cursor-usage').offsetWidth < document.querySelector('.cursor-card').clientWidth * 0.8"))
-       }
+       assert.ok(!texts.join('').includes('Cursor'))
        await fits('body,.quota-line,.quota-card,.card-period,.panel-heading')
      }
      await press('.quota-switch button:first-child')
@@ -790,13 +805,12 @@ async function test(win){
    await press('.statusbar button')
    await until(`document.querySelector('.quota-list').textContent.includes('${translate('zh','noKeyLimit')}')`)
    await press('.quota-switch button:last-child')
-   await until("document.querySelectorAll('.quota-card').length===11")
+   await until("document.querySelectorAll('.quota-card').length===10")
    const cursor=await run("document.querySelector('.cursor-card').textContent")
    for(const field of ['68%','pro','USD 6.4','USD 20','USD 2.3'])assert.ok(cursor.includes(field),cursor)
    assert.ok(!cursor.includes(translate('zh','cursorConnect')))
    await fits('.cursor-card,.cursor-actions,.card-period')
-   const harness=await run("document.querySelector('.quota-card:nth-child(7)').textContent")
-   assert.ok(harness.includes(translate('zh','harnessSignedOut'))&&!harness.includes('1234')&&!harness.includes('13.75'))
+   assert.ok(!await run("document.querySelector('.quota-cards').textContent.includes('DeepSeek Harness')"))
    assert.ok((await run("document.querySelector('.quota-card:nth-child(3)').textContent")).includes(translate('zh','noKeyLimit')))
    await press('.quota-switch button:first-child')
  }

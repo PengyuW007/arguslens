@@ -123,7 +123,8 @@ export function desktop(options:Options){
      return result.devices as (Snapshot & {received:number,payload:{collected:number}})[]
    }
    const readings=(rows:Snapshot[])=>rows.map(({device,platform,payload})=>({
-     device,platform,payload:project(payload.meters,payload.usage,payload.day,payload.usageSlotsV1)
+     device,platform,payload:{...project(payload.meters,payload.usage,payload.day,payload.usageSlotsV1),
+       ...(payload.tasks===null&&{tasks:null})}
    }))
    const snapshots=readings(await download())
    if(at!==generation)return

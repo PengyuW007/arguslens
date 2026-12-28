@@ -7,9 +7,11 @@ import assert from 'node:assert/strict'
 import {existsSync,mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {accountModels,directory,keyChange,monitors} from '../src/shared/connections.ts'
+import {accountModels,directory,keyChange,monitors,matchesProvider} from '../src/shared/connections.ts'
 import {adapters,meter} from '../src/main/adapters.ts'
+import {savedKeyAccess} from '../src/main/saved-key.ts'
 import {queryAccount} from '../src/main/account-query.ts'
+import {showReading} from '../src/renderer/quota-view.ts'
 import {createQuotas} from '../src/main/quotas.ts'
 import {userFiles} from '../src/main/storage.ts'
 import {translate} from '../src/shared/i18n.ts'
@@ -267,4 +269,77 @@ test('pause between OpenRouter requests prevents the follow-up credit check',asy
   await q.save({id:'openrouter',key})
   assert.equal(calls,1)
   assert.equal(q.get('openrouter'),undefined)
+})
+
+test('show configured or previously connected accounts without discovery placeholders',()=>{
+  for(const meter of [{id:'go',error:'noKey'},{id:'codex'},{id:'codex',error:'codexSignedOut'},
+    {id:'codex',error:'codexUnavailable'},{id:'cursor',notice:'cachedAccount',cursorEnabled:false},
+    {id:'claude-code',notice:'statusLineWaiting'},{id:'harness',error:'harnessSignedOut'}]){
+    assert.equal(showReading(meter,false),false)
+  }
+  assert.equal(showReading({id:'go',error:'invalidKey'},true),true)
+  assert.equal(showReading({id:'cursor',cursorEnabled:true,error:'cursorExpired'},false),true)
+  assert.equal(showReading({id:'codex',error:'codexUnavailable',previouslyConnected:true},false),true)
+  assert.equal(showReading({id:'codex',error:'invalidReading',codexStep:'account/rateLimits/read'},false),true)
+})
+
+const workspace='llm-example123'
+const quota={workspace_id:workspace,model:'qwen-plus',model_limit:{request_limit:30,request_limit_period:60},
+  workspace_limit:{usage_limit:10000,usage_limit_field:'total_tokens',usage_limit_period:6}}
+const limits=(quotas=[quota],page_no=1,total=quotas.length)=>({success:true,output:{quotas,page_no,total}})
+
+test('DashScope queries only the selected workspace and keeps rate ceilings distinct from balances',async()=>{
+  const entries=directory(discovery)
+  // Localized names for Bailian, Tongyi Qianwen and Qianwen.
+  for(const alias of ['qwen','dashscope','\u767e\u70bc','\u901a\u4e49\u5343\u95ee','\u5343\u95ee']){
+    assert.deepEqual(entries.filter(e=>matchesProvider(e,alias)).map(e=>e.monitor.id),['qwen-cn','qwen-sg'])
+  }
+  for(const [id,region] of [['qwen-cn','cn-beijing'],['qwen-sg','ap-southeast-1']]){
+    let page=0
+    const result=await queryAccount(id,key,async(url,options)=>{
+      page++
+      assert.equal(url,'https://'+workspace+'.'+region+'.maas.aliyuncs.com/api/v1/models/limits?page_no='+page+'&page_size=100')
+      assert.equal(options.method,'GET')
+      assert.equal(options.redirect,'error')
+      assert.equal(options.credentials,'omit')
+      assert.equal(options.headers.Authorization,'Bearer '+key)
+      return Response.json(limits([{...quota,model:'qwen-'+page,private:key}],page,2))
+    },true,workspace)
+    assert.equal(page,2)
+    assert.equal(result.left,null)
+    assert.deepEqual(result.rows[0].models,['qwen-1','qwen-2'])
+    assert.deepEqual(result.rows[0].limits[0],{account:[{amount:30,period:60,unit:'requests'}],
+      workspace:[{amount:10000,period:6,unit:'tokens'}]})
+    assert.doesNotMatch(JSON.stringify(result),/synthetic-test|llm-example|balance|remaining/)
+  }
+})
+
+test('reject malformed workspaces, plan keys and mismatched DashScope responses',async()=>{
+  const id='qwen-cn'
+  for(const invalid of ['','llm-','llm-x.bad','llm-x/','llm-x@host','https://example.org',undefined]){
+    assert.equal(keyChange({id,key,workspace:invalid}),undefined)
+    await assert.rejects(queryAccount(id,key,()=>assert.fail(),true,invalid),{code:'checkKey'})
+  }
+  assert.equal(keyChange({id,workspace,key:'sk-sp-example'}),undefined)
+  for(const data of [{success:false},limits([{...quota,workspace_id:'llm-other'}]),limits([quota,quota]),
+    limits([{...quota,model:key}]),limits([{...quota,model_limit:{request_limit:1,request_limit_period:0}}])]){
+    await assert.rejects(queryAccount(id,key,async()=>Response.json(data),true,workspace),{code:'invalidReading'})
+  }
+})
+
+test('DashScope stores the key and workspace together and never reveals workspace metadata as the key',async t=>{
+  const id='qwen-sg'
+  let calls=0
+  const q=setup(t,async()=>{calls++;return Response.json(limits())})
+  const access=savedKeyAccess(q.files,{decryptString:b=>b.reverse().toString()},{}).access
+  assert.equal(await q.save({id,key,workspace}),'saved')
+  assert.equal(q.get(id).rows[0].models[0],'qwen-plus')
+  assert.deepEqual(access({id,action:'reveal'}),{key})
+  await q.sync('timer')
+  assert.equal(calls,1)
+  await q.refresh(id)
+  assert.equal(calls,2)
+  assert.equal(await q.save({id,remove:true}),'saved')
+  assert.equal(q.get(id),undefined)
+  assert.equal(access({id,action:'reveal'}),'failed')
 })

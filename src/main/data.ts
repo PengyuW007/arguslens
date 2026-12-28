@@ -3,9 +3,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {calendarIn,calendarStart} from '../shared/calendar.ts'
-import {existsSync} from 'node:fs'
 import type {LocalSession} from './local-history.ts'
-import {DatabaseSync} from 'node:sqlite'
+import {openHistory,historyError} from './opencode-history.ts'
 import {summarizeCalls} from '../shared/task.ts'
 import type {ProviderModels} from '../shared/connections.ts'
 import {taskPrice} from './usage.ts'
@@ -41,9 +40,7 @@ export function snapshot(file:string,includeAll:Scope=false,local:LocalSession[]
  const extra=local.flatMap(item=>item.rows)
  let data
  let error
- if(existsSync(file)){
-   try{data=openCodeSnapshot(file,includeAll,extra)}catch{error='dbError'}
- }
+ try{data=openCodeSnapshot(file,includeAll,extra)}catch(cause){error=historyError(cause)}
  if(!data){
    const overview=includeAll?overviewFor(extra,includeAll,local.length):undefined
    data={sessions:[],rows:[],overview}
@@ -60,9 +57,9 @@ export function snapshot(file:string,includeAll:Scope=false,local:LocalSession[]
 }
 
 function openCodeSnapshot(file:string,includeAll:Scope,extra:LocalSession['rows']){
- const db=new DatabaseSync(file,{readOnly:true})
+ const db=openHistory(file)
+ if(!db)return
  try{
- db.exec("BEGIN")
  const sessions=db.prepare("SELECT id,parent_id,title,directory,time_updated,time_busy,time_idle,idle_outcome FROM session_v2 ORDER BY time_updated DESC LIMIT 200").all()
  const ids=sessions.map(()=>'?').join(',')
  const rows:any[]=[]

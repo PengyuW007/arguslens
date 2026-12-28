@@ -15,6 +15,14 @@ export function accountState(monitor:Monitor|undefined,saved:boolean,meter:any,l
  return connectionState(monitor,saved,meter)
 }
 
+// Keep discovery and login hints available in account management.
+export function showReading(meter:any,saved:boolean){
+ if(meter.id==='cursor')return !!meter.cursorEnabled
+ if(saved||meter.previouslyConnected)return true
+ if(meter.error)return meter.id==='codex'&&meter.codexStep==='account/rateLimits/read'
+ return !!meter.rows?.length
+}
+
 export function quotaView(value:string|null){
  return value==='cards'?'cards':'list'
 }

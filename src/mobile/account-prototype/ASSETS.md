@@ -1,6 +1,8 @@
 # Provider icons in the local simulation
 
-These third-party marks identify the products listed in the desktop directory. Each file is an unchanged copy from the linked source. The local preview renders each image next to its text label. Plans and regions share a mark. The xAI suggestion uses the Grok mark shown on the provider's API documentation.
+The [qwen.svg](https://github.com/PengyuW007/arguslens) placeholder is an original letter Q for the local simulation. It contains no provider artwork.
+
+The following third-party marks identify the products listed in the desktop directory. Each file is an unchanged copy from the linked source. The local preview renders each image next to its text label. Plans and regions share a mark. The xAI suggestion uses the Grok mark shown on the provider's API documentation.
 
 The marks belong to their respective owners. Their inclusion does not imply endorsement or grant redistribution rights. Keep these assets out of the production builds. Review each owner's terms and distribution notices before any public release.
 

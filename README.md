@@ -1,6 +1,6 @@
 # ArgusLens
 
-ArgusLens is a desktop monitor for OpenCode V2, Codex and DeepSeek Harness. It shows which models handled a task, how many tokens they used, and how much subscription quota remains. Version 0.1.0 is a preview. New installations start in **Monitor only** mode.
+ArgusLens is a desktop monitor for OpenCode V2, Codex, Qwen Code, MiniMax Code and DeepSeek Harness. It shows which models handled a task, how many tokens they used, and how much subscription quota remains. Version 0.1.0 is a preview. New installations start in **Monitor only** mode.
 
 See [Project_SSOT.md](Project_SSOT.md) for the date and details of each project change.
 
@@ -69,6 +69,8 @@ The app reads local sessions without API keys. You can use each client independe
 | --- | --- |
 | OpenCode V2 | `~/.local/share/opencode/opencode.db` under the configured XDG data directory |
 | Codex desktop and CLI | `~/.codex/sessions`, `~/.codex/archived_sessions` and titles from `session_index.jsonl`. Set `CODEX_HOME` for a different root. |
+| MiniMax Code | Local usage table in `~/.minimax/v2/sqlite/runtime-state.sqlite`. Set `MINIMAX_DATA_DIR` or `MAVIS_DATA_DIR` to override the root. |
+| Qwen Code | Monthly usage files under `~/.qwen/usage/token-usage-YYYY-MM.jsonl`. Set `QWEN_RUNTIME_DIR` or `QWEN_HOME` to override the root. |
 | DeepSeek Harness | Session logs under `~/.dsh/sessions`, including compressed v4 logs. Set `DSH_HOME` for a different root. |
 
 Search for `Codex` or `DeepSeek Harness` in **Task analysis** to find those sessions. The app reads session titles, directories, activity and reported usage locally. Local client monitors can use existing sign-ins. API monitors use provider keys. Activity from other devices or clients needs a local record in one of these sources.
@@ -244,9 +246,13 @@ Tap **Calls** or **Total tokens** to sort all model groups. Tap again to reverse
 
 ## Inspect a task
 
-1. Open **Task analysis**. **Today’s overview** shows model calls, total tokens and cache hit rate since midnight in the selected time zone. Totals include child sessions and all three local sources. Choose **Token details** to see all five categories or **Usage history** for longer comparisons. The timeline previews today’s latest 200 call groups from the 200 most recently updated sessions. Select a title or search the tree by title or directory to open a full session, including earlier days. Choose **Today’s overview** to clear the filters.
+OpenCode is optional. Task analysis and Analytics read local history from OpenCode V2, Codex, Qwen Code, MiniMax Code and DeepSeek Harness independently. A missing or empty database needs no setup. Connecting a provider checks the account and cannot import past tasks from another client.
+
+If a history view reports **Partial coverage**, totals reflect only readable records and Analytics export is disabled. Check the indicated source. For OpenCode, verify the data directory, read permissions and V2 schema. Retry after any database lock clears. Keep the original database intact. Account checks work independently.
+
+1. Open **Task analysis**. **Today’s overview** shows model calls, total tokens and cache hit rate since midnight in the selected time zone. Totals include child sessions and all available local sources. Choose **Token details** to see all five categories or **Usage history** for longer comparisons. The timeline previews today’s latest 200 call groups from the 200 most recently updated sessions. Select a title or search the tree by title or directory to open a full session, including earlier days. Choose **Today’s overview** to clear the filters.
 2. Select a session and choose a turn or **All turns**. The eight cards, **Model call breakdown** and timeline follow that selection. Each child has its own totals. Follow a delegation to inspect the child or return to its parent. Links outside the latest 200 sessions are unavailable.
-3. Check **Model calls** for OpenCode assistant messages, Codex usage records and DeepSeek Harness responses or attempts with positive usage. Interrupted Harness attempts without usage appear only in session details. The breakdown groups those calls by provider, model and reasoning tier, with the most frequent combinations first. **Total Tokens** shows the sum of all five token categories for each combination. Hover over a count or focus it to see all digits with thousands separators. Click to copy the digits without separators. A dash means a field was missing. **Planned** timeline entries match routing decisions by session ID suffix and time, so the association is approximate. Select **Log** on a planned entry to review matching records. Only **Actual** calls contribute to the totals.
+3. Check **Model calls** for OpenCode assistant messages, usage records from Codex, Qwen Code and MiniMax Code and DeepSeek Harness responses or attempts with positive usage. Interrupted Harness attempts without usage appear only in session details. The breakdown groups those calls by provider, model and reasoning tier, with the most frequent combinations first. **Total Tokens** shows the sum of all five token categories for each combination. Hover over a count or focus it to see all digits with thousands separators. Click to copy the digits without separators. A dash means a field was missing. **Planned** timeline entries match routing decisions by session ID suffix and time, so the association is approximate. Select **Log** on a planned entry to review matching records. Only **Actual** calls contribute to the totals.
 
 In **Today’s overview**, consecutive calls in the same session share a row until the provider, model or reasoning tier changes. Switching back starts a new row. Time gaps and activity in other sessions leave the group intact. Within a session, each new turn and each intervening event also starts a new group so you can follow the sequence of work.
 
@@ -271,6 +277,10 @@ Input tokens measure prompts and context. Output tokens cover replies and tool c
 Codex input excludes tokens shown under cache reads, and output excludes tokens shown under reasoning. This keeps the total consistent with the client. DeepSeek Harness reports cache usage separately. While Harness is writing a compressed record, ArgusLens shows completed records and retries the unfinished one on the next scan. A missing usage record cannot establish how much a provider billed.
 
 If the database cannot be read, check that OpenCode uses the V2 schema and that both apps share the same home directory and `XDG_DATA_HOME`. The default database is `~/.local/share/opencode/opencode.db`.
+
+For **MiniMax Code**, search for MiniMax Code in Task analysis or filter Analytics by `minimax-code`. ArgusLens reads the [local usage table](https://github.com/MiniMax-AI/minimax-code/blob/83d6ef829e74471eef2ab0adfac9fad361c71967/packages/local-runtime-v2/src/infra/db/schema/usage.ts) without an API key. For a named profile, set `MINIMAX_DATA_DIR` to its full directory path before starting ArgusLens. Only recorded responses count. No chat text, task titles or project paths are imported. For MiniMax models used through OpenCode or Qwen Code, filter by the recorded model in Analytics. Connecting MiniMax API or M Plan alone cannot supply task history.
+
+For **Qwen Code**, use a client that writes [monthly usage records](https://github.com/QwenLM/qwen-code/blob/782c9762e8c615fbb71f183879a372ef5520927c/packages/core/src/services/tokenUsageService.ts). Search for Qwen Code in Task analysis or select `qwen-code` in Analytics. Each session groups measured calls by model. These files do not establish a billing provider, task title, project path or prompt boundaries. ArgusLens skips chat transcripts and credentials. Older clients without usage records have no importable history.
 
 ## Analyze local usage
 
@@ -381,7 +391,7 @@ Press `/` to focus the **Account** field below any reset forecasts. Search by ac
 
 Click anywhere on a row with a chevron or focus it and press Enter or Space. The chevron points right when collapsed and down when expanded. A dot marks an account with no details. Click a card title with a chevron to toggle its details. Cards start expanded and keep their state until you leave the page. **Expand all** changes to **Collapse all** when every matching account with details is open. The action disappears when none have details.
 
-Leave the field blank to check an existing key. Choose **Remove** and confirm to clear that local key and its reading. The dashboard's **Sync now** refreshes the CLI and all configured monitors. Go and Codex always appear. DeepSeek Harness appears when its home directory exists. ArgusLens also looks for the local clients below. Other API monitors appear after you save a key.
+Leave the field blank to check an existing key. Choose **Remove** and confirm to clear that local key and its reading. The dashboard's **Sync now** refreshes the CLI and all configured monitors. The dashboard shows saved API monitors, authorized Cursor accounts and local clients with readings. Configured monitors stay visible when a check fails temporarily. Use **Account connection settings** for initial setup, signed-out clients and detected accounts such as a cached Cursor identity. Use **Ignored / paused** to restore excluded monitors.
 
 Sign in to DeepSeek Harness Desktop and select **Sync now** in ArgusLens. Expand **DeepSeek Harness** to see a masked phone number or email when available and the combined recharge and bonus balance for each currency. The account reports wallet amounts without a subscription percentage or reset time. ArgusLens checks the local sign-in at startup and every minute. It uses the default Platform grant from `~/.dsh/.credentials.yaml` or the absolute `DSH_HOME` directory to request your profile and balances from `platform.deepseek.com`. It keeps the result in memory. Signing out in Desktop clears the reading on the next sync. The separate DeepSeek API monitor may show the same funds if you use the same account. Neither balance enables routing.
 
@@ -419,12 +429,23 @@ Choose the region and plan that issued your key. Use an ordinary API key or the 
 | [OpenAI API](https://developers.openai.com/api/reference/resources/models/methods/list), [Anthropic](https://platform.claude.com/docs/en/api/models/list), [Google Gemini](https://aistudio.google.com/api-reference/models/list-models) | Use the provider's API key. The OpenAI API entry is independent of Codex. | Connection and visible models only. |
 | Moonshot AI / Kimi | Use a [CN](https://platform.kimi.com/docs/api/balance) or [Global](https://platform.kimi.ai/docs/api/balance) platform key. | Available balance, cash and vouchers in CNY or USD respectively. Kimi membership is separate. |
 | [Zhipu AI or Z.AI Coding Plan](https://github.com/zai-org/zcode/blob/main/docs/coding-plan-quota-remaining-api.md) | Use the corresponding Coding Plan key. | Remaining five-hour, weekly and MCP allowances when reported. Standard GLM accounts have no monitor here. |
+| [Qwen DashScope](https://help.aliyun.com/zh/model-studio/list-quotas) | Select Beijing or Singapore. Enter the workspace ID and a standard Model Studio API key for that workspace. | Per-model request and token rate limits at account and workspace level. |
 | MiniMax M Plan | Use a [CN](https://platform.minimax.cn/docs/m-plan/usage-rules.md) or [Global](https://platform.minimax.io/docs/m-plan/usage-rules.md) subscription key. | Five-hour and weekly windows, including exhausted and unlimited states. |
 | MiniMax API | Use a [CN](https://platform.minimax.cn/docs/api-reference/models/openai/list-models.md) or [Global](https://platform.minimax.io/docs/api-reference/models/openai/list-models.md) API key. | Connection and visible models only. |
 
 For OpenRouter, **No key limit** says nothing about available credit. The provider reports all-time key spend separately from the remaining amount for the current budget period. If the [account balance request](https://openrouter.ai/docs/api/api-reference/credits/get-remaining-credits) returns **Insufficient access**, the key's own readings remain available.
 
 For **Connection only**, the number is a model count. A plus sign marks a partial list. Open the account and select **Models visible to this key** to search the IDs returned by the provider. A successful list request can return zero models. It does not verify inference access, spending limits or credit. Check the provider console for billing. An unsupported directory entry cannot accept a key.
+
+For MiniMax, select **MiniMax M Plan** with the matching region and subscription key to check the windows your plan reports. **MiniMax API** shows visible models. Check the regional console for prepaid credit.
+
+### Check Qwen limits and local usage
+
+In **Subscription & quota → Manage accounts → Account connection settings**, search for **Qwen**, **DashScope** or **Bailian**. Select the region where you created the key. Copy the workspace ID (starting with `llm-`) and its standard API key from Model Studio, then choose **Save and sync**. Leave both fields blank for a later check or replace them together. Checks run at startup and on manual refresh. They never send a prompt.
+
+Choose **View model limits** and search by model. The count covers models with returned limit entries. A plus sign indicates partial results. Read **Account** and **Workspace** separately. For example, 300 requests / 60 s is a ceiling over 60 seconds. A dash means no supported ceiling was returned. The service does not report how much of that limit is left.
+
+[Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/users/configuration/auth/) can use different accounts. Its [local history](#inspect-a-task) works without a saved key. Do not enter OAuth credentials, administrative access keys or dedicated [Coding Plan](https://help.aliyun.com/zh/model-studio/coding-plan-faq) or [Token Plan](https://help.aliyun.com/zh/model-studio/token-plan-usage-quota) keys. Check the matching provider console for prepaid credit and remaining plan allowances. Connecting a workspace does not download its task history.
 
 ### Check OpenAI API credits
 

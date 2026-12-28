@@ -1,5 +1,4 @@
-import {DatabaseSync} from 'node:sqlite'
-import {existsSync} from 'node:fs'
+import {openHistory} from './opencode-history.ts'
 import {summarizeCalls} from '../shared/task.ts'
 import {sources} from '../shared/usage.ts'
 import type {ProviderModels} from '../shared/connections.ts'
@@ -87,10 +86,10 @@ export function rollups(file:string,local:LocalSession[],catalog:ProviderModels,
    }
  }
  try{
-   if(!existsSync(file)&&!local.length)return {tasks:null}
    for(const session of local)for(const row of session.rows)if(row.kind==='assistant')add(row,row.session,nativeCallId(row))
-   if(existsSync(file)){
-     const db=new DatabaseSync(file,{readOnly:true})
+   const db=openHistory(file)
+   if(!db&&!local.length)return {tasks:null}
+   if(db){
      try{
        for(const row of db.prepare("select m.id,m.session_id,m.time_created,m.data from session_message m join session_v2 s on s.id=m.session_id where m.type='assistant'").iterate()){
          add({kind:'assistant',at:row.time_created,...usageFields(JSON.parse(String(row.data)))},

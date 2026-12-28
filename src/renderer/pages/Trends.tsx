@@ -7,8 +7,21 @@ import {calendarIn} from '../../shared/calendar'
 import {compactCount,UsageNumber} from './UsageNumber'
 import React,{useEffect,useState} from 'react'
 import type {Lens} from '../../shared/ipc'
-import {combine,intervals,sources,type Interval,type RangeDays,type Analysis,type Totals,type Trend} from '../../shared/usage'
+import {combine,intervals,sources,type Interval,type RangeDays,type HistoryStatus,type Analysis,type Totals,type Trend} from '../../shared/usage'
 import type {Display} from '../display'
+
+export function HistoryWarning({result,ui:{t}}:{result?:HistoryStatus|null,ui:Display}){
+  const {error,historyErrors=[]}=result??{}
+  if(!error&&!historyErrors.length)return null
+  const issues=[t('partialCoverage')]
+  const sources=[...historyErrors]
+  if(error==='dbError')issues.push(t(error))
+  if(error==='historyFailed')sources.push(t('history'))
+  if(error==='historySchema')sources.push('OpenCode V2 (SQLite schema)')
+  if(error==='invalidHistory')sources.push('OpenCode V2 (JSON)')
+  if(sources.length)issues.push(t('unavailableSources').replace('{sources}',sources.join(' / ')))
+  return <div className="dashboard-error" role="alert">{issues.join(' · ')}</div>
+}
 
 export function useTrend<I extends Interval|RangeDays>(api:Lens,interval:I,busy:boolean,catalogAt:number,clock:Display['clock']){
   const [reading,setReading]=useState<{clock:typeof clock, result:(I extends RangeDays?Analysis:Trend)|null}>()
@@ -80,7 +93,8 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
     const groups=bucket.groups.filter(g=>!provider||g.provider===provider)
     return {start:bucket.start,day:day(bucket.start),groups,...combine(groups)}
   })
-  const focus=buckets.find(b=>b.day===selected)??buckets.at(-1)
+  const unavailable=(result?.error||result?.historyErrors?.length)&&!buckets.some(b=>b.calls)
+  const focus=unavailable?undefined:buckets.find(b=>b.day===selected)??buckets.at(-1)
   const max=Math.max(0,...buckets.map(b=>b.usd))
   const mostCalls=Math.max(0,...buckets.map(b=>b.calls))
   const next=focus&&buckets[buckets.indexOf(focus)+1]
@@ -99,7 +113,8 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
         {intervals.map(key=><button key={key} aria-pressed={interval===key} onClick={()=>{selectInterval(key);select(undefined)}}>{t(key)}</button>)}
       </div>
     </div>
-    {result===null?<p className="empty">{t('dbError')}</p>:<>
+    <HistoryWarning result={result} ui={ui}/>
+    {unavailable?null:result===null?<p className="empty">{t('unavailableSources').replace('{sources}',t('history'))}</p>:<>
       <div className="trend-caption"><span>{t('estimateUSD')}</span><span>{t('modelCalls')}</span><small>{t('periodHelp').replace('{zone}',timeZone)}</small></div>
       <div className="trend-chart" aria-busy={!focus}>
         {!focus&&Array.from({length:8},(_,i)=><button key={i} disabled aria-hidden="true"/>)}

@@ -11,6 +11,7 @@ import {once} from 'node:events'
 import {execFile,spawn,type ChildProcess} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {AccountError,meter} from './adapters.ts'
+import {readCredential} from './saved-key.ts'
 import {queryAccount} from './account-query.ts'
 import {clientUsage,type ClientPaths,type ClientID} from './client-usage.ts'
 import {harnessBalance} from './harness.ts'
@@ -207,6 +208,7 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
  commands:LocalAccounts={codex,harnessRoot:process.env.DSH_HOME||join(homedir(),'.dsh')}){
  // Keep Desktop contacts and balances out of the plugin's file-based meter cache.
  let harness:(Awaited<ReturnType<typeof harnessBalance>>&{at:number})|undefined
+ const connected=new Set<string>()
  const clients=new Map<ClientID,{id:ClientID,at:number,identity?:string,rows?:unknown[]}>()
  const {path,put,get}=files
  const saved=(id:string)=>fs.existsSync(path(id+'.key'))
@@ -226,6 +228,7 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    else excluded[uid]=state
    if(monitor){
      const id=monitor.id
+     connected.delete(id)
      // Invalidate the routing cache before changing visibility, including on resume.
      if(monitor.auth==='cli'||monitor.auth==='key')put(id+'.meter',{at:0,left:null})
      if(monitor.auth==='client')clients.delete(monitor.id)
@@ -244,12 +247,18 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
      if(!current())return Promise.reject(Error('Monitoring changed'))
      return request(url,options)
    }
+   function remember<T extends {rows?:unknown[],error?:string,notice?:string}>(reading:T|undefined){
+     if(reading?.rows?.length)connected.add(monitor.id)
+     else if(!reading||reading.error==='clientSignedOut'||reading.error==='harnessSignedOut')connected.delete(monitor.id)
+     return reading&&!reading.rows?.length&&connected.has(monitor.id)?{...reading,previouslyConnected:true}:reading
+   }
    if(monitor.auth==='client'){
      if(!commands.clients)return
      const remote=monitor.id==='cursor'?await commands.cursor?.(current):undefined
      if(!current())return
-     const reading=remote??await clientUsage(monitor.id,commands.clients,guarded)
+     const result=remote??await clientUsage(monitor.id,commands.clients,guarded)
      if(!current())return
+     const reading=remember(result)
      if(reading)clients.set(monitor.id,{id:monitor.id,at:Date.now(),...reading,
        ...(monitor.id==='cursor'?{cursorEnabled:!!remote}:{})})
      else clients.delete(monitor.id)
@@ -258,7 +267,7 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    if(monitor.auth==='desktop'){
      const root=commands.harnessRoot
      const balance=root&&fs.existsSync(root)?{...await harnessBalance(root,guarded),at:Date.now()}:undefined
-     if(current())harness=balance
+     if(current())harness=remember(balance)
      return
    }
    const n=monitor.id
@@ -274,14 +283,18 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
        try{info=meter(n,reading)}
        catch{throw new CodexError('invalidReading','account/rateLimits/read')}
      }else{
-       const key=safeStorage.decryptString(fs.readFileSync(path(n+'.key')))
+       const {key,workspace}=readCredential(n,safeStorage.decryptString(fs.readFileSync(path(n+'.key'))))
        const checkCredits=!timer||n!=='openrouter'||get(n+'.meter').creditError!=='permissionDenied'
-       info=await queryAccount(monitor.id,key,guarded,checkCredits)
+       info=await queryAccount(monitor.id,key,guarded,checkCredits,workspace)
      }
    }catch(error){
      if(error instanceof CodexError){
        info={left:null,error:error.code,codexStep:error.step,codexSource:error.source,codexTimeout:error.timedOut}
      }else info={left:null,error:monitor.auth==='cli'?'codexUnavailable':error instanceof AccountError?error.code:'checkKey'}
+   }
+   if(current()&&monitor.auth==='cli'&&info.error&&!['codexMissing','codexSignedOut','noQuotaSupport'].includes(info.error)){
+     const previous=get(n+'.meter')
+     if(previous&&previous.version===version&&(previous.rows?.length||previous.previouslyConnected))info.previouslyConnected=true
    }
    if(current())put(n+'.meter',{at:Date.now(),...info,version})
  }
@@ -311,7 +324,10 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    if(blocked(n))return 'failed'
    if(change.key&&!safeStorage.isEncryptionAvailable())return 'encryptionError'
    put(n+'.meter',{left:null,at:0})
-   if(change.key)fs.writeFileSync(path(n+'.key'),safeStorage.encryptString(change.key),{mode:0o600})
+   if(change.key){
+     const value=change.workspace?JSON.stringify({workspace:change.workspace,key:change.key}):change.key
+     fs.writeFileSync(path(n+'.key'),safeStorage.encryptString(value),{mode:0o600})
+   }
    else fs.rmSync(path(n+'.key'),{force:true})
    if(!change.key&&!legacy(n))fs.rmSync(path(n+'.meter'),{force:true})
    else await sync('manual',n)
@@ -332,7 +348,7 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
     const reading=clients.get(m.id)
     if(!reading)continue
     if(m.id==='claude-code'&&reading.rows&&Date.now()-reading.at>=60000){
-      meters.push({id:m.id,at:reading.at,identity:reading.identity,left:null,notice:'statusLineWaiting'})
+      meters.push({id:m.id,at:reading.at,identity:reading.identity,left:null,notice:'statusLineWaiting',previouslyConnected:true})
     }else meters.push(reading)
   }
   return {savedKeys,meters:meters.filter(m=>active(m.id)),excluded}

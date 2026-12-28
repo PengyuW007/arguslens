@@ -1,0 +1,10 @@
+<!-- Copyright 2026 PengyuW007
+     https://github.com/PengyuW007/arguslens
+     SPDX-License-Identifier: MPL-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="8" fill="#5644be"/>
+  <g stroke="white" stroke-width="3" fill="none" stroke-linecap="round">
+    <circle cx="15" cy="15" r="8"/>
+    <path d="M18 18l7 7"/>
+  </g>
+</svg>

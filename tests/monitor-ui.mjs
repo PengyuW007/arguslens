@@ -13,11 +13,20 @@ const preload=join(directory,'mock.cjs')
 writeFileSync(preload,`
  const {contextBridge}=require('electron')
  const excluded={}
+ const savedKeys={}
  const meters=[{id:'codex',at:Date.now(),rows:[{period:'hours',hours:5,value:45}]},{id:'cursor',notice:'cachedAccount'}]
  let fail=true
  contextBridge.exposeInMainWorld('lens',{
    language:async next=>next||new URLSearchParams(location.search).get('lang'),
-   dashboard:async()=>({rows:[],sessions:[],excluded,savedKeys:{},meters:meters.filter(m=>!excluded['monitor:'+m.id])}),
+   save:async({id,workspace,key})=>{
+     if(id!=='qwen-cn'||workspace!=='llm-demo'||key!=='synthetic')return 'failed'
+     savedKeys[id]=true
+     meters.push({id,at:Date.now(),left:null,rows:[{models:['qwen-'+ 'long-'.repeat(38)],limits:[{
+       account:[{amount:300,period:60,unit:'requests'}],workspace:[{amount:50000,period:6,unit:'tokens'}]
+     }]}]})
+     return 'saved'
+   },
+   dashboard:async()=>({rows:[],sessions:[],excluded,savedKeys,meters:meters.filter(m=>!excluded['monitor:'+m.id])}),
    catalog:async()=>({at:0,providers:{openai:{id:'openai',models:{
      example:{id:'example',name:'Example model',limit:{context:128000,output:8192},cost:{},modalities:{},reasoning:true,tool_call:false}
    }}},failed:false}),
@@ -93,6 +102,29 @@ async function test(win){
    }
    assert.equal(await run("document.querySelectorAll('.provider-row').length"),0)
    await capture('empty')
+   await filter('allProviders')
+   await open('Qwen DashScope (Beijing)')
+   await wait('#workspace-id')
+   await capture('qwen-setup')
+   assert.ok(await run("document.querySelector('#workspace-id').required"))
+   await run("document.querySelector('#workspace-id').value='llm-demo';document.querySelector('#monitor-key').value='synthetic'")
+   await click('.form-actions .primary')
+   await wait('.model-rates')
+   assert.ok(await run("document.querySelector('.model-rates').innerText.includes('300 requests / 60 s')"))
+   assert.equal(await run("document.querySelector('#monitor-key').value"),'')
+   await run("document.querySelector('.model-rates').scrollIntoView({block:'center'})")
+   await capture('qwen-limits')
+   await run("document.querySelector('dialog').close()")
+   await wait('.quota-group .model-limits')
+   await capture('qwen-list')
+   await click('.quota-switch button:last-child')
+   await wait('.quota-card .model-limits')
+   await capture('qwen-cards')
+   await click('.quota-card .model-limits')
+   await wait('.model-rates')
+   assert.ok(await run("document.querySelector('.model-rates').innerText.includes('tokens / 6 s')"))
+   await run("document.querySelector('dialog').close()")
+   await click('.quota-switch button:first-child')
  }
 }
 app.commandLine.appendSwitch('force-device-scale-factor','1')
