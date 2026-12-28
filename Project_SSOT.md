@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-28 - Detect Codex bundled in the ChatGPT Mac app
+
+- Find the Codex app-server executable in current and legacy ChatGPT.app and Codex.app resource layouts on macOS, including nested CLI bundles. Finder-launched ArgusLens can use the desktop app without inheriting a shell PATH.
+- Show pending setup when the client is missing, link to the official Codex CLI guide and explain how to sign in and retry. Cover discovery, precedence and account settings with synthetic fixtures. Rebuild the desktop app. Mac hardware validation remains pending. No credential migration is required.
+
 ### 2026-12-28 - Align desktop call detail actions
 
 - Grouped export and maximize controls on the right of the desktop call details toolbar and added a subtle divider between them. No upgrade steps are required.

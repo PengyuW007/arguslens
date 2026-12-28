@@ -79,6 +79,7 @@ writeFileSync(preload,`
    })}
  }
  contextBridge.exposeInMainWorld('lens',{
+   openBulletin:async url=>{document.documentElement.dataset.opened=url;return true},
    holdTrend:()=>{pending=new Promise(resolve=>{release=resolve})},
    releaseTrend:()=>{release();pending=undefined},
    previewGrants:async()=>document.querySelector('.api-credits details')?'unsupported':{at:Date.now(),grants:[
@@ -720,9 +721,20 @@ async function test(win){
    await run("[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('Codex')).click()")
    await until("document.querySelector('.connection-detail')?.textContent.includes('Codex CLI not found')")
    assert.equal(await run("!!document.querySelector('.account-login')"),false)
-   assert.ok(!(await run("document.querySelector('.connection-detail').textContent")).includes(translate('en','clientMissing')))
+   assert.ok(await run("document.querySelector('.connection-tools [data-state=pendingCheck]')!==null"))
+   assert.match(await run("document.querySelector('.connection-detail').textContent"),/Update the ChatGPT desktop app.*official Codex CLI.*Check signed-in client/)
+   await press('.codex-setup')
+   assert.equal(await run("document.documentElement.dataset.opened"),'https://developers.openai.com/codex/cli')
+   await fits('dialog,.connection-detail,.form-actions,.codex-setup')
+   await press('dialog [lang=zh]')
+   await until("document.documentElement.lang.startsWith('zh')")
+   assert.ok((await run("document.querySelector('.connection-detail').textContent")).includes(translate('zh','clientMissing')))
+   await fits('dialog,.connection-detail,.form-actions,.codex-setup')
+   await press('dialog [lang=en]')
+   await until("document.documentElement.lang==='en'")
    await press('.form-actions .primary')
    await until("document.querySelector('.connection-detail')?.textContent.includes('Codex Desktop · account/read · Timeout')")
+   assert.ok(await run("!!document.querySelector('.connection-tools [data-state=checkFailed]')&&!document.querySelector('.codex-setup')"))
    for(const lang of ['zh','en']){
      await press('dialog [lang='+lang+']')
      await until(`document.documentElement.lang.startsWith('${lang}')`)

@@ -66,9 +66,14 @@ async function desktopCommand(home:string,env:NodeJS.ProcessEnv,platform:NodeJS.
    if(exe)return {exe,env,bundled:true}
  }
  if(platform==='darwin'){
-   for(const dir of ['/Applications',join(home,'Applications')]){
-     const exe=join(dir,'Codex.app/Contents/Resources/codex')
-     if(executable(exe))return {exe,env,bundled:true}
+   // The Codex desktop app moved into ChatGPT.app. Releases have shipped
+   // both the legacy flat executable and newer bundled CLI layouts.
+   for(const dir of ['/Applications',join(home,'Applications')])for(const app of ['ChatGPT.app','Codex.app']){
+     const resources=join(dir,app,'Contents/Resources')
+     for(const relative of ['codex-cli/bin/codex','codex-cli/CodexCLI.app/Contents/MacOS/codex','codex']){
+       const exe=join(resources,relative)
+       if(executable(exe))return {exe,env,bundled:true}
+     }
    }
  }
 }

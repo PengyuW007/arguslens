@@ -4,6 +4,7 @@
 
 import {platformPreview} from './openai-window.ts'
 import {isBillingPage} from '../shared/openai-billing.ts'
+import {codexSetupUrl} from '../shared/connections.ts'
 import {desktopKeys} from './desktop-auth.ts'
 import {rollups,bulletins,failedReadings} from './monitor.ts'
 import {desktop,desktopConfig} from './desktop.ts'
@@ -185,7 +186,8 @@ app.whenReady().then(async()=>{
      return result
    },
    openBulletin:async value=>{
-     const url=isBillingPage(value)||value==='https://cursor.com/dashboard?tab=usage'?value:news.link(value)
+     const url=isBillingPage(value)||value==='https://cursor.com/dashboard?tab=usage'||value===codexSetupUrl
+       ?value:news.link(value)
      if(!url)return false
      await shell.openExternal(url)
      return true

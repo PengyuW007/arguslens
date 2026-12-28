@@ -7,6 +7,7 @@ import {connectionState,type Monitor} from '../shared/connections.ts'
 // Desktop filters distinguish a supported client awaiting data from an unsupported provider.
 export function accountState(monitor:Monitor|undefined,saved:boolean,meter:any,local:boolean){
  if(!monitor&&!local)return 'providerDirectory'
+ if(monitor?.id==='codex'&&meter?.error==='codexMissing')return 'pendingCheck'
  if(monitor?.auth==='client'||monitor?.auth==='desktop'){
    if(!meter)return local?'pendingCheck':'providerDirectory'
    if(meter.error)return 'checkFailed'

@@ -75,15 +75,17 @@ The app reads local sessions without API keys. You can use each client independe
 
 Search for `Codex` or `DeepSeek Harness` in **Task scheduling** to find those sessions. The app reads session titles, directories, activity and reported usage locally. Local client monitors can use existing sign-ins. API monitors use provider keys. Activity from other devices or clients needs a local record in one of these sources.
 
-Local history remains visible even when an account check fails. In **Subscription & quota**, open **Manage accounts** and select **Account connection settings**. Choose **Codex**. Use **Check signed-in client** first. ArgusLens looks for a standalone CLI, including NVM installations on macOS and Linux. If none is found, it checks the registered Windows Store app or Codex.app in /Applications or ~/Applications on macOS.
+Local history remains visible even when an account check fails. In **Subscription & quota**, open **Manage accounts** and select **Account connection settings**. Choose **Codex**. Use **Check signed-in client** first. ArgusLens looks for a standalone CLI, including NVM installations on macOS and Linux. If none is found, it checks the registered Windows Store app or the Codex executable bundled with ChatGPT.app or Codex.app in /Applications or ~/Applications on macOS. It supports the legacy flat executable and current bundled CLI layouts.
 
 Two installers can show the same version. Open **ArgusLens → About ArgusLens → Source code** and compare the commit at the end of the address with the build you received. For support, share the short commit, operating system, provider and status line. Keep account details and credentials private.
 
 **No readings available** means the monitor has no data yet. For Codex, use the account detail to narrow down the cause.
 
-- **Codex CLI not found** means the app could not locate an executable. Check the installation and select **Check signed-in client** again. On Windows a manual check retries Store discovery immediately. If the app has no compatible bundled executable, install the official standalone CLI.
+- **Pending** with **Codex CLI not found** means ArgusLens could not find an executable to check. On Mac, put the updated ChatGPT app with Codex in Applications. ChatGPT Classic alone is insufficient. Alternatively, use **Codex CLI ↗** to open the [official installation guide](https://developers.openai.com/codex/cli). Sign in to Codex with the intended ChatGPT account and select **Check signed-in client** again. On Windows a manual check retries Store discovery immediately.
 - A **Get-AppxPackage** or **launch** failure means Windows package discovery or process startup failed. **initialize**, **account/read** and **account/rateLimits/read** identify the last step attempted. Retry a failed check before changing accounts.
 - **Codex CLI signed out** refers to the selected client. Choose **Sign in with Codex** only if you want to sign in there. An API key or Amazon Bedrock account cannot provide the ChatGPT subscription windows. Use the intended ChatGPT account and check again.
+
+ArgusLens reads subscription windows through the compatible local Codex app-server in the signed-in desktop app or standalone CLI. The regular ChatGPT desktop chat view and ChatGPT web page do not expose this local account-reading interface. The check does not copy authentication credentials or send prompts.
 
 ArgusLens checks the local Codex CLI and configured usage monitors at startup and once a minute. Connection-only monitors run at startup and on demand. These checks never run inference or send prompts or project files.
 
@@ -424,7 +426,7 @@ Choose the region and plan that issued your key. Use an ordinary API key or the 
 | Account | Setup | What the row shows |
 | --- | --- | --- |
 | OpenCode Go | Enter a Go API key. | The lowest remaining percentage across the five-hour, weekly, and monthly windows. |
-| Codex | Sign in with your subscription using a standalone CLI or a compatible desktop bundle. | Remaining Codex quota reported by the CLI. ChatGPT web limits are separate. |
+| Codex | Sign in with your ChatGPT account using a standalone CLI or a compatible desktop bundle. | Only the quota windows reported by Codex. Some plans share usage with ChatGPT. |
 | DeepSeek Harness | Sign in to Desktop. | Masked contact and remaining wallet balances by currency. |
 | DeepSeek API | Enter a direct DeepSeek API key. | Paid and granted balances by currency. The router never uses this account. |
 | Vercel AI Gateway | Enter an AI Gateway API key. | [Team credit balance and lifetime spend](https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api) in USD. The balance excludes Token Pass credits. |
