@@ -45,3 +45,34 @@ export function calendarStart(date:Date, dayInZone:ReturnType<typeof calendarIn>
   }
   return high
 }
+
+export type Dates={from:string,to:string}
+
+export function shiftDay(day:string,offset:number){
+  return new Date(Date.parse(day)+offset*86400000).toISOString().slice(0,10)
+}
+
+export function dayCount({from,to}:Dates){
+  return (Date.parse(to)-Date.parse(from))/86400000+1
+}
+
+// End at the next local midnight, exclusive. DST days need not last 24 hours.
+export function historyWindow(from:unknown,to:unknown,zone:string,now=Date.now()){
+  function valid(day:unknown):day is string{
+    return typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day))&&shiftDay(day,0)===day
+  }
+  if(!valid(from)||!valid(to))return
+  const days=dayCount({from,to})
+  const calendar=calendarIn(zone)
+  if(days<1||days>366||from<'1970-01-01'||to>calendar(now))return
+  const start=calendarStart(new Date(from),calendar)
+  const through=Math.min(now,calendarStart(new Date(shiftDay(to,1)),calendar)-1)
+  if(start>through)return
+  return {start,through,days,day:to,zone}
+}
+
+export function hourSlot(zone:string){
+  const calendar=calendarIn(zone)
+  const hour=new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'2-digit',hourCycle:'h23'})
+  return (at:number)=>((new Date(calendar(at)).getUTCDay()+6)%7)*24+Number(hour.format(at))
+}

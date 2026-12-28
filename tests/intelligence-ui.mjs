@@ -94,6 +94,7 @@ contextBridge.exposeInMainWorld('lens',{
    {id:'codex',at:checks.length?deadline+1000:now,left:checks.length>1?100:remaining,
      rows:[{period:'hours',hours:168,value:checks.length>1?100:remaining,reset:checks.length>1?deadline+168*3600000:Date.parse('2027-01-02T17:56:54-05:00')}]}
  ]:[...(args.has('multi')?[{id:'go',at:now,left:72,rows:[{period:'hours',hours:5,value:72,reset:now+14400000}]}]:[]),{id:'codex',at:now,left:args.has('multi')?51:early?82:null,error:args.has('reports')?'codexUnavailable':undefined,
+  previouslyConnected:args.has('reports'),
   rows:args.has('multi')||args.has('busy')||args.has('rounds')||early?[{period:'hours',hours:5,value:82,reset:now+7200000},{period:'weekly',value:early?91:51,reset:now+172800000}]:[{period:'weekly',value:50}]},
   {id:'deepseek',at:now,left:true,rows:[{currency:'CNY',value:'95.50',paid:'95.50',bonus:'0'}]},
   {id:'minimax-coding-plan',at:now-61000,left:73,rows:[{period:'weekly',value:73}]}
@@ -331,7 +332,7 @@ try{
   const projected=await run("Array.from(document.querySelectorAll('.early-reset'),e=>[e.querySelector('time').textContent,e.querySelector('small').textContent])")
   assert.deepEqual(projected[0],projected[1])
   assert.ok(projected[0][0].endsWith('12/27 19:00')&&projected[0][1].endsWith('01/02 17:56'))
-  assert.ok(await run("!document.querySelector('.quota-group:nth-child(2) .early-reset')&&document.querySelector('.quota-group:last-child .quota-summary').textContent.includes('93%')"))
+  assert.ok(await run("!document.querySelector('.quota-group:nth-child(2) .early-reset')&&document.querySelector('.quota-group:last-child .quota-overview').textContent.includes('93%')"))
   await capture('toronto-'+lang+width)
   await run("Date.now=()=>Date.parse('2026-12-27T19:00:02-05:00');void 0")
   await wait("window.lens.checks().length===1&&!document.querySelector('.forecast-source button:disabled')")

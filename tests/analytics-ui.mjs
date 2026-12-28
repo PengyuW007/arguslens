@@ -21,10 +21,10 @@ writeFileSync(preload,`
    {id:'go',left:9,at:now,rows:[{period:'hours',hours:5,value:9,reset:now+3600000}]}]
  function dashboard(view){
    const interval=view?.interval
-   if(!interval||interval==='today')return {sessions:[],rows:[],meters}
+   if(!interval||interval==='tasks')return {sessions:[],rows:[],meters}
    if(state==='error')throw Error()
    if(typeof interval==='string')return {interval,at:now,buckets:[]}
-   const days=Array.from({length:interval},(_,i)=>new Date(Date.UTC(2026,11,28-interval+i)).toISOString().slice(0,10))
+   const days=Array.from({length:interval},(_,i)=>new Date(Date.parse(view.to)-(interval-i-1)*86400000).toISOString().slice(0,10))
    const rows=[]
    if(state!=='empty')for(const [i,day] of ['',...days].entries()){
      for(let j=0;j<7;j++){
@@ -76,58 +76,73 @@ async function test(win,width,height,lang){
  }
  win.setContentSize(width,height)
  await load('full')
- await until("document.querySelectorAll('.plot button').length===30")
- await until("document.querySelectorAll('.heat-grid button').length===168")
- assert.ok(await run("!!document.querySelector('.analysis-providers')&&!document.querySelector('.pace')"))
- const other=lang==='zh'?'en':'zh'
- async function checkLanguage(language){
-   const t=key=>translate(language,key)
-   const content=selector=>run("document.querySelector('"+selector+"').textContent")
-   await until("document.querySelector('.analytics-page h2')?.textContent==="+JSON.stringify(t('analytics')))
-   assert.equal(await content('nav button:nth-child(3)'),t('analytics'))
-   assert.equal(await run("document.querySelector('.export-trigger').ariaLabel"),t('analyticsExport'))
-   assert.deepEqual(await run("Array.from(document.querySelectorAll('#export-formats button'),b=>b.textContent)"),
-     ['CSV','JSON'].map(format=>t('exportFormat').replace('{format}',format)))
-   assert.equal(await run("document.querySelector('.trend-tools .languages').ariaLabel"),t('analyticsRange'))
-   assert.equal(await run("document.querySelector('.analysis-metrics button:last-child small').title"),t('cacheHitHelp'))
-   assert.ok((await content('.analysis-metrics button:last-child')).includes(t('cacheHitRate')))
-   const copy=await content('.analytics-page')
-   assert.doesNotMatch(copy,/\{\w+\}/)
-   if(language==='zh')assert.doesNotMatch(copy,/Analytics|Avg\.|Directory|Projects|prior|timed|priced|Other|At this pace|Empty by|left at reset|View all|Top 5|Export|Tokens|\d+d\b/)
-   else assert.doesNotMatch(copy,/\p{Script=Han}/u)
- }
- await checkLanguage(lang)
- await capture('overview')
- await click('.analysis-metrics button:last-child')
- assert.equal(await run("document.querySelector('.analysis-metrics button:last-child b').textContent"),'70.00%')
- await run("document.querySelector('.heat-grid button').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))")
- await until("document.querySelectorAll('.heat-grid button')[1]===document.activeElement")
- await click('.heat-grid button')
- await until("document.querySelector('.heat-grid button').ariaPressed==='true'")
- await run('scrollTo(0,document.documentElement.scrollHeight)')
- await capture('activity')
- await run('scrollTo(0,0)')
- const aligned=await run(`(()=>{
-   const rects=selector=>Array.from(document.querySelectorAll(selector),e=>e.getBoundingClientRect())
-   const metrics=rects('.analysis-metrics button')
-   const [chart,models,projects,plans]=rects('.analysis-grid>article')
-   return [chart,projects].every(r=>r.left===metrics[0].left&&r.right===metrics[2].right)&&
-     [models,plans].every(r=>r.left===metrics[3].left&&r.right===metrics[3].right)&&
-     chart.top===models.top&&chart.bottom===models.bottom&&projects.top===plans.top&&
-     [...document.querySelectorAll('.analysis-grid>article')].every(el=>el.scrollWidth<=el.clientWidth)
+ const bars=n=>until("document.querySelectorAll('.daily-chart button').length==="+n)
+ await bars(1)
+ const bounds=()=>run(`(()=>{
+   const rect=selector=>{const {left,right,top}=document.querySelector(selector).getBoundingClientRect();return [left,right,top].map(Math.round)}
+   return [rect('.usage-filters'),rect('.usage-filters .filter-trigger'),rect('.usage-filters .picker:last-child')]
  })()`)
- assert.ok(aligned,'Analytics panels must follow the four metric columns')
- await click('.export-trigger')
- await until("document.querySelector('#export-formats:popover-open')")
- await capture('export')
- assert.ok(await run(`(()=>{
-   const menu=document.querySelector('#export-formats').getBoundingClientRect()
-   const trigger=document.querySelector('.export-trigger').getBoundingClientRect()
-   return menu.top>=trigger.bottom&&Math.abs(menu.right-trigger.right)<1&&menu.bottom<=innerHeight
- })()`))
- await click('.export-trigger')
- await until("!document.querySelector('#export-formats:popover-open')")
- await click('.analysis-metrics button:nth-child(2)')
+ const initial=await bounds()
+ assert.ok(await run("!!document.querySelector('.chart-panel .export-trigger')&&!document.querySelector('.analysis-heading .export-trigger')"))
+ assert.match(await run("document.querySelector('.token-summary article:nth-child(2) b').textContent"),/M$/)
+ assert.match(await run("document.querySelector('.rank-row span:last-of-type').textContent"),/M$/)
+ await click('.usage-filters .filter-trigger')
+ await run(`(()=>{
+   const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set
+   document.querySelectorAll('.date-popup input').forEach((input,i)=>{
+     set.call(input,i?'2023-12-28':'2022-12-28')
+     input.dispatchEvent(new Event('input',{bubbles:true}))
+   })
+ })()`)
+ await click('.apply-dates')
+ await bars(366)
+ assert.equal(await run("document.querySelector('.daily-chart small').textContent"),'2022-12-28')
+ const crossYear=async()=>{
+   assert.deepEqual(await bounds(),initial)
+   assert.equal(await run("document.querySelector('.cross-year').textContent"),'2022/12/28–2023/12/28')
+   assert.ok(await run(`(()=>{
+     const label=document.querySelector('.cross-year')
+     const style=getComputedStyle(label)
+     if(style.fontSize!=='12px'||style.fontFamily!==getComputedStyle(document.body).fontFamily)return false
+     const text=document.createRange()
+     text.selectNodeContents(label)
+     const box=label.getBoundingClientRect(), line=text.getBoundingClientRect()
+     return text.getClientRects().length===1 && line.left>=box.left && line.right<=box.right
+   })()`),'Both dates must fit on one line in the standard 12px interface font')
+ }
+ await crossYear()
+ await click('nav button:first-child')
+ await until("document.querySelector('.task-page')")
+ await crossYear()
+ await click('nav button:nth-child(3)')
+ await bars(366)
+ await click('.usage-filters .filter-trigger')
+ await click('.date-popup>div button:nth-child(3)')
+ await bars(7)
+ await until("document.querySelectorAll('.usage-split article').length===2")
+ assert.ok(await run("document.documentElement.scrollHeight<=innerHeight"))
+ await capture('usage')
+ await click('.chart-panel .usage-tabs button:last-child')
+ await until("document.querySelectorAll('.heat-grid button').length===168")
+ await click('.heat-grid button[aria-disabled=false]')
+ await until("document.querySelector('.task-path button')")
+ assert.deepEqual(await bounds(),initial)
+ await click('.task-path button')
+ await until("document.querySelector('.heat-grid')")
+ await click('.analysis-heading .usage-tabs button:last-child')
+ await bars(7)
+ await capture('cost')
+ assert.ok(await run("!document.querySelector('.daily-chart button').dataset.tooltip.includes(document.querySelector('.daily-chart button small').textContent)"))
+ await click('.daily-chart button')
+ await until("document.querySelector('.task-path button')")
+ await click('.task-path button')
+ await bars(7)
+ assert.equal(await run("document.querySelector('.analysis-heading .usage-tabs button:last-child').ariaPressed"),'true')
+ await click('.analysis-heading .usage-tabs button:first-child')
+ await until("document.querySelector('.heat-grid')")
+ await click('.chart-panel .usage-tabs button:first-child')
+ await click('.analysis-heading>button')
+ await until("document.querySelector('.analysis-projects button')")
  await click('.analysis-projects button')
  await until("document.querySelectorAll('.analysis-projects summary').length===7")
  await click('.analysis-projects details:last-child summary')
@@ -142,25 +157,18 @@ async function test(win,width,height,lang){
      Array.from(document.querySelectorAll('.project-line>:not(:first-child)')).every(cell=>cell.scrollWidth<=cell.clientWidth)
  })()`),'Keep prices near project names and align the header, summaries and expanded model rows')
  await capture('project')
- for(const language of [other,lang]){
+ await click('.usage-dialog form button')
+ await click('.usage-filters .filter-trigger')
+ await click('.date-popup>div button:nth-child(5)')
+ await bars(90)
+ await click('.usage-filters .picker:last-child .filter-trigger')
+ await click('.provider-popup button:last-child')
+ await until("document.querySelector('.provider-popup button:last-child').ariaPressed==='true'")
+ for(const language of [lang==='zh'?'en':'zh',lang]){
    await click('header [lang='+language+']')
-   await checkLanguage(language)
-   assert.equal(await run("document.querySelectorAll('.analysis-projects summary').length"),7)
-   assert.ok(await run("!!document.querySelector('.analysis-projects details:last-child[open]')"))
-   assert.ok(await run("document.querySelector('.analysis-metrics button:nth-child(2)').ariaPressed==='true'"))
-   assert.ok(await run("document.querySelector('.analysis-projects').textContent.includes('/work/private/ArgusLens')"))
- }
- for(const [i,n] of [[1,7],[3,90]]){
-   await click('.trend-tools .languages button:nth-child('+i+')')
-   await until("document.querySelectorAll('.plot button').length==="+n)
- }
- await run("const select=document.querySelector('.trend-tools select');select.value='opencode-go';select.dispatchEvent(new Event('change',{bubbles:true}))")
- await until("document.querySelectorAll('.analysis-metrics button:disabled').length===2")
- for(const language of [other,lang]){
-   await click('header [lang='+language+']')
-   await checkLanguage(language)
-   assert.equal(await run("document.querySelector('.trend-tools select').value"),'opencode-go')
-   assert.equal(await run("document.querySelectorAll('.plot button').length"),90)
+   await until("document.querySelector('nav button:nth-child(3)').textContent==="+JSON.stringify(translate(language,'analytics')))
+   assert.equal(await run("document.querySelector('.export-trigger').ariaLabel"),translate(language,'analyticsExport'))
+   await bars(90)
  }
  await capture('plan')
  await run(`
@@ -170,6 +178,11 @@ async function test(win,width,height,lang){
    void 0
  `)
  await click('.export-trigger')
+ assert.ok(await run(`(()=>{
+   const box=document.querySelector('.export-trigger').getBoundingClientRect()
+   const menu=document.querySelector('#export-formats').getBoundingClientRect()
+   return Math.abs(menu.right-box.right)<1 && Math.abs(menu.top-box.bottom-6)<1
+ })()`),'Align the export menu below its button')
  await click('#export-formats button:first-child')
  await until("!document.querySelector('#export-formats:popover-open')")
  assert.match(await run('window.filename'),/^ArgusLens-.*\.csv$/)
@@ -196,11 +209,25 @@ async function test(win,width,height,lang){
  await capture('quota')
  await run("const field=document.querySelector('.view-search input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,'Codex');field.dispatchEvent(new Event('input',{bubbles:true}))")
  await until("document.querySelectorAll('.provider-trends').length===1")
- await click('.provider-trends')
- await until("document.querySelector('.trends .trend-tools select')?.value==='openai'")
- await click('.analytics-back')
- await until("document.querySelector('.quota-page')")
- assert.equal(await run("document.querySelector('.view-search input').value"),'Codex')
+ for(const trigger of ['.quota-summary','.card-toggle']){
+   if(trigger==='.card-toggle')await click('.quota-switch button:last-child')
+   await click(trigger)
+   await until(`document.querySelector('${trigger}').ariaExpanded==='false'`)
+   assert.ok(await run(`(()=>{
+     const button=document.querySelector('.quota-title .provider-trends')
+     const name=document.querySelector('${trigger}').getBoundingClientRect()
+     const rect=button.getBoundingClientRect()
+     return button.ariaLabel.includes('Codex')&&!button.parentElement.closest('button')&&
+       rect.left>=name.right && rect.left-name.right<14 && rect.top<name.bottom && rect.bottom>name.top
+   })()`),'Keep the trend shortcut next to the collapsed subscription name')
+   await click('.provider-trends')
+   await until("document.querySelector('.usage-filters .picker:last-child .filter-trigger')?.title==='OpenAI'")
+   await click('.analytics-back')
+   await until(`document.querySelector('${trigger}')?.ariaExpanded==='false'`)
+   assert.equal(await run("document.querySelector('.view-search input').value"),'Codex')
+   await click(trigger)
+ }
+ await click('.quota-switch button:first-child')
  await click('.quota-actions .primary')
  await until("document.querySelector('#quota-menu:popover-open')")
  await click('#quota-menu .routing-open')
@@ -211,13 +238,13 @@ async function test(win,width,height,lang){
  assert.equal(await run("document.querySelector('.records-tools button')"),null)
  await load('partial')
  await until("document.querySelector('.analytics-page .dashboard-error')?.textContent.includes('Codex')")
- assert.ok(await run("document.querySelector('.export-trigger').disabled && !!document.querySelector('.analysis-metrics')"))
+ assert.ok(await run("document.querySelector('.export-trigger').disabled && !!document.querySelector('.token-summary')"))
  await capture('partial')
  for(const state of ['empty','error']){
    await load(state)
    const expected=state==='empty'?translate(lang,'noUsage'):translate(lang,'unavailableSources').replace('{sources}',translate(lang,'history'))
    await until("document.querySelector('.analytics-page .empty')?.textContent==="+JSON.stringify(expected))
-   assert.ok(await run("document.querySelector('.export-trigger').disabled"))
+   assert.ok(await run("!document.querySelector('.export-trigger')"))
    await capture(state)
  }
  console.log('Analytics passed',lang,width,height)

@@ -12,6 +12,14 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-28 - Link desktop task details to usage and cost filters
+
+- Share date and provider filters across Task scheduling and Usage & costs. Open matching task details from daily bars, weekday and hour cells, model rankings and providers. Place Cost trends shortcuts beside subscription names in both list and card views, including collapsed accounts.
+- Query local history within validated calendar bounds, including sessions outside the recent list. Keep the tree, model lists and grouped calls independently scrollable and allow users to maximize the timeline.
+- Localize the desktop controls in Chinese and English, use compact counts, keep cross-year ranges on one line in the standard 12px interface font and label project totals. Align the provider list beneath its selector in the comparison dialog and track window resizing for filter and export menus. Separate filtered per-call exports from daily summaries.
+- Let users choose minutes or hours for upcoming subscription reset alerts in Settings or the bell. Preserve saved hours, the 24-hour default, dismissals and independent low quota alerts.
+- Update both guides and cover calendar boundaries, SQLite reads, exports, layout, filters, alert thresholds and return navigation with synthetic data. Rebuild the desktop client. No migration is required.
+
 ### 2026-12-28 - Identify the signed-in account and group desktop sync controls
 
 - Show a name or email initial and a masked address in the desktop and mobile brand menus. Keep sync warnings visible and count desktop snapshot sources in account details.

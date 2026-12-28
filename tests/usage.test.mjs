@@ -156,6 +156,41 @@ test('deduplicate active alerts, preserve dismissals across errors and rearm on 
   }
 })
 
+test('include a reset at exactly 30 minutes but not a millisecond earlier',()=>{
+  const options=preferences('{"resetAmount":30,"resetUnit":"minutes"}')
+  const reset=now+30*60000
+  const meter={...plan,rows:[{value:30,reset}]}
+  const [alert]=check([meter],{},options).alerts
+  assert.equal(alert.kind,'reset')
+  assert.equal(alert.reset,reset)
+  assert.deepEqual(check([{...meter,rows:[{value:30,reset:reset+1}]}],{},options).alerts,[])
+  assert.deepEqual(check([meter],{},preferences('{"resetAmount":29,"resetUnit":"minutes"}')).alerts,[])
+  assert.equal(check([meter],{},preferences('{"resetAmount":1,"resetUnit":"hours"}')).alerts.length,1)
+  assert.deepEqual(check([meter],{[alert.key]:reset},defaults).alerts,[])
+  assert.deepEqual(preferences(JSON.stringify(options)),options)
+  for(const invalid of [{resetUnit:'seconds',resetAmount:30},{resetUnit:'minutes',resetAmount:0},{resetAmount:6},{resetUnit:'minutes',resetHours:12}]){
+    assert.deepEqual(preferences(JSON.stringify(invalid)),defaults)
+  }
+})
+
+test('use the saved reset lead time without overriding dismissals or low quota alerts',()=>{
+  for(const resetHours of [undefined,0,-1,1.5,'6',null,Number.MAX_SAFE_INTEGER+1]){
+    assert.deepEqual(preferences(JSON.stringify({resetHours})),defaults)
+  }
+  const six=preferences('{"resetHours":6}')
+  assert.deepEqual(six,{...defaults,resetAmount:6,resetUnit:'hours'})
+  const window={...plan,rows:[{value:8,reset:now+6*3600000}]}
+  const alerts=check([window],{},six).alerts
+  assert.deepEqual(alerts.map(a=>a.kind),['quota','reset'])
+  const extended=preferences('{"resetHours":48}')
+  assert.deepEqual(check([window],{[alerts[1].key]:alerts[1].reset},extended).alerts,[alerts[0]])
+  window.rows[0].reset++
+  assert.deepEqual(check([window],{},six).alerts.map(a=>a.kind),['quota'])
+  window.rows[0].reset=now+48*3600000
+  assert.deepEqual(check([window],{},extended).alerts.map(a=>a.kind),['quota','reset'])
+  assert.deepEqual(check([window],{},{...extended,reset:false}).alerts.map(a=>a.kind),['quota'])
+})
+
 test('check quota independently and include exactly 24 hours for used windows',()=>{
   const low={...plan,rows:[{period:'weekly',value:10,reset:now+86400000}]}
   const {alerts}=check([low])

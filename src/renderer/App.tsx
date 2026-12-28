@@ -14,6 +14,7 @@ import {useAlerts} from './hooks/useAlerts'
 import type {Lens,Action} from '../shared/ipc'
 import {display} from './display'
 import {Alerts,icon} from './pages/Alerts'
+import {resolveDates,type Drill,type Period} from './pages/UsageFilters'
 import {Tasks} from './pages/Tasks'
 import {Quota} from './pages/Quota'
 import {SettingsPage,useRoutingCheck,routingShortcut} from './pages/SettingsPage'
@@ -103,29 +104,47 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  const [d,set]=useState<any>(),[page,nav]=useState(0)
  const trends=useTrendSelection()
  const [showTrends,setTrends]=useState(false)
- const [origin,setOrigin]=useState<0|1|null>(null)
+ const [period,setPeriod]=useState<Period>(1)
+ const [heat,setHeat]=useState(false)
+ const [fromQuota,setFromQuota]=useState(false)
+ const [source,setSource]=useState<{period:Period,provider:string,drill:Drill}>()
+ function change(period:Period,provider:string){
+   setPeriod(period)
+   trends.filter(provider)
+   trends.select(undefined)
+   onChange({id:'',turn:'',search:''})
+   setSource(undefined)
+ }
+ function inspect(drill:Drill){
+   change(drill.day?{from:drill.day,to:drill.day}:period,drill.provider??trends.provider)
+   setSource({period,provider:trends.provider,drill})
+   nav(0)
+ }
+ function returnToChart(){
+   if(source)change(source.period,source.provider)
+   nav(2)
+ }
  const [query,setQuery]=useState('')
  const [folded,setFolded]=useState(new Set<string>())
  const quotaScroll=React.useRef(0)
  function navigate(next:number){
    showSettings(null)
-   setOrigin(null)
-   setTrends(false)
    if(next!==page){
+     setFromQuota(false)
+     setSource(undefined)
      quotaScroll.current=0
      setFolded(new Set())
      setQuery('')
-     trends.filter('')
      trends.select(undefined)
      trends.selectInterval('daily')
    }
    nav(next)
  }
- function analyze(from:0|1,provider?:string){
-   if(from===1)quotaScroll.current=window.scrollY
-   if(provider!==undefined)trends.filter(provider)
-   setOrigin(from)
-   setTrends(from===1)
+ function analyze(provider=trends.provider){
+   quotaScroll.current=window.scrollY
+   change(period,provider)
+   setFromQuota(true)
+   setTrends(true)
    nav(2)
  }
  useLayoutEffect(()=>{
@@ -158,19 +177,31 @@ export function App({initial,api}:{initial:Language,api:Lens}){
      if(msg==='languageError')notice(undefined)
    }catch{notice('languageError')}
  }
- const all=!selection.id&&!selection.search
- const today=!preferences&&page===0&&all
+ const dates=resolveDates(period,clock.day)
+ const filters={period,dates,provider:trends.provider,change}
+ const tasks=!preferences&&page===0
+ const scope=tasks?[dates.from,dates.to,clock.zone].join('/'):''
+ const [loaded,setLoaded]=useState('')
  const sequence=React.useRef(0)
  async function refresh(){
    const request=++sequence.current
    try{
-     const result=await api.dashboard(today?{interval:'today',zone:clock.zone}:false)
+     const result=await api.dashboard(tasks?{interval:'tasks',...dates,zone:clock.zone}:false)
      if(request!==sequence.current)return
      if(!result?.rows)throw Error()
      set(result)
-   }catch{notice('failed')}
+     setLoaded(scope)
+   }catch{if(request===sequence.current)notice('failed')}
  }
- useEffect(()=>{refresh();const timer=setInterval(refresh,2000);return()=>clearInterval(timer)},[today,clock.zone,clock.day])
+ useEffect(()=>{
+   let active=true,timer:ReturnType<typeof setTimeout>
+   async function poll(){
+     await refresh()
+     if(active)timer=setTimeout(poll,tasks&&dates.from!==clock.day?30000:2000)
+   }
+   poll()
+   return ()=>{active=false;sequence.current++;clearTimeout(timer)}
+ },[scope,clock.day])
  useEffect(()=>{
    if(msg!=='synced'||busy)return
    const timer=setTimeout(()=>notice(undefined),5000)
@@ -226,15 +257,16 @@ export function App({initial,api}:{initial:Language,api:Lens}){
    {review&&!desktop&&<div className="dashboard-error sync-review" role="status">
      {t('syncReview')}<button onClick={()=>open(true)}>{t('reviewSharing')}</button>
    </div>}
-   {!preferences&&page===0&&<HistoryWarning result={d} ui={ui}/>}
+   {!preferences&&page===0&&loaded===scope&&<HistoryWarning result={d} ui={ui}/>}
    {msg&&msg!=='synced'&&!settings&&<div className="notice" role="status">{t(msg)}
      <button aria-label={t('close')} onClick={()=>notice(undefined)}>×</button>
    </div>}
    {preferences?<SettingsPage {...{api,ui,d,languages,busy,act,msg,reminders,routing}}
      returnLabel={t(pages[page])} close={()=>showSettings(null)} clear={()=>notice(undefined)}/>:
-    page===0?<Tasks d={d} ui={ui} analyze={()=>analyze(0,'')} selection={selection} onChange={onChange}/>:
-    page===1?<Quota folded={folded} setFolded={setFolded} query={query} setQuery={setQuery} analyze={provider=>analyze(1,provider)} news={news} navigate={showIntelligence} api={api} options={reminders.options} languages={languages} clear={()=>notice(undefined)} d={d} ui={ui} views={views} settings={settings} routing={routing} routingVisible={routingShortcut(d.installed,routing.report)} showSettings={showSettings} busy={busy} msg={msg} act={act}/>:
+    page===0?<Tasks d={loaded===scope?d:{sessions:[],rows:[],pending:true}} ui={ui} filters={filters}
+      drill={source?.drill} parent={showTrends?'trends':'usageOverview'} back={returnToChart} selection={selection} onChange={onChange}/>:
+    page===1?<Quota folded={folded} setFolded={setFolded} query={query} setQuery={setQuery} analyze={analyze} news={news} navigate={showIntelligence} api={api} options={reminders.options} languages={languages} clear={()=>notice(undefined)} d={d} ui={ui} views={views} settings={settings} routing={routing} routingVisible={routingShortcut(d.installed,routing.report)} showSettings={showSettings} busy={busy} msg={msg} act={act}/>:
     page===2?<Analytics api={api} ui={ui} busy={busy} catalogAt={d.catalog?.at} selection={trends} showTrends={showTrends} setTrends={setTrends}
-      origin={origin} back={()=>{if(origin!==null)nav(origin)}}/>:<Intelligence key={visit} news={news} ui={ui} meters={d.meters||[]} api={api}/>}
+      filters={filters} heat={heat} setHeat={setHeat} inspect={inspect} back={fromQuota?()=>nav(1):undefined}/>:<Intelligence key={visit} news={news} ui={ui} meters={d.meters||[]} api={api}/>}
  </main>
 }

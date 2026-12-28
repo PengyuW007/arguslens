@@ -38,5 +38,5 @@ export type Lens={
  catalog:(refresh?:boolean)=>Promise<(Catalog & {failed:boolean})|'failed'>
  routingCheck:()=>Promise<RoutingCheck|'failed'>
  discover:()=>Promise<Discovery|'failed'>
- dashboard:(view:boolean|Interval|{interval:Interval|RangeDays|'today',zone:string})=>Promise<any>
+ dashboard:(view:boolean|Interval|{interval:Interval|RangeDays|'today',zone:string}|{interval:'tasks'|number,zone:string,from:string,to:string})=>Promise<any>
 } & Record<Action,(value?:unknown)=>Promise<Message>>

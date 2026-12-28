@@ -93,7 +93,7 @@ writeFileSync(preload,`
    },
    language:async next=>next||'en',
    // Simulate fresh checks during long screenshot runs without extending the alert freshness window.
-   dashboard:async view=>typeof view?.interval==='string'&&view.interval!=='today'?trend(view.interval,view.zone):({sessions:[],rows:[],
+   dashboard:async view=>typeof view?.interval==='string'&&view.interval!=='tasks'?trend(view.interval,view.zone):({sessions:[],rows:[],
      meters:meters.map(m=>!extended&&m.at?{...m,at:Date.now()}:m),
      excluded:paused?{'monitor:codex':'monitorPaused','monitor:go':'monitorIgnored'}:{},
      error:'dbError',historyErrors:['Codex'],
@@ -182,7 +182,7 @@ async function test(win){
  assert.ok(await run("document.querySelector('.quota-summary:disabled circle')"))
  assert.ok(await run(`[...document.querySelectorAll('.quota-summary:enabled')].every(button=>
    button.querySelector('svg path')&&document.getElementById(button.getAttribute('aria-controls')).querySelector('.quota-detail'))`))
- await click('.quota-summary .quota-state')
+ await click('.quota-overview .quota-state')
  await checkRows(codex)
  for(const [keyCode,expected] of [['Enter',[go,codex]],['Space',[codex]]]){
    key(keyCode)
@@ -230,7 +230,7 @@ async function test(win){
  const capture=async name=>{
    await delay(process.env.ARGUS_UI_CAPTURE?180:60)
    assert.ok(await run("document.documentElement.scrollWidth<=document.documentElement.clientWidth"))
-   assert.deepEqual(await run(`[...document.querySelectorAll('.quota-summary,.quota-card,.quota-detail,dialog[open],.provider-row,.trends,.usage-line,.trend-chart button,.alert-options,#notifications:popover-open,.alert-line')]
+   assert.deepEqual(await run(`[...document.querySelectorAll('.quota-overview,.quota-summary,.quota-card,.quota-detail,dialog[open],.provider-row,.trends,.usage-line,.trend-chart button,.alert-options,#notifications:popover-open,.alert-line')]
      .filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className)`),[])
    if(process.env.ARGUS_UI_CAPTURE){
      writeFileSync(join(process.env.ARGUS_UI_CAPTURE,name+'.png'),(await win.webContents.capturePage()).toPNG())
@@ -269,6 +269,11 @@ async function test(win){
    await click(picker)
    await until("!!document.querySelector('.trend-tools select:open')")
    assert.equal(await run("getComputedStyle(document.querySelector('.trend-tools select')).appearance"),'base-select')
+   assert.ok(await run(`(()=>{
+     const select=document.querySelector('.trend-tools select'),box=select.getBoundingClientRect()
+     const first=select.options[0].getBoundingClientRect()
+     return Math.abs(first.left-box.left)<=2 && Math.abs(first.top-box.bottom-5)<=1 && first.right<=box.right
+   })()`),'Open the provider list directly under its trigger inside the dialog')
    assert.deepEqual(await toolbar(),layout)
    await capture(prefix+'-providers')
    key('Down')
@@ -325,8 +330,8 @@ async function test(win){
      assert.equal(resets.length,4)
      assert.equal(resets[0],resets[1])
      assert.equal(new Set(resets).size,3)
-     assert.ok(await run("document.querySelector('.quota-summary time').title.includes("+JSON.stringify(remaining)+")"))
-     assert.equal(await run("document.querySelector('.quota-summary:disabled span:nth-child(4)').textContent"),'—')
+     assert.ok(await run("document.querySelector('.quota-overview time').title.includes("+JSON.stringify(remaining)+")"))
+     assert.equal(await run("document.querySelector('.quota-overview:has(.quota-summary:disabled)>span:nth-child(4)').textContent"),'—')
      await capture(prefix+'-overview')
      await press('.quota-actions .primary')
      await until("document.activeElement.matches('#quota-menu:popover-open button:first-child')")
@@ -350,7 +355,7 @@ async function test(win){
      await search('OpenCode',2)
      await press('.expand-all')
      await until("document.querySelectorAll('.quota-summary[aria-expanded=true]').length===2")
-     assert.equal(await run("document.querySelector('.quota-summary time').textContent"),resets[0])
+     assert.equal(await run("document.querySelector('.quota-overview time').textContent"),resets[0])
      await capture(prefix+'-filtered')
      await press('.quota-switch button:last-child')
      await until("document.querySelectorAll('.quota-card').length===2")
@@ -380,6 +385,8 @@ async function test(win){
      await search('',10)
      await switchZone('UTC')
      await run("scrollTo(0,0);document.querySelector('.monitor-tools button').click()")
+     await until("document.querySelector('.compare-periods')")
+     await run("document.querySelector('.compare-periods').click()")
      await until("document.querySelector('.usage-group') && !document.querySelector('.alerts')")
      await until("document.querySelector('.analytics-page .trends')")
      assert.ok(await run("document.querySelector('nav button:nth-child(3)').ariaPressed==='true' && !document.querySelector('.usage-group[open]')"))
@@ -474,12 +481,19 @@ async function test(win){
      assert.deepEqual(await trendLayout(),weekly,prefix+' empty filter')
      await filter('deepseek')
      await until("document.querySelector('.usage-group')")
+     await run("document.querySelector('.usage-dialog').close()")
+     await until("!document.querySelector('.usage-dialog')")
      await click('.analytics-back')
      await until("document.querySelector('.quota-page')")
      await run("scrollTo(0,100);document.querySelector('.monitor-tools button').click()")
+     await until("document.querySelector('.compare-periods')")
+     await run("document.querySelector('.compare-periods').click()")
      await until("document.querySelector('.analytics-page .trends')")
      await until("document.querySelector('.trend-tools button:nth-child(2)[aria-pressed=true]')")
      assert.equal(await run("document.querySelector('.trend-tools select').value"),'deepseek')
+     await filter('')
+     await run("document.querySelector('.usage-dialog').close()")
+     await until("!document.querySelector('.usage-dialog')")
      await click('.analytics-back')
      await until("document.querySelector('.quota-page')")
      assert.equal(await run('scrollY'),100)
@@ -505,6 +519,28 @@ async function test(win){
      await until("document.querySelector('.alert-options')")
      assert.equal(await panelWidth(),width===940?410:440)
      await capture(prefix+'-options')
+     const lead='.alert-options input[name=resetAmount]'
+     const editLead=value=>run(`(()=>{
+       const field=document.querySelector('${lead}')
+       field.value='${value}'
+       field.dispatchEvent(new FocusEvent('focusout',{bubbles:true}))
+     })()`)
+     await editLead(6)
+     await until("JSON.parse(localStorage.getItem('alertOptions'))?.resetAmount===6")
+     for(const invalid of ['',0,1.5,-5]){
+       await editLead(invalid)
+       assert.equal(await run(`document.querySelector('${lead}').value`),'6')
+     }
+     await pressAlert('.reset-units button:first-child')
+     await until("document.querySelector('.bell b').textContent==='2' && JSON.parse(localStorage.getItem('alertOptions')).resetUnit==='minutes'")
+     assert.equal(await run(`document.querySelector('${lead}').value`),'6')
+     await editLead(30)
+     await until("document.querySelector('.bell b').textContent==='3'")
+     await pressAlert('.pref.clock input[type=checkbox]')
+     await until(`document.querySelector('${lead}').disabled && !document.querySelector('.reset-units button:enabled') && document.querySelector('.bell b').textContent==='2'`)
+     await pressAlert('.pref.clock input[type=checkbox]')
+     await pressAlert('.restore-lead')
+     await until(`document.querySelector('${lead}').value==='24' && document.querySelector('.reset-units button:last-child').ariaPressed==='true' && document.querySelector('.bell b').textContent==='3'`)
      await pressAlert('.alert-options input[type=checkbox]')
      await until("document.querySelector('.bell b').textContent==='2' && document.querySelector('.alert-options input[type=number]').disabled")
      await pressAlert('.alert-options input[type=checkbox]')

@@ -2,16 +2,20 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {hourSlot} from '../../shared/calendar'
+import {UsageFilters,slotLabel,type Filters,type Drill} from './UsageFilters'
 import {Percent} from '../../shared/NumberDetail'
+import {ExportMenu} from './ExportMenu'
+import {callRows} from '../usage-export'
 import {Records} from './Records'
 import {Tier} from './Tier'
 import {compactCount,UsageNumber,useUsageNumbers} from './UsageNumber'
 import React,{useState} from 'react'
 import {routingNote,displayValue,translate,type Language,type Message} from '../../shared/i18n'
-import {idleStatus,revealAncestors,savedBranches,sessionList,sessionStatus,taskUsage,timelineRows,tokenLabels,type TimelineEntry} from '../../shared/task'
+import {idleStatus,revealAncestors,savedBranches,sessionList,sessionStatus,summarizeCalls,taskUsage,timelineRows,tokenLabels,type TimelineEntry} from '../../shared/task'
 import type {Display} from '../display'
 
-const metricHelp=['inputHelp','outputHelp','reasoningHelp','cacheReadHelp','cacheWriteHelp'] as const
+const colors=['#89b7ff','#b59bff','#ffbf76','#6ce0bd','#ed92bd']
 const revealSession=(button:HTMLButtonElement|null)=>button?.scrollIntoView({block:'nearest'})
 
 const statusPaths={
@@ -109,7 +113,7 @@ function TimelineRow({row,ui,session,child,detail=false,openLog}:{
    {description?<td colSpan={tokenLabels.length+4}>
      <div className="event-description">
        {planned&&<small>{t('planned')} · {value(row.reason)} · {value(row.tier)} →</small>}
-       {row.provider&&row.provider+'/'}{row.model} {row.variant}
+       {row.provider&&row.provider+'/'}{row.model} {ui.value(row.variant)}
        {planned&&<small>{row.note&&routingNote(lang,row.note)+' · '}Go <Percent value={row.go}/> · Codex <Percent value={row.codex}/> <button className="small-button task-log" aria-haspopup="dialog" onClick={openLog}>{t('log')} ↗</button></small>}
        {!planned&&row.text&&<small>{row.text}</small>}{child}
      </div>
@@ -135,8 +139,8 @@ function TimelineRow({row,ui,session,child,detail=false,openLog}:{
  </>
 }
 
-export function Tasks({d,ui,selection,onChange,analyze}:{
- analyze:()=>void,
+export function Tasks({d,ui,selection,onChange,filters,drill,parent,back}:{
+ filters:Filters,drill?:Drill,parent:'trends'|'usageOverview',back:()=>void,
  d:any,ui:Display,selection:Selection,onChange:(next:Selection)=>void
 }){
  const {lang,t,number}=ui
@@ -158,15 +162,29 @@ export function Tasks({d,ui,selection,onChange,analyze}:{
    updateBranches(next)
  }
  const all=!id&&!search
- const sessions=(d.sessions||[]).filter((s:any)=>(s.title+' '+s.directory).toLowerCase().includes(search.toLowerCase()))
+ const {provider,dates}=filters
+ const {rows:filtered,providers,visible}=React.useMemo(()=>{
+   const slot=drill?.slot===undefined?undefined:hourSlot(ui.clock.zone)
+   const providers=new Set<string>()
+   const visible=new Set<string>()
+   const rows=d.rows.filter((row:TimelineEntry)=>{
+     if(row.kind==='assistant'&&row.provider)providers.add(row.provider)
+     if(slot&&slot(row.at)!==drill?.slot)return false
+     if(row.kind!=='assistant')return true
+     if(provider&&row.provider!==provider||drill?.model!==undefined&&(row.model||'')!==drill.model)return false
+     visible.add(row.session)
+     return true
+   })
+   return {rows,providers:[...providers],visible}
+ },[d.rows,drill,provider,ui.clock.zone])
+ const sessions=d.sessions.filter((s:any)=>(visible.has(s.id)||!provider&&!drill)&&
+   (s.title+' '+s.directory+' '+s.id).toLowerCase().includes(search.toLowerCase()))
  const list=sessionList(sessions,folded)
  const s=all?undefined:sessions.find((x:any)=>x.id===id)||sessions[0]
  const selectedTurn=s?.id===id?turn:''
- const usage=taskUsage(d.rows,s?.id,selectedTurn)
+ const usage=taskUsage(filtered,s?.id,selectedTurn)
  const {sessionRows:rows,sessionCalls}=usage
- const today=all&&d.overview?.zone===ui.clock.zone&&d.overview.day===ui.clock.day?d.overview:undefined
- const {calls,totals}=today??usage
- const {distribution}=usage
+ const {calls,totals,distribution}=all?summarizeCalls(filtered):usage
  const byId=new Map<string,{title:string,source?:string}>(sessions.map((x:any)=>[x.id,x]))
  const modelHeader=all?(lang==='en'?'Model':t('models'))+' / '+t('variant'):t('modelEvents')
  // Omit the localized token unit in compact labels.
@@ -174,9 +192,15 @@ export function Tasks({d,ui,selection,onChange,analyze}:{
  const tokenHeader=(key:typeof tokenLabels[number])=>all?shortLabel(key):t(key)
  const first=usage.shown[0]?.at
  const nextUser=rows.find((x:any)=>x.kind==='user'&&x.at>first)?.at||Infinity
- const events=(d.events||[]).filter((x:any)=>s&&!s.source&&x.session===s.id.slice(-8)&&(!selectedTurn||x.at>=first&&x.at<nextUser)).map((x:any)=>({...x,kind:'route'}))
- const recent=today?d.rows.filter((r:TimelineEntry)=>r.at>=today.start&&r.at<=today.through):[]
- const shown=timelineRows(all?recent:[...usage.shown,...events],all)
+ const events=(d.events||[]).filter((x:any)=>{
+   if(!s||s.source||x.session!==s.id.slice(-8)||drill?.slot!==undefined||!Number.isFinite(x.at))return false
+   const day=ui.calendar(x.at)
+   return day>=dates.from&&day<=dates.to&&(!selectedTurn||x.at>=first&&x.at<nextUser)
+ }).map((x:any)=>({...x,kind:'route'}))
+ const scope=JSON.stringify([s?.id,selectedTurn,dates,provider,drill,ui.clock.zone])
+ const [page,setPage]=useState({scope,limit:200})
+ const limit=page.scope===scope?page.limit:200
+ const shown=timelineRows(all?filtered:[...usage.shown,...events],all,limit+1)
  function select(x:string,keepSearch=false){
    if(x&&collapsed.size){
      const next=revealAncestors(d.sessions,x,collapsed)
@@ -185,26 +209,39 @@ export function Tasks({d,ui,selection,onChange,analyze}:{
    onChange({id:x,turn:'',search:keepSearch?search:''})
  }
  function sessionLink(target:string,label:Message){
-   const available=d.sessions.some((item:any)=>item.id===target)
+   const available=sessions.some((item:any)=>item.id===target)
    return <button className="small-button" disabled={!available} title={available?undefined:t('sessionUnavailable')} onClick={()=>select(target)}>{t(label)}</button>
  }
  const {root,hint}=useUsageNumbers(ui,(s?.id||'')+selectedTurn)
  const inputVolume=totals[0]+totals[3]+totals[4]
  const hitRate=inputVolume?<Percent value={100*totals[3]/inputVolume} fixed/>:'—'
+ const total=totals.reduce((sum,n)=>sum+n,0)
  const metrics=[
    ['modelCalls',calls,all?'allCallsHelp':'callsHelp'],
-   ['totalTokens',totals.reduce((sum:number,n:number)=>sum+n,0),'totalHelp'],
+   ['totalTokens',total,'totalHelp'],
    ['cacheHitRate',hitRate,'cacheHitHelp'],
-   ...tokenLabels.map((key,i)=>[key,totals[i],metricHelp[i]] as const)
  ] as const
- const [expanded,expand]=useState(false)
+ const [full,maximize]=useState(false)
+ let offset=0
+ const stops=totals.map((n,i)=>{
+   const start=offset
+   offset+=total?100*n/total:0
+   return colors[i]+' '+start+'% '+offset+'%'
+ })
+ const focus=drill?.slot!==undefined?slotLabel(ui,drill.slot):drill?.model
+ React.useEffect(()=>{
+   if(!full)return
+   function escape(e:KeyboardEvent){if(e.key==='Escape'&&!document.querySelector(':popover-open,dialog[open]'))maximize(false)}
+   document.addEventListener('keydown',escape)
+   return ()=>document.removeEventListener('keydown',escape)
+ },[full])
  const log=React.useRef<HTMLDialogElement>(null)
  const [logSession,showLog]=useState('')
  React.useEffect(()=>{if(logSession)log.current?.showModal()},[logSession])
- const cards=<div className="token-summary">{(all&&!expanded?metrics.slice(0,3):metrics).map(([key,value,help])=>
+ const cards=<div className="token-summary">{metrics.map(([key,value,help])=>
       <article key={key} className={key} title={t(key)+' · '+t(help)}>
         <span>{key==='totalTokens'?t(key):shortLabel(key)}</span>
-        <b>{all&&!today?'—':typeof value==='number'?<UsageNumber ui={ui} amount={value}/>:value}</b>
+        <b>{d.pending?'—':typeof value==='number'?<UsageNumber ui={ui} amount={value}/>:value}</b>
         <small>{t(help)}</small>
       </article>
     )}</div>
@@ -213,8 +250,7 @@ export function Tasks({d,ui,selection,onChange,analyze}:{
     {logSession&&<dialog ref={log} className="routing-log" aria-label={t('routingRecords')} onClose={()=>showLog('')}>
       <Records d={d} ui={ui} initialQuery={logSession} close={()=>log.current?.close()}/>
     </dialog>}
-    {(!all||expanded)&&cards}
-    <div className="task-layout">
+    <div className="task-layout" data-full={full}>
     <aside className="task-sidebar">
      <article className="session-panel">
        <div className="panel-heading">
@@ -225,7 +261,7 @@ export function Tasks({d,ui,selection,onChange,analyze}:{
        </div>
        <input className="search" placeholder={t('search')} aria-label={t('search')} value={search} onChange={e=>{onChange({id,search:e.target.value,turn:''});setSearchCollapsed(new Set())}}/>
        <button className="all-sessions" aria-pressed={all} onClick={()=>select('')}>
-         {t('todayOverview')}{today&&<span className="count" title={number(today.count)}>{compactCount(today.count)}</span>}
+         {t('allSessions')}
        </button>
        <div className="session-list">{list.rows.map(({session:x,depth,hasChildren})=>{
          const open=!folded.has(x.id),title=x.title||t('untitled')
@@ -241,32 +277,65 @@ export function Tasks({d,ui,selection,onChange,analyze}:{
          </div>
        })}</div>
      </article>
-     {!all&&<article className="distribution">
-       <h3>{t('distribution')}</h3>
-       {calls?<div className="distribution-list" key={(s?.id||'')+selectedTurn}>
-         <table><thead><tr><th>{t('providerModel')}</th><th>{t('variant')}</th><th>{t('callCount')}</th><th>{lang==='en'?'Total Tokens':t('totalTokens')}</th></tr></thead>
-         <tbody>{distribution.map(({provider,model,variant,count,totalTokens},i)=><tr key={i}>
-           <td><div className="model-name" title={(provider||'—')+'/'+(model||'—')}>
-             <small>{provider||'—'}/</small><span>{model||'—'}</span>
-           </div></td><td><Tier ui={ui} variant={variant}/></td><td><UsageNumber ui={ui} amount={count}/></td>
-           <td><UsageNumber ui={ui} amount={totalTokens}/></td>
-         </tr>)}</tbody></table>
-       </div>:<div className="empty">{t('noCalls')}</div>}
-     </article>}
     </aside>
      <article className="task-detail">
-       {s||all&&(sessions.length>0||!d.error&&!d.historyErrors?.length)?<>{all?<><div className="recent-calls"><div><h3>{t('todayOverview')}</h3><small>{t('todayPreview')}</small></div>
-         <button className="token-toggle" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{t('tokenDetails')} {expanded?'⌃':'⌄'}</button>
-         <button className="history-link" onClick={analyze}>{t('historyUsage')} ↗</button></div>{!expanded&&cards}</>:<><div className="panel-heading detail-heading"><div><h3 title={s.title}>{s.title||t('untitled')}</h3><small title={s.directory} className="directory">{s.directory}</small></div>{s.parent_id&&sessionLink(s.parent_id,'parent')}</div>
-         <div className="task-controls">
+       <div className="usage-toolbar">
+         <div className="task-path">
+           {drill&&<><button onClick={back}>‹ {t(parent)}</button><span>/</span></>}
+           <h2 title={s?s.title+' · '+s.directory:undefined}>{s?s.title||t('untitled'):t('taskOverview')}</h2>
+           {focus&&<span title={focus}>{focus}</span>}
+         </div>
+         <UsageFilters ui={ui} filters={filters} providers={providers}/>
+       </div>
+       {!full&&<>
+         {cards}
+         <div className="usage-split task-split">
+           <article>
+             <h3>{t('distribution')} <small>{compactCount(distribution.length)}</small></h3>
+             <div className="rank-list" key={scope}>
+               {distribution.map(({provider,model,variant,count,totalTokens},i)=>
+                 <div className="rank-row" key={i} title={[provider,model,ui.value(variant),number(totalTokens)+' '+t('usageTokens')].filter(Boolean).join(' · ')}>
+                   <span>{model||'—'} {variant&&'· '+ui.value(variant)}</span>
+                   <i><i style={{width:100*count/calls+'%',background:colors[(i+3)%colors.length]}}/></i>
+                   <b title={number(count)}>{compactCount(count)}</b>
+                 </div>)}
+               {!calls&&<small>{t('noCalls')}</small>}
+             </div>
+           </article>
+           <article>
+             <h3>{t('composition')}</h3>
+             <div className="token-parts">
+               <div style={{background:total?'conic-gradient('+stops.join(',')+')':'var(--border)'}}><b>{compactCount(total)}</b></div>
+               <div>{[3,0,1,2,4].map(i=><div key={i} title={number(totals[i])}>
+                 <i style={{background:colors[i]}}/>{shortLabel(tokenLabels[i])}
+                 <b className={tokenLabels[i]}><UsageNumber amount={totals[i]} ui={ui}/></b><span>{total?Math.round(100*totals[i]/total)+'%':'—'}</span>
+               </div>)}</div>
+             </div>
+           </article>
+         </div>
+       </>}
+       <div className="detail-bar"><h3>{t('callDetails')}</h3>
+         {s&&<small title={s.directory}>{s.directory}</small>}
+         {s?.parent_id&&sessionLink(s.parent_id,'parent')}
+         <ExportMenu ui={ui} detail dates={dates} disabled={!calls||!!d.error||!!d.historyErrors?.length}
+           contents={()=>({
+             headings:[t('callTimestamp'),t('session'),t('callSessionId'),t('routingAgent'),t('usageProvider'),t('callModel'),t('variant'),
+               ...tokenLabels.map(key=>t(key)),t('totalTokens'),t('usageCost'),t('callPriceSource'),t('status')],
+             rows:callRows(all?filtered:usage.shown,byId)
+           })}/>
+         <button className="maximize" aria-pressed={full} onClick={()=>maximize(!full)}>{t(full?'restoreTable':'maximizeTable')}
+           <svg viewBox="0 0 16 16" width="14" height="14" stroke="currentColor" fill="none" aria-hidden="true"><path d={full?'M1 5h4V1m6 0v4h4M1 11h4v4m6 0v-4h4':'M1 5V1h4m6 0h4v4M1 11v4h4m6 0h4v-4'}/></svg>
+         </button>
+       </div>
+       {s&&<div className="task-controls">
            <label>{t('turn')}<select aria-label={t('turn')} value={selectedTurn} onChange={e=>{onChange({id:s.id,search,turn:e.target.value})}}>
              <option value="" title={number(sessionCalls)}>{t('allTurns')} · {compactCount(sessionCalls)} {t(sessionCalls===1?'call':'calls')}</option>
              {rows.filter((x:any)=>x.kind==='user').map((x:any)=><option key={x.turn} value={x.turn}>{ui.turnTime(x.at)} {x.text}</option>)}
            </select></label>
            <div className="task-meta"><SessionStatus lang={lang} state={sessionStatus(s)} outcome={s.idle_outcome}/><span>{t('session')} <b>{s.id.slice(-8)}</b></span></div>
-         </div></>}
-         <div className={all?'timeline with-sessions':'timeline'} key={(s?.id||'')+selectedTurn}>
-           {!shown.length?<div className="empty">{t(all?today?'noRecentCalls':'loading':'noTaskRecords')}</div>:
+         </div>}
+         <div className={all?'timeline with-sessions':'timeline'} key={scope}>
+           {!shown.length?<div className="empty">{t(d.pending?'loading':search&&!s?'noMatches':all?'noUsage':'noTaskRecords')}</div>:
            <table aria-label={t('modelEvents')}>
              <thead><tr>
                <th>{t('timeType')}</th>{all&&<th>{t('session')}</th>}
@@ -276,7 +345,7 @@ export function Tasks({d,ui,selection,onChange,analyze}:{
                <th className="numeric timeline-cost" title={t('estimateHelp')} aria-label={t('cost')} aria-description={t('estimateHelp')}>USD <span aria-hidden="true">ⓘ</span></th>
                <th className="timeline-status">{t('status')}</th>
              </tr></thead>
-             <tbody>{shown.map((x,i)=>{
+             <tbody>{shown.slice(0,all?limit:undefined).map((x,i)=>{
                const item=byId.get(x.session)
                const title=item?.title||t('untitled')
                // Local history adds the source to titles. The adjacent agent already identifies it.
@@ -285,13 +354,13 @@ export function Tasks({d,ui,selection,onChange,analyze}:{
                const key=x.calls?JSON.stringify([x.session,x.calls.at(-1)!.at,x.provider,x.model,x.variant]):i
                return <TimelineRow key={key} row={x} ui={ui} openLog={()=>showLog(x.session.slice(-8))}
                  session={all&&<button className="session-title" title={title} onClick={()=>select(x.session)}>
-                   <span>{caption||title}</span><small>{x.session.slice(-8)}</small>
+                   <span>{caption||title}</span><small title={x.session}>{x.session.slice(-8)}</small>
                  </button>}
                  child={x.child&&sessionLink(x.child,'childTask')}/>
              })}</tbody>
            </table>}
+           {all&&shown.length>limit&&<button className="more-calls" onClick={()=>setPage({scope,limit:limit+200})}>{t('moreCalls')}</button>}
          </div>
-       </>:<div className="empty">{t(search?'noMatches':'noCalls')}</div>}
      </article>
     </div>
    </section>

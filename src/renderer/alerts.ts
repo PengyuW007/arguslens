@@ -4,7 +4,7 @@
 
 import {monitors} from '../shared/connections.ts'
 
-export const defaults={balance:true,reset:true,quota:true,percent:10,USD:5,CNY:30}
+export const defaults={balance:true,reset:true,resetAmount:24,resetUnit:'hours' as 'minutes'|'hours',quota:true,percent:10,USD:5,CNY:30}
 export type Options=typeof defaults
 export type Alert={key:string,name:string,value:number} & (
   {kind:'balance',currency:'USD'|'CNY'} |
@@ -21,6 +21,14 @@ export function preferences(raw:string|null){
     if(Number.isFinite(input?.[unit])&&input[unit]>=0)result[unit]=input[unit]
   }
   if(Number.isInteger(input?.percent)&&input.percent>=0&&input.percent<100)result.percent=input.percent
+  // Earlier desktop versions stored a single whole-hour value.
+  const legacy=input?.resetAmount===undefined&&input?.resetUnit===undefined
+  const amount=legacy?input?.resetHours:input?.resetAmount
+  const unit=legacy?'hours':input?.resetUnit
+  if(Number.isSafeInteger(amount)&&amount>0&&(unit==='minutes'||unit==='hours')){
+    result.resetAmount=amount
+    result.resetUnit=unit
+  }
   return result
 }
 
@@ -32,6 +40,7 @@ export function resetTimestamp(value:unknown){
 
 // Dismissed balances stay quiet across failed polls until a fresh recovery.
 export function assess(meters:any[],options:Options,dismissed:Record<string,number>,now:number){
+  const resetDeadline=now+options.resetAmount*(options.resetUnit==='minutes'?60000:3600000)
   const active=new Map<string,Alert>()
   const muted={...dismissed}
   for(const [key,until] of Object.entries(muted)){
@@ -62,7 +71,7 @@ export function assess(meters:any[],options:Options,dismissed:Record<string,numb
       const details={name,period,hours,reset:Number.isFinite(reset)?reset:undefined,value:row.value}
       if(row.value>options.percent)delete muted[quotaKey]
       else if(options.quota&&!muted[quotaKey])active.set(quotaKey,{...details,kind:'quota',key:quotaKey})
-      if(options.reset&&row.value<100&&reset<=now+86400000&&!muted[key]){
+      if(options.reset&&row.value<100&&reset<=resetDeadline&&!muted[key]){
         active.set(key,{...details,kind:'reset',key})
       }
     }

@@ -3,12 +3,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {detailCount,formatMoney,formatNumber} from '../../shared/count'
-import {calendarIn} from '../../shared/calendar'
+import {calendarIn,type Dates} from '../../shared/calendar'
 import {compactCount,UsageNumber} from './UsageNumber'
 import React,{useEffect,useState} from 'react'
 import type {Lens} from '../../shared/ipc'
-import {combine,intervals,sources,type Interval,type RangeDays,type HistoryStatus,type Analysis,type Totals,type Trend} from '../../shared/usage'
+import {combine,intervals,sources,type Interval,type HistoryStatus,type Analysis,type Totals,type Trend} from '../../shared/usage'
 import type {Display} from '../display'
+import {alignMenu} from '../usage-menus'
 
 export function HistoryWarning({result,ui:{t}}:{result?:HistoryStatus|null,ui:Display}){
   const {error,historyErrors=[]}=result??{}
@@ -23,8 +24,8 @@ export function HistoryWarning({result,ui:{t}}:{result?:HistoryStatus|null,ui:Di
   return <div className="dashboard-error" role="alert">{issues.join(' · ')}</div>
 }
 
-export function useTrend<I extends Interval|RangeDays>(api:Lens,interval:I,busy:boolean,catalogAt:number,clock:Display['clock']){
-  const [reading,setReading]=useState<{clock:typeof clock, result:(I extends RangeDays?Analysis:Trend)|null}>()
+export function useTrend<I extends Interval|number>(api:Lens,interval:I,busy:boolean,catalogAt:number,clock:Display['clock'],dates?:Dates){
+  const [reading,setReading]=useState<{clock:typeof clock, end?:string,result:(I extends number?Analysis:Trend)|null}>()
   useEffect(()=>{
     if(busy)return
     let stopped=false
@@ -32,17 +33,20 @@ export function useTrend<I extends Interval|RangeDays>(api:Lens,interval:I,busy:
     async function refresh(){
       let trend=null
       try{
-        const data=await api.dashboard({interval,zone:clock.zone})
+        const zone=clock.zone
+        const data=typeof interval==='number'
+          ?dates&&await api.dashboard({...dates,interval,zone})
+          :await api.dashboard({interval,zone})
         if(data?.interval===interval)trend=data
       }catch{}
       if(stopped)return
-      setReading({clock,result:trend})
+      setReading({clock,end:dates?.to,result:trend})
       timer=setTimeout(refresh,60000)
     }
     refresh()
     return ()=>{stopped=true;clearTimeout(timer)}
-  },[api,interval,busy,catalogAt,clock])
-  const result=reading?.clock===clock?reading.result:undefined
+  },[api,interval,busy,catalogAt,clock,dates?.from,dates?.to])
+  const result=reading?.clock===clock&&reading.end===dates?.to?reading.result:undefined
   return result&&result.interval!==interval?undefined:result
 }
 
@@ -105,7 +109,7 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
   </div>
   return <article className="trends">
     <div className="trend-tools">
-      <select aria-label={t('providerDirectory')} title={providers.get(provider)} value={provider} onChange={e=>filter(e.target.value)}>
+      <select ref={alignMenu} aria-label={t('providerDirectory')} title={providers.get(provider)} value={provider} onChange={e=>filter(e.target.value)}>
         <option value="">{t('monitoredProviders')}</option>
         {Array.from(providers,([id,name])=><option key={id} value={id}>{name}</option>)}
       </select>
