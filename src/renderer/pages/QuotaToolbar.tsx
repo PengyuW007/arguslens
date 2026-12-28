@@ -25,7 +25,7 @@ export function QuotaActions({ui:{t,lang},installed,trends,showSettings}:{
  return <div className="page-title">
    <h2>{t('quota')}</h2>
    <div className="quota-actions monitor-tools">
-     <button aria-haspopup="dialog" onClick={trends}>{icon('M2 13l6-6 4 4 6-7M4 17v-1m6 1v-4m6 4v-6')}{t('trends')}</button>
+     <button onClick={trends}>{icon('M2 13l6-6 4 4 6-7M4 17v-1m6 1v-4m6 4v-6')}{t('trends')} ↗</button>
      <button className="primary" ref={trigger} popoverTarget="quota-menu">
        {icon('M2 6h3m4 0h9M2 14h9m4 0h3M5 4h4v4H5zM11 12h4v4h-4z')}
        {lang==='zh'?t('accountLabel')+t('manage'):'Manage accounts'}{icon('M5 8l5 5 5-5')}

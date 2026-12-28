@@ -21,10 +21,10 @@ import {join} from 'node:path'
 import {homedir} from 'node:os'
 import type {Channel} from '../shared/ipc'
 import {localHistory} from './local-history.ts'
-import {snapshot} from './data.ts'
-import {usageTrend,syncUsage} from './usage.ts'
+import {snapshot,todayWindow} from './data.ts'
+import {usageTrend,syncUsage,usageAnalysis} from './usage.ts'
 import {validZone} from '../shared/calendar.ts'
-import {intervals} from '../shared/usage.ts'
+import {intervals,ranges} from '../shared/usage.ts'
 import {languageOf,translate,type Language,type Message} from '../shared/i18n.ts'
 import {read,userFiles} from './storage.ts'
 import {codex,createQuotas,startQuotaPolling} from './quotas.ts'
@@ -75,11 +75,14 @@ async function dashboard(view:unknown,catalog:ReturnType<typeof createCatalog>){
    zone=view.zone
    view=view.interval
  }
+ const today=zone&&view==='today'?todayWindow(zone):undefined
+ const days=zone&&ranges.find(value=>value===view)
  const interval=intervals.find(value=>value===view)
- if(!interval && (zone || typeof view!=='boolean'))return 'failed'
+ if(!today && !days && !interval && (zone || typeof view!=='boolean'))return 'failed'
  const local=await history()
+ if(days)return usageAnalysis(database,days,catalog.read().providers,Date.now(),local.sessions,zone)
  if(interval)return usageTrend(database,interval,catalog.read().providers,Date.now(),local.sessions,zone)
- const data=snapshot(database,view===true,local.sessions,catalog.read().providers)
+ const data=snapshot(database,today??(view===true),local.sessions,catalog.read().providers)
  let events=[]
  try{events=read(path('decisions.jsonl')).trim().split('\n').slice(-200).map(x=>JSON.parse(x))}catch{}
  return {...data,historyErrors:local.errors,events,catalog:catalog.status(),...status(),installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}

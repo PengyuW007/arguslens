@@ -21,6 +21,9 @@ type TaskRow={
   text?:string
   child?:string
   reason?:string
+  note?:string
+  go?:number|null
+  codex?:number|null
   tier?:string
 }
 
@@ -36,7 +39,7 @@ function addTokens(totals:number[],row:Pick<TaskRow,'tokens'>){
   return total
 }
 
-export function summarizeCalls(rows:Iterable<Pick<TaskRow,'kind'|'tokens'|'provider'|'model'|'variant'>>){
+export function summarizeCalls(rows:Iterable<Pick<TaskRow,'kind'|'tokens'|'provider'|'model'|'variant'>>,groupModels=true){
   const totals=tokenLabels.map(()=>0)
   const groups=new Map<string,{provider:string,model:string,variant:string,count:number,totalTokens:number}>()
   let calls=0
@@ -44,6 +47,7 @@ export function summarizeCalls(rows:Iterable<Pick<TaskRow,'kind'|'tokens'|'provi
     if(row.kind!=='assistant')continue
     calls++
     const totalTokens=addTokens(totals,row)
+    if(!groupModels)continue
     const provider=row.provider||'',model=row.model||'',variant=row.variant||''
     const key=JSON.stringify([provider,model,variant])
     const group=groups.get(key)

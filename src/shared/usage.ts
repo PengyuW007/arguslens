@@ -33,3 +33,20 @@ export function combine(groups:Totals[]){
   }
   return sum
 }
+
+export const ranges=[7,30,90] as const
+export type RangeDays=typeof ranges[number]
+export type Measurement=Totals & {elapsed:number,timed:number,inputVolume:number,cacheRead:number}
+export type Activity=Measurement & {day:string,provider:string,project:string,model:string}
+export type Analysis={interval:RangeDays,at:number,days:string[],rows:Activity[],activity:{provider:string,hours:number[]}[]}
+
+export function measure(rows:Measurement[]):Measurement{
+  const sum={...combine(rows),elapsed:0,timed:0,inputVolume:0,cacheRead:0}
+  for(const row of rows){
+    sum.inputVolume+=row.inputVolume
+    sum.cacheRead+=row.cacheRead
+    sum.elapsed+=row.elapsed
+    sum.timed+=row.timed
+  }
+  return sum
+}

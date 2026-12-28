@@ -7,7 +7,7 @@ import {TimeZonePicker} from '../shared/TimeZonePicker'
 import {useSystemTime} from '../shared/useSystemTime'
 import {Legal} from '../shared/Legal'
 import {Desktop} from './pages/Desktop'
-import React,{useState,useEffect,useMemo} from 'react'
+import React,{useState,useEffect,useMemo,useLayoutEffect} from 'react'
 import {translate,type Language,type Message} from '../shared/i18n'
 import {useQuotaPreferences} from './hooks/useQuotaPreferences'
 import {useAlerts} from './hooks/useAlerts'
@@ -16,10 +16,11 @@ import {display} from './display'
 import {Alerts} from './pages/Alerts'
 import {Tasks} from './pages/Tasks'
 import {Quota,type Settings} from './pages/Quota'
-import {Records} from './pages/Records'
+import {Analytics} from './pages/Analytics'
+import {useTrendSelection} from './pages/Trends'
 
 import {Intelligence,useNews} from './pages/Intelligence'
-const pages=['taskScheduling','quota','routingRecords','intelligence'] as const
+const pages=['taskScheduling','quota','analytics','intelligence'] as const
 
 function glyph(path:string){
  return <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>
@@ -96,6 +97,35 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  const [selection,onChange]=useState({id:'',turn:'',search:''})
  const [lang,setLang]=useState(initial)
  const [d,set]=useState<any>(),[page,nav]=useState(0)
+ const trends=useTrendSelection()
+ const [showTrends,setTrends]=useState(false)
+ const [origin,setOrigin]=useState<0|1|null>(null)
+ const [query,setQuery]=useState('')
+ const [folded,setFolded]=useState(new Set<string>())
+ const quotaScroll=React.useRef(0)
+ function navigate(next:number){
+   setOrigin(null)
+   setTrends(false)
+   if(next!==page){
+     quotaScroll.current=0
+     setFolded(new Set())
+     setQuery('')
+     trends.filter('')
+     trends.select(undefined)
+     trends.selectInterval('daily')
+   }
+   nav(next)
+ }
+ function analyze(from:0|1,provider?:string){
+   if(from===1)quotaScroll.current=window.scrollY
+   if(provider!==undefined)trends.filter(provider)
+   setOrigin(from)
+   setTrends(from===1)
+   nav(2)
+ }
+ useLayoutEffect(()=>{
+   window.scrollTo(0,page===1?quotaScroll.current:0)
+ },[page])
  const reminders=useAlerts(d?.meters)
  const codex=d?.meters?.find(m=>m.id==='codex')
  const news=useNews(api,JSON.stringify([d?.excluded,d?.savedKeys,!!codex?.rows?.length&&!codex.error]))
@@ -123,18 +153,18 @@ export function App({initial,api}:{initial:Language,api:Lens}){
    }catch{notice('languageError')}
  }
  const all=!selection.id&&!selection.search
- const includeAll=page===0&&all
+ const today=page===0&&all
  const sequence=React.useRef(0)
  async function refresh(){
    const request=++sequence.current
    try{
-     const result=await api.dashboard(includeAll)
+     const result=await api.dashboard(today?{interval:'today',zone:clock.zone}:false)
      if(request!==sequence.current)return
      if(!result?.rows)throw Error()
      set(result)
    }catch{notice('failed')}
  }
- useEffect(()=>{refresh();const timer=setInterval(refresh,2000);return()=>clearInterval(timer)},[includeAll])
+ useEffect(()=>{refresh();const timer=setInterval(refresh,2000);return()=>clearInterval(timer)},[today,clock.zone,clock.day])
  useEffect(()=>{
    if(msg!=='synced'||busy)return
    const timer=setTimeout(()=>notice(undefined),5000)
@@ -160,10 +190,10 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  const header=<header>
    {desktop&&<Desktop ui={ui} api={api} close={()=>open(false)}/>}
    <AppMenu zonePicker={<TimeZonePicker clock={clock} language={lang}/>} api={api} t={t} languages={languages} open={()=>open(true)}/>
-   <nav>{pages.map((key,i)=><button key={key} aria-pressed={page===i} onClick={()=>nav(i)}>{t(key)}</button>)}</nav>
+   <nav>{pages.map((key,i)=><button key={key} aria-pressed={page===i} onClick={()=>navigate(i)}>{t(key)}</button>)}</nav>
    <div className="header-tools">
      {d&&<div className="statusbar">
-       <div className="clock-status"><b title={t('refreshRate')}><span className={d.installed?'dot active':'dot'}/>{t(d.installed?'routingOn':'monitorOnly')}</b>
+       <div className="clock-status">{d.installed&&<b title={t('refreshRate')}><span className="dot active"/>{t('routingOn')}</b>}
          <small title={ui.currentOffset}>{clock.zone}</small>
        </div>
        <button aria-disabled={busy} aria-busy={syncing} aria-label={t(syncing?'busy':'sync')} aria-description={t('refreshRate')}
@@ -193,8 +223,9 @@ export function App({initial,api}:{initial:Language,api:Lens}){
    {msg&&msg!=='synced'&&!settings&&<div className="notice" role="status">{t(msg)}
      <button aria-label={t('close')} onClick={()=>notice(undefined)}>×</button>
    </div>}
-   {page===0?<Tasks d={d} ui={ui} selection={selection} onChange={onChange}/>:
-    page===1?<Quota news={news} navigate={showIntelligence} api={api} options={reminders.options} languages={languages} clear={()=>notice(undefined)} d={d} ui={ui} views={views} settings={settings} showSettings={showSettings} busy={busy} msg={msg} act={act}/>:
-    page===2?<Records d={d} ui={ui}/>:<Intelligence key={visit} news={news} ui={ui} meters={d.meters||[]} api={api}/>}
+   {page===0?<Tasks d={d} ui={ui} analyze={()=>analyze(0,'')} selection={selection} onChange={onChange}/>:
+    page===1?<Quota folded={folded} setFolded={setFolded} query={query} setQuery={setQuery} analyze={provider=>analyze(1,provider)} news={news} navigate={showIntelligence} api={api} options={reminders.options} languages={languages} clear={()=>notice(undefined)} d={d} ui={ui} views={views} settings={settings} showSettings={showSettings} busy={busy} msg={msg} act={act}/>:
+    page===2?<Analytics api={api} ui={ui} busy={busy} catalogAt={d.catalog?.at} selection={trends} showTrends={showTrends} setTrends={setTrends}
+      origin={origin} back={()=>{if(origin!==null)nav(origin)}}/>:<Intelligence key={visit} news={news} ui={ui} meters={d.meters||[]} api={api}/>}
  </main>
 }

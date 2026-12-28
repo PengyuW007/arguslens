@@ -19,9 +19,9 @@ function fallback(event:RoutingEvent,ui:Display){
  return ['codex','codex-save','free','stop'].includes(event.reason??'')?ui.t('reasonMissing'):'—'
 }
 
-export function Records({d,ui}:{d:{events?:RoutingEvent[]},ui:Display}){
+export function Records({d,ui,close,initialQuery=''}:{initialQuery?:string,close:()=>void,d:{events?:RoutingEvent[]},ui:Display}){
  const {t,time}=ui
- const [query,setQuery]=React.useState('')
+ const [query,setQuery]=React.useState(initialQuery)
  const search=React.useRef<HTMLInputElement>(null)
  const label=t('session')+' / '+t('models')
  const events=d.events??[]
@@ -41,13 +41,14 @@ export function Records({d,ui}:{d:{events?:RoutingEvent[]},ui:Display}){
          <input type="search" ref={search} aria-label={label} placeholder={label} value={query} onChange={e=>setQuery(e.target.value)}/>
        </label>
        <span role="status" aria-atomic="true">{compactCount(matches.length)} / {compactCount(events.length)}</span>
+       <button aria-label={t('close')} onClick={close}>×</button>
      </div>
    </div>
    <article className="records-card">
      <table aria-label={t('routingRecords')}>
        <thead><tr className="records-head">
          <th scope="col">{t('time')}</th><th scope="col">{t('session')}</th><th scope="col">{t('quotaSnapshot')}</th>
-         <th scope="col">{t('trigger')}</th><th scope="col">Agent</th>
+         <th scope="col">{t('trigger')}</th><th scope="col">{t('routingAgent')}</th>
          <th scope="col">{t('decision')}</th><th scope="col">{t('fallbackReason')}</th>
          <th scope="col">{t('models')}</th><th scope="col" className="record-tier">{t('variant')}</th>
        </tr></thead>

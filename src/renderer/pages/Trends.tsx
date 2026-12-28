@@ -7,11 +7,11 @@ import {calendarIn} from '../../shared/calendar'
 import {compactCount,UsageNumber} from './UsageNumber'
 import React,{useEffect,useState} from 'react'
 import type {Lens} from '../../shared/ipc'
-import {combine,intervals,sources,type Interval,type Totals,type Trend} from '../../shared/usage'
+import {combine,intervals,sources,type Interval,type RangeDays,type Analysis,type Totals,type Trend} from '../../shared/usage'
 import type {Display} from '../display'
 
-function useTrend(api:Lens,interval:Interval,busy:boolean,catalogAt:number,clock:Display['clock']){
-  const [reading,setReading]=useState<{clock:typeof clock, result:Trend|null}>()
+export function useTrend<I extends Interval|RangeDays>(api:Lens,interval:I,busy:boolean,catalogAt:number,clock:Display['clock']){
+  const [reading,setReading]=useState<{clock:typeof clock, result:(I extends RangeDays?Analysis:Trend)|null}>()
   useEffect(()=>{
     if(busy)return
     let stopped=false
@@ -64,7 +64,7 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
     return [
       t('estimateUSD')+'  '+usd,
       t('modelCalls')+'  '+detailCount(sum.calls),
-      'Tokens  '+detailCount(sum.tokens),
+      t('usageTokens')+'  '+detailCount(sum.tokens),
       breakdown(sum,detailCount)
     ].filter(Boolean).join('\n')
   }
@@ -87,7 +87,7 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
   const period=focus&&result&&new Date(focus.start).toLocaleDateString(locale,{timeZone})+
     (interval==='daily'?'':' – '+new Date(next?next.start-1:result.at).toLocaleDateString(locale,{timeZone}))
   const heading=<div className="usage-line">
-    <span>{t('models')}</span><span>{t('modelCalls')}</span><span>Tokens</span><span>{t('estimateUSD')}</span>
+    <span>{t('models')}</span><span>{t('modelCalls')}</span><span>{t('usageTokens')}</span><span>{t('estimateUSD')}</span>
   </div>
   return <article className="trends">
     <div className="trend-tools">
@@ -120,7 +120,7 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
       <div className="trend-total">
         <b>{period} · {t('periodTotal')}</b>
         <span><small>{t('modelCalls')}</small><UsageNumber ui={ui} amount={focus.calls}/></span>
-        <span><small>Tokens</small><UsageNumber ui={ui} amount={focus.tokens}/></span>
+        <span><small>{t('usageTokens')}</small><UsageNumber ui={ui} amount={focus.tokens}/></span>
         <b><small>{t('estimateUSD')}</small>{price(estimate(focus))}</b>
       </div>
       {focus.calls===0?<p className="trend-empty">{t('noUsage')}</p>:<small title={breakdown(focus,detailCount)}>{breakdown(focus)}</small>}
@@ -128,7 +128,7 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
         <summary>
           <b>{providers.get(group.provider)}</b>
           <span><UsageNumber ui={ui} amount={group.calls}/> {t(group.calls===1?'call':'calls')}</span>
-          <span><UsageNumber ui={ui} amount={group.tokens}/> Tokens</span>
+          <span><UsageNumber ui={ui} amount={group.tokens}/> {t('usageTokens')}</span>
           <b>{price(estimate(group),true)}</b>
           <small title={breakdown(group,detailCount)}>{breakdown(group)}</small>
         </summary>
@@ -141,7 +141,7 @@ export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,bu
           <summary>{t('lastCalls')}</summary>
           {group.recent.map((c,i)=><div className="usage-line" key={i}>
             <span>{c.model||'—'}<small>{time(c.at)}</small></span>
-            <span>{t(c.source)}</span><span><UsageNumber ui={ui} amount={c.tokens}/> Tokens</span><span>{price(c.usd,true)}</span>
+            <span>{t(c.source)}</span><span><UsageNumber ui={ui} amount={c.tokens}/> {t('usageTokens')}</span><span>{price(c.usd,true)}</span>
           </div>)}
         </details>
       </details>)}
