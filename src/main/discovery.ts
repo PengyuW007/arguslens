@@ -2,9 +2,9 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {DatabaseSync} from 'node:sqlite'
+import {openHistory} from './opencode-history.ts'
 import type {LocalSession} from './local-history.ts'
-import {existsSync,readFileSync} from 'node:fs'
+import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {parseTree,findNodeAtLocation,type ParseError,type Node} from 'jsonc-parser'
 import type {Discovery,ModelRef} from '../shared/connections.ts'
@@ -31,8 +31,8 @@ export function declaredModels(text:string){
 }
 
 export function openCodeHistory(database:string){
-  if(!existsSync(database))return []
-  const db=new DatabaseSync(database,{readOnly:true})
+  const db=openHistory(database)
+  if(!db)return []
   try{
     return db.prepare(`SELECT DISTINCT json_extract(m.data,'$.model.providerID') AS provider,
       json_extract(m.data,'$.model.id') AS model FROM session_message m

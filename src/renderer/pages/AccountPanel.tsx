@@ -10,7 +10,7 @@ import React,{useEffect,useMemo,useState} from 'react'
 import {ModelList,StatusBadge} from './ModelList'
 import {SavedKey} from './SavedKey'
 import {accountState} from '../quota-view'
-import {accountModels,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
+import {isDashScope,accountModels,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
 import type {ViewerClock} from '../../shared/useSystemTime'
 import {displayValue,type Language,type Message} from '../../shared/i18n'
 
@@ -104,6 +104,7 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
       })}>{t(item.hidden?(pause?'resumeSource':'restoreSource'):(pause?'pauseSource':'ignoreSource'))}</button>
     </div>
     const key=monitor?.auth==='key'
+    const dashScope=isDashScope(monitor?.id)
     const router=monitor?.id==='openrouter'
     const cli=monitor?.id==='codex'||monitor?.id==='claude-code'
     const codex=monitor?.id==='codex'
@@ -118,7 +119,7 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
         <StatusBadge state={state} t={t}/>
       </div>
       <div className="connection-scroll connection-detail" key={item.uid}>
-        <small>{provider} · {t(monitor?.metric||'noQuotaSupport')} {meter?.at?' · '+time(meter.at):''}</small>
+        <small>{provider} · {dashScope?'Model rate limits':t(monitor?.metric||'noQuotaSupport')} {meter?.at?' · '+time(meter.at):''}</small>
         {controls}
         {item.hidden?feedback:<>
         {!monitor&&feedback}
@@ -138,7 +139,8 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
         {monitor&&!key&&!meter&&monitor.id!=='cursor'&&<p>{t('noReadings')}</p>}
         {monitor?.id==='copilot'&&<p>{t('copilotLogin')}</p>}
         {monitor?.id==='kimi-code'&&<p>{t('kimiLogin')}</p>}
-        {monitor?.metric==='connectionOnly'&&<p>{t('connectionHelp')}</p>}
+        {dashScope&&<p>Use a standard Model Studio API key and workspace ID from the selected region. Limits are maximum rates per model. Check the provider console for credit or plan usage. Coding Plan and Token Plan keys are unsupported.</p>}
+        {!dashScope&&monitor?.metric==='connectionOnly'&&<p>{t('connectionHelp')}</p>}
         {meter?.creditError&&<p className="quotaLow">{t('balance')} · {t(meter.creditError)}</p>}
         {monitor?.metric==='subscription'&&key&&monitor.id!=='go'&&<p>{t('planHelp')}</p>}
         {meter?.error&&<p className="quotaEmpty">
@@ -159,11 +161,25 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
         {key&&<form id="account-key" onSubmit={async event=>{
           event.preventDefault()
           const form=event.currentTarget
-          const input=String(new FormData(form).get('key')||'').trim()
+          const data=new FormData(form)
+          const input=String(data.get('key')||'').trim()
+          const workspace=String(data.get('workspace')||'').trim()
+          if(dashScope&&!!workspace!==!!input){
+            const field=form.querySelector<HTMLInputElement>(input?'#workspace-id':'#monitor-key')!
+            field.setCustomValidity('Enter both the workspace ID and the API key.')
+            field.reportValidity()
+            field.setCustomValidity('')
+            return
+          }
           form.reset()
-          await act(input?'save':'sync',input?{id:monitor.id,key:input}:monitor.id)
+          await act(input?'save':'sync',input?{id:monitor.id,key:input,...(dashScope&&{workspace})}:monitor.id)
         }}>
           {saved&&!busy&&!remove&&<SavedKey api={api} id={monitor.id} t={t}/>}
+          {dashScope&&<>
+            <label htmlFor="workspace-id">Workspace ID</label>
+            <input id="workspace-id" name="workspace" required={!saved} autoComplete="off" pattern="llm-[a-z0-9]{1,59}"
+              placeholder="llm-…" disabled={busy||remove}/>
+          </>}
           <label htmlFor="monitor-key">{saved&&t('edit')+' '}{t('apiKey')}</label>
           <input id="monitor-key" name="key" type="password" autoComplete="off" disabled={busy||remove}
             required={!saved} pattern=".*\S.*" placeholder={t(saved?'keepSavedKey':'enterKey')}/>

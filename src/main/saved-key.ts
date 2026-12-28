@@ -4,12 +4,21 @@
 
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
-import {monitors} from '../shared/connections.ts'
+import {isDashScope,keyChange,monitors} from '../shared/connections.ts'
 import type {SavedKeyResult} from '../shared/ipc.ts'
 import type {userFiles} from './storage.ts'
 
 type Clipboard=Pick<Electron.Clipboard,'writeText'|'readText'|'availableFormats'|'clear'>
 const digest=(text:string)=>createHash('sha256').update(text).digest('hex')
+
+// Keep a DashScope workspace and its key together in one encrypted file.
+export function readCredential(id:string,value:string):{key:string,workspace?:string}{
+ if(!isDashScope(id))return {key:value}
+ const {key,workspace}=JSON.parse(value)
+ const change=keyChange({id,key,workspace})
+ if(!change?.key)throw Error('Invalid workspace credentials')
+ return {key:change.key,workspace}
+}
 
 export function savedKeyAccess(files:ReturnType<typeof userFiles>,
  storage:Pick<Electron.SafeStorage,'decryptString'>,clipboard:Clipboard){
@@ -32,7 +41,7 @@ export function savedKeyAccess(files:ReturnType<typeof userFiles>,
    const monitor=monitors.find(m=>m.auth==='key'&&m.id===id)
    if(!monitor||(action!=='reveal'&&action!=='copy'))return 'failed'
    try{
-     const key=storage.decryptString(readFileSync(files.path(monitor.id+'.key')))
+     const {key}=readCredential(monitor.id,storage.decryptString(readFileSync(files.path(monitor.id+'.key'))))
      if(!key)return 'failed'
      if(action==='reveal')return {key}
      clipboard.writeText(key)

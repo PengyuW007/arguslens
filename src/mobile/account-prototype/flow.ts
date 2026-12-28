@@ -47,6 +47,7 @@ const families = [
   {name:'MiniMax', ids:['minimax-cn', 'minimax', 'minimax-cn-coding-plan', 'minimax-coding-plan']},
   {name:'OpenAI', ids:['openai-api', 'codex']},
   {name:'OpenCode', ids:['go', 'zen']},
+  {name:'Qwen', ids:['qwen-cn','qwen-sg']},
   {name:'Vercel', ids:['vercel']},
   {name:'Z.AI / Zhipu AI', ids:['zai-coding-plan', 'zhipuai-coding-plan', 'zai', 'zhipuai']}
 ]

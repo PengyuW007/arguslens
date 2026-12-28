@@ -46,8 +46,8 @@ const open = (state, id) => {
   return next.step === 'options' ? go(next, id) : next
 }
 
-test('One card per provider fits all supported brands on one page and retains every desktop entry', () => {
-  assert.deepEqual(groups.map(g => [g.supported, g.items.length]), [[true,12],[false,3]])
+test('One card per provider paginates supported brands and retains every desktop entry', () => {
+  assert.deepEqual(groups.map(g => [g.supported, g.items.length]), [[true,12],[true,1],[false,3]])
   const all = searchProviders('', new Map())
   const members = cards.flatMap(c => c.options.filter(o => o.id !== 'openrouter-key').map(o => o.entry))
   assert.equal(members.length, all.length)
@@ -56,6 +56,7 @@ test('One card per provider fits all supported brands on one page and retains ev
   assert.equal(cardFor('codex'), cardFor('openai-api'))
   assert.equal(cardFor('claude-code'), cardFor('anthropic'))
   assert.equal(cardFor('zai'), cardFor('zhipuai-coding-plan'))
+  assert.equal(cardFor('qwen-cn'),cardFor('qwen-sg'))
   assert.equal(cardFor('minimax').options.length, 4)
   for (const entry of all) {
     const matches = providerGroups(entry.name, new Map()).flatMap(group => group.items)

@@ -425,8 +425,8 @@ async function test(win,width,height,lang){
  assert.equal(await query('.timeline .empty','textContent'),t('noRecentCalls'))
  await load('error')
  await capture('error')
- assert.equal(await query('.task-detail .empty','textContent'),t('dbError'))
- assert.equal(await query('.dashboard-error','textContent'),t('dbError'))
+ assert.equal(await query('.task-detail .empty','textContent'),t('noCalls'))
+ assert.equal(await query('.dashboard-error','textContent'),t('partialCoverage')+' · '+t('dbError'))
  console.log('Task layout passed',lang,width,height)
 }
 

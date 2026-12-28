@@ -25,6 +25,8 @@ export const brandFiles:ReadonlyMap<string,string> = new Map([
   ['mistral', 'mistral.ico'],
   ['openai-api', 'openai.png'],
   ['openrouter', 'openrouter.png'],
+  ['qwen-cn', 'qwen.svg'],
+  ['qwen-sg', 'qwen.svg'],
   ['vercel', 'vercel.png'],
   ['xai', 'grok.png'],
   ['zai', 'zai.svg'],

@@ -33,7 +33,9 @@ import {createRouting} from './routing.ts'
 
 const home=homedir(),env=process.env
 const database=join(env.XDG_DATA_HOME||join(home,'.local/share'),'opencode/opencode.db')
-const history=localHistory(env.CODEX_HOME||join(home,'.codex'),env.DSH_HOME||join(home,'.dsh'))
+const history=localHistory(env.CODEX_HOME||join(home,'.codex'),env.DSH_HOME||join(home,'.dsh'),
+ env.QWEN_RUNTIME_DIR||env.QWEN_HOME||join(home,'.qwen'),
+ env.MINIMAX_DATA_DIR?.trim()||env.MAVIS_DATA_DIR?.trim()||join(home,'.minimax'))
 const files=userFiles(app.getPath('userData'))
 const {path,put,get}=files
 const cursor=cursorAccount(files)
@@ -81,8 +83,8 @@ async function dashboard(view:unknown,catalog:ReturnType<typeof createCatalog>){
  const interval=intervals.find(value=>value===view)
  if(!today && !days && !interval && (zone || typeof view!=='boolean'))return 'failed'
  const local=await history()
- if(days)return usageAnalysis(database,days,catalog.read().providers,Date.now(),local.sessions,zone)
- if(interval)return usageTrend(database,interval,catalog.read().providers,Date.now(),local.sessions,zone)
+ if(days)return {...usageAnalysis(database,days,catalog.read().providers,Date.now(),local.sessions,zone),historyErrors:local.errors}
+ if(interval)return {...usageTrend(database,interval,catalog.read().providers,Date.now(),local.sessions,zone),historyErrors:local.errors}
  const data=snapshot(database,today??(view===true),local.sessions,catalog.read().providers)
  let events=[]
  try{events=read(path('decisions.jsonl')).trim().split('\n').slice(-200).map(x=>JSON.parse(x))}catch{}
@@ -133,7 +135,7 @@ app.whenReady().then(async()=>{
      const sources=await news.snapshot()
      const local=await history()
      const now=Date.now()
-     const costs=syncUsage(database,catalog.read().providers,now,local.sessions)
+     const costs=local.errors.length?undefined:syncUsage(database,catalog.read().providers,now,local.sessions)
      const {meters,savedKeys}=status()
      const payload=project(meters.map(m=>{
        if(!savedKeys[m.id])return m
@@ -145,7 +147,7 @@ app.whenReady().then(async()=>{
          [...m.rows,{currency:'USD',value:m.account.balance,credit:true}]:m.rows
        return {...m,account,rows}
      }),[],Math.floor(now/86400000),costs)
-     const historyPayload=local.errors.length?{tasks:null}:rollups(database,local.sessions,catalog.read().providers,now,owner)
+     const historyPayload=!costs?{tasks:null}:rollups(database,local.sessions,catalog.read().providers,now,owner)
      const failed=failedReadings(meters,payload.meters)
      return {...payload,...historyPayload,failed,...bulletins(sources,payload.meters,now)}
    }

@@ -98,6 +98,32 @@ function models(ids:unknown[],partial=false){
   }
   return {left:null,rows:[{models:[...names],partial}]}
 }
+// DashScope reports ceilings per period. No remaining credit or usage is implied.
+function dashScopeLimits(data:any){
+  const {total,quotas}=data?.output??{}
+  if(data?.success!==true||!Number.isSafeInteger(total)||!Array.isArray(quotas)||total<quotas.length||
+     (total>0&&!quotas.length))throw new AccountError('invalidReading')
+  const ids=quotas.map(item=>item.model)
+  const result=models(ids,total>ids.length)
+  if(result.rows[0].models.length!==ids.length)throw new AccountError('invalidReading')
+  function rates(limit:any){
+    if(limit===null)return []
+    if(!limit||typeof limit!=='object'||Array.isArray(limit))throw new AccountError('invalidReading')
+    const values=[]
+    for(const name of ['request','usage']){
+      const amount=limit[name+'_limit']
+      const period=limit[name+'_limit_period']
+      if(amount==null)continue
+      if(!Number.isSafeInteger(amount)||amount<0||!Number.isSafeInteger(period)||period<=0)throw new AccountError('invalidReading')
+      if(name==='usage'&&limit.usage_limit_field!=='total_tokens')continue
+      values.push({amount,period,unit:name==='usage'?'tokens':'requests'})
+    }
+    return values
+  }
+  const limits=quotas.map(item=>({account:rates(item.model_limit),workspace:rates(item.workspace_limit)}))
+  return {left:null,rows:[{...result.rows[0],limits}]}
+}
+
 function list(data:any){
   if(data.error||data.base_resp&&data.base_resp.status_code!==0)throw new AccountError('invalidReading')
   return models(data.data.map((m:any)=>m.id),!!(data.has_more||data.next_page))
@@ -276,6 +302,8 @@ export const adapters={
   'zai-coding-plan':{url:'https://api.z.ai/api/monitor/usage/quota/limit',header:'raw',parse:codingPlan},
   'minimax-cn-coding-plan':{url:'https://api.minimax.cn/backend/account/token_plan/remains_percent',parse:miniMaxPlan},
   'minimax-coding-plan':{url:'https://api.minimax.io/backend/account/token_plan/remains_percent',parse:miniMaxPlan},
+  'qwen-cn':{url:'https://{workspace}.cn-beijing.maas.aliyuncs.com/api/v1/models/limits',parse:dashScopeLimits},
+  'qwen-sg':{url:'https://{workspace}.ap-southeast-1.maas.aliyuncs.com/api/v1/models/limits',parse:dashScopeLimits},
   'minimax-cn':{url:'https://api.minimax.cn/v1/models',parse:list},
   minimax:{url:'https://api.minimax.io/v1/models',parse:list}
 } satisfies {[M in Monitor as M['id']]:Adapter<M>}

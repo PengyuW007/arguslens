@@ -225,7 +225,7 @@ async function test(win,width,height,lang){
  assert.equal(await run("document.querySelector('.records-card .empty').textContent"),t('noEvents'))
  await capture('routing-empty')
  await load('error')
- assert.ok((await run("document.querySelector('.dashboard-error').textContent")).includes(t('dbError')))
+ assert.equal(await run("!!document.querySelector('.dashboard-error')"),false)
  assert.equal(await run("document.querySelectorAll('.record-row').length"),events.length)
  await capture('routing-error')
  console.log('Routing records passed',lang,width,height)

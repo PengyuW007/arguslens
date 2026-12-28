@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {mkdir} from 'node:fs/promises'
-import {monitors} from '../src/shared/connections.ts'
+import {isDashScope,monitors} from '../src/shared/connections.ts'
 import {providerGroups, searchProviders} from '../src/mobile/account-prototype/flow.ts'
 import {brandFiles} from '../src/mobile/account-prototype/brands.ts'
 import {labels} from '../src/mobile/account-prototype/labels.ts'
@@ -95,7 +95,7 @@ try {
       assert.equal(await hint.innerText(), t.swipe)
       assert.ok(await hint.isVisible())
       assert.ok(await hint.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight))
-      const ranges = [t.results + ' · 12', t.directory + ' · 3']
+      const ranges = [t.results + ' · 12', t.results + ' · 1', t.directory + ' · 3']
       assert.deepEqual(await groups.allTextContents(), ranges)
       assert.equal(await page.locator('.provider [aria-selected], .provider[aria-current], .active').count(), 0)
       assert.equal(await page.locator('.connect').first().innerText(), '2 ' + t.choices)
@@ -109,7 +109,7 @@ try {
         }
       }
       async function swipe(dx, dy, expected, capture = false) {
-        const row = page.locator('.provider').nth(1)
+        const row = page.locator('.provider').first()
         // Reproduce the implicit capture that touch browsers give the pressed button.
         if (capture) await row.evaluate(node => node.addEventListener('pointerdown',
           e => node.setPointerCapture(e.pointerId), {once:true}))
@@ -160,7 +160,7 @@ try {
         }
       }
       assert.deepEqual(seen, cards.map(card => card.name))
-      assert.equal(actionable, 12)
+      assert.equal(actionable, 13)
       assert.equal(await page.locator('main > p').innerText(), t.unsupported)
       assert.equal(await page.locator('button.provider').count(), 0)
       await check('choose', 'last-page', false)
@@ -253,7 +253,7 @@ try {
         await click('succeed')
         await check('connected', shot('connected'))
         const amount = await page.locator('.amount dd').innerText()
-        assert.equal(await page.locator('.amount dt').innerText(), t[metric])
+        assert.equal(await page.locator('.amount dt').innerText(), isDashScope(id) ? 'Model rate limits' : t[metric])
         assert.ok(amount)
         if (id === 'deepseek') assert.equal(amount, 'CNY 128.40')
         if (id === 'openrouter') assert.equal(amount, 'USD 12.75')
@@ -262,7 +262,7 @@ try {
         await page.locator('[aria-pressed=false]').click()
         const other = labels[lang === 'zh' ? 'en' : 'zh']
         assert.equal(await page.locator('h1').innerText(), other.connected)
-        assert.equal(await page.locator('.amount dd').innerText(), metric === 'connectionOnly' ? other.modelNames : amount)
+        assert.equal(await page.locator('.amount dd').innerText(), !isDashScope(id) && metric === 'connectionOnly' ? other.modelNames : amount)
         await page.locator('[aria-pressed=false]').click()
         await click('disconnect')
         await check('choose', shot('removed'))

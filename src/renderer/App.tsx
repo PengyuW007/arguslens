@@ -18,7 +18,7 @@ import {Tasks} from './pages/Tasks'
 import {Quota} from './pages/Quota'
 import {SettingsPage,useRoutingCheck,routingShortcut} from './pages/SettingsPage'
 import {Analytics} from './pages/Analytics'
-import {useTrendSelection} from './pages/Trends'
+import {HistoryWarning,useTrendSelection} from './pages/Trends'
 
 import {Intelligence,useNews} from './pages/Intelligence'
 const pages=['taskAnalysis','quota','analytics','intelligence'] as const
@@ -224,8 +224,7 @@ export function App({initial,api}:{initial:Language,api:Lens}){
    {review&&!desktop&&<div className="dashboard-error sync-review" role="status">
      {t('syncReview')}<button onClick={()=>open(true)}>{t('reviewSharing')}</button>
    </div>}
-   {d.historyErrors?.length>0&&<div className="dashboard-error" role="alert">{d.historyErrors.join(' / ')} · {t('history')} · {t('failed')}</div>}
-   {d.error&&<div className="dashboard-error" role="alert">{t(d.error)}</div>}
+   {!preferences&&page===0&&<HistoryWarning result={d} ui={ui}/>}
    {msg&&msg!=='synced'&&!settings&&<div className="notice" role="status">{t(msg)}
      <button aria-label={t('close')} onClick={()=>notice(undefined)}>×</button>
    </div>}

@@ -255,7 +255,7 @@ export function Tasks({d,ui,selection,onChange,analyze}:{
      </article>}
     </aside>
      <article className="task-detail">
-       {s||all&&(!d.error||sessions.length>0)?<>{all?<><div className="recent-calls"><div><h3>{t('todayOverview')}</h3><small>{t('todayPreview')}</small></div>
+       {s||all&&(sessions.length>0||!d.error&&!d.historyErrors?.length)?<>{all?<><div className="recent-calls"><div><h3>{t('todayOverview')}</h3><small>{t('todayPreview')}</small></div>
          <button className="token-toggle" aria-expanded={expanded} onClick={()=>expand(!expanded)}>{t('tokenDetails')} {expanded?'⌃':'⌄'}</button>
          <button className="history-link" onClick={analyze}>{t('historyUsage')} ↗</button></div>{!expanded&&cards}</>:<><div className="panel-heading detail-heading"><div><h3 title={s.title}>{s.title||t('untitled')}</h3><small title={s.directory} className="directory">{s.directory}</small></div>{s.parent_id&&sessionLink(s.parent_id,'parent')}</div>
          <div className="task-controls">
@@ -291,7 +291,7 @@ export function Tasks({d,ui,selection,onChange,analyze}:{
              })}</tbody>
            </table>}
          </div>
-       </>:<div className="empty">{t(d.error|| (search?'noMatches':'waiting'))}</div>}
+       </>:<div className="empty">{t(search?'noMatches':'noCalls')}</div>}
      </article>
     </div>
    </section>

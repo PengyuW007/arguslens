@@ -20,7 +20,8 @@ export type Call=Estimate & {model:string,at:number,tokens:number}
 export type Totals={calls:number,tokens:number,usd:number,recorded:number,catalogPrice:number,subscription:number,unpriced:number}
 export type ModelUsage=Totals & {model:string}
 export type ProviderUsage=Totals & {provider:string,models:ModelUsage[],recent:Call[]}
-export type Trend={interval:Interval,at:number,buckets:{start:number,groups:ProviderUsage[]}[]}
+export type HistoryStatus={error?:'dbError'|'historyFailed'|'historySchema'|'invalidHistory',historyErrors?:string[]}
+export type Trend=HistoryStatus&{interval:Interval,at:number,buckets:{start:number,groups:ProviderUsage[]}[]}
 
 export function totals():Totals{
   return {calls:0,tokens:0,usd:0,recorded:0,catalogPrice:0,subscription:0,unpriced:0}
@@ -38,7 +39,7 @@ export const ranges=[7,30,90] as const
 export type RangeDays=typeof ranges[number]
 export type Measurement=Totals & {elapsed:number,timed:number,inputVolume:number,cacheRead:number}
 export type Activity=Measurement & {day:string,provider:string,project:string,model:string}
-export type Analysis={interval:RangeDays,at:number,days:string[],rows:Activity[],activity:{provider:string,hours:number[]}[]}
+export type Analysis=HistoryStatus&{interval:RangeDays,at:number,days:string[],rows:Activity[],activity:{provider:string,hours:number[]}[]}
 
 export function measure(rows:Measurement[]):Measurement{
   const sum={...combine(rows),elapsed:0,timed:0,inputVolume:0,cacheRead:0}

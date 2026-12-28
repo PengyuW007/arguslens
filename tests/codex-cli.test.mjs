@@ -112,6 +112,7 @@ test('Windows checks use only the existing account and distinguish missing, sign
    return quotas.status().meters.find(m=>m.id==='codex')
  }
  const blocked=await check('blocked')
+ assert.equal(blocked.previouslyConnected,undefined)
  assert.equal(blocked.error,'codexUnavailable')
  assert.equal(blocked.codexStep,'Get-AppxPackage')
  assert.equal(blocked.codexTimeout,true)
@@ -149,6 +150,7 @@ test('Windows checks use only the existing account and distinguish missing, sign
    return timer(callback,delay,...args)
  })
  const timeout=await check('timeout')
+ assert.equal(timeout.previouslyConnected,true)
  assert.equal(timeout.error,'codexUnavailable')
  assert.equal(timeout.codexTimeout,true)
  assert.equal(timeout.codexStep,'account/read')

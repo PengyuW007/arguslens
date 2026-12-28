@@ -45,7 +45,7 @@ writeFileSync(preload,`
      }
      return {provider,hours}
    })
-   return {interval,days,rows,at:now,activity}
+   return {interval,days,rows,at:now,activity,...(state==='partial'?{error:'historySchema',historyErrors:['Codex']}:{})}
  }
  contextBridge.exposeInMainWorld('lens',{language:async next=>next||params.get('lang'),dashboard:async view=>dashboard(view),
    routingCheck:async()=>({opencode:true,detected:true,models:[{ref:'opencode-go/gpt-6-luna',source:'configuration',free:false}]})})
@@ -209,9 +209,13 @@ async function test(win,width,height,lang){
  await click('.routing-tools button:last-child')
  await until("document.querySelector('dialog.routing-settings[open] .records-page')")
  assert.equal(await run("document.querySelector('.records-tools button')"),null)
+ await load('partial')
+ await until("document.querySelector('.analytics-page .dashboard-error')?.textContent.includes('Codex')")
+ assert.ok(await run("document.querySelector('.export-trigger').disabled && !!document.querySelector('.analysis-metrics')"))
+ await capture('partial')
  for(const state of ['empty','error']){
    await load(state)
-   const expected=translate(lang,state==='empty'?'noUsage':'dbError')
+   const expected=state==='empty'?translate(lang,'noUsage'):translate(lang,'unavailableSources').replace('{sources}',translate(lang,'history'))
    await until("document.querySelector('.analytics-page .empty')?.textContent==="+JSON.stringify(expected))
    assert.ok(await run("document.querySelector('.export-trigger').disabled"))
    await capture(state)

@@ -6,6 +6,7 @@ import {createReadStream} from 'node:fs'
 import {readdir,readFile,stat} from 'node:fs/promises'
 import {zstdDecompressSync} from 'node:zlib'
 import {join} from 'node:path'
+import {openHistory} from './opencode-history.ts'
 
 export type LocalCall={
   kind:'assistant',session:string,turn?:string,at:number,provider:string,
@@ -54,6 +55,51 @@ class LogFile {
   model=''
   variant=''
   turn=''
+}
+
+// Qwen Code writes one usage ledger per month, covering multiple sessions.
+// Ignore transcript files and keep execution identifiers outside renderer rows.
+class QwenLedger extends LogFile {
+  sessions=new Map<string,LocalSession>()
+  seen=new Set<string>()
+  invalid=false
+
+  accept(line:Buffer){
+    if(!line.length)return
+    let record
+    try{record=JSON.parse(line.toString())}catch{this.invalid=true;return}
+    const {schemaVersion,id,sessionId,model,timestamp,inputTokens:input,outputTokens:output,
+      cachedTokens:read,thoughtsTokens:reasoning,totalTokens:total,authType,executionId}=record??{}
+    const at=Date.parse(label(timestamp))
+    const included=['openai','openai-responses','qwen-oauth','qwen-subscription'].includes(authType)
+    if(schemaVersion!==1||!label(id)||!label(sessionId)||!label(model)||!label(authType)||
+       !Number.isFinite(at)||at<=0||![input,output,read,reasoning,total].every(n=>Number.isSafeInteger(n)&&n>=0)||
+       read>input||included&&reasoning>output){
+      this.invalid=true
+      return
+    }
+    if(!input&&!output&&!reasoning){
+      // A total alone cannot be assigned to a category without guessing.
+      if(total)this.invalid=true
+      return
+    }
+    const key='qwen:'+sessionId
+    const native=label(executionId)?'execution:'+executionId:'record:'+id
+    const unique=JSON.stringify([key,native])
+    if(this.seen.has(unique))return
+    this.seen.add(unique)
+    let session=this.sessions.get(key)
+    if(!session){
+      session={session:{id:key,source:'Qwen Code',title:'',directory:'',time_updated:at},rows:[]}
+      this.sessions.set(key,session)
+    }
+    session.session.time_updated=Math.max(session.session.time_updated,at)
+    const call:LocalCall={session:key,kind:'assistant',provider:'qwen-code',model,at,variant:'',
+      agent:'Qwen Code',status:'completed',missingWrite:true,
+      tokens:[input-read,included?output-reasoning:output,reasoning,read,0]}
+    responseIds.set(call,native)
+    session.rows.push(call)
+  }
 }
 
 class Rollout extends LogFile {
@@ -230,11 +276,13 @@ function frames(state:Harness,bytes:Buffer){
   return start
 }
 
-async function update(file:string,harness:boolean,previous?:Rollout|Harness){
+type HistoryFile=Rollout|Harness|QwenLedger
+
+async function update(file:string,Format:new()=>HistoryFile,previous?:HistoryFile){
   const info=await stat(file)
   let state=previous
   if(!state||state.inode!==info.ino||info.size<state.size||
-    (info.size===state.size&&info.mtimeMs!==state.modified))state=harness?new Harness():new Rollout()
+    (info.size===state.size&&info.mtimeMs!==state.modified))state=new Format()
   if(state.offset===info.size)return state
   state.inode=info.ino
   state.modified=info.mtimeMs
@@ -293,15 +341,51 @@ function mergeThread(current:LocalSession,incoming:LocalSession){
   return {session,rows}
 }
 
-export function localHistory(root:string,harnessRoot:string){
-  const cache=new Map<string,Rollout|Harness>()
+// MiniMax Code stores one row per measured response, including multiple calls in a turn.
+function miniMaxHistory(root:string,sessions:Map<string,LocalSession>,errors:Set<string>){
+  const source='MiniMax Code'
+  const db=openHistory(join(root,'v2','sqlite','runtime-state.sqlite'))
+  if(!db)return
+  try{
+    const rows=db.prepare(`SELECT id,session_id,ts,model,input_tokens,output_tokens,
+      reasoning_tokens,cache_read_tokens,cache_write_tokens
+      FROM local_runtime_token_usage ORDER BY ts,id`)
+    for(const row of rows.iterate()){
+      const at=Number(row.ts),sessionId=label(row.session_id)
+      const tokens=[row.input_tokens,row.output_tokens,row.reasoning_tokens,
+        row.cache_read_tokens,row.cache_write_tokens]
+      if(!sessionId.trim()||typeof row.ts!=='number'||!Number.isSafeInteger(at)||at<=0||
+        at>8640000000000000||!tokens.every((n):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0)){
+        errors.add(source)
+        continue
+      }
+      if(!tokens.some(Boolean))continue
+      const key='minimax-code:'+sessionId
+      let item=sessions.get(key)
+      if(!item){
+        item={session:{id:key,source,title:source+' · '+sessionId.slice(-8),directory:'',time_updated:at},rows:[]}
+        sessions.set(key,item)
+      }
+      const call:LocalCall={session:key,kind:'assistant',provider:'minimax-code',model:label(row.model)||'unknown',
+        at,variant:'',agent:source,status:'completed',tokens}
+      responseIds.set(call,'minimax-code:'+row.id)
+      item.rows.push(call)
+      item.session.time_updated=at
+    }
+  }finally{db.close()}
+}
+
+export function localHistory(root:string,harnessRoot:string,qwenRoot?:string,miniMaxRoot?:string){
+  const cache=new Map<string,HistoryFile>()
   async function scan(){
     const found=new Set<string>()
     const sessions=new Map<string,LocalSession>()
     const names=await titles(root)
     const errors=new Set<string>()
-    async function visit(folder:string,harness=false){
-      const source=harness?'DeepSeek Harness':'Codex'
+    async function visit(folder:string,Format:typeof Rollout|typeof Harness|typeof QwenLedger){
+      const source=Format===QwenLedger?'Qwen Code':Format===Harness?'DeepSeek Harness':'Codex'
+      const pattern=Format===QwenLedger?/^token-usage-\d{4}-(?:0[1-9]|1[0-2])\.jsonl$/:
+        Format===Harness?/^session(?:\.v[34])?\.jsonl(?:\.zstd)?$/:/^rollout-.*\.jsonl$/
       let entries
       try{entries=await readdir(folder,{withFileTypes:true})}
       catch(error){
@@ -310,28 +394,34 @@ export function localHistory(root:string,harnessRoot:string){
       }
       for(const entry of entries){
         const path=join(folder,entry.name)
-        if(entry.isDirectory())await visit(path,harness)
-        const pattern=harness?/^session(?:\.v[34])?\.jsonl(?:\.zstd)?$/:/^rollout-.*\.jsonl$/
+        if(entry.isDirectory()&&Format!==QwenLedger)await visit(path,Format)
         if(!entry.isFile()||!pattern.test(entry.name))continue
         found.add(path)
         try{
-          const state=await update(path,harness,cache.get(path))
+          const state=await update(path,Format,cache.get(path))
           cache.set(path,state)
-          if(!state.data)continue
-          const {session,rows}=state.data
-          const title=source+' · '+(names.get(session.id)||session.title||session.id.slice(-8))
-          const incoming={session:{...session,title},rows}
-          const current=sessions.get(session.id)
-          sessions.set(session.id,current?mergeThread(current,incoming):incoming)
+          if(state instanceof QwenLedger&&state.invalid)errors.add(source)
+          const records=state instanceof QwenLedger?state.sessions.values():state.data?[state.data]:[]
+          for(const {session,rows} of records){
+            const title=source+' · '+(names.get(session.id)||session.title||session.id.slice(-8))
+            const incoming={session:{...session,title},rows}
+            const current=sessions.get(session.id)
+            sessions.set(session.id,current?mergeThread(current,incoming):incoming)
+          }
         }catch{
           cache.delete(path)
           errors.add(source)
         }
       }
     }
-    await visit(join(root,'sessions'))
-    await visit(join(root,'archived_sessions'))
-    await visit(join(harnessRoot,'sessions'),true)
+    await visit(join(root,'sessions'),Rollout)
+    await visit(join(root,'archived_sessions'),Rollout)
+    await visit(join(harnessRoot,'sessions'),Harness)
+    if(qwenRoot)await visit(join(qwenRoot,'usage'),QwenLedger)
+    if(miniMaxRoot){
+      try{miniMaxHistory(miniMaxRoot,sessions,errors)}
+      catch{errors.add('MiniMax Code')}
+    }
     for(const file of cache.keys())if(!found.has(file))cache.delete(file)
     return {sessions:[...sessions.values()],errors:[...errors]}
   }

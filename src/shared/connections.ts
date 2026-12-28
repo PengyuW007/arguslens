@@ -22,6 +22,8 @@ export const monitors = [
   {id:'gemini', provider:'google', name:'Google Gemini', auth:'key', metric:'connectionOnly'},
   {id:'zhipuai-coding-plan', provider:'zhipuai-coding-plan', name:'Zhipu AI Coding Plan', auth:'key', metric:'subscription'},
   {id:'zai-coding-plan', provider:'zai-coding-plan', name:'Z.AI Coding Plan', auth:'key', metric:'subscription'},
+  {id:'qwen-cn', provider:'alibaba-cn', name:'Qwen DashScope (Beijing)', auth:'key', metric:'connectionOnly'},
+  {id:'qwen-sg', provider:'alibaba', name:'Qwen DashScope (Singapore)', auth:'key', metric:'connectionOnly'},
   {id:'minimax-cn-coding-plan', provider:'minimax-cn-coding-plan', name:'MiniMax M Plan (CN)', auth:'key', metric:'subscription'},
   {id:'minimax-coding-plan', provider:'minimax-coding-plan', name:'MiniMax M Plan (Global)', auth:'key', metric:'subscription'},
   {id:'minimax-cn', provider:'minimax-cn', name:'MiniMax API (CN)', auth:'key', metric:'connectionOnly'},
@@ -105,7 +107,17 @@ export function accountModels(directory:Map<string,ListedModel>,ids?:string[]){
   return models
 }
 
+export function isDashScope(id:unknown):id is 'qwen-cn'|'qwen-sg'{
+  return id==='qwen-cn'||id==='qwen-sg'
+}
+
+export function workspaceId(value:unknown):value is string{
+  return typeof value==='string'&&/^llm-[a-z0-9]{1,59}$/.test(value)
+}
+
 export function matchesProvider(entry:Entry & {name:string},query:string){
+  // Recognize the Chinese Qwen, Tongyi and Bailian names in either interface language.
+  if(isDashScope(entry.monitor?.id)&&['qwen','dashscope','bailian','aliyun','\u901a\u4e49\u5343\u95ee','\u767e\u70bc'].some(alias=>alias.includes(query)))return true
   return [entry.provider,entry.name,entry.onlineName].some(value=>value?.toLowerCase().includes(query))
 }
 
@@ -125,5 +137,11 @@ export function keyChange(input:unknown){
   const monitor=monitors.find(m=>m.id===id&&m.auth==='key')
   if(!monitor)return
   if(remove===true&&key===undefined)return {id:monitor.id,remove:true as const}
-  if(remove===undefined&&typeof key==='string'&&/^[!-~]{1,4096}$/.test(key.trim()))return {id:monitor.id,key:key.trim()}
+  if(remove!==undefined||typeof key!=='string'||!/^[!-~]{1,4096}$/.test(key.trim()))return
+  if(isDashScope(id)){
+    const workspace=(input as Record<string,unknown>).workspace
+    if(!workspaceId(workspace)||key.trim().startsWith('sk-sp-'))return
+    return {id,key:key.trim(),workspace}
+  }
+  return {id:monitor.id,key:key.trim()}
 }

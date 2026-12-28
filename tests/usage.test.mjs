@@ -5,10 +5,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
-import {mkdtempSync,rmSync} from 'node:fs'
+import {existsSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {project,summary} from '../src/shared/desktop.ts'
+import {historyError} from '../src/main/opencode-history.ts'
+import {snapshot} from '../src/main/data.ts'
+import {openCodeHistory} from '../src/main/discovery.ts'
 import {usageTrend,syncUsage,usageAnalysis} from '../src/main/usage.ts'
 import {parseCatalog} from '../src/main/catalog.ts'
 import {meter} from '../src/main/adapters.ts'
@@ -277,4 +280,51 @@ test('quota pace needs a known, active window and enough elapsed time',()=>{
   for(const change of [{value:null},{value:0},{value:100},{period:'monthly'},{reset:now},{reset:now+4*hour}]){
     assert.equal(quotaPace({...row,...change},now),undefined)
   }
+})
+
+test('optional OpenCode stores distinguish absence, initialization and unreadable or incompatible data',t=>{
+  const root=mkdtempSync(join(tmpdir(),'lens-optional-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const file=join(root,'opencode.db')
+  const local=[{session:{id:'native',directory:'work',time_updated:now},
+    rows:[{kind:'assistant',session:'native',provider:'openai',model:'qwen',at:now,tokens:[12,0,0,0,0]}]}]
+  function check(error){
+    for(const sessions of [[],local]){
+      const tasks=snapshot(file,true,sessions)
+      const analysis=usageAnalysis(file,7,{},now,sessions)
+      const trend=usageTrend(file,'daily',{},now,sessions)
+      for(const result of [tasks,analysis,trend])assert.equal(result.error,error)
+      assert.equal(tasks.overview.calls,sessions.length)
+      assert.equal(analysis.rows.length,sessions.length)
+      assert.equal(trend.buckets.at(-1).groups.length,sessions.length)
+      assert.equal(!!syncUsage(file,{},now,sessions),!error)
+    }
+  }
+  check()
+  assert.equal(existsSync(file),false)
+  writeFileSync(file,'')
+  check()
+  assert.deepEqual(openCodeHistory(file),[])
+  const db=new DatabaseSync(file)
+  assert.equal(historyError(new Error('unrelated')),'historyFailed')
+  db.exec('CREATE TABLE session(id); BEGIN EXCLUSIVE')
+  check('dbError')
+  db.exec('ROLLBACK')
+  db.close()
+  check('historySchema')
+  writeFileSync(file,'unreadable')
+  check('dbError')
+})
+
+test('flag malformed assistant data while retaining readable usage',t=>{
+  const {file,db,add}=fixture(t)
+  db.exec('ALTER TABLE session_v2 ADD COLUMN directory')
+  add(now,'dashscope','qwen')
+  add(now,'minimax-cn','MiniMax')
+  db.prepare("INSERT INTO session_message VALUES('s1','assistant',?,?)").run(now,'{')
+  const result=usageAnalysis(file,7,{},now)
+  assert.equal(result.error,'invalidHistory')
+  assert.deepEqual(result.rows.map(r=>r.provider).sort(),['dashscope','minimax-cn'])
+  assert.equal(usageTrend(file,'daily',{},now).error,'invalidHistory')
+  assert.equal(syncUsage(file,{},now,[]),undefined)
 })

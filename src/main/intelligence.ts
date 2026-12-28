@@ -39,6 +39,7 @@ export const sources:Record<Monitor['id'],Source[]>={
  vercel:[status('www.vercel-status.com','atom'),...social('vercel'),...social('rauchg',true)],
  'moonshotai-cn':[...kimi,{url:'https://status.moonshot.cn/api/v2/incidents.json',incidents:true}],moonshotai:kimi,
  'zhipuai-coding-plan':social('zai_org'),'zai-coding-plan':social('zai_org'),
+ 'qwen-cn':social('Alibaba_Qwen'),'qwen-sg':social('Alibaba_Qwen'),
  'minimax-cn':cn,'minimax-cn-coding-plan':cn,minimax:globalMini,'minimax-coding-plan':globalMini
 }
 export const backup:Source={author:'thsottiaux',mirror:true,

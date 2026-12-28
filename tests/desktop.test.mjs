@@ -320,3 +320,10 @@ test('Desktop feedback translates device failures without exposing approval iden
    assert.equal(desktopMessage('zh',detail),detail)
  }
 })
+
+test('unavailable synced history keeps account readings and marks missing coverage',()=>{
+ const payload={...project([reading],[],day),tasks:null}
+ const result=summary([{device:'Windows',platform:'Windows',payload}],now,'UTC')
+ assert.equal(result.meters.length,1)
+ assert.ok(result.gaps.length)
+})

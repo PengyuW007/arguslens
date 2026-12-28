@@ -33,9 +33,20 @@ export function StatusBadge({state,t}:{state:keyof typeof statuses,t:(key:Messag
 
 const pageSize=40
 
+type Rate={amount:number,period:number,unit:'requests'|'tokens'}
+type Limits={account:Rate[],workspace:Rate[]}
+
+function RateLimits({limits,number}:{limits:Limits,number:(value:number)=>string}){
+  const format=(rates:Rate[])=>rates.map(rate=>number(rate.amount)+' '+rate.unit+' / '+number(rate.period)+' s').join(' · ')||'—'
+  return <div className="model-rates">
+    <div>Account · {format(limits.account)}</div>
+    <div>Workspace · {format(limits.workspace)}</div>
+  </div>
+}
+
 export function ModelList({models,initial,t,number,access}:{
   models:Map<string,ListedModel>,initial:string,t:(key:Message)=>string,number:(value:number)=>string,
-  access?:{models:string[],partial:boolean}
+  access?:{models:string[],partial:boolean,limits?:Limits[]}
 }){
   const [search,setSearch]=useState(initial)
   const [visibleOnly,setVisibleOnly]=useState(false)
@@ -60,20 +71,22 @@ export function ModelList({models,initial,t,number,access}:{
     </div>
     {access&&<label className="account-models" title={number(access.models.length)}>
       <input type="checkbox" checked={visibleOnly} onChange={e=>{setVisibleOnly(e.target.checked);setLimit(pageSize)}}/>
-      {t('listedModels')} ({compactCount(access.models.length)}) {access.partial&&t('partialList')}
+      {access.limits?'Reported model limits':t('listedModels')} ({compactCount(access.models.length)}) {access.partial&&(access.limits?'Partial results':t('partialList'))}
     </label>}
     <small>{!access&&t('unverifiedModels')+' · '}{t('modelUnits')}</small>
     {!results.length&&<p>{t('noModelMatches')}</p>}
     {results.slice(0,limit).map(({id,info,sources,visible})=>{
+      const limits=visible&&access?.limits?.[access.models.indexOf(id)]
       const {input,output}=info?.modalities||{}
       const modes=new Set([...(input||[]),...(output||[])])
       const multi=modes.size>1?true:input&&output?false:undefined
       return <article key={id}>
         <div className="model-summary">
           <div><b>{info?.name||id}</b>{info?.name&&<small>{id}</small>}</div>
-          <small><StatusBadge state={visible?'keyVisible':'modelUnverified'} t={t}/>
+          <small>{limits?'Rate limits':<StatusBadge state={visible?'keyVisible':'modelUnverified'} t={t}/>}
             {[...Array.from(sources,t),...(info?['Models.dev']:[])].join(' · ')}</small>
         </div>
+        {limits&&<RateLimits limits={limits} number={number}/>}
         <div className="model-stats">
           <span>{t('contextWindow')} <b>{limitValue(info?.limit.context)}</b></span>
           <span>{t('maxOutput')} <b>{limitValue(info?.limit.output)}</b></span>

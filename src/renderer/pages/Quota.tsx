@@ -6,7 +6,7 @@ import {percentage} from '../../shared/count'
 import {Money,Percent} from '../../shared/NumberDetail'
 import {OpenAICredits} from '../../shared/OpenAICredits'
 import {Collapsible,CollapsibleContent,CollapsibleTrigger} from '../collapsible'
-import {monitors} from '../../shared/connections'
+import {isDashScope,monitors} from '../../shared/connections'
 import {RoutingPanel} from './RoutingPanel'
 import type {useRoutingCheck} from './SettingsPage'
 import {QuotaActions,AccountTools} from './QuotaToolbar'
@@ -19,7 +19,7 @@ import {Forecasts,ForecastTime,forecastClock} from './QuotaForecasts'
 import {countdown} from '../../shared/announcements'
 import type {News} from './Intelligence'
 import {quotaStatus,type Message} from '../../shared/i18n'
-import {expandedQuota,quotaLevel} from '../quota-view'
+import {showReading,expandedQuota,quotaLevel} from '../quota-view'
 import type {useQuotaPreferences} from '../hooks/useQuotaPreferences'
 import type {Action,Lens} from '../../shared/ipc'
 import type {Display} from '../display'
@@ -64,17 +64,22 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
  const {lang,t,time,number}=ui
  const {layout,switchLayout,preferences,expand}=views
  const dialog=useRef<HTMLDialogElement>(null)
+ const [initialMonitor,openMonitor]=useState<string>()
+ useEffect(()=>{if(!settings)openMonitor(undefined)},[settings])
  const {root,hint}=useUsageNumbers<HTMLDivElement>(ui,settings??layout)
  useEffect(()=>{if(settings)dialog.current?.showModal()},[settings])
  function period(row:any){
    if(row.period==='hours')return number(row.hours)+' '+t(row.hours===1?'hour':'hours')
    return row.period?t(row.period):row.title||''
  }
- const meters:any[]=(d.meters||[]).filter((m:any)=>accounts.has(m.id))
+ const meters:any[]=(d.meters||[]).filter((m:any)=>accounts.has(m.id)&&
+   !d.excluded?.['monitor:'+m.id]&&showReading(m,d.savedKeys?.[m.id]))
  const search=query.trim().toLowerCase()
  const visible=meters.filter(m=>accounts.get(m.id)!.name.toLowerCase().includes(search)||m.id.toLowerCase().includes(search))
- const emptyMessage=meters.length?t('noProviderMatches'):Object.keys(d.excluded||{}).some(uid=>uid.startsWith('monitor:'))?
-   t('noReadings')+' '+t('accountSettings')+' › '+t('excludedMonitors'):t('checking')
+ const emptyMessage=meters.length?t('noProviderMatches'):<>
+   {t('noReadings')} <button onClick={()=>showSettings('accounts')}>{t('accountSettings')}</button>
+   {Object.keys(d.excluded||{}).some(uid=>uid.startsWith('monitor:'))&&' › '+t('excludedMonitors')}
+ </>
  const names=visible.filter(m=>m.rows?.length&&!m.error).map(m=>accounts.get(m.id)!.name)
  const isOpen=(name:string)=>expandedQuota(preferences,name,meters.length)
  const expanded=(name:string)=>layout==='list'?isOpen(name):!folded.has(name)
@@ -196,6 +201,8 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
  function meterGroup(m:any){
    const {name,metric,provider}=accounts.get(m.id)!
    const balance=metric==='balance',budget=metric==='keyLimit',connection=metric==='connectionOnly'
+   const dashScope=isDashScope(m.id)
+   const metricLabel=dashScope?'Model rate limits':t(metric)
    const deepseek=m.id==='deepseek'||m.id==='harness'
    const paid=t(deepseek?'paid':'cash'),bonus=t(deepseek?'bonus':'voucher')
    const rows=m.error?[]:m.rows||[]
@@ -224,7 +231,7 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
    else if(connection){
      const ids:string[]=limiting.models
      summary=compactCount(ids.length)+(limiting.partial?'+':'')
-     const title=t('listedModels')+(limiting.partial?' · '+t('partialList'):'')
+     const title=(dashScope?'Reported limits':t('listedModels'))+(limiting.partial?' · '+(dashScope?'Partial results':t('partialList')):'')
      details.push([title,ids.slice(0,3).join(' · ')+(ids.length>3?' …':'')||'—'])
    }else if(budget){
      if(limiting.value===0||limiting.effective===0)level='quotaEmpty'
@@ -256,7 +263,9 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
      }
    }
    const credits=m.id==='openai-api'&&<OpenAICredits display={ui} open={api.openBulletin} preview={api.previewGrants}/>
-   const service=m.id==='cursor'?<div className="cursor-actions">
+   const service=dashScope?<button className="provider-trends model-limits" onClick={()=>{openMonitor(m.id);showSettings('accounts')}}>
+     {m.error?t('accountSettings'):'View model limits'} ↗
+   </button>:m.id==='cursor'?<div className="cursor-actions">
      {(!m.cursorEnabled||m.error)&&<button className="cursor-usage" disabled={busy} onClick={()=>act('cursorConnect')}>{t('cursorConnect')}</button>}
      <button className="cursor-usage" onClick={()=>api.openBulletin('https://cursor.com/dashboard?tab=usage')}>{t('cursorUsage')} ↗</button></div>:report?.stage&&<button className="service-report" data-stage={report.stage} title={t('incidentNote')} onClick={()=>api.openBulletin(report.url)}>
     <b>{t('incident')} · {t(report.stage)}</b> · {time(report.date)} · {report.text} ↗
@@ -303,8 +312,8 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
      }
      return <article key={name} className="quota-card">
        <div className="panel-heading">{heading}{badge}</div>
-       {service}<small>{t(metric)}{m.identity&&!m.notice&&' · '+m.identity}{connection&&limiting?.partial&&' · '+t('partialList')}</small>
-       {total!==null&&<div className="card-total" title={modelCount}>{total}{m.id==='openai-api'&&modelCount&&<small>models</small>}</div>}
+       {service}<small>{metricLabel}{m.identity&&!m.notice&&' · '+m.identity}{connection&&limiting?.partial&&' · '+(dashScope?'Partial results':t('partialList'))}</small>
+       {total!==null&&<div className="card-total" title={modelCount}>{total}{modelCount&&<small>{t('modelCount').replace('{count}','').trim()}</small>}</div>}
        {open&&projection}
        {open&&(forecasts.length?items:<CardDetails name={name} items={items} ui={ui}/>)}
        {open&&trendLink}
@@ -321,9 +330,9 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
          </svg>
          {name}
        </b>
-       {summary!==null?<span title={modelCount}>{summary}</span>:balance?
+       {summary!==null?<span title={modelCount}>{modelCount?t('modelCount').replace('{count}',String(summary)):summary}</span>:balance?
          <b>{rows.map((r:any,i:number)=><React.Fragment key={i}>{i>0&&' · '}<Money currency={r.currency} value={r.value} summary/></React.Fragment>)}</b>:percent(m.left,true)}
-       <span>{metric==='subscription'&&limiting?period(limiting):t(metric)}</span>
+       <span>{metric==='subscription'&&limiting?period(limiting):metricLabel}</span>
        <span>{soonest&&soonest.row!==limiting&&<small className="forecast-period">{period(soonest.row)}</small>}
          {resetTime(soonest?.original??limiting?.reset,soonest,'summary')}{projection}</span>
        {badge}
@@ -364,7 +373,7 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
          {languages}
          <button aria-label={t('close')} onClick={()=>dialog.current?.close()}>×</button>
        </div>
-       {settings==='accounts'?<AccountPanel lang={lang} clock={ui.clock} msg={msg} api={api} dashboard={d} busy={busy} act={act} t={t} time={time} number={number} clear={clear}/>:<RoutingPanel {...routing} {...{d,ui,busy,act,msg,clear}}/>}
+       {settings==='accounts'?<AccountPanel initialMonitor={initialMonitor} lang={lang} clock={ui.clock} msg={msg} api={api} dashboard={d} busy={busy} act={act} t={t} time={time} number={number} clear={clear}/>:<RoutingPanel {...routing} {...{d,ui,busy,act,msg,clear}}/>}
      </dialog>}
    </div>
 }

@@ -12,6 +12,13 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-28 - Monitor Qwen and MiniMax independently of OpenCode
+
+- Read Qwen Code monthly ledgers and MiniMax Code V2 usage rows for desktop task analysis and trends. Keep response IDs private and distinguish model counts from quota readings.
+- Connect Beijing and Singapore DashScope workspaces to check rate limits. Show configured accounts in quota views and keep setup and detection in account management.
+- Treat missing and empty OpenCode stores as normal. Report partial history per source, retain healthy activity and account sync, and suppress incomplete exports.
+- Update the guides, offline account prototype and mock coverage for provider checks, local history and desktop layouts. Rebuild the app. No migration is required.
+
 ### 2026-12-28 - Add tool integrations and check OpenCode routing compatibility
 
 - Rename the desktop task page to Task analysis. Open Tool integrations from Settings and move routing records there. Keep the Manage accounts shortcut for matching OpenCode subscription models and existing installations. Check local model references before setup and require explicit consent for free fallback. Keep records and restore available when detection fails.

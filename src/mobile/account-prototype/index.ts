@@ -4,7 +4,7 @@
 
 import {systemZone} from '../../shared/calendar'
 import {compactCount} from '../../shared/count'
-import type {Monitor} from '../../shared/connections'
+import {isDashScope,type Monitor} from '../../shared/connections'
 import {brandFiles} from './brands'
 import {connectedCount, initialScreen, providerGroups, searchProviders, transition, type Action, type Card, type Screen} from './flow'
 import {labels} from './labels'
@@ -86,6 +86,7 @@ function permissions(m:Monitor, t:Copy, option:string) {
   const basic = m.auth === 'key'
     ? {risk:t.keyRisk, remove:t.keyRemove, failure:t.keyFailure}
     : {risk:t.clientRisk, remove:t.clientRemove, failure:t.clientFailure}
+  if (isDashScope(m.id)) return {reading:'Account and workspace rate limits per model.', ...basic}
   const reading = m.metric === 'connectionOnly' ? t.modelInfo : t[m.metric]
   const extra = m.id === 'deepseek' || m.id === 'openrouter' ? t[m.id] : {}
   if (option === 'openrouter-key') return {reading:t.openrouter.reading, ...basic}
@@ -93,6 +94,7 @@ function permissions(m:Monitor, t:Copy, option:string) {
 }
 
 function sampleValue(m:Monitor, t:Copy) {
+  if (isDashScope(m.id)) return '60 requests / 60 s'
   switch (m.metric) {
     case 'balance': return m.id === 'moonshotai' ? 'USD 18.20' : 'CNY 128.40'
     case 'teamBalance': return 'USD 48.60'
@@ -291,7 +293,7 @@ function render() {
       const zone = systemZone()
       const date = new Intl.DateTimeFormat(locale, {timeZone:zone, dateStyle:'medium', timeStyle:'short'})
       const sample = element('dl', '', 'sample')
-      sample.append(row(t[monitor.metric], sampleValue(monitor, t), 'amount'),
+      sample.append(row(isDashScope(monitor.id) ? 'Model rate limits' : t[monitor.metric], sampleValue(monitor, t), 'amount'),
         row(t.local, compactCount(26970827)), row(t.stamp, date.format(connections.get(monitor.id)!.at) + ' · ' + zone))
       sample.setAttribute('aria-label', t.sample)
       heading.prepend(icon('success'))

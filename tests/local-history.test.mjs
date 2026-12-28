@@ -9,9 +9,9 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {DatabaseSync} from 'node:sqlite'
 import {constants,zstdCompressSync} from 'node:zlib'
-import {localHistory} from '../src/main/local-history.ts'
+import {localHistory,nativeCallId} from '../src/main/local-history.ts'
 import {snapshot} from '../src/main/data.ts'
-import {usageTrend} from '../src/main/usage.ts'
+import {usageAnalysis,usageTrend} from '../src/main/usage.ts'
 import {discover} from '../src/main/discovery.ts'
 
 const now=new Date(2026,11,23,12).getTime()
@@ -185,4 +185,84 @@ test('Copied Codex and Harness histories retain private call identity when anoth
   const extended=await projectCalls()
   assert.equal(new Set([...original,...extended]).size,3)
   assert.equal(extended.length,3)
+})
+
+test('Qwen Code monthly ledgers group sessions without reading prompts or counting cached and reasoning tokens twice',async t=>{
+  const {root,codex,harness,db}=fixture(t)
+  const scan=localHistory(codex,harness,root)
+  assert.deepEqual(await scan(),{sessions:[],errors:[]})
+  const usage=join(root,'usage')
+  mkdirSync(usage)
+  const file=join(usage,'token-usage-2026-12.jsonl')
+  const base={schemaVersion:1,id:'private-record',executionId:'private-execution',timestamp:new Date(now).toISOString(),
+    sessionId:'thread',model:'qwen-plus',authType:'openai',inputTokens:100,cachedTokens:30,
+    outputTokens:20,thoughtsTokens:6,totalTokens:120,prompt:'private-body'}
+  writeFileSync(join(usage,'settings.jsonl'),'invalid')
+  writeFileSync(file,line(base)+line({...base,id:'duplicate'}))
+  copyFileSync(file,join(usage,'token-usage-2026-11.jsonl'))
+  const second=line({...base,id:'new',executionId:undefined,authType:'anthropic',totalTokens:126})
+  appendFileSync(file,second.slice(0,20))
+  assert.equal((await scan()).sessions[0].rows.length,1)
+  appendFileSync(file,second.slice(20)+line({...base,sessionId:'other',authType:'qwen-subscription'}))
+  const local=await scan()
+  assert.deepEqual(local.errors,[])
+  assert.equal(local.sessions.length,2)
+  const task=snapshot(db,true,local.sessions)
+  assert.equal(task.overview.calls,3)
+  assert.deepEqual(task.overview.totals,[210,48,18,90,0])
+  assert.doesNotMatch(JSON.stringify(task),/private-/)
+  assert.equal(task.sessions[0].source,'Qwen Code')
+  const [row]=usageAnalysis(db,7,{},now,local.sessions).rows
+  assert.deepEqual([row.provider,row.model,row.tokens,row.calls],['qwen-code','qwen-plus',366,3])
+  assert.equal(usageTrend(db,'daily',{},now,local.sessions).buckets.at(-1).groups[0].calls,3)
+  appendFileSync(file,line({...base,cachedTokens:120})+line({...base,schemaVersion:2}))
+  assert.deepEqual((await scan()).errors,['Qwen Code'])
+  writeFileSync(file,'')
+  assert.equal((await scan()).sessions[0].rows.length,1)
+})
+
+test('MiniMax Code counts separate responses in one turn and isolates partial history',async t=>{
+  const {root,codex,harness,db,file}=fixture(t)
+  const scan=localHistory(codex,harness,undefined,root)
+  const folder=join(root,'v2','sqlite')
+  mkdirSync(folder,{recursive:true})
+  const path=join(folder,'runtime-state.sqlite')
+  assert.deepEqual(await scan(),{sessions:[],errors:[]})
+  const writer=new DatabaseSync(path)
+  try{
+    assert.deepEqual(await scan(),{sessions:[],errors:[]})
+    writer.exec('PRAGMA journal_mode=WAL')
+    writer.exec('CREATE TABLE local_runtime_token_usage(id INTEGER PRIMARY KEY,session_id TEXT,turn_id TEXT,ts INTEGER,model TEXT,input_tokens INTEGER,output_tokens INTEGER,reasoning_tokens INTEGER,cache_read_tokens INTEGER,cache_write_tokens INTEGER,raw TEXT)')
+    const add=writer.prepare('INSERT INTO local_runtime_token_usage VALUES(NULL,?,?,?,?,?,?,?,?,?,?)')
+    const record=['thread','private-turn',now,'MiniMax-M2.7',10,4,3,7,1,'private-body']
+    add.run(...record)
+    assert.equal((await scan()).sessions[0].rows.length,1)
+    add.run(...record)
+    const local=await scan()
+    assert.deepEqual(local.errors,[])
+    assert.deepEqual(await scan(),local)
+    const [first,second]=local.sessions[0].rows
+    assert.notEqual(nativeCallId(first),nativeCallId(second))
+    const task=snapshot(db,true,local.sessions)
+    assert.equal(task.sessions[0].source,'MiniMax Code')
+    assert.equal(task.overview.calls,2)
+    assert.deepEqual(task.overview.totals,[20,8,6,14,2])
+    assert.doesNotMatch(JSON.stringify(task),/private-/)
+    const [row]=usageAnalysis(db,7,{},now,local.sessions).rows
+    assert.deepEqual([row.provider,row.model,row.tokens,row.calls],['minimax-code','MiniMax-M2.7',50,2])
+    assert.equal(usageTrend(db,'daily',{},now,local.sessions).buckets.at(-1).groups[0].calls,2)
+    add.run('missing',null,now,null,1,0,0,0,0,null)
+    add.run('bad',null,now,null,-1,0,0,0,0,null)
+    const partial=await scan()
+    assert.deepEqual(partial.errors,['MiniMax Code'])
+    assert.equal(partial.sessions.length,2)
+    assert.equal(partial.sessions[1].rows[0].model,'unknown')
+    writer.exec('DROP TABLE local_runtime_token_usage; CREATE TABLE incompatible(id INTEGER)')
+    assert.deepEqual((await scan()).errors,['MiniMax Code'])
+  }finally{writer.close()}
+  writeFileSync(file,meta+start+context)
+  writeFileSync(path,'invalid database')
+  const mixed=await scan()
+  assert.deepEqual(mixed.errors,['MiniMax Code'])
+  assert.equal(mixed.sessions[0].session.source,'Codex')
 })

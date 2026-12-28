@@ -7,7 +7,7 @@ import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import test from 'node:test'
-import {monitors} from '../src/shared/connections.ts'
+import {isDashScope,monitors} from '../src/shared/connections.ts'
 import {createQuotas} from '../src/main/quotas.ts'
 import {savedKeyAccess} from '../src/main/saved-key.ts'
 import {userFiles} from '../src/main/storage.ts'
@@ -39,7 +39,7 @@ test('reveal and copy existing per-monitor files without modifying them or discl
  for(const {id,auth} of monitors){
    if(auth!=='key')continue
    const key='synthetic-'+id
-   const encrypted=storage.encryptString(key)
+   const encrypted=storage.encryptString(isDashScope(id)?JSON.stringify({key,workspace:'llm-test'}):key)
    writeFileSync(files.path(id+'.key'),encrypted)
    assert.deepEqual(access({id,action:'reveal'}),{key})
    assert.notEqual(clipboard.text,key)

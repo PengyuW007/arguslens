@@ -6,10 +6,9 @@ import {costWindowStart} from '../shared/desktop.ts'
 import {slotMillis} from '../shared/task-sync.ts'
 import {calendarIn,calendarStart} from '../shared/calendar.ts'
 import type {LocalSession} from './local-history.ts'
-import {existsSync} from 'node:fs'
-import {DatabaseSync} from 'node:sqlite'
+import {openHistory,historyError} from './opencode-history.ts'
 import type {ProviderModels} from '../shared/connections.ts'
-import {sources,combine,totals,type Activity,type Analysis,type RangeDays,type Interval,type Trend,type Estimate,type ModelUsage,type Call} from '../shared/usage.ts'
+import {sources,combine,totals,type HistoryStatus,type Activity,type Analysis,type RangeDays,type Interval,type Trend,type Estimate,type ModelUsage,type Call} from '../shared/usage.ts'
 
 function boundaries(interval:Interval,now:number,zone?:string){
   const dayInZone=calendarIn(zone)
@@ -83,7 +82,8 @@ export function usageTrend(file:string,interval:Interval,catalog:ProviderModels,
 export function syncUsage(file:string,catalog:ProviderModels,now:number,local:LocalSession[]){
   const first=costWindowStart(now)
   const starts=Array.from({length:Math.floor((now-first)/slotMillis)+1},(_,i)=>first+i*slotMillis)
-  const {buckets}=aggregate(file,'daily',catalog,now,local,starts)
+  const {buckets,error}=aggregate(file,'daily',catalog,now,local,starts)
+  if(error)return
   const groups=buckets.flatMap(({start,groups})=>groups.filter(g=>sources.has(g.provider))
     .map(({provider,calls,tokens,usd})=>({at:start,provider,calls,tokens,usd})))
   return {through:now,groups}
@@ -107,7 +107,7 @@ function aggregate(file:string,interval:Interval,catalog:ProviderModels,now:numb
     item[price.source]++
     item.usd+=price.usd??0
   }
-  scan(file,starts[0],now,local,false,add)
+  const error=scan(file,starts[0],now,local,false,add)
   const buckets=periods.map((period,i)=>({
     start:starts[i],
     groups:Array.from(period,([provider,group])=>{
@@ -115,14 +115,15 @@ function aggregate(file:string,interval:Interval,catalog:ProviderModels,now:numb
       return {provider,models,recent:group.recent,...combine(models)}
     }).sort((a,b)=>b.calls-a.calls)
   }))
-  return {interval,at:now,buckets}
+  return {interval,at:now,buckets,error}
 }
 
 function scan(file:string,start:number,now:number,local:LocalSession[],projects:boolean,
   add:(at:number,provider:string,model:string,counts:number[],cost?:unknown,project?:string,elapsed?:number)=>void){
-  if(existsSync(file)){
-    try{
-      const db=new DatabaseSync(file,{readOnly:true})
+  let error:HistoryStatus['error']
+  try{
+    const db=openHistory(file)
+    if(db){
       try{
         const calls=db.prepare(`SELECT m.time_created AS at,m.data${projects?",s.directory":""} FROM session_message m
           JOIN session_v2 s ON s.id=m.session_id
@@ -131,7 +132,7 @@ function scan(file:string,start:number,now:number,local:LocalSession[],projects:
           const at=Number(row.at)
           if(!Number.isSafeInteger(at))continue
           let data
-          try{data=JSON.parse(String(row.data))}catch{continue}
+          try{data=JSON.parse(String(row.data))}catch{error='invalidHistory';continue}
           const provider=data?.model?.providerID
           if(typeof provider!=='string'||(!projects&&!sources.has(provider)))continue
           const model=typeof data.model.id==='string'?data.model.id:''
@@ -143,15 +144,14 @@ function scan(file:string,start:number,now:number,local:LocalSession[],projects:
           add(at,provider,model,counts,data.cost,typeof row.directory==='string'?row.directory:'',elapsed)
         }
       }finally{db.close()}
-    }catch(error){
-      if(!local.length)throw error
     }
-  }
+  }catch(cause){error=historyError(cause)}
   for(const {session,rows} of local){
     for(const row of rows){
       if(row.kind==='assistant')add(row.at,row.provider,row.model,row.tokens,undefined,session?.directory)
     }
   }
+  return error
 }
 
 // Only the local analysis view needs directories. Collapse the comparison
@@ -164,7 +164,7 @@ export function usageAnalysis(file:string,interval:RangeDays,catalog:ProviderMod
   const activity=new Map<string,number[]>()
   const hour=new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'2-digit',hourCycle:'h23'})
   const weekdays=new Map(days.map(day=>[day,(new Date(day).getUTCDay()+6)%7]))
-  scan(file,start,at,local,true,(time,provider,model,counts,cost,project='',elapsed)=>{
+  const error=scan(file,start,at,local,true,(time,provider,model,counts,cost,project='',elapsed)=>{
     if(!provider||!Number.isSafeInteger(time)||time<start||time>at)return
     const label=date(time)
     const day=label<days[0]?'':label
@@ -192,5 +192,5 @@ export function usageAnalysis(file:string,interval:RangeDays,catalog:ProviderMod
       row.elapsed+=elapsed
     }
   })
-  return {interval,at,days,rows:[...groups.values()],activity:Array.from(activity,([provider,hours])=>({provider,hours}))}
+  return {interval,at,days,error,rows:[...groups.values()],activity:Array.from(activity,([provider,hours])=>({provider,hours}))}
 }

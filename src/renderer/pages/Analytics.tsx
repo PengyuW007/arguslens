@@ -8,7 +8,7 @@ import type {Lens} from '../../shared/ipc'
 import {measure,ranges,sources,type Activity,type Analysis,type Measurement,type RangeDays} from '../../shared/usage'
 import type {Display} from '../display'
 import {useUsageNumbers} from './UsageNumber'
-import {Trends,useTrend,type useTrendSelection} from './Trends'
+import {HistoryWarning,Trends,useTrend,type useTrendSelection} from './Trends'
 
 const metrics=['usd','tokens','calls','cache'] as const
 const projectMetrics=['usd','tokens','calls','seconds'] as const
@@ -249,14 +249,15 @@ export function Analytics(props:Props){
        <div className="languages" role="group" aria-label={t('analyticsRange')}>
          {ranges.map(n=><button key={n} aria-pressed={range===n} onClick={()=>setRange(n)}>{t('analyticsDays').replace('{n}',String(n))}</button>)}
        </div>
-       <ExportMenu ui={ui} daily={summary?.total.calls?summary.daily:undefined}/>
+       <ExportMenu ui={ui} daily={summary?.total.calls&&!result?.error&&!result?.historyErrors?.length?summary.daily:undefined}/>
      </div>}
    </div>
    <div className="quota-switch analysis-tabs" role="group" aria-label={t('view')}>
      <button aria-pressed={!showTrends} onClick={()=>setTrends(false)}>{t('usageOverview')}</button>
      <button aria-pressed={showTrends} onClick={()=>setTrends(true)}>{t('trends')}</button>
    </div>
-   {showTrends?<Trends {...{api,ui,busy,catalogAt,selection}}/>:!summary||!result?<article className="empty" role="status">{t(result===null?'dbError':'loading')}</article>:
+   {!showTrends&&<HistoryWarning result={result} ui={ui}/>}
+   {showTrends?<Trends {...{api,ui,busy,catalogAt,selection}}/>:!summary||!result?<article className="empty" role="status">{result===null?t('unavailableSources').replace('{sources}',t('history')):t('loading')}</article>:
    !summary.total.calls?<article className="empty">{t('noUsage')}</article>:<>
      <div className="analysis-metrics">{metrics.map(m=>{
        const n=value(m,summary.total),prior=value(m,summary.previous)
