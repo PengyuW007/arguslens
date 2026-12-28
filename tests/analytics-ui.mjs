@@ -47,7 +47,8 @@ writeFileSync(preload,`
    })
    return {interval,days,rows,at:now,activity}
  }
- contextBridge.exposeInMainWorld('lens',{language:async next=>next||params.get('lang'),dashboard:async view=>dashboard(view)})
+ contextBridge.exposeInMainWorld('lens',{language:async next=>next||params.get('lang'),dashboard:async view=>dashboard(view),
+   routingCheck:async()=>({opencode:true,detected:true,models:[{ref:'opencode-go/gpt-6-luna',source:'configuration',free:false}]})})
 `)
 
 async function test(win,width,height,lang){
@@ -202,11 +203,12 @@ async function test(win,width,height,lang){
  assert.equal(await run("document.querySelector('.view-search input').value"),'Codex')
  await click('.quota-actions .primary')
  await until("document.querySelector('#quota-menu:popover-open')")
- await click('#quota-menu button:last-child')
- await until("document.querySelector('dialog.settings[open] .open-log')")
+ await click('#quota-menu .routing-open')
+ await until("document.querySelector('dialog.routing-settings[open] .routing-tools')")
  await capture('settings')
- await click('.open-log')
- await until("document.querySelector('.routing-log[open] .records-page')")
+ await click('.routing-tools button:last-child')
+ await until("document.querySelector('dialog.routing-settings[open] .records-page')")
+ assert.equal(await run("document.querySelector('.records-tools button')"),null)
  for(const state of ['empty','error']){
    await load(state)
    const expected=translate(lang,state==='empty'?'noUsage':'dbError')

@@ -7,8 +7,9 @@ import {Money,Percent} from '../../shared/NumberDetail'
 import {OpenAICredits} from '../../shared/OpenAICredits'
 import {Collapsible,CollapsibleContent,CollapsibleTrigger} from '../collapsible'
 import {monitors} from '../../shared/connections'
+import {RoutingPanel} from './RoutingPanel'
+import type {useRoutingCheck} from './SettingsPage'
 import {QuotaActions,AccountTools} from './QuotaToolbar'
-import {Records} from './Records'
 import {AccountPanel} from './AccountPanel'
 import {compactCount,UsageNumber,useUsageNumbers} from './UsageNumber'
 import React,{useEffect,useRef,useState} from 'react'
@@ -51,18 +52,17 @@ function CardDetails({name,items,ui}:{name:string,items:React.ReactNode[],ui:Dis
 
 export type Settings='accounts'|'routing'|null
 
-export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api,options,languages,clear,d,ui,views,settings,showSettings,busy,msg,act}:{
+export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api,options,languages,clear,d,ui,views,settings,routing,routingVisible,showSettings,busy,msg,act}:{
  folded:Set<string>,setFolded:React.Dispatch<React.SetStateAction<Set<string>>>,
  query:string,setQuery:(v:string)=>void,analyze:(provider?:string)=>void,news:News,navigate:()=>void,
  options:Options,
  api:Lens,languages:React.ReactNode,clear:()=>void,
  d:any,ui:Display,views:ReturnType<typeof useQuotaPreferences>,
- settings:Settings,showSettings:(next:Settings)=>void,
+ settings:Settings,routing:ReturnType<typeof useRoutingCheck>,routingVisible:boolean,showSettings:(next:Settings)=>void,
  busy:boolean,msg?:Message,act:(key:Action,value?:unknown)=>Promise<void>
 }){
  const {lang,t,time,number}=ui
  const {layout,switchLayout,preferences,expand}=views
- const log=useRef<HTMLDialogElement>(null)
  const dialog=useRef<HTMLDialogElement>(null)
  const {root,hint}=useUsageNumbers<HTMLDivElement>(ui,settings??layout)
  useEffect(()=>{if(settings)dialog.current?.showModal()},[settings])
@@ -345,7 +345,7 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
  }
  return <div className="quota-page" ref={root}>
      <output ref={hint} className="number-hint" hidden/>
-     <QuotaActions ui={ui} installed={d.installed} trends={()=>analyze()} showSettings={showSettings}/>
+     <QuotaActions ui={ui} installed={d.installed} routingVisible={routingVisible} trends={()=>analyze()} showSettings={showSettings}/>
      <Forecasts {...{ui,stamp,events,now,choose,period}}/>
      <AccountTools {...{ui,query,setQuery,layout,switchLayout}} count={visible.length} total={meters.length}
        canExpand={names.length>0} allOpen={names.every(expanded)} toggle={open=>toggle(names,open)}/>
@@ -357,25 +357,14 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
        </div>
        {visible.length?visible.map(meterGroup):<div className="empty">{emptyMessage}</div>}
      </article>}
-     <small>{t('quotaNote')}</small>
-     {settings&&<dialog ref={dialog} className={settings==='accounts'?'settings connections':'settings'} aria-labelledby="settings-title" onClose={()=>showSettings(null)}>
+     {routingVisible&&<small>{t('quotaNote')}</small>}
+     {settings&&<dialog ref={dialog} className={settings==='accounts'?'settings connections':'settings routing-settings'} aria-labelledby="settings-title" onClose={()=>showSettings(null)}>
        <output className="number-hint" hidden/>
-       <div className="panel-heading"><h2 id="settings-title">{settings==='routing'&&'OpenCode · '}{t(settings==='accounts'?'accountSettings':'routeSettings')}</h2>
-         {settings==='accounts'&&languages}
+       <div className="panel-heading"><h2 id="settings-title">{settings==='accounts'?t('accountSettings'):'OpenCode '+t('routeSettings')}</h2>
+         {languages}
          <button aria-label={t('close')} onClick={()=>dialog.current?.close()}>×</button>
        </div>
-       {settings==='accounts'?<AccountPanel lang={lang} clock={ui.clock} msg={msg} api={api} dashboard={d} busy={busy} act={act} t={t} time={time} number={number} clear={clear}/>:<div><div className="panel-heading"><div><h3>{t('routing')}</h3><small>{t('routeOrder')}</small></div><span className={'tag '+(d.installed?'good':'')}>{t(d.installed?'active':'inactive')}</span></div>
-         <p className="help-text">{t('routingHelp')}</p>
-         <button className="open-log" aria-haspopup="dialog" onClick={()=>log.current?.showModal()}>{t('routingRecords')} ↗</button>
-         <dialog ref={log} className="routing-log" aria-label={t('routingRecords')}>
-           <Records d={d} ui={ui} close={()=>log.current?.close()}/>
-         </dialog>
-         <form onSubmit={e=>{e.preventDefault();act('enable',new FormData(e.currentTarget).has('free'))}}>
-           <label className="free-option"><input name="free" type="checkbox" defaultChecked={d.free} disabled={d.installed}/> {t('free')}</label>
-           <div className="form-actions"><button disabled={busy||d.installed} className="primary">{t('enable')}</button><button type="button" disabled={busy||!d.installed} onClick={()=>act('restore')}>{t('restore')}</button></div>
-         </form>
-       </div>}
-       {settings!=='accounts'&&msg&&<p className="dialog-message" role="status">{t(msg)}</p>}
+       {settings==='accounts'?<AccountPanel lang={lang} clock={ui.clock} msg={msg} api={api} dashboard={d} busy={busy} act={act} t={t} time={time} number={number} clear={clear}/>:<RoutingPanel {...routing} {...{d,ui,busy,act,msg,clear}}/>}
      </dialog>}
    </div>
 }

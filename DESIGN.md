@@ -483,13 +483,19 @@ After a tool call the plugin can switch models for the next request. A recognize
 
 ### Routing records
 
-OpenCode routing settings open a nested dialog with the latest 200 entries from the dashboard snapshot in reverse log order. A local, case-insensitive search matches the recorded session suffix or model reference. Selecting a session suffix fills and selects the search text. Filtering leaves the snapshot and the task timeline unchanged.
+The Settings button opens Tool integrations while retaining the return page. Account connections and alerts use the same controls as the quota page and notification center. Client readings and local session sources identify independent tools. An empty Codex meter is insufficient. The OpenCode integration switches between setup and records. The log remains accessible before installation, after restore and when the compatibility check fails.
+
+The renderer displays the latest 200 entries from the dashboard snapshot in reverse log order. A local, case-insensitive search matches the recorded session suffix or model reference. Selecting a session suffix fills and selects the search text. Filtering leaves the snapshot and the task timeline unchanged.
 
 The nine columns separate time, session, quota snapshot, trigger, agent, decision, fallback reason, model and tier. Neutral trigger badges use `kind`, with `prompt` labeled **New task**. Plugin startup and refresh errors without a kind show **System**. The renderer displays the logged `agent` and `reason` and translates known parts of `note` on separate lines. Unknown reasons retain their text. The renderer never infers why a provider was skipped from the quota readings.
 
 The renderer moves standard reasoning suffixes from the model reference to the shared tier indicator. When the selected variant differs from the requested `tier`, the tooltip and accessible name include both. Without a standard suffix the indicator uses the logged difficulty. Search still matches the original reference. Neither field confirms that an assistant call took place.
 
 ## Installation and recovery
+
+Subscription & quota and Settings share the read-only `routingCheck` result. Refresh on entry, window focus, installation changes and explicit rescans. A global OpenCode configuration, database or discoverable launcher establishes local evidence. A saved plugin snapshot alone is insufficient. The quota shortcut requires that evidence and a matching subscription candidate unless the plugin is already installed. The settings entry remains available for diagnosis and optional free fallback consent. The main process matches exact provider and model IDs from OpenCode calls, the saved plugin list and global JSONC declarations against the plugin policy. Configuration takes precedence as the displayed source. Known exclusions such as disabled providers, invalid endpoints and explicitly unavailable tiers override older evidence. The renderer receives only policy IDs and status, without raw configuration, credentials or unrelated history.
+
+Setup repeats the check after confirmation before writing files. It requires a matching subscription model or explicit consent and a matching free model. Live eligibility checks stay in the plugin. Restore does not depend on model discovery.
 
 Setup reads `out/opencode/template.json` and copies `index.js` and `policy.js` into `userData/quota-router/` with an ES module package manifest. The installed entry point resolves its policy locally and reads meters from its parent directory. The refresh command uses the packaged executable alone or Electron with the checkout path during development.
 

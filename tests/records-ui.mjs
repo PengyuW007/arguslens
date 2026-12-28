@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {routingModels,FREE} from '../src/opencode/policy.js'
 import {app,BrowserWindow} from 'electron'
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
@@ -30,16 +31,33 @@ sample[4].go=42
 const events=[...sample,...sample,...recent,{...unusual,agent:'agent-'.repeat(10),note:'Other reason'}]
  .map((event,i)=>({...event,at:new Date(2026,11,23,9,32,15-i*23).getTime()})).reverse()
 
+const candidates=Object.entries(routingModels).flatMap(([provider,ids])=>ids.map(id=>({ref:provider+'/'+id,free:provider===FREE})))
 const directory=mkdtempSync(join(app.getPath('temp'),'arguslens-records-'))
 const preload=join(directory,'mock.cjs')
 writeFileSync(preload,`
  const {contextBridge}=require('electron')
  const params=new URLSearchParams(location.search)
  const state=params.get('state')
+ let scans=0
+ let installed=['full','error'].includes(state)
  const events=${JSON.stringify(events)}
  contextBridge.exposeInMainWorld('lens',{
    language:async next=>next||params.get('lang'),
-   dashboard:async()=>({rows:[],sessions:[],installed:true,events:state==='empty'?[]:events,error:state==='error'?'dbError':undefined})
+   discover:async()=>({configuration:[],plugin:[],history:[],warnings:[]}),
+   catalog:async()=>({at:0,providers:{},failed:false}),
+   enable:async free=>{
+     if(state!=='free'||free!==true)return 'failed'
+     installed=true
+     return 'enabled'
+   },
+   restore:async()=>{installed=false;return 'restored'},
+   routingCheck:async()=>state==='failure'&&scans++===0?'failed':{
+     opencode:!['codex','pair','none','full'].includes(state),
+     models:${JSON.stringify(candidates)}.map(m=>({...m,source:state==='multi'&&!m.free?'history':['codex','single'].includes(state)&&m.ref==='openai/gpt-6-luna'?
+       'configuration':state==='free'&&m.free?'plugin':undefined})),detected:state!=='none'},
+   dashboard:async()=>({rows:[],sessions:[],meters:state==='pair'?[{id:'claude-code',notice:'statusLineWaiting'},{id:'cursor',notice:'cachedAccount'}]:
+     [{id:'codex',error:state==='codex'?'codexSignedOut':'codexMissing'}],
+     installed,events:state==='empty'?[]:events,error:state==='error'?'dbError':undefined})
  })
 `)
 
@@ -57,13 +75,54 @@ async function test(win,width,height,lang){
  async function load(state){
    await win.loadFile('../out/renderer/index.html',{query:{lang,state}})
    await until("document.querySelector('.task-page')")
+   assert.equal(await run("document.querySelectorAll('nav button').length"),4)
    await run("document.querySelector('nav button:nth-child(2)').click()")
-   await until("document.querySelector('.quota-actions .primary')")
-   await run("document.querySelector('.quota-actions .primary').click()")
-   await until("document.querySelector('#quota-menu:popover-open')")
-   await run("document.querySelector('#quota-menu button:last-child').click()")
-   await until("document.querySelector('.open-log')")
-   await run("document.querySelector('.open-log').click()")
+   await until("document.querySelector('.quota-page')")
+   assert.equal(await run("document.querySelector('nav button').textContent"),t('taskAnalysis'))
+   if(['full','error','single','multi'].includes(state)){
+     await until("document.querySelector('.routing-open')")
+     await run("document.querySelector('.quota-actions .primary').click()")
+     await until("document.querySelector('#quota-menu:popover-open')")
+     if(state==='multi')await capture('quota-multi')
+     await run("document.querySelector('.routing-open').click()")
+   }else{
+     await run("document.querySelector('.preferences-open').click()")
+     await until("document.querySelector('.integrations .panel-heading button:enabled')")
+     if(['pair','codex'].includes(state)){
+       const first=await run("document.querySelector('.integration-row').dataset.tool")
+       assert.equal(first,state==='pair'?'claude-code':'codex')
+       await capture('integrations-'+state)
+       await run("document.querySelector('.integration-row button').click()")
+       await until("document.querySelector('.connection-detail')")
+       await capture('manage-'+state)
+       await run("document.querySelector('[data-section=alertSettings]').click()")
+       await until("document.querySelector('.settings-alerts input')")
+       await capture('alert-settings')
+       await run("document.querySelector('[data-section=aboutApp]').click()")
+       await until("document.querySelector('.preferences .legal')")
+       await capture('settings-about')
+     }
+     await run("document.querySelector('.preferences-heading>button').click()")
+     await until("document.querySelector('.quota-page')")
+     assert.equal(await run("document.querySelector('.routing-open')"),null)
+     assert.ok(!(await run("document.querySelector('.quota-page').textContent")).includes(t('quotaNote')))
+     if(state==='pair'){
+       await run("document.querySelector('.quota-actions .primary').click()")
+       await until("document.activeElement.matches('#quota-menu:popover-open button:only-child')")
+       for(const keyCode of ['Down','Up']){
+         win.webContents.sendInputEvent({type:'keyDown',keyCode})
+         win.webContents.sendInputEvent({type:'keyUp',keyCode})
+         assert.ok(await run("document.activeElement.matches('#quota-menu button:only-child')"))
+       }
+       await run("document.querySelector('#quota-menu').hidePopover()")
+     }
+     await run("document.querySelector('.preferences-open').click()")
+     await until("document.querySelector('[data-tool=opencode] button')")
+     await run("document.querySelector('[data-tool=opencode] button').click()")
+   }
+   await until("document.querySelector('.routing-settings')")
+   if(!['full','error','empty'].includes(state))return
+   await run("document.querySelector('.routing-tools button:last-child').click()")
    await until("document.querySelector('.records-card')")
    assert.deepEqual(await run('[document.documentElement.scrollWidth,document.documentElement.scrollHeight]'),[width,height])
  }
@@ -74,6 +133,41 @@ async function test(win,width,height,lang){
    writeFileSync(join(process.env.ARGUSLENS_PREVIEW,[state,lang,width].join('-')+'.png'),image.toPNG())
  }
  win.setContentSize(width,height)
+ for(const state of ['none','failure','free','single','multi','pair','codex','unsupported']){
+   await load(state)
+   await until("document.querySelector('.routing-check button:enabled')")
+   const enable="document.querySelector('.routing-body button.primary')"
+   assert.equal(await run(enable+'.disabled'),!['single','multi'].includes(state))
+   await capture('setup-'+state)
+   if(state==='failure'){
+     await run("document.querySelector('.routing-check button').click()")
+     await until("document.querySelectorAll('.routing-model').length==="+candidates.length)
+   }
+   if(state==='free'){
+     await run("document.querySelector('.routing-body input').click()")
+     await until(enable+'.disabled===false')
+     await run("document.querySelector('.routing-tools button:last-child').click()")
+     await until("document.querySelector('.records-card')")
+     await run("document.querySelector('.routing-tools button:first-child').click()")
+     await until(enable+'.disabled===false')
+     await run(enable+'.click()')
+     await until("document.querySelector('.routing-body .form-actions button').textContent==="+JSON.stringify(t('restore')))
+     await run("document.querySelector('.preferences-heading>button').click()")
+     await until("document.querySelector('.routing-open')")
+     assert.ok((await run("document.querySelector('.routing-open').textContent")).includes(t('manageRouting')))
+     await run("document.querySelector('.quota-actions .primary').click()")
+     await until("document.querySelector('#quota-menu:popover-open')")
+     await run("document.querySelector('.routing-open').click()")
+     await until("document.querySelector('.routing-body .form-actions button:enabled')")
+     await run("document.querySelector('.routing-body .form-actions button').click()")
+     await until("document.querySelector('.routing-check button:enabled')")
+     assert.equal(await run(enable+'.disabled'),true)
+     await run("document.querySelector('dialog.routing-settings').close()")
+     await until("!document.querySelector('dialog.routing-settings')")
+     await until("document.querySelector('.quota-page')")
+     assert.equal(await run("document.querySelector('.routing-open')"),null)
+   }
+ }
  await load('full')
  assert.deepEqual(await run("Array.from(document.querySelectorAll('.records-head th'),th=>th.textContent)"),
    [...['time','session','quotaSnapshot','trigger','routingAgent'].map(t),...['decision','fallbackReason','models','variant'].map(t)])
@@ -117,7 +211,7 @@ async function test(win,width,height,lang){
  await until("document.querySelectorAll('.record-row').length===6 && document.activeElement.value==='ae92c15f' && document.activeElement.selectionStart===0 && document.activeElement.selectionEnd===8")
  assert.equal(await run("document.querySelector('.records-tools [role=status]').textContent"),'6 / '+events.length)
  await capture('filtered')
- await run("document.querySelector('.languages [aria-pressed=false]').click()")
+ await run("document.querySelector('.routing-settings .languages [aria-pressed=false]').click()")
  await until("document.querySelector('.record-kind').textContent==='"+displayValue(lang==='zh'?'en':'zh','new-task')+"'")
  assert.equal(await run("document.querySelector('.records-search input').value"),'ae92c15f')
  await win.webContents.insertText('  PICKLE  ')

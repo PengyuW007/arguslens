@@ -4,6 +4,8 @@
 
 // Pure decisions. The only eligible accounts are subscriptions and a verified free model.
 export const GO='opencode-go', CODEX='openai', FREE='opencode'
+export const FLASH='deepseek-v4.1-flash',LUNA='gpt-6-luna',PREVIOUS='gpt-5.6-luna',PICKLE='big-pickle'
+export const routingModels={[GO]:[FLASH,LUNA],[CODEX]:[LUNA,PREVIOUS],[FREE]:[PICKLE]}
 export const tiers=['low','medium','high','xhigh']
 const levels={'go-dev':1,'go-expert':2,'go-deep':3,'explore':0,'general':1}
 export function difficulty(text='',agent='go-auto'){
@@ -31,6 +33,17 @@ export function codexPricing(m){
     m.modelID===m.id&&m.package==='@opencode/ai/providers/openai/responses'&&
     m.settings?.baseURL==='https://chatgpt.com/backend-api/codex'
 }
+export function trusted(m){
+  if(!m)return false
+  const base=m.settings?.baseURL
+  if(!base)return true
+  try{
+    const url=new URL(base)
+    if(m.providerID===CODEX)return url.origin==='https://chatgpt.com'||url.origin==='https://chat.openai.com'
+    if(url.origin!=='https://opencode.ai')return false
+    return m.providerID!==GO||/\/go(\/|$)/.test(url.pathname)
+  }catch{return false}
+}
 function enough(n){return typeof n==='number'&&n>0&&n<=100}
 export function choose({tier,models,go,codex,oauth,allowFree,blocked=[]}){
   function match(providerID,id,variant){
@@ -51,18 +64,18 @@ export function choose({tier,models,go,codex,oauth,allowFree,blocked=[]}){
   if(enough(go)){
     // Conserve the last 10% of any window without demoting expert work to Flash.
     const e=tiers[go<=10?Math.max(0,tier-1):tier]
-    const flash=()=>match(GO,'deepseek-v4.1-flash',tier>1?'high':'low')
-    const luna=()=>match(GO,'gpt-6-luna',e)
+    const flash=()=>match(GO,FLASH,tier>1?'high':'low')
+    const luna=()=>match(GO,LUNA,e)
     model=(tier===0||go<=10&&tier===1?flash()||luna():luna()||flash())
     if(model)return {model,reason:go<=10?'go-save':'go'}
   }
   if(enough(codex)&&oauth){
     const e=tiers[codex<=10?Math.max(0,tier-1):tier]
-    model=match(CODEX,'gpt-6-luna',e)||match(CODEX,'gpt-5.6-luna',e)
+    model=match(CODEX,LUNA,e)||match(CODEX,PREVIOUS,e)
     if(model)return {model,reason:codex<=10?'codex-save':'codex'}
   }
   if(allowFree){
-    model=match(FREE,'big-pickle')
+    model=match(FREE,PICKLE)
     if(model)return {model,reason:'free'}
   }
   return {reason:'stop'}

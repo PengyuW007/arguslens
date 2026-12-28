@@ -28,6 +28,7 @@ import {intervals,ranges} from '../shared/usage.ts'
 import {languageOf,translate,type Language,type Message} from '../shared/i18n.ts'
 import {read,userFiles} from './storage.ts'
 import {codex,createQuotas,startQuotaPolling} from './quotas.ts'
+import {launcher} from './client-usage.ts'
 import {createRouting} from './routing.ts'
 
 const home=homedir(),env=process.env
@@ -40,9 +41,9 @@ const {monitoring,blocked,sync,syncRouting,save,status,refresh}=createQuotas(fil
  codex,cursor:cursor.read,harnessRoot:env.DSH_HOME||join(home,'.dsh'),clients:{home,env,appData:app.getPath('appData')}
 })
 const configDir=join(env.XDG_CONFIG_HOME||join(home,'.config'),'opencode')
-const routing=createRouting(files,configDir,join(__dirname,'opencode'),{
+const routing=createRouting(files,database,configDir,join(__dirname,'opencode'),{
  exe:process.execPath,args:app.isPackaged?[]:[app.getAppPath()]
-})
+},()=>!!launcher('opencode',{home,env,appData:app.getPath('appData')}))
 
 let language=languageOf(get('language.json')?.language)
 const t=(key:Message)=>translate(language,key)
@@ -66,7 +67,7 @@ function setLanguage(value?:Language){
 }
 function enable(free:boolean){
  if(dialog.showMessageBoxSync({type:'warning',title:'ArgusLens',message:t('warning'),detail:free?t('freeWarning'):'',buttons:[t('cancel'),t('confirm')],defaultId:0,cancelId:0})!==1)return 'cancelled'
- return routing.enable(free)
+ return routing.enable(free===true)
 }
 async function dashboard(view:unknown,catalog:ReturnType<typeof createCatalog>){
  let zone:string|undefined
@@ -182,6 +183,7 @@ app.whenReady().then(async()=>{
      return true
    },
    language:setLanguage,dashboard:all=>dashboard(all,catalog),
+   routingCheck:routing.check,
    discover:async()=>discover(database,configDir,get('listed-models.json'),await history()),
    catalog:async force=>{
      if(force===true)await catalog.refresh(true)

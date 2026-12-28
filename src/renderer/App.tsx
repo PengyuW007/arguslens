@@ -13,14 +13,15 @@ import {useQuotaPreferences} from './hooks/useQuotaPreferences'
 import {useAlerts} from './hooks/useAlerts'
 import type {Lens,Action} from '../shared/ipc'
 import {display} from './display'
-import {Alerts} from './pages/Alerts'
+import {Alerts,icon} from './pages/Alerts'
 import {Tasks} from './pages/Tasks'
-import {Quota,type Settings} from './pages/Quota'
+import {Quota} from './pages/Quota'
+import {SettingsPage,useRoutingCheck,routingShortcut} from './pages/SettingsPage'
 import {Analytics} from './pages/Analytics'
 import {useTrendSelection} from './pages/Trends'
 
 import {Intelligence,useNews} from './pages/Intelligence'
-const pages=['taskScheduling','quota','analytics','intelligence'] as const
+const pages=['taskAnalysis','quota','analytics','intelligence'] as const
 
 function glyph(path:string){
  return <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>
@@ -93,7 +94,8 @@ export function App({initial,api}:{initial:Language,api:Lens}){
    return ()=>{active=false}
  },[desktop,api])
  const views=useQuotaPreferences()
- const [settings,setSettings]=useState<Settings>(null)
+ const [settings,setSettings]=useState<'accounts'|'tools'|'routing'|null>(null)
+ const preferences=settings==='tools'
  const [selection,onChange]=useState({id:'',turn:'',search:''})
  const [lang,setLang]=useState(initial)
  const [d,set]=useState<any>(),[page,nav]=useState(0)
@@ -104,6 +106,7 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  const [folded,setFolded]=useState(new Set<string>())
  const quotaScroll=React.useRef(0)
  function navigate(next:number){
+   showSettings(null)
    setOrigin(null)
    setTrends(false)
    if(next!==page){
@@ -126,18 +129,19 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  useLayoutEffect(()=>{
    window.scrollTo(0,page===1?quotaScroll.current:0)
  },[page])
+ const routing=useRoutingCheck(api,!!d&&(page===1||preferences),d?.installed)
  const reminders=useAlerts(d?.meters)
  const codex=d?.meters?.find(m=>m.id==='codex')
  const news=useNews(api,JSON.stringify([d?.excluded,d?.savedKeys,!!codex?.rows?.length&&!codex.error]))
  const [visit,reveal]=useState(0)
- function showIntelligence(){nav(3);reveal(v=>v+1)}
+ function showIntelligence(){navigate(3);reveal(v=>v+1)}
  const [msg,notice]=useState<Message>(),[action,wait]=useState<Action>()
  const [syncHint,showHint]=useState(false)
  const busy=!!action,syncing=action==='sync'
  const clock=useSystemTime()
  const ui=useMemo(()=>display(lang,clock),[lang,clock])
  const {t}=ui
- function showSettings(next:Settings){
+ function showSettings(next:typeof settings){
    if(next)notice(undefined)
    setSettings(next)
  }
@@ -153,7 +157,7 @@ export function App({initial,api}:{initial:Language,api:Lens}){
    }catch{notice('languageError')}
  }
  const all=!selection.id&&!selection.search
- const today=page===0&&all
+ const today=!preferences&&page===0&&all
  const sequence=React.useRef(0)
  async function refresh(){
    const request=++sequence.current
@@ -190,7 +194,7 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  const header=<header>
    {desktop&&<Desktop ui={ui} api={api} close={()=>open(false)}/>}
    <AppMenu zonePicker={<TimeZonePicker clock={clock} language={lang}/>} api={api} t={t} languages={languages} open={()=>open(true)}/>
-   <nav>{pages.map((key,i)=><button key={key} aria-pressed={page===i} onClick={()=>navigate(i)}>{t(key)}</button>)}</nav>
+   <nav>{pages.map((key,i)=><button key={key} aria-pressed={!preferences&&page===i} onClick={()=>navigate(i)}>{t(key)}</button>)}</nav>
    <div className="header-tools">
      {d&&<div className="statusbar">
        <div className="clock-status">{d.installed&&<b title={t('refreshRate')}><span className="dot active"/>{t('routingOn')}</b>}
@@ -205,6 +209,8 @@ export function App({initial,api}:{initial:Language,api:Lens}){
          </svg>
        </button>
      </div>}
+     {d&&<button className="preferences-open" aria-pressed={preferences} aria-label={t('preferences')}
+       onClick={()=>showSettings(preferences?null:'tools')}>{icon('gear')}<span>{t('preferences')}</span></button>}
      <Alerts state={reminders} ui={ui} meters={d?.meters||[]} news={news} navigate={showIntelligence}/>
      {msg==='synced'&&!settings&&!busy?<div className="notice sync-feedback" role="status">
        {t(msg)}<button aria-label={t('close')} onClick={()=>notice(undefined)}>×</button>
@@ -223,8 +229,10 @@ export function App({initial,api}:{initial:Language,api:Lens}){
    {msg&&msg!=='synced'&&!settings&&<div className="notice" role="status">{t(msg)}
      <button aria-label={t('close')} onClick={()=>notice(undefined)}>×</button>
    </div>}
-   {page===0?<Tasks d={d} ui={ui} analyze={()=>analyze(0,'')} selection={selection} onChange={onChange}/>:
-    page===1?<Quota folded={folded} setFolded={setFolded} query={query} setQuery={setQuery} analyze={provider=>analyze(1,provider)} news={news} navigate={showIntelligence} api={api} options={reminders.options} languages={languages} clear={()=>notice(undefined)} d={d} ui={ui} views={views} settings={settings} showSettings={showSettings} busy={busy} msg={msg} act={act}/>:
+   {preferences?<SettingsPage {...{api,ui,d,languages,busy,act,msg,reminders,routing}}
+     returnLabel={t(pages[page])} close={()=>showSettings(null)} clear={()=>notice(undefined)}/>:
+    page===0?<Tasks d={d} ui={ui} analyze={()=>analyze(0,'')} selection={selection} onChange={onChange}/>:
+    page===1?<Quota folded={folded} setFolded={setFolded} query={query} setQuery={setQuery} analyze={provider=>analyze(1,provider)} news={news} navigate={showIntelligence} api={api} options={reminders.options} languages={languages} clear={()=>notice(undefined)} d={d} ui={ui} views={views} settings={settings} routing={routing} routingVisible={routingShortcut(d.installed,routing.report)} showSettings={showSettings} busy={busy} msg={msg} act={act}/>:
     page===2?<Analytics api={api} ui={ui} busy={busy} catalogAt={d.catalog?.at} selection={trends} showTrends={showTrends} setTrends={setTrends}
       origin={origin} back={()=>{if(origin!==null)nav(origin)}}/>:<Intelligence key={visit} news={news} ui={ui} meters={d.meters||[]} api={api}/>}
  </main>

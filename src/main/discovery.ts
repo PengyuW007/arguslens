@@ -30,6 +30,18 @@ export function declaredModels(text:string){
   return result
 }
 
+export function openCodeHistory(database:string){
+  if(!existsSync(database))return []
+  const db=new DatabaseSync(database,{readOnly:true})
+  try{
+    return db.prepare(`SELECT DISTINCT json_extract(m.data,'$.model.providerID') AS provider,
+      json_extract(m.data,'$.model.id') AS model FROM session_message m
+      JOIN session_v2 s ON s.id=m.session_id
+      WHERE m.type='assistant' AND json_valid(m.data) AND json_type(m.data,'$.model.providerID')='text'
+      AND json_type(m.data,'$.model.id')='text'`).all() as ModelRef[]
+  }finally{db.close()}
+}
+
 export function discover(database:string,configDir:string,plugin:unknown,local?:{sessions:LocalSession[],errors:string[]}):Discovery{
   const result:Discovery={history:[],configuration:[],plugin:[],warnings:[]}
   if(Array.isArray(plugin)){
@@ -45,16 +57,7 @@ export function discover(database:string,configDir:string,plugin:unknown,local?:
       if((error as NodeJS.ErrnoException).code!=='ENOENT')result.warnings.push(name)
     }
   }
-  if(existsSync(database))try{
-    const db=new DatabaseSync(database,{readOnly:true})
-    try{
-      result.history=db.prepare(`SELECT DISTINCT json_extract(m.data,'$.model.providerID') AS provider,
-        json_extract(m.data,'$.model.id') AS model FROM session_message m
-        JOIN session_v2 s ON s.id=m.session_id
-        WHERE m.type='assistant' AND json_valid(m.data) AND json_type(m.data,'$.model.providerID')='text'
-        AND json_type(m.data,'$.model.id')='text'`).all() as ModelRef[]
-    }finally{db.close()}
-  }catch{result.warnings.push('history')}
+  try{result.history=openCodeHistory(database)}catch{result.warnings.push('history')}
   if(local){
     const seen=new Set(result.history.map(ref=>JSON.stringify([ref.provider,ref.model])))
     for(const {rows} of local.sessions){

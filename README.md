@@ -71,7 +71,7 @@ The app reads local sessions without API keys. You can use each client independe
 | Codex desktop and CLI | `~/.codex/sessions`, `~/.codex/archived_sessions` and titles from `session_index.jsonl`. Set `CODEX_HOME` for a different root. |
 | DeepSeek Harness | Session logs under `~/.dsh/sessions`, including compressed v4 logs. Set `DSH_HOME` for a different root. |
 
-Search for `Codex` or `DeepSeek Harness` in **Task scheduling** to find those sessions. The app reads session titles, directories, activity and reported usage locally. Local client monitors can use existing sign-ins. API monitors use provider keys. Activity from other devices or clients needs a local record in one of these sources.
+Search for `Codex` or `DeepSeek Harness` in **Task analysis** to find those sessions. The app reads session titles, directories, activity and reported usage locally. Local client monitors can use existing sign-ins. API monitors use provider keys. Activity from other devices or clients needs a local record in one of these sources.
 
 Local history remains visible even when an account check fails. In **Subscription & quota**, open **Manage accounts** and select **Account connection settings**. Choose **Codex**. Use **Check signed-in client** first. ArgusLens looks for a standalone CLI, including NVM installations on macOS and Linux. If none is found, it checks the registered Windows Store app or Codex.app in /Applications or ~/Applications on macOS.
 
@@ -85,7 +85,7 @@ Two installers can show the same version. Open **ArgusLens → About ArgusLens �
 
 ArgusLens checks the local Codex CLI and configured usage monitors at startup and once a minute. Connection-only monitors run at startup and on demand. These checks never run inference or send prompts or project files.
 
-Use the center navigation to switch pages. An underline marks the current page. The header and content edges stay aligned across all four pages, even when the account list needs a scrollbar.
+Use the center navigation to switch between **Task analysis**, **Subscription & quota**, **Usage history** and **Intelligence**. An underline marks the current page. The header and content edges stay aligned across all four pages, even when the account list needs a scrollbar.
 
 On the right, the circular arrows beside the routing mode run **Sync now**. Hover over the arrows or use Tab to focus them and check refresh intervals. Press Enter or Space to sync. The confirmation clears after five seconds. Press Escape to dismiss the hint or confirmation sooner. Database errors remain visible until the database is readable again.
 
@@ -244,7 +244,7 @@ Tap **Calls** or **Total tokens** to sort all model groups. Tap again to reverse
 
 ## Inspect a task
 
-1. Open **Task scheduling**. **Today’s overview** shows model calls, total tokens and cache hit rate since midnight in the selected time zone. Totals include child sessions and all three local sources. Choose **Token details** to see all five categories or **Usage history** for longer comparisons. The timeline previews today’s latest 200 call groups from the 200 most recently updated sessions. Select a title or search the tree by title or directory to open a full session, including earlier days. Choose **Today’s overview** to clear the filters.
+1. Open **Task analysis**. **Today’s overview** shows model calls, total tokens and cache hit rate since midnight in the selected time zone. Totals include child sessions and all three local sources. Choose **Token details** to see all five categories or **Usage history** for longer comparisons. The timeline previews today’s latest 200 call groups from the 200 most recently updated sessions. Select a title or search the tree by title or directory to open a full session, including earlier days. Choose **Today’s overview** to clear the filters.
 2. Select a session and choose a turn or **All turns**. The eight cards, **Model call breakdown** and timeline follow that selection. Each child has its own totals. Follow a delegation to inspect the child or return to its parent. Links outside the latest 200 sessions are unavailable.
 3. Check **Model calls** for OpenCode assistant messages, Codex usage records and DeepSeek Harness responses or attempts with positive usage. Interrupted Harness attempts without usage appear only in session details. The breakdown groups those calls by provider, model and reasoning tier, with the most frequent combinations first. **Total Tokens** shows the sum of all five token categories for each combination. Hover over a count or focus it to see all digits with thousands separators. Click to copy the digits without separators. A dash means a field was missing. **Planned** timeline entries match routing decisions by session ID suffix and time, so the association is approximate. Select **Log** on a planned entry to review matching records. Only **Actual** calls contribute to the totals.
 
@@ -439,14 +439,23 @@ This experimental reader supports an English USD table with Received, State, Bal
 
 For [subscription credits](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions), the first grant may be prorated. A renewal estimate cannot confirm a new grant or establish when existing credits expire. Signed-in Codex limits are separate.
 
-## Optional global routing
+## Tool integrations
+
+Select **Settings** in the upper right to open **Tool integrations**. Local session history and client readings identify tools such as Codex, Claude Code and Cursor. Select **Account connection settings** next to a detected client to review its monitor. The sidebar also provides account connections, alert settings and About. Use the back button to return to the previous page.
+
+**Manage accounts** in **Subscription & quota** shows a routing shortcut when ArgusLens finds OpenCode and a matching subscription model. If only a free model is available, use **Settings** and select **Check compatibility** beside OpenCode to review it. After installation, **Manage OpenCode routing** stays available even if detection fails. A standalone client or a saved plugin snapshot alone cannot activate the shortcut.
+
+## Optional OpenCode routing
 
 Routing changes the global OpenCode configuration for your user. It requires a V2 build with `session.hook` support. Manual agents and project settings can bypass the router, so charges are still possible.
 
 1. Check that the accounts shown in ArgusLens match the ones used by OpenCode. Turn off **Use balance** in Go and automatic top-ups in Codex. Remove any older copy of the routing plugin.
-2. Close OpenCode. In **Subscription & quota**, open **Manage accounts** and select **Routing settings**. Decide whether to allow Big Pickle as a free fallback. Its provider may use submitted data for training. This option is off by default.
-3. Select **Back up and enable** and confirm. ArgusLens backs up and edits `~/.config/opencode/opencode.jsonc` or `$XDG_CONFIG_HOME/opencode/opencode.jsonc`. If only `opencode.json` exists, setup stops.
-4. Restart OpenCode and select `go-auto`. Look for **Plugin loaded** in **Routing records**. After a task, compare the routing events with its actual assistant messages.
+2. Close OpenCode. In **Settings** open **Tool integrations** and select the action beside **OpenCode**. Review the highlighted model IDs and their sources. Decide whether to allow Big Pickle as a free fallback. Its provider may use submitted data for training. This option is off by default.
+3. If no model matches, check the listed provider and model IDs in OpenCode. Select a supported model in the global configuration or use it in OpenCode, close OpenCode and choose **Rescan**. Setup requires a local match. Big Pickle only counts with explicit consent.
+4. Select **Back up and enable** and confirm. ArgusLens backs up and edits `~/.config/opencode/opencode.jsonc` or `$XDG_CONFIG_HOME/opencode/opencode.jsonc`. If only `opencode.json` exists, setup stops.
+5. Restart OpenCode and select `go-auto`. Look for **Plugin loaded** in **Routing records**. After a task, compare the routing events with its actual assistant messages.
+
+The check uses the global OpenCode configuration, OpenCode call history and the last plugin snapshot. A match can be stale. It does not verify live model availability, reasoning tiers, pricing, sign-in or quota. Monitoring an account or using the standalone Codex app does not establish OpenCode compatibility.
 
 The router classifies work into four difficulty levels. It tries Go first, then a verified Codex subscription, then the free model if allowed. When no eligible model is available, it stops the managed request. A DeepSeek model served through Go uses the Go account.
 
@@ -454,15 +463,15 @@ OpenCode 2.4.4 reports an empty price list for models covered by ChatGPT. ArgusL
 
 ### Read routing records
 
-**Subscription & quota → Manage accounts → Routing settings → Routing records** shows up to 200 recent log entries, newest first. Search by model or session ID suffix, or select a session suffix to fill the search box. The count shows matches against the current log sample. Clear the search to see all entries again. The column headings stay visible as you scroll.
+Open **Settings**, select **OpenCode** under **Tool integrations**, then choose **Routing records**. The view is available even with routing off. It shows up to 200 recent log entries, newest first. Search by model or session ID suffix, or select a session suffix to fill the search box. The count shows matches against the current log sample. Clear the search to see all entries again. The column headings stay visible as you scroll.
 
 - **Trigger** identifies a new task, subtask, delegation, continuation, retry, request check or system event. **Agent** shows the agent recorded by OpenCode.
 - **Decision** shows the subscription, quota conservation, free fallback or stop. **Fallback reason** explains why the router skipped Go or Codex. For example, Go can have remaining quota but hit a rate limit. Compare the reason with **Quota snapshot** for the readings at that time. Older entries may lack a recorded reason.
-- **Models** shows the provider and model. **Tier** shows the selected reasoning variant when available. Hover over the bars to compare it with the requested difficulty if they differ. Without a recorded variant the bars show the requested difficulty. Check **Task scheduling** for the actual call.
+- **Models** shows the provider and model. **Tier** shows the selected reasoning variant when available. Hover over the bars to compare it with the requested difficulty if they differ. Without a recorded variant the bars show the requested difficulty. Check **Task analysis** for the actual call.
 
 ### Restore the previous configuration
 
-Closing ArgusLens leaves the plugin installed. It can start a background quota refresh. **Before moving or uninstalling ArgusLens**, close OpenCode, open **Manage accounts** → **Routing settings**, select **Restore configuration**, and restart OpenCode. Restore first if you want to change the free fallback setting.
+Closing ArgusLens leaves the plugin installed. It can start a background quota refresh. **Before moving or uninstalling ArgusLens**, close OpenCode, open **Manage accounts** in **Subscription & quota**, select **Manage OpenCode routing** and select **Restore configuration**, and restart OpenCode. Restore first if you want to change the free fallback setting.
 
 ArgusLens refuses to overwrite a configuration that changed after setup. If this happens, preserve your edits and compare the current file with `installed.txt` and `original.json` before reconciling changes manually. Keep the Electron user data directory private. It contains account data, configuration copies, quota snapshots, and routing logs.
 
