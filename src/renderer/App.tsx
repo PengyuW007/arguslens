@@ -2,7 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {compactCount} from '../shared/count'
+import {menuIdentity} from '../shared/accountIdentity'
 import {TimeZonePicker} from '../shared/TimeZonePicker'
 import {useSystemTime} from '../shared/useSystemTime'
 import {Legal} from '../shared/Legal'
@@ -32,7 +32,7 @@ function AppMenu({api,t,languages,zonePicker,open}:{zonePicker:React.ReactNode,a
  const menu=React.useRef<HTMLDivElement>(null)
  const [visible,show]=useState(false)
  const [about,info]=useState(false)
- const [status,setStatus]=useState<{signIn?:boolean,label:Message,count?:number}>()
+ const [status,setStatus]=useState<{signIn?:boolean,label?:Message,avatar?:string,address?:string}>()
  useEffect(()=>{
    if(!visible)return
    let active=true
@@ -42,11 +42,11 @@ function AppMenu({api,t,languages,zonePicker,open}:{zonePicker:React.ReactNode,a
        if(!active)return
        if(result==='failed'||!result.configured)setStatus({label:'accountUnavailable'})
        else if(!result.email)setStatus({signIn:true,label:'syncAcross'})
-       else if(result.message)setStatus({label:'syncIssue'})
-       else if(!result.enabled)setStatus({label:'syncOff'})
-       else if(result.syncMode==='read-only')setStatus({label:'readerMode'})
-       else if(!result.last)setStatus({label:'syncPending'})
-       else setStatus({label:result.devices.length===1?'oneDevice':'deviceCount',count:result.devices.length})
+       else {
+         const label=result.message?'syncIssue':!result.enabled?'syncOff':
+           result.syncMode==='read-only'?'readerMode':!result.last?'syncPending':undefined
+         setStatus({...menuIdentity(result.email,result.initial),label})
+       }
      }catch{if(active)setStatus({label:'accountUnavailable'})}
    }
    check()
@@ -63,9 +63,11 @@ function AppMenu({api,t,languages,zonePicker,open}:{zonePicker:React.ReactNode,a
    </button>
    <div id="app-menu" popover="auto" ref={menu} onToggle={e=>{show(e.newState==='open');setStatus(undefined)}}>
      <button className="account-entry" aria-haspopup="dialog" onClick={()=>{dismiss();open()}}>
-       <i>{glyph('M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0')}</i>
+       <i aria-hidden="true">{status?.avatar||glyph('M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0')}</i>
        <span>{t(status?.signIn?'desktopLogin':'accountDevices')}
-         <small>{status?t(status.label).replace('{count}',compactCount(status.count??0)):t('loading')}</small>
+         {status?.address&&<small dir="ltr">{status.address}</small>}
+         {!status?<small>{t('loading')}</small>:status.label&&
+           <small className={status.address?'account-note':undefined}>{t(status.label)}</small>}
        </span>
        {glyph('M9 6l6 6-6 6')}
      </button>

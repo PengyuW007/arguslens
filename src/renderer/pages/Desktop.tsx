@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {menuIdentity} from '../../shared/accountIdentity'
 import {compactCount} from '../../shared/count'
 import {Count,Money,Percent} from '../../shared/NumberDetail'
 import React,{useEffect,useRef,useState} from 'react'
@@ -14,12 +15,47 @@ import {resetTimestamp} from '../alerts'
 
 type Action=Command['action']
 const paths={
+ desktop:'M4 4h16a2 2 0 0 1 2 2v10H2V6a2 2 0 0 1 2-2ZM12 16v4m-4 0h8',
+ exit:'M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5m-1-9h12m-5-5 5 5-5 5',
  refresh:'M20 11a8 8 0 1 0-2 6M20 4v7h-7',
  quota:'M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16',
  balance:'M5 6h14a2 2 0 0 1 2 2v11H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12M21 11h-6v4h6'
 }
 function icon(name:keyof typeof paths){
  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>
+}
+
+function SyncPanel({state,ui,view,select,refreshing,failed}:{
+ state:DesktopState,ui:Display,view:string,select:(id:string)=>void,refreshing:boolean,failed:boolean
+}){
+ const {t}=ui
+ const sources=state.devices.map(d=>({
+   id:d.device,label:d.platform+' · '+d.device.slice(0,6)+(d.device===state.device?' · '+t('thisDevice'):'')
+ }))
+ const issue=failed||!!state.message
+ const reader=state.syncMode==='read-only'
+ const status=refreshing?t('syncing'):issue?t('syncIssue'):reader?t('readerMode'):
+   !state.last?t('syncPending'):t('lastSync')+' · '+ui.value('success')
+ const tone=refreshing?'pending':issue?'issue':!state.last||reader?'pending':'success'
+ return <div className="desk-sync">
+   <div className="desk-source">
+     {icon('desktop')}
+     {sources.length>1?<select aria-label={t('readingSource')} aria-describedby="source-scope"
+       title={t('sourceScope')} value={view} onChange={e=>select(e.target.value)}>
+       <option value="">{t('allDevices')} ({sources.length})</option>
+       {sources.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}
+     </select>:sources[0]?.label??t('readingSource')+' —'}
+     {sources.length>1&&<span hidden id="source-scope">{t('sourceScope')}</span>}
+   </div>
+   <div className={'desk-status '+tone} role="status">
+     <span>{status}</span>
+     <small>{t('thisDevice')}
+       {state.last&&<> · {(issue||reader||refreshing)&&t('lastSync')+' '}<time title={ui.fullTime(state.last)}>{ui.eventTime(state.last)}</time></>}
+       {!issue&&<> · {t(reader?'readOnlyRefresh':'autoSync')}</>}
+     </small>
+     {state.message&&!failed&&<small className="desk-feedback">{desktopMessage(ui.lang,state.message)}</small>}
+   </div>
+ </div>
 }
 
 function Readings({state,view,ui}:{state:DesktopState,view:string,ui:Display}){
@@ -102,6 +138,15 @@ export function Desktop({api,close,ui}:{api:Lens,ui:Display,close:()=>void}){
  const [validation,validate]=useState<Message>()
  const [visible,reveal]=useState(false)
  const [confirm,ask]=useState<'stop'|'logout'>()
+ const logoutButton=useRef<HTMLButtonElement>(null),stopButton=useRef<HTMLButtonElement>(null)
+ const cancelled=useRef<typeof confirm>(undefined)
+ useEffect(()=>{
+   if(cancelled.current){
+     const button=cancelled.current==='logout'?logoutButton:stopButton
+     button.current?.focus()
+     cancelled.current=undefined
+   }
+ },[confirm])
  const browser=busy==='github'||busy==='google'
  function navigate(next:AuthPage,create=false){
    if(password.current)password.current.value=''
@@ -164,11 +209,6 @@ export function Desktop({api,close,ui}:{api:Lens,ui:Display,close:()=>void}){
    close()
  }
  const feedback=desktopMessage(ui.lang,state?.message)
- const devices=state?.devices??[]
- const sources=devices.map(d=>({
-   id:d.device,label:d.platform+' · '+d.device.slice(0,6)+(d.device===state?.device?' · '+t('thisDevice'):'')
- }))
- const source=sources.find(s=>s.id===view)?.label??t('allDevices')
  if(state?.configured&&(!state.email||page==='success')){
    const provider=busy==='github'||busy==='google'?providers[busy]:undefined
    const message=validation?t(validation):failed?t('desktopUnavailable'):feedback
@@ -233,8 +273,8 @@ export function Desktop({api,close,ui}:{api:Lens,ui:Display,close:()=>void}){
  }
  return <dialog ref={dialog} className="desktop" onCancel={dismiss} aria-label={t('accountDevices')}>
    <div className="desk-head">
+     {state?.email&&<i className="desk-avatar" aria-hidden="true">{menuIdentity(state.email,state.initial).avatar}</i>}
      <div className="desk-fill"><h2>{t('accountDevices')}</h2><small title={state?.email}>{state?.email||'ArgusLens'}</small></div>
-     {state?.email&&<button className="desk-quiet" disabled={!!busy} onClick={()=>ask('logout')}>{t('signOut')}</button>}
      <button className="desk-quiet" aria-label={t('close')} onClick={dismiss}>×</button>
    </div>
    {failed&&<p role="alert">{t('desktopLoadFailed')}</p>}
@@ -245,30 +285,20 @@ export function Desktop({api,close,ui}:{api:Lens,ui:Display,close:()=>void}){
        {state.syncMode==='read-only'?
          <p>{t('readerSetup')}</p>:
          <p>{t('desktopSharing')} {t(state.syncMode==='mac'?'macSigning':'deviceSigning')}</p>}
-       {!confirm&&<button disabled={!!busy} className="primary" onClick={()=>run('start')}>{t(state.syncMode==='read-only'?'viewSynced':'enableSync')}</button>}
      </div>:<>
-       {sources.length===1&&<small className="desk-source">{t('readingSource')} · {sources[0].label}</small>}
-       {sources.length>1&&<details className="desk-source">
-         <summary>{t('readingSource')} · {source}</summary>
-         <select aria-label={t('readingSource')} aria-describedby="source-scope" value={view} onChange={e=>select(e.target.value)}>
-           <option value="">{t('allDevices')}</option>
-           {sources.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}
-         </select>
-         <small id="source-scope">{t('sourceScope')}</small>
-       </details>}
+       <SyncPanel state={state} ui={ui} view={view} select={select} refreshing={busy==='refresh'} failed={failed}/>
        <Readings ui={ui} state={state} view={view}/>
      </>)}
-   {confirm?<footer>
-     <div className="desk-fill">{t(confirm==='stop'?'stopQuestion':'logoutQuestion')}<small>{t('lastShared')}</small></div>
-     <button onClick={()=>ask(undefined)}>{t('cancel')}</button>
+   {confirm?<footer key="confirm">
+     <div className="desk-fill" id="desk-question">{t(confirm==='stop'?'stopQuestion':'logoutQuestion')}<small>{t('lastShared')}</small></div>
+     <button autoFocus aria-describedby="desk-question" onClick={()=>{cancelled.current=confirm;ask(undefined)}}>{t('cancel')}</button>
      <button onClick={()=>{ask(undefined);run(confirm)}}>{t(confirm==='stop'?'confirmStop':'confirmLogout')}</button>
-   </footer>:state?.enabled&&<footer>
-     <div className="desk-fill" role="status"><span className={'desk-dot'+(state.message?' issue':'')}/>
-       {busy?t('syncing'):<>{t('lastSync')} · {state.last?<time title={ui.fullTime(state.last)}>{ui.eventTime(state.last)}</time>:t('syncWaiting')}</>}
-       <small>{feedback||t(state.syncMode==='read-only'?'readOnlyRefresh':'autoSync')}</small>
-     </div>
-     <button disabled={!!busy} className="primary" onClick={()=>run('refresh')}>{icon('refresh')}{t(state.message?'retry':'refresh')}</button>
-     <button disabled={!!busy} onClick={()=>ask('stop')}>{t('stopSync')}</button>
+   </footer>:state?.email&&<footer key="actions">
+     <button ref={logoutButton} className="desk-logout" disabled={!!busy} onClick={()=>ask('logout')}>{icon('exit')}{t('signOut')}</button>
+     {state.enabled?<>
+       <button disabled={!!busy} className="primary" onClick={()=>run('refresh')}>{icon('refresh')}{t(state.message?'retry':'refresh')}</button>
+       <button ref={stopButton} disabled={!!busy} onClick={()=>ask('stop')}>{t('stopSync')}</button>
+     </>:state.configured&&<button disabled={!!busy} className="primary" onClick={()=>run('start')}>{t(state.syncMode==='read-only'?'viewSynced':'enableSync')}</button>}
    </footer>}
  </dialog>
 }

@@ -1,3 +1,4 @@
+import {nameInitial} from '../shared/accountIdentity.ts'
 import {randomUUID} from 'node:crypto'
 import {browserGrant,pkce} from './desktop-auth.ts'
 import {project,type Command,type DesktopState,type Snapshot} from '../shared/desktop.ts'
@@ -12,7 +13,7 @@ export function desktopConfig(env:NodeJS.ProcessEnv){
  }
 }
 
-type Session={viewOnly?:boolean,intent?:string,signed?:boolean,slotConsent?:boolean,callConsent?:boolean,readerConsent?:boolean,monitorConsent?:boolean,owner:string,email:string,access:string,refresh:string,expires:number,enabled:boolean,device:string}
+type Session={viewOnly?:boolean,intent?:string,signed?:boolean,slotConsent?:boolean,callConsent?:boolean,readerConsent?:boolean,monitorConsent?:boolean,owner:string,email:string,initial?:string,access:string,refresh:string,expires:number,enabled:boolean,device:string}
 type Options={
  t?:(key:'browserInvalid'|'browserReturn')=>string,
  revision?:()=>number,
@@ -60,7 +61,7 @@ export function desktop(options:Options){
    }catch{message='Could not unlock the saved session.'}
  }
  function state():DesktopState{
-   return {reviewRequired,configured,syncMode,email:session?.email,device:session?.device??'',enabled:!!session?.enabled,devices,last,message}
+   return {reviewRequired,configured,syncMode,email:session?.email,initial:session?.initial,device:session?.device??'',enabled:!!session?.enabled,devices,last,message}
  }
  function clear(){
    reviewRequired=false
@@ -83,7 +84,7 @@ export function desktop(options:Options){
  }
  function save(data:any,previous?:Session,viewOnly=previous?.viewOnly){
    if(!data?.user?.id||!data.user.email||!data.access_token||!data.refresh_token||previous&&previous.owner!==data.user.id)throw Error()
-   const next={viewOnly,intent:previous?.intent,signed:previous?.signed,slotConsent:previous?.slotConsent,callConsent:previous?.callConsent,readerConsent:previous?.readerConsent,monitorConsent:previous?.monitorConsent,owner:data.user.id,email:data.user.email,access:data.access_token,refresh:data.refresh_token,
+   const next={viewOnly,intent:previous?.intent,signed:previous?.signed,slotConsent:previous?.slotConsent,callConsent:previous?.callConsent,readerConsent:previous?.readerConsent,monitorConsent:previous?.monitorConsent,owner:data.user.id,email:data.user.email,initial:nameInitial(data.user.user_metadata),access:data.access_token,refresh:data.refresh_token,
      expires:Date.now()+data.expires_in*1000,enabled:previous?.enabled??false,device:previous?.device??options.keyDevice??options.installationDevice(data.user.id)}
    write(next)
    session=next

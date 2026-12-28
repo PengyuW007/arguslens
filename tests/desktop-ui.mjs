@@ -38,14 +38,21 @@ writeFileSync(preload,`
    if(action==='cancel'){cancel();return {...state,message:'Sign-in canceled.'}}
    if(action==='login'&&firstLogin){firstLogin=false;return {...state,message:'Check your email, password and email confirmation.'}}
    if(action==='signup')return {...state,confirmationSent:true,message:'Check your email for a confirmation link, then sign in.'}
-   if(['login','github','google'].includes(action))Object.assign(state,{email:'abc'.repeat(65)+'@example.org',message:''})
+   if(['login','github','google'].includes(action)){
+     const email=innerWidth===1101?'taylor.chen@example.org':'abc'.repeat(65)+'@example.org'
+     Object.assign(state,{initial:'T',email,message:''})
+   }
    if(['login','github','google'].includes(action)){
      state.syncMode=sync?'mac':'read-only'
      if(sync)Object.assign(state,{enabled:true,devices,last:through})
    }
    if(action==='start')Object.assign(state,{enabled:true,reviewRequired:false})
-   if(action==='refresh')Object.assign(state,{devices:state.devices.length===devices.length?[legacy]:devices,message:'Snapshot download · Offline or local storage unavailable. Check your connection and retry.',last:through})
-   if(action==='stop')Object.assign(state,{enabled:false,devices:[],message:''})
+   if(action==='refresh'){
+     const retry=state.devices.length===devices.length
+     Object.assign(state,{devices:retry?[legacy]:devices,last:through,
+       message:retry?'':'Snapshot download · Offline or local storage unavailable. Check your connection and retry.'})
+   }
+   if(action==='stop')Object.assign(state,{enabled:false,devices:[],last:undefined,message:''})
    if(action==='logout')Object.assign(state,{syncMode:'mac',email:'',enabled:false,devices:[],last:undefined,message:''})
    return state
  }})
@@ -184,14 +191,79 @@ try{
      assert.equal(await run("document.querySelector('.access input[type=password]').value"),'')
      await credentials()
      await click(t('signIn'),t('stopSync'))
+     assert.ok(await run("document.querySelector('.desk-logout svg[aria-hidden=true]') && document.querySelector('.desk-avatar').textContent==='T'"))
+     async function checkLayout(enabled,issue=false){
+       const layout=await run(`(()=>{
+         const footer=document.querySelector('.desktop footer')
+         const panel=document.querySelector('.desk-sync'),status=panel?.querySelector('[role=status]')
+         const rect=el=>el.getBoundingClientRect()
+         const buttons=[...footer.querySelectorAll('button')]
+         const first=rect(buttons[0]),last=rect(buttons.at(-1)),box=rect(footer)
+         const left=rect(buttons[0].querySelector('svg')).left
+         return {
+           closeOnly:document.querySelectorAll('.desk-head button').length===1,
+           exitLeft:buttons[0].matches('.desk-logout')&&left===rect(document.querySelector('.desk-avatar')).left,
+           rightAligned:box.right-last.right===left-box.left,
+           aligned:buttons.every(button=>rect(button).top===first.top),
+           visible:box.bottom<=innerHeight&&footer.scrollWidth<=footer.clientWidth,
+           controls:buttons.length,status:!!status,issue:!!status?.matches('.issue'),
+           actionsOnly:[...footer.children].every(el=>el.matches('button')),
+           above:!panel||rect(panel).top>=rect(document.querySelector('.desk-head')).bottom&&
+             rect(panel).bottom<=rect(document.querySelector('.desk-scroll')).top+1,
+           compact:!panel||panel.scrollWidth<=panel.clientWidth&&
+             rect(panel.querySelector('.desk-source')).bottom<=rect(status.querySelector('small')).top&&
+             rect(panel.querySelector('.desk-source')).right<=rect(status.firstElementChild).left
+         }
+       })()`)
+       assert.deepEqual(layout,{closeOnly:true,exitLeft:true,rightAligned:true,aligned:true,visible:true,
+         controls:enabled?3:2,status:enabled,issue,actionsOnly:true,above:true,compact:true})
+     }
+     await checkLayout(true)
+     assert.ok(await run("document.querySelector('.desk-source option:checked').textContent.includes('(14)')"))
+     assert.ok(await run("document.querySelector('.desk-status').matches('.success')"))
+     assert.ok((await run("document.querySelector('.desk-status').textContent")).includes(t('thisDevice')))
+     await run("document.querySelector('.desk-logout').focus()")
+     assert.ok(await run("document.activeElement.matches('.desk-logout')"))
+     win.webContents.sendInputEvent({type:'keyDown',keyCode:'Enter'})
+     win.webContents.sendInputEvent({type:'char',keyCode:'\r'})
+     win.webContents.sendInputEvent({type:'keyUp',keyCode:'Enter'})
+     await delay(100)
+     assert.equal(await run("document.querySelector('.desktop footer button:last-child').textContent"),t('confirmLogout'))
+     assert.equal(await run("document.activeElement.textContent"),t('cancel'))
+     if(process.env.ARGUS_UI_CAPTURE)
+       writeFileSync(join(process.env.ARGUS_UI_CAPTURE,width+'-confirm-'+lang+'.png'),(await win.webContents.capturePage()).toPNG())
+     await click(t('cancel'),t('stopSync'))
+     assert.ok(await run("document.activeElement.matches('.desk-logout')"))
+     if(process.env.ARGUS_UI_CAPTURE)
+       writeFileSync(join(process.env.ARGUS_UI_CAPTURE,width+'-dialog-'+lang+'.png'),(await win.webContents.capturePage()).toPNG())
+     await run("document.querySelector('.desk-head [aria-label]').click()")
+     await delay(100)
+     await run("document.querySelector('.app-trigger').click()")
+     await delay(150)
+     assert.equal(await run("document.querySelector('.account-entry i').textContent"),'T')
+     assert.equal(await run("document.querySelector('.account-entry small').textContent"),
+       width===1101?'ta•••n@example.org':'ab•••c@example.org')
+     assert.equal(await run("document.querySelectorAll('.account-entry small').length"),1)
+     if(process.env.ARGUS_UI_CAPTURE)
+       writeFileSync(join(process.env.ARGUS_UI_CAPTURE,width+'-menu-'+lang+'.png'),(await win.webContents.capturePage()).toPNG())
+     await run("document.querySelector('.account-entry').click()")
+     await delay(150)
      assert.equal(await run("document.querySelectorAll('.desk-meter').length"),2)
      await click(t('stopSync'),t('confirmStop'))
      await click(t('confirmStop'),t('enableSync'))
+     await checkLayout(false)
+     if(process.env.ARGUS_UI_CAPTURE)
+       writeFileSync(join(process.env.ARGUS_UI_CAPTURE,width+'-local-'+lang+'.png'),(await win.webContents.capturePage()).toPNG())
      assert.ok((await run("document.querySelector('.desktop').innerText")).includes(t('macSigning')))
      await click(t('enableSync'),t('noReadings'))
+     await checkLayout(true)
      assert.ok((await run("document.querySelector('.desktop').innerText")).includes(t('noDailyUsage')))
-     assert.equal(await run("document.querySelector('.desk-source')"),null)
+     assert.equal(await run("document.querySelector('.desk-source select')"),null)
+     assert.ok((await run("document.querySelector('.desk-status').textContent")).includes(t('syncPending')))
+     if(process.env.ARGUS_UI_CAPTURE)
+       writeFileSync(join(process.env.ARGUS_UI_CAPTURE,width+'-pending-'+lang+'.png'),(await win.webContents.capturePage()).toPNG())
      await click(t('refresh'),t('staleReading'))
+     await checkLayout(true,true)
      async function checkReadings(){
        const body=await run("document.querySelector('.desktop').textContent")
        assert.equal(await run("document.querySelector('.desktop').ariaLabel"),t('accountDevices'))
@@ -207,7 +279,7 @@ try{
        if(lang==='zh')assert.doesNotMatch(body,/left|more|weekly|monthly|Last sync|Offline|Reset|Unverified|Stale|\b[AP]M\b/i)
      }
      await checkReadings()
-     assert.equal(await run("document.querySelector('details.desk-source').open"),false)
+     assert.equal(await run("document.querySelector('.desk-source select').matches(':open')"),false)
      assert.equal(await run("document.querySelectorAll('.desk-meter').length"),2)
      assert.equal(await run("document.querySelector('.desktop tfoot td:nth-child(2)').textContent"),'3')
      const totals=()=>run("[...document.querySelectorAll('.desktop tfoot td')].slice(1).map(td=>td.textContent)")
@@ -223,7 +295,7 @@ try{
      assert.equal(await run("document.querySelector('.desktop tfoot td:last-child button').ariaLabel"),'66.856')
      await capture('shanghai')
      assert.ok(await run("!document.querySelector('.desktop').innerText.includes('Asia/Shanghai')"))
-     assert.ok(await run("document.querySelector('.desktop footer time').title.includes('Asia/Shanghai')"))
+     assert.ok(await run("document.querySelector('.desk-status time').title.includes('Asia/Shanghai')"))
      await run("document.querySelector('.desk-period summary').click()")
      assert.ok(await run("document.querySelector('.desk-period').innerText.includes('Asia/Shanghai')"))
      await capture('period')
@@ -235,7 +307,7 @@ try{
        const top=foot.getBoundingClientRect().top
        body.scrollTop=body.scrollHeight
        return [top===foot.getBoundingClientRect().top,body.getBoundingClientRect().bottom<=top+1,
-         foot.getBoundingClientRect().bottom<=innerHeight,foot.innerText.includes(${JSON.stringify(desktopMessage(lang,'Snapshot download · Offline or local storage unavailable. Check your connection and retry.'))})]
+         foot.getBoundingClientRect().bottom<=innerHeight,document.querySelector('.desk-status').innerText.includes(${JSON.stringify(desktopMessage(lang,'Snapshot download · Offline or local storage unavailable. Check your connection and retry.'))})]
      })()`)
      assert.deepEqual(bounds,[true,true,true,true])
      async function selectWindows(){
@@ -250,7 +322,7 @@ try{
          }
          assert.fail(keyCode+' did not focus '+focus)
        }
-       await run(`document.querySelector('.desk-source summary').click(); ${picker}.focus()`)
+       await run(`${picker}.focus()`)
        assert.equal(await run(`getComputedStyle(${picker}).appearance`),'base-select')
        assert.ok((await run(`${picker}.options[1].text`)).includes(t('thisDevice')))
        await press('Space','option:checked')
@@ -263,7 +335,7 @@ try{
        assert.ok(await run(`(()=>{
          const box=${picker}.getBoundingClientRect(),last=document.activeElement.getBoundingClientRect()
          return ${picker}.options[0].getBoundingClientRect().top<box.bottom &&
-           last.top>box.bottom && last.bottom<=innerHeight && last.left>=box.left && last.right<=box.right
+           last.top>box.bottom && last.bottom<=innerHeight && last.left>=box.left && last.right<=document.querySelector('.desk-sync').getBoundingClientRect().right
        })()`))
        if(process.env.ARGUS_UI_CAPTURE)
          writeFileSync(join(process.env.ARGUS_UI_CAPTURE,width+'-source-'+lang+'.png'),(await win.webContents.capturePage()).toPNG())
@@ -271,7 +343,7 @@ try{
        assert.equal(await run(`${picker}.value`),'2ed43a')
      }
      await selectWindows()
-     assert.ok(await run("document.querySelector('.desk-source summary').innerText.includes('Windows')"))
+     assert.ok(await run("document.querySelector('.desk-source option:checked').innerText.includes('Windows')"))
      assert.equal(await run("document.querySelectorAll('.desk-meter').length"),1)
      assert.equal(await run("document.querySelector('.desktop tfoot td:nth-child(2)').textContent"),'2')
      assert.ok(await run("!document.querySelector('#source-scope').textContent.includes('Asia/Shanghai')"))
@@ -312,10 +384,15 @@ try{
      assert.ok(legacyText.includes(t('partialCoverage'))&&legacyText.includes(t('usageSubtotal')))
      assert.deepEqual(await totals(),['1','100','0.50'])
      await capture('legacy')
+     await checkLayout(true)
+     assert.ok(await run("document.querySelector('.desk-source').innerText.includes('Mac')"))
+     if(process.env.ARGUS_UI_CAPTURE)
+       writeFileSync(join(process.env.ARGUS_UI_CAPTURE,width+'-single-'+lang+'.png'),(await win.webContents.capturePage()).toPNG())
      assert.equal(await run("document.querySelectorAll('.desk-source select').length"),0)
      assert.ok(await run("document.querySelector('.desk-meter').innerText.includes('Mac')"))
      await click(t('stopSync'),t('confirmStop'))
-     await click(t('cancel'),t('retry'))
+     await click(t('cancel'),t('refresh'))
+     assert.equal(await run("document.activeElement.textContent"),t('stopSync'))
      await click(t('stopSync'),t('confirmStop'))
      await click(t('confirmStop'),t('localOnly'))
      await click(t('signOut'),t('confirmLogout'))
@@ -332,6 +409,8 @@ try{
        await click(t('manageAccount'),t('viewSynced'))
      }
      await click(t('viewSynced'),t('readOnlyRefresh'))
+     await checkLayout(true)
+     assert.ok((await run("document.querySelector('.desk-status').textContent")).includes(t('readerMode')))
    }
    await win.loadFile(join(process.cwd(),'out/renderer/index.html'),{query:{review:'1'}})
    await delay(300)
@@ -352,5 +431,12 @@ try{
    assert.ok(await run("document.querySelector('.clock-status small').textContent===new Intl.DateTimeFormat().resolvedOptions().timeZone"))
    console.log('Desktop layout passed',width,height)
  }
-}finally{win.destroy();rmSync(dir,{recursive:true,force:true})}
+}finally{
+ win.destroy()
+ try{rmSync(dir,{recursive:true,force:true,maxRetries:3})}
+ catch(error){
+   if(process.platform!=='win32'||error.code!=='EPERM')throw error
+   console.warn('Temporary profile still locked by Electron:',dir)
+ }
+}
 }).then(()=>app.quit(),error=>{console.error(error);app.exit(1)})

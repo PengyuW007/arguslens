@@ -104,14 +104,13 @@ function SignedIn({session,refresh,logout,profile,openProfile,update}:{
       connections={reads.connected.map(id=>providers[id])} desktopMessage={reader.message}
       update={update} owner={session.owner} email={session.email} devices={devices} logout={()=>{openProfile(false);logout()}}/>
   </div>
-  const summary = reader.offline ? t('Signed in')+' · '+t('Offline') : t('Signed in')
   function onOpenProfile(setup=false) {
     setShowSetup(setup)
     restoreFocus.current = false
     openProfile(true)
   }
   return <div className="al-shell">
-    <BrandMenu summary={summary} pinSession={session} restore={restoreFocus.current} enter={()=>onOpenProfile()}>
+    <BrandMenu notice={reader.message} pinSession={session} restore={restoreFocus.current} enter={()=>onOpenProfile()}>
       <SyncStatus reader={reader} usage={id==='usage'}/>
     </BrandMenu>
     {update}

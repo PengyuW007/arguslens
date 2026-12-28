@@ -67,7 +67,7 @@ export function Profile({manageAccounts, showSetup=false, connections=[], deskto
       {manageAccounts && <button onClick={manageAccounts}>{t('Manage AI accounts')}<AccountIcon name="right"/></button>}
     </section>
     <details className="profile-card profile-connection dg-card" open={showSetup || receipts.length>0}>
-      <summary>{t('Desktop devices')}<AccountIcon name="down"/></summary>
+      <summary>{t('Desktop devices')}{receipts.length>0 && ' ('+receipts.length+')'}<AccountIcon name="down"/></summary>
       <p>{t('Desktop sync is optional. It shares local readings and task history.')}</p>
       {desktopMessage && <p role="status">{t(desktopMessage)}</p>}
       {!receipts.length && <div className="dg-heading">

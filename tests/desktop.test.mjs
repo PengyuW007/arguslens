@@ -118,12 +118,14 @@ test('browser grants bind the exact loopback callback to a fresh S256 challenge 
        assert.equal(auth_code,'synthetic')
        assert.equal(createHash('sha256').update(code_verifier).digest('base64url'),challenge)
        exchanges++
-       return Response.json({user:{id:'one',email:'one@example.org'},access_token:'synthetic-access',
+       return Response.json({user:{id:'one',email:'one@example.org',user_metadata:{full_name:'Taylor Example'}},access_token:'synthetic-access',
          refresh_token:'synthetic-refresh',provider_token:'synthetic-provider',expires_in:3600})
      }
    })
    const state=await app.run({action:provider})
    assert.equal(state.email,'one@example.org',state.message)
+   assert.equal(state.initial,'T')
+   assert.doesNotMatch(JSON.stringify(saved),/Taylor/)
    assert.ok(valid)
    assert.equal(exchanges,1)
    assert.equal(state.enabled,false)

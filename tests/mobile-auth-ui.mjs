@@ -96,7 +96,7 @@ async function checkLayout() {
   find('.auth-mode').click()
   await waitFor('input[autocomplete=current-password]')
   window.fetch = async url => url.endsWith("/read_monitor") ? Response.json({owner:"sample",now:Date.now(),devices:[]}) : Response.json({
-    user:{id:'sample', email:'a-long-mobile-account-name-for-layout@example.test'},
+    user:{id:'sample', user_metadata:{name:'Taylor Example'}, email:'a-long-mobile-account-name-for-layout@example.test'},
     access_token:'sample', refresh_token:'synthetic', expires_in:3600
   })
   find('[name=password]').value = 'test-password'
@@ -137,7 +137,7 @@ async function checkLayout() {
   await waitFor('.desktop-read strong')
   if (!find('.desktop-read').textContent.includes('desktop snapshots')) throw Error('Missing desktop error')
   await expand()
-  if (find('.account-open small').textContent !== 'Signed in') throw Error('Incorrect sign-in state')
+  if (!find('.account-note') || find('.brand-avatar').textContent !== 'T') throw Error('Missing identity or sync error')
   history.back()
   await waitFor('.brand-trigger[aria-expanded=false]')
   const now = Date.now()
@@ -149,10 +149,16 @@ async function checkLayout() {
   find(action).click()
   await waitFor(action + '[aria-label="Refresh"]:enabled')
   await expand()
-  if (find('.account-open small').textContent !== 'Signed in' || find('.sync-status'))
+  if (find('.account-open small').textContent !== 'a-•••t@example.test' || find('.account-note') || find('.sync-status'))
     throw Error('Desktop delivery affected the account or quota header')
   find('.brand-trigger').click()
   await waitFor('.brand-trigger[aria-expanded=false]')
+  await expand()
+  find('.account-open').click()
+  await waitFor('.profile-connection summary')
+  if (!find('.profile-connection summary').textContent.includes('(2)')) throw Error('Missing desktop source count')
+  find('.account-close').click()
+  await waitFor('nav')
   location.hash = 'usage'
   await waitFor('.sync-status')
   checkSync(new Intl.DateTimeFormat().resolvedOptions().timeZone)
@@ -342,8 +348,8 @@ async function checkLayout() {
       await waitFor('html[lang^=' + lang + '] header [aria-pressed=true][lang^=' + lang + ']')
       if (localStorage.getItem('arguslens.mobile.language') !== lang || location.hash !== '#' + page)
         throw Error('Language preference or route lost '+page+' '+location.hash+' '+lang)
-      if (find('.account-open small').textContent !== (lang === 'zh' ? '\u5df2\u767b\u5f55' : 'Signed in'))
-        throw Error('Expected the current sign-in state')
+      if (find('.account-open small').textContent !== 'a-•••t@example.test' || find('.account-open').scrollWidth > find('.account-open').clientWidth)
+        throw Error('Expected a masked account within the menu')
       if (document.documentElement.scrollWidth > innerWidth || find('header').offsetHeight > 80)
         throw Error('Header overflow')
       if (page !== 'quota') {
@@ -390,6 +396,7 @@ async function checkLayout() {
   await waitFor('dialog[open]')
   find('.profile-actions button:last-child').click()
   await waitFor('.primary')
+  if (find('.account-open small').textContent.includes('@') || !find('.brand-avatar svg')) throw Error('Account remained after sign-out')
   return checks
 }
 

@@ -1,6 +1,7 @@
+import {nameInitial} from '../shared/accountIdentity.ts'
 type Provider = 'github' | 'google'
 export type Config = {url:string, key:string, providers:Provider[]}
-export type Session = {owner:string, email?:string, access:string, expires:number}
+export type Session = {owner:string, email?:string, initial?:string, access:string, expires:number}
 
 export async function pkce() {
   const encode = (bytes:Uint8Array) => btoa(String.fromCharCode(...bytes))
@@ -56,7 +57,7 @@ export function createAuth(config:Config, publish:(session:Session|null, message
     if (expires <= Date.now()) throw 401
     sessionStorage.removeItem(pending)
     sessionStorage.setItem(slot, JSON.stringify({owner:user.id, token}))
-    current = {owner:user.id, email:typeof user.email === 'string' ? user.email : undefined, access, expires}
+    current = {owner:user.id, initial:nameInitial(user.user_metadata), email:typeof user.email === 'string' ? user.email : undefined, access, expires}
     publish(current, '')
   }
 
