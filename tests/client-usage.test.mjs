@@ -4,9 +4,8 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,mkdirSync,rmSync,readFileSync,writeFileSync} from 'node:fs'
+import {mkdirSync,rmSync,readFileSync,writeFileSync} from 'node:fs'
 import {join,dirname} from 'node:path'
-import {tmpdir} from 'node:os'
 import {execFileSync} from 'node:child_process'
 import {DatabaseSync} from 'node:sqlite'
 import {meter} from '../src/main/adapters.ts'
@@ -14,14 +13,11 @@ import {clientUsage} from '../src/main/client-usage.ts'
 import {claudeSettings} from '../src/shared/claude-status.ts'
 import {createQuotas} from '../src/main/quotas.ts'
 import {userFiles} from '../src/main/storage.ts'
+import {cliFixture} from './cli-fixture.mjs'
 
 function fixture(t){
-  const home=mkdtempSync(join(tmpdir(),'argus-clients-'))
-  t.after(()=>rmSync(home,{recursive:true,force:true}))
-  return {home,appData:home,env:{HOME:home,PATH:home,CLAUDE_CONFIG_DIR:home}}
-}
-function cli(paths,name,body){
-  writeFileSync(join(paths.home,name),'#!'+process.execPath+'\n'+body,{mode:0o700})
+  const {home,install}=cliFixture(t,'argus-clients-')
+  return {home,install,appData:home,env:{HOME:home,PATH:home,CLAUDE_CONFIG_DIR:home}}
 }
 const premium={isUnlimitedEntitlement:false,remainingPercentage:24,resetDate:'2030-01-01T00:00:00Z'}
 const usage={usages:{limit_5h:{used_ratio:'0.32'},limit_7d:{used_ratio:0.123},limit_month_total:{used_ratio:1}}}
@@ -31,7 +27,7 @@ test('read Kimi Code OAuth quota only from the configured official region and cl
  const paths=fixture(t)
  const file=join(paths.home,'.kimi-code','credentials','kimi-code.json')
  mkdirSync(dirname(file),{recursive:true})
- writeFileSync(file,JSON.stringify({access_token:'synthetic-access',refresh_token:'private-refresh'}))
+ writeFileSync(file,JSON.stringify({access_token:'fixture-secret-access',refresh_token:'private-refresh'}))
  const requests=[]
  const quotas=createQuotas(userFiles(paths.home),{},async(url,options)=>{
    requests.push({url,options})
@@ -44,9 +40,9 @@ test('read Kimi Code OAuth quota only from the configured official region and cl
  assert.deepEqual(get().rows.map(r=>r.value),[68,87.7,0])
  assert.equal(get().left,0)
  assert.equal(requests[0].url,'https://api.kimi.com/coding/v1/usages')
- assert.equal(requests[0].options.headers.Authorization,'Bearer synthetic-access')
+ assert.equal(requests[0].options.headers.Authorization,'Bearer fixture-secret-access')
  assert.equal(requests[0].options.redirect,'error')
- assert.doesNotMatch(JSON.stringify(quotas.status()),/synthetic|private-refresh/)
+ assert.doesNotMatch(JSON.stringify(quotas.status()),/fixture-secret|private-refresh/)
  paths.env.KIMI_CODE_BASE_URL='https://api.kimi.ai/coding/v1'
  await quotas.refresh('kimi-code')
  assert.equal(requests[1].url,'https://api.kimi.ai/coding/v1/usages')
@@ -81,9 +77,9 @@ test('Claude Code rounds visible percentages and keeps original rate limits for 
  }
 })
 
-test('Claude Code status line stores only numeric rate limits and declines stale data',{skip:process.platform==='win32'},async t=>{
+test('Claude Code status line stores only numeric rate limits and declines stale data',async t=>{
  const paths=fixture(t)
- cli(paths,'claude',`if(process.argv.slice(2).join(' ')==='auth status')console.log(JSON.stringify({loggedIn:true,email:'example@example.org'}))`)
+ const update=paths.install('claude',`if(process.argv.slice(2).join(' ')==='auth status')console.log(JSON.stringify({loggedIn:true,email:'example@example.org'}))`)
  const read=()=>clientUsage('claude-code',paths,noNetwork)
  assert.equal((await read()).notice,'statusLineWaiting')
  const command=JSON.parse(claudeSettings).statusLine.command
@@ -96,13 +92,14 @@ test('Claude Code status line stores only numeric rate limits and declines stale
  assert.doesNotMatch(readFileSync(file,'utf8'),/private|prompt|extra/)
  writeFileSync(file,JSON.stringify({at:Date.now()-61000,limits:JSON.parse(input).rate_limits}))
  assert.equal((await read()).notice,'statusLineWaiting')
- cli(paths,'claude',"console.log(JSON.stringify({loggedIn:false}));process.exitCode=1")
+ update("console.log(JSON.stringify({loggedIn:false}));process.exitCode=1")
  assert.equal((await read()).error,'clientSignedOut')
 })
 
-test('Copilot uses framed account requests without opening a session',{skip:process.platform==='win32'},async t=>{
+test('Copilot uses framed account requests without opening a session',async t=>{
  const paths=fixture(t)
- cli(paths,'copilot',`
+ paths.install('copilot',`
+ require('node:assert/strict').deepEqual(process.argv.slice(2),['--headless','--no-auto-update','--stdio'])
  const answers={'connect':{},'auth.getStatus':{isAuthenticated:true,activeLogin:'private'},
    'account.getQuota':{quotaSnapshots:{premium_interactions:${JSON.stringify(premium)},chat:{isUnlimitedEntitlement:true}}}}
  let data=''

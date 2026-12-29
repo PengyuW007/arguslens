@@ -82,13 +82,13 @@ test('use only local endpoints and separate key files through save, refresh, fai
   assert.equal(entries.find(e=>e.provider==='other').monitor,undefined)
   assert.equal(entries.find(e=>e.provider==='openrouter').name,'OpenRouter')
   for(const id of ['other','../go','constructor','siliconflow']){
-    assert.equal(await quotas.save({id,key:'synthetic'}),'failed')
+    assert.equal(await quotas.save({id,key:'fixture-secret'}),'failed')
     assert.equal(await quotas.refresh(id),'failed')
   }
   assert.equal(calls.length,0)
   for(const [id,[endpoint]] of Object.entries(examples)){
     assert.equal(find(id),undefined)
-    const key='synthetic-'+id
+    const key='fixture-secret-'+id
     assert.equal(await quotas.save({id,key,url:'https://invalid.example'}),'saved')
     assert.equal(calls.length,1)
     const {url,options}=calls.pop()
@@ -100,7 +100,7 @@ test('use only local endpoints and separate key files through save, refresh, fai
     assert.equal(quotas.status().savedKeys[id],true)
     assert.notEqual(readFileSync(files.path(id+'.key'),'utf8'),key)
     assert.ok(find(id).rows.length)
-    assert.doesNotMatch(JSON.stringify(quotas.status()),/private|synthetic/)
+    assert.doesNotMatch(JSON.stringify(quotas.status()),/private|fixture-secret/)
   }
   await quotas.syncRouting()
   assert.equal(calls.length,0)
@@ -114,7 +114,7 @@ test('use only local endpoints and separate key files through save, refresh, fai
     assert.equal(find('openrouter').error,failure.status===403?'permissionDenied':'invalidReading')
     assert.equal(find('openrouter').left,null)
     assert.equal(find('openrouter').rows,undefined)
-    assert.doesNotMatch(JSON.stringify(files.get('openrouter.meter')),/private|synthetic/)
+    assert.doesNotMatch(JSON.stringify(files.get('openrouter.meter')),/private|fixture-secret/)
   }
   failure=undefined
   assert.equal(await quotas.save({id:'openrouter',key:'replacement'}),'saved')

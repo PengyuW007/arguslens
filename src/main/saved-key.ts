@@ -11,9 +11,9 @@ import type {userFiles} from './storage.ts'
 type Clipboard=Pick<Electron.Clipboard,'writeText'|'readText'|'availableFormats'|'clear'>
 const digest=(text:string)=>createHash('sha256').update(text).digest('hex')
 
-// Keep a DashScope workspace and its key together in one encrypted file.
+// Keep a billing namespace and its key together in one encrypted file.
 export function readCredential(id:string,value:string):{key:string,workspace?:string}{
- if(!isDashScope(id))return {key:value}
+ if(id!=='huggingface-org'&&!isDashScope(id))return {key:value}
  const {key,workspace}=JSON.parse(value)
  const change=keyChange({id,key,workspace})
  if(!change?.key)throw Error('Invalid workspace credentials')

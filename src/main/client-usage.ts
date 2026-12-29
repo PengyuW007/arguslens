@@ -19,9 +19,13 @@ const unavailable={left:null,error:'clientUnavailable'}
 const execute=promisify(execFile)
 
 export function launcher(name:string,{home,env}:ClientPaths){
+  // An Electron process started before installation may have an older PATH.
+  const search=env.PATH??(process.platform==='win32'?env.Path:undefined)
   const bins=[join(home,'.local/bin'),...(process.platform==='win32'?
     [join(env.LOCALAPPDATA||home,'Microsoft/WinGet/Links')]:['/opt/homebrew/bin','/usr/local/bin']),
-    ...(env.PATH||'').split(delimiter)]
+    ...(search||'').split(delimiter)]
+  if(name==='grok')bins.push(join(home,'.grok','bin'))
+  if(name==='agy'&&process.platform==='win32'&&env.LOCALAPPDATA)bins.push(join(env.LOCALAPPDATA,'agy','bin'))
   if(process.platform!=='win32'){
     if(env.NVM_BIN)bins.push(env.NVM_BIN)
     const root=join(env.NVM_DIR||join(home,'.nvm'),'versions/node')
@@ -36,7 +40,7 @@ export function launcher(name:string,{home,env}:ClientPaths){
     try{
       accessSync(file,constants.X_OK)
       if(lstatSync(file).isDirectory())continue
-      return {file,env:{...env,PATH:[dir,env.PATH].filter(Boolean).join(delimiter)}}
+      return {file,env:{...env,PATH:[dir,search].filter(Boolean).join(delimiter)}}
     }catch{}
   }
 }
@@ -47,7 +51,7 @@ function json(file:string){
   return JSON.parse(readFileSync(file,'utf8'))
 }
 
-function masked(value:unknown){
+export function masked(value:unknown){
   if(typeof value!=='string'||!value.trim())return
   const email=/^([\w.+-])[\w.+-]*(@[\w.-]{1,64})$/.exec(value)
   if(email)return email[1]+'•••'+email[2]
@@ -133,6 +137,7 @@ export async function clientUsage(id:ClientID,paths:ClientPaths,request:typeof f
   try{
     if(id==='cursor')return cursor(paths.appData)
     if(id==='kimi-code')return await kimi(paths,request)
+    if(id!=='claude-code'&&id!=='copilot')return
     const launch=launcher(id==='copilot'?'copilot':'claude',paths)
     if(!launch)return
     const {file,env}:{file:string,env:NodeJS.ProcessEnv}=launch

@@ -12,6 +12,34 @@ export const monitors = [
   {id:'copilot',provider:'github-copilot',name:'GitHub Copilot',auth:'client',metric:'subscription',help:'copilotHelp'},
   {id:'kimi-code',provider:'kimi-for-coding',name:'Kimi Code',auth:'client',metric:'subscription',help:'kimiCodeHelp'},
   {id:'cursor',provider:'cursor',name:'Cursor',auth:'client',metric:'subscription',help:'cursorHelp'},
+  {id:'grok',provider:'xai',name:'Grok Build (shared)',auth:'client',metric:'subscription',optIn:true},
+  {id:'meta-muse',provider:'meta-muse',name:'Meta Muse Code',auth:'client',metric:'subscription',optIn:true},
+  {id:'trae-cn',provider:'trae',name:'TRAE China',auth:'client',metric:'subscription',sessionOnly:true},
+  {id:'antigravity',provider:'google-antigravity',name:'Google Antigravity',auth:'client',metric:'subscription',optIn:true},
+  {id:'bailian',provider:'alibaba-cn',name:'Bailian Coding Plan (CN)',auth:'client',metric:'subscription',sessionOnly:true},
+  {id:'ark-coding-plan',provider:'volcengine',name:'Volcengine Ark Coding Plan',auth:'client',metric:'subscription',optIn:true},
+  {id:'kiro',provider:'kiro',name:'Kiro',auth:'client',metric:'subscription',optIn:true},
+  {id:'windsurf',provider:'windsurf',name:'Windsurf',auth:'client',metric:'subscription',optIn:true},
+  {id:'mimo-plan',provider:'xiaomi',name:'Xiaomi MiMo Token Plan',auth:'key',metric:'subscription',desktop:true},
+  {id:'mimo',provider:'xiaomi',name:'Xiaomi MiMo API',auth:'key',metric:'balance',desktop:true},
+  {id:'tokenhub',provider:'tencent',name:'Tencent TokenHub Personal',auth:'client',metric:'subscription',optIn:true},
+  {id:'tokenhub-hunyuan',provider:'tencent',name:'Tencent TokenHub Hunyuan',auth:'client',metric:'subscription',optIn:true},
+  {id:'poe',provider:'poe',name:'Poe',auth:'key',metric:'balance',desktop:true},
+  {id:'huggingface',provider:'huggingface',name:'Hugging Face',auth:'key',metric:'balance',desktop:true},
+  {id:'huggingface-org',provider:'huggingface',name:'Hugging Face Organization',auth:'key',metric:'balance',desktop:true},
+  {id:'synthetic',provider:'synthetic',name:'Synthetic',auth:'key',metric:'subscription',desktop:true},
+  {id:'novita',provider:'novita-ai',name:'Novita AI',auth:'key',metric:'balance',desktop:true},
+  {id:'fal',provider:'fal',name:'fal.ai',auth:'key',metric:'balance',desktop:true},
+  {id:'antigravity-credits',provider:'google-antigravity',name:'Antigravity Model Credits',auth:'client',metric:'balance',optIn:true},
+  {id:'ollama-cloud',provider:'ollama',name:'Ollama Cloud',auth:'key',metric:'subscription',desktop:true},
+  {id:'venice',provider:'venice',name:'Venice AI',auth:'key',metric:'balance',desktop:true},
+  {id:'aihubmix',provider:'aihubmix',name:'AIHubMix',auth:'client',metric:'balance',optIn:true},
+  {id:'qoder',provider:'qoder',name:'Qoder Global',auth:'client',metric:'subscription',sessionOnly:true},
+  {id:'qoder-cn',provider:'qoder',name:'Qoder China',auth:'client',metric:'subscription',sessionOnly:true},
+  {id:'stepfun',provider:'stepfun',name:'StepFun Step Plan (CN)',auth:'client',metric:'subscription',sessionOnly:true},
+  {id:'doubao',provider:'doubao',name:'Doubao Membership',auth:'client',metric:'subscription',sessionOnly:true},
+  {id:'workbuddy',provider:'codebuddy',name:'WorkBuddy / CodeBuddy',auth:'client',metric:'subscription',sessionOnly:true},
+  {id:'xai',provider:'xai',name:'xAI API prepaid',auth:'key',metric:'teamBalance'},
   {id:'harness', provider:'deepseek-account', name:'DeepSeek Harness', auth:'desktop', metric:'balance'},
   {id:'deepseek', provider:'deepseek', name:'DeepSeek API', auth:'key', metric:'balance'},
   {id:'openrouter', provider:'openrouter', name:'OpenRouter', auth:'key', metric:'keyLimit', help:'openRouterHelp'},
@@ -38,6 +66,27 @@ const suggestions = new Map([
 ])
 
 export type Monitor = typeof monitors[number]
+export type OptionalClient=Extract<Monitor,{optIn:true}>['id']
+export type SessionClient=Extract<Monitor,{sessionOnly:true}>['id']
+export function desktopOnly(id:string){
+  return id==='xai'||monitors.some(m=>m.id===id&&('desktop' in m||'optIn' in m||'sessionOnly' in m))
+}
+
+// A desktop billing reading must still be valid when displayed, including after a failed dashboard poll.
+export function currentReading(m:any,now=Date.now()){
+  const open=(deadline:unknown)=>deadline==null||typeof deadline==='number'&&Number.isFinite(deadline)&&deadline>now
+  if(!m||m.error||m.notice||!Number.isSafeInteger(m.at)||m.at>now||now-m.at>=60000||
+    !open(m.expires)||!open(m.refill)||!Array.isArray(m.rows)||!m.rows.length)return false
+  // Zero capacity has an absolute balance but no meaningful percentage.
+  const zero=m.id==='ollama-cloud'&&m.includedUSD===0&&m.allowanceUSD===0||
+    m.id==='trae-cn'&&m.creditsLeft===0&&m.creditsTotal===0
+  return m.rows.every((r:any)=>r&&open(r.reset)&&(Number.isFinite(r.value)||zero&&r.value===null))
+}
+
+export function xaiKey(key:string){
+  return /^xai-[a-zA-Z0-9_-]{16,256}$/.test(key)
+}
+
 export type ModelRef = {provider:string, model?:string}
 export type Source = "configuration"|"history"|"plugin"
 export type Discovery = {history:ModelRef[], configuration:ModelRef[], plugin:ModelRef[], warnings:string[]}
@@ -55,13 +104,13 @@ type Entry={
   online:boolean,onlineName?:string
 }
 
-export function directory(data:Discovery,providers:ProviderModels={},retained:string[]=[]){
+export function directory(data:Discovery,providers:ProviderModels={},retained:string[]=[],registry:readonly Monitor[]=monitors){
   const entries=new Map<string,Entry>()
   function entry(provider:string){
     if(!entries.has(provider))entries.set(provider,{provider,models:new Map(),sources:new Set(),online:false})
     return entries.get(provider)!
   }
-  for(const monitor of monitors)entry(monitor.provider)
+  for(const monitor of registry)entry(monitor.provider)
   for(const provider of retained)entry(provider)
   for(const source of ['configuration','plugin','history'] as const){
     for(const item of data[source]){
@@ -87,7 +136,7 @@ export function directory(data:Discovery,providers:ProviderModels={},retained:st
   for(const id of suggestions.keys())entry(id)
   // Codex and OpenAI API share catalog evidence, never credentials or readings.
   return Array.from(entries.values()).flatMap(e=>{
-    const accounts:(Monitor|undefined)[]=monitors.filter(m=>m.provider===e.provider)
+    const accounts:(Monitor|undefined)[]=registry.filter(m=>m.provider===e.provider)
     if(!accounts.length)accounts.push(undefined)
     return accounts.map(monitor=>({
       ...e,monitor,uid:monitor?'monitor:'+monitor.id:'provider:'+e.provider,
@@ -118,7 +167,18 @@ export function workspaceId(value:unknown):value is string{
 }
 
 export function matchesProvider(entry:Entry & {name:string},query:string){
+  // Recognize Chinese product names for the desktop connections.
+  const aliases:Record<string,string[]>={
+    doubao:['\u8c46\u5305'],xiaomi:['\u5c0f\u7c73'],tencent:['\u817e\u8baf','\u6df7\u5143'],
+    'google-antigravity':['\u53cd\u91cd\u529b'],stepfun:['\u9636\u8dc3\u661f\u8fb0']
+  }
+  if(Object.hasOwn(aliases,entry.provider)&&aliases[entry.provider].some(s=>s.includes(query)))return true
+  if(entry.monitor?.id==='windsurf'&&'devin desktop'.includes(query))return true
+  if(entry.monitor?.id==='grok'&&'supergrok'.includes(query))return true
+  // Recognize the Chinese name for Volcengine Ark.
+  if(entry.monitor?.id==='ark-coding-plan'&&'\u706b\u5c71\u65b9\u821f'.includes(query))return true
   // Recognize the Chinese Qwen, Tongyi and Bailian names in either interface language.
+  if(entry.monitor?.id==='bailian'&&['aliyun','\u767e\u70bc'].some(alias=>alias.includes(query)))return true
   if(isDashScope(entry.monitor?.id)&&['qwen','dashscope','bailian','aliyun','\u901a\u4e49\u5343\u95ee','\u767e\u70bc'].some(alias=>alias.includes(query)))return true
   return [entry.provider,entry.name,entry.onlineName].some(value=>value?.toLowerCase().includes(query))
 }
@@ -133,13 +193,32 @@ export function connectionState(monitor:Monitor|undefined, saved:boolean, meter:
   return 'pendingCheck'
 }
 
+export function hubOrganization(value:unknown):value is string{
+  return typeof value==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/.test(value)
+}
+
+export function validProviderKey(id:unknown,key:string){
+  if(id==='mimo-plan')return /^tp-[!-~]+$/.test(key)
+  if(id==='mimo')return /^sk-[!-~]+$/.test(key)
+  if(id==='huggingface'||id==='huggingface-org')return /^hf_[a-zA-Z0-9]+$/.test(key)
+  if(id==='venice')return /^VENICE_INFERENCE_KEY_[!-~]+$/.test(key)
+  return true
+}
+
 export function keyChange(input:unknown){
   if(!input||typeof input!=='object')return
   const {id,key,remove}=input as Record<string,unknown>
   const monitor=monitors.find(m=>m.id===id&&m.auth==='key')
-  if(!monitor)return
+  if(!monitor||monitor.auth!=='key')return
   if(remove===true&&key===undefined)return {id:monitor.id,remove:true as const}
   if(remove!==undefined||typeof key!=='string'||!/^[!-~]{1,4096}$/.test(key.trim()))return
+  if(!validProviderKey(id,key.trim()))return
+  if(id==='xai'&&!xaiKey(key.trim()))return
+  if(id==='huggingface-org'){
+    const workspace=(input as Record<string,unknown>).workspace
+    if(!hubOrganization(workspace))return
+    return {id:monitor.id,key:key.trim(),workspace}
+  }
   if(isDashScope(id)){
     const workspace=(input as Record<string,unknown>).workspace
     if(!workspaceId(workspace)||key.trim().startsWith('sk-sp-'))return

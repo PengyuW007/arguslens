@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {durationValue,percentage} from '../../shared/count'
-import {Money,Percent} from '../../shared/NumberDetail'
+import {Count,Money,Percent} from '../../shared/NumberDetail'
 import {OpenAICredits} from '../../shared/OpenAICredits'
 import {Collapsible,CollapsibleContent,CollapsibleTrigger} from '../collapsible'
 import {isDashScope,monitors} from '../../shared/connections'
@@ -23,6 +23,14 @@ import {expandedQuota,quotaLevel} from '../quota-view'
 import type {useQuotaPreferences} from '../hooks/useQuotaPreferences'
 import type {Action,Lens} from '../../shared/ipc'
 import type {Display} from '../display'
+
+// Electron supports DurationFormat. TypeScript 5.9 lacks its declaration.
+declare namespace Intl {
+ class DurationFormat {
+   constructor(locale:string,options:{style:'long'})
+   format(duration:{days:number,hours:number,minutes:number,seconds:number}):string
+ }
+}
 
 const accounts=new Map<string,typeof monitors[number]>(monitors.map(m=>[m.id,m]))
 
@@ -69,8 +77,10 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
  const {root,hint}=useUsageNumbers<HTMLDivElement>(ui,settings??layout)
  useEffect(()=>{if(settings)dialog.current?.showModal()},[settings])
  function period(row:any){
-   if(row.period==='hours')return durationValue(row.hours)+' '+t(row.hours===1?'hour':'hours')
-   return row.period?t(row.period):row.title||''
+   if(row.period==='subscription'&&row.group)return row.group
+   const label=row.period==='hours'?durationValue(row.hours)+' '+t(row.hours===1?'hour':'hours'):
+     row.period?t(row.period):row.title||''
+   return row.group?row.group+' · '+label:label
  }
  const meters=news.meters.filter(m=>accounts.has(m.id))
  const search=query.trim().toLowerCase()
@@ -232,8 +242,27 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
    }else if(metric==='teamBalance'){
      summary=fundsSummary()
      if(layout!=='cards')details.push([t('teamBalance'),<Money value={limiting.value}/>])
-     details.push([t('spent'),<Money value={limiting.spent}/>])
+     if(limiting.spent!=null)details.push([t('spent'),<Money value={limiting.spent}/>])
      if(!m.left)level='noBalance'
+   }else if(balance&&(limiting.unit||limiting.parts)){
+     const value=limiting.unit?<>{number(limiting.value)} {limiting.unit}</>:<Money currency={limiting.currency} value={limiting.value} summary={layout!=='cards'}/>
+     summary=value
+     if(layout!=='cards'||!Object.keys(limiting.parts??{}).length)details.push([limiting.unit?'Available':'Balance',value])
+     for(const [key,amount] of Object.entries<number>(limiting.parts??{})){
+       details.push([key,<Money currency={limiting.currency} value={amount}/>])
+     }
+     if(m.id==='venice'){
+       details.push(['DIEM',number(m.diem)],['Bundled credits',number(m.bundled)],['Key can use inference',m.accessPermitted?'Yes':'No'])
+     }
+     if(!m.left)level=m.id==='venice'&&(m.diem>0||m.bundled>0)?'lowBalance':'noBalance'
+   }else if(m.id==='trae-cn'&&m.left===null){
+     summary='0 credits'
+     details.push(['Credits used',number(m.creditsUsed)])
+     level='quotaEmpty'
+   }else if(m.id==='ollama-cloud'&&m.left===null){
+     level='quotaEmpty'
+     summary=<Money value={m.includedUSD}/>
+     details.push(['Included allowance',<Money value={m.allowanceUSD}/>])
    }else if(balance)level=m.left?null:'noBalance'
    else if(m.left!=null)level=quotaLevel(m.left)
    const funds=budget&&!m.creditError?[{currency:'USD',value:m.account?.balance}]:balance||metric==='teamBalance'?rows:[]
@@ -247,6 +276,26 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
    const report=m.error&&news.reports?.find(f=>f.ids.includes(m.id))?.items[0]
    const plan=m.cursorPlan
    const cursorDetails:[string,React.ReactNode][]=[]
+   if(m.planName)cursorDetails.push([t('cursorTier'),m.planName])
+   if(m.id==='codex'&&m.codexCredits!=null)cursorDetails.push(['Codex credits',<Count value={m.codexCredits}/>])
+   if(m.id==='harness'&&m.profileUnavailable){
+     cursorDetails.push(['Account profile',m.profileBlock==='blocked'?'Blocked (CloudFront 403)':
+       m.profileBlock==='challenge'?'Verification required':'Unavailable'])
+     if(m.previousContact)cursorDetails.push(['Last known contact',m.previousContact.value+' · '+time(m.previousContact.at)])
+   }
+   if(m.billingMode)cursorDetails.push(['Billing mode',m.billingMode])
+   if(m.requests!=null)cursorDetails.push(['Requests used',number(m.requests)+' / '+number(m.requestLimit)])
+   if(m.refill!=null)cursorDetails.push(['Next replenishment',stamp(m.refill)])
+   if(m.cycle!=null&&m.cycles!=null)cursorDetails.push(['Current cycle',number(m.cycle)+' / '+number(m.cycles)])
+   if(m.expires!=null)cursorDetails.push([m.id.startsWith('huggingface')?'Next credit expiry':'Package expires',stamp(m.expires)])
+   if(m.includedUSD!=null&&m.left!==null)cursorDetails.push(['Included balance',<><Money value={m.includedUSD}/> / <Money value={m.allowanceUSD}/></>])
+   if(m.creditsLeft!=null&&m.creditsTotal>0){
+     const label=m.id==='workbuddy'||m.expires?'Package credits left':m.id==='mimo-plan'?'Period credits left':
+       m.id==='synthetic'?'Weekly credits left':m.id==='trae-cn'?'Credits left':'Base credits left'
+     cursorDetails.push([label,number(m.creditsLeft)+' / '+number(m.creditsTotal)])
+     if(m.creditsUsed>m.creditsTotal)cursorDetails.push(['Credits used',number(m.creditsUsed)])
+   }
+   if(m.extraUSD!=null)cursorDetails.push(['Extra usage balance',<Money value={m.extraUSD}/>])
    if(plan){
      if(plan.tier)cursorDetails.push([t('cursorTier'),plan.tier])
      for(const [key,label] of [['used','cursorUsed'],['limit','cursorLimit'],['extra','cursorExtra']] as const){
@@ -307,6 +356,7 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
        {service}<small>{metricLabel}{m.identity&&!m.notice&&' · '+m.identity}{connection&&limiting?.partial&&' · '+(dashScope?'Partial results':t('partialList'))}</small>
        {total!==null&&<div className="card-total" title={modelCount}>{total}{modelCount&&<small>{t('modelCount').replace('{count}','').trim()}</small>}</div>}
        {open&&projection}
+       {open&&cursorDetails.map(([label,value])=><div className="card-period" key={label}><span>{label}</span><b>{value}</b></div>)}
        {open&&(forecasts.length?items:<CardDetails name={name} items={items} ui={ui}/>)}
        {(!rows.length||open)&&credits}
        <small className="card-check">{t('lastCheck')}<span>{time(m.at)}</span></small>
