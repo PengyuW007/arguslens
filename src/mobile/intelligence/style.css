@@ -37,7 +37,14 @@
   & .intel-badge { margin-left: 4px; background: #25394b; border-radius: 8px; padding: 2px 5px; font-size: 11px; color: #cde1f1; }
   & header b { font-weight: 500; color: #cedce9; }
   & header small { flex: none; max-width: 40%; }
+  & .monitor-toolbar { flex-wrap: wrap; }
   & .intel-open span { font: inherit; color: inherit; }
+  @media (max-width: 449px) {
+    &:lang(en) .monitor-tools:has(.time-dates[data-stacked]) .intel-open span { display: none; }
+  }
+  @media (max-width: 419px) {
+    &:lang(en) .monitor-toolbar .monitor-tools > button { padding-inline: 8px; gap: 4px; }
+  }
   @media (max-width: 359px) {
     &:lang(en) .intel-open span { display: none; }
   }

@@ -6,8 +6,45 @@ import {createHash} from 'node:crypto'
 import {build} from 'esbuild'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
+import {basename} from 'node:path'
 // Run from desktop-local with a disposable service pair and the local preview.
 import assert from 'node:assert/strict'
+
+async function checkCustomRanges(page, year) {
+  const trigger=page.locator('.time-trigger')
+  const pair=trigger.locator('.time-pair')
+  const dates=pair.locator('time')
+  async function apply(start,end) {
+    await trigger.click()
+    const fields=page.locator('.time-custom input')
+    await fields.first().fill(start)
+    await fields.last().fill(end)
+    await page.locator('.time-dialog [type=submit]').click()
+  }
+  await apply((year-1)+'-12-31',year+'-01-01')
+  await pair.waitFor()
+  assert.deepEqual(await dates.allTextContents(),[(year-1)+'/12/31',year+'/01/01'])
+  assert.ok(await dates.evaluateAll(([start,end])=>start.offsetTop<end.offsetTop))
+  assert.ok(await trigger.evaluate(button=>{
+    const bar=button.closest('.monitor-toolbar')
+    const text=button.querySelector('.time-dates')
+    return text.scrollWidth<=text.clientWidth && bar.scrollWidth<=bar.clientWidth &&
+      button.offsetTop===bar.querySelector('h1').offsetTop && button.offsetHeight>=44
+  }),'Cross-year dates must fit inside the calendar button')
+
+  // The same selection should reflow in both directions without reopening the picker.
+  await apply((year-1)+'-10-20',(year-1)+'-12-31')
+  const original=page.viewportSize()
+  await page.setViewportSize({width:320,height:640})
+  await pair.waitFor()
+  await page.setViewportSize({width:940,height:650})
+  await trigger.locator('.time-inline').waitFor()
+  assert.equal(await trigger.innerText(),(year-1)+'/10/20–'+(year-1)+'/12/31')
+  await page.setViewportSize({width:320,height:640})
+  await pair.waitFor()
+  assert.deepEqual(await dates.allTextContents(),[(year-1)+'/10/20',(year-1)+'/12/31'])
+  await page.setViewportSize(original)
+}
 
 async function checkTimeDismissal(page) {
   const trigger = page.locator('.time-trigger')
@@ -48,7 +85,7 @@ export async function check(first,other,empty,email,password){
  const requests=[]
  // This fixture changes the origin and substitutes a reader bundle. Match its actual bytes.
  async function asset(file){
-   const data=integrated?await readFile('out/mobile/'+file):bundle.outputFiles.find(f=>f.path.endsWith('/'+file))?.text??await readFile('out/mobile/'+file)
+   const data=integrated?await readFile('out/mobile/'+file):bundle.outputFiles.find(f=>basename(f.path)===file)?.text??await readFile('out/mobile/'+file)
    if(file.endsWith('png'))return data
    let body=data.toString().replaceAll('https://local.supabase.co',origin)
    if(file==='sw.js'){
@@ -95,7 +132,7 @@ export async function check(first,other,empty,email,password){
  await new Promise(resolve=>server.listen(49371,'127.0.0.1',resolve))
  const browser=await chromium.launch({channel:'chrome'})
  try{
-   const live=await browser.newContext({timezoneId:'UTC',viewport:{width:390,height:844}})
+   const live=await browser.newContext({locale:'en-US',timezoneId:'UTC',viewport:{width:390,height:844}})
    const ui=await live.newPage()
    ui.setDefaultTimeout(7000)
    await ui.goto(origin)
@@ -123,7 +160,7 @@ export async function check(first,other,empty,email,password){
    console.log('Integrated sign-in, restore, three pages and logout passed')
    integrated=false
    requests.length=0
-   const context=await browser.newContext({timezoneId:'UTC',viewport:{width:375,height:812}})
+   const context=await browser.newContext({locale:'en-US',timezoneId:'UTC',viewport:{width:375,height:812}})
    const page=await context.newPage()
    page.setDefaultTimeout(6000)
    const errors=[]
@@ -178,7 +215,20 @@ export async function check(first,other,empty,email,password){
          assert.equal(await range.innerText(),'Last 7 days')
          await range.click()
          await options.getByText('Last 30 days').click()
-         assert.ok(await range.locator('span').evaluate(node=>node.scrollWidth<=node.clientWidth))
+         assert.equal(await range.innerText(),'Last 30 days')
+         // Check both sides of the toolbar font change and the return to full padding.
+         const widths=width===390?[360,389,393,419,420,width]:[width]
+         for(const w of widths){
+           await page.setViewportSize({width:w,height})
+           assert.ok(await bar.evaluate(el=>{
+             const text=el.querySelector('.time-trigger span')
+             const filters=el.querySelector('.intel-open')
+             return text.clientWidth>0 && text.scrollWidth<=text.clientWidth &&
+               filters.offsetWidth>=44 && filters.offsetHeight>=44 &&
+               filters.offsetTop===el.querySelector('h1').offsetTop &&
+               el.scrollWidth<=el.clientWidth
+           }),'Intelligence date range at '+w+'px')
+         }
          await range.click()
          await options.getByText('Custom').click()
          const fields=page.locator('.time-custom input')
@@ -187,6 +237,7 @@ export async function check(first,other,empty,email,password){
          await fields.last().fill(year+'-01-01')
          await page.locator('.time-dialog [type=submit]').click()
          assert.equal(await range.innerText(),'1/1')
+         await checkCustomRanges(page,Number(year))
          await range.click()
          await options.getByText('All time').click()
        }

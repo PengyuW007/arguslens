@@ -22,10 +22,18 @@ const bundle = buildSync({
   stdin: {resolveDir: process.cwd(), loader:'tsx', contents: `
     import {renderToStaticMarkup} from 'react-dom/server'
     import {LanguageProvider, LanguageSwitch, initialLanguage} from './src/mobile/language'
+    import {TimePicker} from './src/mobile/TimePicker'
     import Usage from './src/mobile/usage'
     import Intelligence from './src/mobile/intelligence'
     import {FilterBar} from './src/mobile/intelligence/FilterPanel'
     import {initialFilters} from './src/mobile/intelligence/filters'
+    export function range(start, end) {
+      const value = {start, end}
+      return renderToStaticMarkup(<LanguageProvider>
+        <TimePicker value={value} applied={value} initialDates={value} max="2026-12-31"
+          presets={[]} validate={()=>''} onChange={()=>{}}/>
+      </LanguageProvider>).split('</button>')[0]
+    }
     export function shortcuts(types) {
       return renderToStaticMarkup(<LanguageProvider>
         <FilterBar now={0} filters={{...initialFilters(0), types}} apply={()=>{}}/>
@@ -133,6 +141,21 @@ test('Mobile error and empty states follow the current language', () => {
     assert.ok(error.includes(chinese[key]), key)
   }
   assert.match(error, /Original/)
+})
+
+test('Custom calendar labels retain both years, localized endpoints and the selected zone', () => {
+  for (const language of ['en', 'zh']) {
+    const {range} = preview(language, undefined, '', 'America/New_York')
+    const cross = range('2025-12-31', '2026-12-31')
+    assert.match(cross, /aria-label="[^"]*2025[^"]*2026[^"]*America\/New_York"/)
+    assert.doesNotMatch(cross, /time-inline/)
+    const markers = language === 'zh' ? [chinese.From, chinese.To] : ['From', 'To']
+    assert.deepEqual([...cross.matchAll(/<small>(.*?)<\/small>/g)].map(m=>m[1]), markers)
+    assert.deepEqual([...cross.matchAll(/<time [^>]*>(.*?)<\/time>/g)].map(m=>m[1]), ['2025/12/31','2026/12/31'])
+    assert.match(range('2026-01-01','2026-01-01'), /<span>1\/1<\/span>/)
+    assert.match(range('2024-02-29','2024-02-29'), /<span>2024\/02\/29<\/span>/)
+    assert.match(range('2026-10-20','2026-12-31'), /time-inline">10\/20–12\/31</)
+  }
 })
 
 test('Usage calendar bounds follow the selected zone independently of language', () => {

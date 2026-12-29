@@ -2,6 +2,22 @@
 /* https://github.com/PengyuW007/arguslens */
 /* SPDX-License-Identifier: MPL-2.0 */
 
+.time-dates .time-pair, .time-dates[data-stacked] .time-inline { display: none; }
+.time-dates[data-stacked] .time-pair {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 1px 6px;
+  align-items: center;
+  text-align: left;
+  line-height: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.time-dates .time-pair small { color: var(--muted); font: 500 11px system-ui, sans-serif; }
+.monitor-toolbar .monitor-tools > button:has(.time-dates[data-stacked]) { flex: none; }
+@media (max-width: 349px) {
+  .monitor-tools:lang(en) .time-trigger:has(.time-dates[data-stacked]) svg { display: none; }
+}
+
 .time-dialog .time-ranges {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
