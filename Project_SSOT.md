@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-28 - Keep read Intelligence posts in the desktop bell
+
+- Keep eligible posts in place with a muted Read label and let users reopen their details. Count unread reminder phases and active account alerts in the badge. Preserve the final 30-minute reminder, expiry rules and account alert dismissals.
+- Update both guides and test mixed and fully read lists, navigation, reloads, deadlines and dismissals with synthetic data in both desktop languages and window sizes. Wait for fresh Electron frames when capturing previews. Recompile the desktop app. No data migration is required.
+
 ### 2026-12-28 - Reconcile desktop reset deadlines with fresh quota readings
 
 - Use one forecast for desktop quota lists, cards, Intelligence and the bell. Keep the public deadline visible and stop the countdown and reminder when fresh readings confirm recovery across matching windows. Preserve later rounds and the next provider reset.

@@ -104,13 +104,13 @@ export function useNews(api:Lens,accounts:string,meters:any[],ui:Display){
   return account?.metric==='subscription'?quotaForecasts(m,account.name,items,now,ui.calendar):[]
  }).sort((a,b)=>a.at-b.at)
  const recovered=recoveredStories(events)
- const alerts=items.filter(i=>{
-  if(recovered.has(i))return false
-  if(failed||i.feed.failed||i.feed.paused||i.feed.at>now||now-i.feed.at>=3600000)return false
-  const phase=reminder(i,now)
-  if(phase==='off')return false
-  if(phase==='due')return !seen.has('due:'+key(i))
-  return unread(i)&&(following.list.includes(source(i.feed))||i.kind!=='featureNews')
+ const alerts=items.flatMap(item=>{
+  const {feed}=item
+  if(recovered.has(item)||failed||feed.failed||feed.paused||feed.at>now||now-feed.at>=3600000)return []
+  const phase=reminder(item,now)
+  if(phase==='off'||(item.kind==='featureNews'&&!following.list.includes(source(feed))))return []
+  // The final reminder can be unread even when the original post has been read.
+  return [{item,unread:phase==='due'?!seen.has('due:'+key(item)):unread(item)}]
  })
  function mark(items:Item[]){
   read.add(items.flatMap(i=>reminder(i,Date.now())==='due'?[key(i),'due:'+key(i)]:[key(i)]))
