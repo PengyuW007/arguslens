@@ -26,7 +26,7 @@ export function ForecastTime({event,ui,stamp}:{event:Forecast,ui:Display,stamp:C
  return <span className="early-reset" data-phase={state}>
    {state==='active'?<time title={ui.fullTime(at)}>{t(by?'forecastBy':'forecastEstimate')} {stamp(at)}</time>:
     <b>{t(state==='waiting'?'forecastWaiting':state==='reported'?'forecastReported':'forecastRecovered')}</b>}
-   <small title={ui.fullTime(original)}>{t(state==='recovered'?'reset':'forecastOriginal')} {stamp(original)}</small>
+   <small title={ui.fullTime(original)}>{t(state==='recovered'?'reset':'forecastOriginal')} {state==='recovered'?ui.time(original):stamp(original)}</small>
  </span>
 }
 

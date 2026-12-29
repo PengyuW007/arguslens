@@ -784,6 +784,8 @@ dialog.forecast-drawer{width:min(100%,clamp(390px,34vw,416px));max-width:100%;ov
 .forecast-footer small{flex:1 1 150px;color:#adc1d1}
 @media(max-height:500px){.forecast-footer small{display:none}.forecast-tools,.forecast-footer{padding:5px 12px}}
 .news-schedule{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;padding:10px 12px;background:#30291e;color:#ffcf86;border-radius:5px;font-variant-numeric:tabular-nums}
+.news-schedule[data-recovered=true]{background:var(--accent-dim);color:var(--accent)}
+.news-schedule[data-recovered=true] b:last-child{margin-left:auto}
 .news-schedule strong{margin-left:auto;font-size:17px;letter-spacing:.3px}
 .news-link .news-schedule{margin-top:6px;font-size:12px}
 .news-history button{width:100%;text-align:left;background:var(--panel2);white-space:normal;overflow-wrap:anywhere;margin-top:6px;color:var(--muted)}

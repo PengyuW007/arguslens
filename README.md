@@ -365,6 +365,8 @@ On **Subscription & quota**, open **Reset forecasts** to compare upcoming resets
 
 In both layouts, **Est.** marks an expected time and **By** marks a deadline, including announcements from Tibo. **Scheduled** preserves the provider's original time. Open the source in a card or expanded row to inspect the post in Intelligence. Unscoped announcements apply only to the next scheduled window. Corrections update the forecast. Withdrawals, ambiguous changes, conflicting times and unavailable or stale sources leave the provider schedule in place.
 
+A **By** time is the latest announced time. A fresh reading can show that a fixed quota window already restarted after the post on the deadline day, even if some of the new quota has been used. Both quota views then show **Recovery confirmed** and the next provider reset. Once all matching windows show recovery, Intelligence keeps the announcement time, stops counting down and drops the bell reminder. A high percentage alone cannot establish early recovery.
+
 When a live countdown ends on this page, the app requests a new reading for that provider. **Sync now** lets you check again until the end of the reset day in your selected time zone. At midnight, the previous day's unconfirmed reset leaves the account summary and details. Later rounds keep their countdowns even if they were announced on an earlier day. You can still read the posts in Intelligence. Only provider readings determine recovery, remaining quota, quota alerts and routing.
 
 Run `npm install` and recompile when updating a checkout. To exercise the page offline after compilation, run `npx --no-install electron tests/intelligence-ui.mjs`.

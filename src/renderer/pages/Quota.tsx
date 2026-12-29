@@ -14,12 +14,12 @@ import {AccountPanel} from './AccountPanel'
 import {compactCount,UsageNumber,useUsageNumbers} from './UsageNumber'
 import React,{useEffect,useRef,useState} from 'react'
 import {resetTimestamp,type Options} from '../alerts'
-import {quotaForecasts,nextForecast,quotaPace,type Forecast} from '../quota-forecasts'
+import {nextForecast,quotaPace,type Forecast} from '../quota-forecasts'
 import {Forecasts,ForecastTime,forecastClock} from './QuotaForecasts'
 import {countdown} from '../../shared/announcements'
 import type {News} from './Intelligence'
 import {quotaStatus,type Message} from '../../shared/i18n'
-import {showReading,expandedQuota,quotaLevel} from '../quota-view'
+import {expandedQuota,quotaLevel} from '../quota-view'
 import type {useQuotaPreferences} from '../hooks/useQuotaPreferences'
 import type {Action,Lens} from '../../shared/ipc'
 import type {Display} from '../display'
@@ -72,8 +72,7 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
    if(row.period==='hours')return number(row.hours)+' '+t(row.hours===1?'hour':'hours')
    return row.period?t(row.period):row.title||''
  }
- const meters:any[]=(d.meters||[]).filter((m:any)=>accounts.has(m.id)&&
-   !d.excluded?.['monitor:'+m.id]&&showReading(m,d.savedKeys?.[m.id]))
+ const meters=news.meters.filter(m=>accounts.has(m.id))
  const search=query.trim().toLowerCase()
  const visible=meters.filter(m=>accounts.get(m.id)!.name.toLowerCase().includes(search)||m.id.toLowerCase().includes(search))
  const emptyMessage=meters.length?t('noProviderMatches'):<>
@@ -97,20 +96,10 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
  const duration=React.useMemo(()=>new Intl.DurationFormat(lang,{style:'long'}),[lang])
  const now=Date.now()
  const stamp=React.useMemo(()=>forecastClock(ui),[ui])
- const events:Forecast[]=news.failed?[]:meters.flatMap(m=>{
-   const account=accounts.get(m.id)!
-   return account.metric==='subscription'?quotaForecasts(m,account.name,news.items,now,ui.calendar):[]
- }).sort((a:Forecast,b:Forecast)=>a.at-b.at)
- const [,tick]=useState(0)
+ const events=news.events
  const [destination,locate]=useState<Forecast>()
  const [selected,select]=useState<string>()
  const [checking,check]=useState<string>()
- const hasForecasts=events.length>0
- useEffect(()=>{
-   if(!hasForecasts)return
-   const timer=setInterval(()=>tick(n=>n+1),1000)
-   return ()=>clearInterval(timer)
- },[hasForecasts])
  const previous=useRef(new Set<string>())
  const queued=useRef(new Set<string>())
  function recheck(id:string){

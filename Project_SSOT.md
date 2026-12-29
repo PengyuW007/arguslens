@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-28 - Reconcile desktop reset deadlines with fresh quota readings
+
+- Use one forecast for desktop quota lists, cards, Intelligence and the bell. Keep the public deadline visible and stop the countdown and reminder when fresh readings confirm recovery across matching windows. Preserve later rounds and the next provider reset.
+- Refine the shared reset scope check for incidental uses of "some". Document the behavior and replay the Toronto Codex deadline with synthetic readings, partial recovery and competing announcements. No upgrade steps are required.
+
 ### 2026-12-28 - Detect Codex bundled in the ChatGPT Mac app
 
 - Find the Codex app-server executable in current and legacy ChatGPT.app and Codex.app resource layouts on macOS, including nested CLI bundles. Finder-launched ArgusLens can use the desktop app without inheriting a shell PATH.

@@ -42,7 +42,9 @@ export function resetTargets<T extends Pick<Window,'period'|'hours'|'reset'>>(pl
   Math.floor(resetTimestamp(row.reset)/60000)===Math.floor(originalAt/60000))
  for(const post of [...history].reverse()){
   const text=post.text.replace(/\bin\s+\d+\s*(?:hours?|hrs?)\b|\b\d+\s*(?:hours?|hrs?)\s+(?:early|earlier|later)\b/gi,'')
-  if(/\b(?:some|select|eligible|certain|affected|only (?:pro|plus)|pro only|plus only)\b/i.test(text))return []
+  // "Some" can modify an unrelated noun in a different clause.
+  if(/\bfor some\b|\bsome\b[^,.;!?]*\b(?:users?|accounts?|plans?|customers?|regions?|countries|subscribers?|people|tiers?|limits?|quotas?|windows?|members?|teams?|workspaces?|organizations?|developers?|of|you|us|reset\w*)\b/i.test(text))return []
+  if(/\b(?:select|eligible|certain|affected|only (?:pro|plus)|pro only|plus only)\b/i.test(text))return []
   const hours=[...text.matchAll(/\b(\d+)[ -]?(?:hours?|hrs?|h)\b|(\d+)\s*\u5c0f\u65f6/gi)].map(m=>Number(m[1]||m[2]))
   const weekly=/\b(?:weekly|7[ -]days?)\b|\u6bcf\u5468|\u5468\u989d\u5ea6/i.test(text)
   const monthly=/\bmonthly\b|\u6bcf\u6708|\u6708\u989d\u5ea6/i.test(text)

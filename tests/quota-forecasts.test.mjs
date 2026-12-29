@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {stories} from '../src/shared/announcements.ts'
 import {calendarIn} from '../src/shared/calendar.ts'
-import {nextForecast,quotaForecasts} from '../src/renderer/quota-forecasts.ts'
+import {nextForecast,quotaForecasts,recoveredStories} from '../src/renderer/quota-forecasts.ts'
 import {assess,defaults} from '../src/renderer/alerts.ts'
 
 const now=Date.parse('2026-12-26T21:03:11-05:00')
@@ -106,4 +106,45 @@ test('neither expiry nor a completion post is a recovery reading',()=>{
  assert.equal(check({...week,value:98,reset:deadline+168*3600000})[0].state,'recovered')
  assert.equal(check({...week,value:97})[0].state,'waiting')
  assert.deepEqual(check({...week,value:100},[first],deadline-1),[])
+})
+
+test('Toronto distinguishes the Dec 28 deadline from the next Codex cycle',()=>{
+ const time=Date.parse('2026-12-28T18:56:29-05:00')
+ const at=Date.parse('2026-12-28T18:55:45-05:00')
+ const due=Date.parse('2026-12-28T19:00:00-05:00')
+ const start=Date.parse('2026-12-28T18:36:27-05:00')
+ const post={...first,date:Date.parse('2026-12-28T18:03:00-05:00'),feed:{...feed,at},
+   text:"We thought about shipping some spyware, but instead we're going to stick to the script and ship a reset by 4pm PST. Enjoy."}
+ const show=(cycle,article=post,value=99)=>project([article],{...meter,at,
+   rows:[{...week,reset:cycle/1000+168*3600,value}]},time)
+ assert.equal(stories([post])[0].plan.at,due)
+ const [pending]=show(post.date-60000)
+ assert.equal(pending?.state,'active')
+ assert.equal(pending.by,true)
+ assert.equal(pending.at,due)
+ assert.equal(pending.original,post.date-60000+168*3600000)
+ const [event]=show(start)
+ assert.equal(event.state,'recovered')
+ assert.equal(event.original,start+168*3600000)
+ assert.ok(recoveredStories([event]).has(event.story))
+ assert.equal(recoveredStories([pending]).size,0)
+ const reading={...meter,at,rows:[event.row]}
+ const second={...post,url:'second',date:post.date+1000,text:'Another Codex reset by 5pm PST.'}
+ const rounds=project([post,second],reading,time)
+ assert.deepEqual(rounds.map(e=>e.state),['recovered','active'])
+ assert.equal(nextForecast(rounds).at,due+3600000)
+ assert.deepEqual(project([post,{...second,text:'Codex reset by 5pm PST.'}],reading,time),[])
+ const all={...post,text:'Reset all Codex limits by 4pm PST.'}
+ const mixed=project([all],{...reading,rows:[event.row,{...short,reset:time+3600000}]},time)
+ assert.deepEqual(mixed.map(e=>e.state),['recovered','active'])
+ assert.equal(recoveredStories(mixed).size,0)
+ assert.equal(project([post],reading,time+60000).length,0)
+ assert.equal(project([post],{...reading,error:'failed'},time).length,0)
+ assert.equal(show(start,post,100)[0]?.state,'recovered')
+ assert.equal(show(at+1000)[0]?.state,'active')
+ assert.equal(show(start,{...post,text:'Codex reset at 4pm PST.'})[0]?.state,'active')
+ assert.equal(show(start,{...post,text:'Codex reset tomorrow by 4pm PST.'})[0]?.state,'active')
+ for(const group of ['some Codex users','select accounts','eligible plans','certain regions','affected customers']){
+   assert.deepEqual(show(start,{...post,text:'Codex reset for '+group+' by 4pm PST.'}),[])
+ }
 })

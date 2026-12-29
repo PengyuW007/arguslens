@@ -18,6 +18,7 @@ const hour=3600000
 export function quotaForecasts(meter:Meter,name:string,items:Story[],now:number,day:(at:number)=>string){
  const {id,at:observed}=meter
  const result:Forecast[]=[]
+ const earlyCycles=new Set<Forecast>()
  if(meter.error||!Number.isSafeInteger(observed)||observed>now||now-observed>=60000)return result
  const windows=(meter.rows||[]).filter(row=>Number.isFinite(row.value)&&resetTimestamp(row.reset)>observed)
  for(const story of items){
@@ -35,19 +36,24 @@ export function quotaForecasts(meter:Meter,name:string,items:Story[],now:number,
    if(original<=now||at>=original)continue
    const length=row.hours??(row.period==='weekly'?168:0)
    const start=original-length*hour
-   const newCycle=length>0&&start>=due&&start<=observed
+   // A deadline allows delivery after publication but before the stated time.
+   const observedCycle=length>0&&start<=observed
+   const early=observedCycle&&by&&start>story.date&&start<due&&day(start)===day(due)
+   const newCycle=observedCycle&&start>=due
    const full=row.value===100&&observed>=story.date
-   if(full&&observed<due)continue
-   const state=full||newCycle?'recovered':plan.reportedComplete?'reported':now>=at?'waiting':'active'
+   if(full&&observed<due&&!early)continue
+   const state=newCycle||(full&&!early)?'recovered':plan.reportedComplete?'reported':now>=at?'waiting':'active'
    // Limit recovery labels to the actual transition. Never roll an old
    // announcement forward indefinitely onto subsequent windows.
-   if(state==='recovered'&&now-due>=hour)continue
+   if((early||state==='recovered')&&now-due>=hour)continue
    const key=[story.url,story.date,at,by,at-now<=1800000?'due':'early'].join('|')
    const target=JSON.stringify([id,story.url,story.date,at,row.period,row.hours,original])
-   result.push({id,name,row,story,at,original,by,state,key,target})
+   const event:Forecast={id,name,row,story,at,original,by,state,key,target}
+   if(early)earlyCycles.add(event)
+   result.push(event)
   }
  }
- return result.sort((a,b)=>a.at-b.at).filter((event,index,all)=>{
+ const events=result.sort((a,b)=>a.at-b.at).filter((event,index,all)=>{
   const same=all.filter(other=>other.row===event.row&&other.state==='active')
   if(event.state==='active'&&same.length>1){
    // Two unlinked estimates for one window are ambiguous. An explicitly
@@ -57,6 +63,20 @@ export function quotaForecasts(meter:Meter,name:string,items:Story[],now:number,
   }
   return !all.slice(0,index).some(e=>e.row===event.row&&e.at===event.at&&e.by===event.by&&e.state===event.state)
  })
+ // Resolve conflicting estimates first. One cycle cannot confirm two rounds.
+ const confirmed=new Set<Window>()
+ for(const event of events){
+  if(earlyCycles.has(event)&&!confirmed.has(event.row))event.state='recovered'
+  if(event.state==='recovered')confirmed.add(event.row)
+ }
+ return events
+}
+
+// Keep the public countdown while any matching window is still pending.
+export function recoveredStories(events:Forecast[]){
+ const recovered=new Set(events.filter(e=>e.state==='recovered').map(e=>e.story))
+ for(const event of events)if(event.state!=='recovered')recovered.delete(event.story)
+ return recovered
 }
 
 export function nextForecast(events:Forecast[]){

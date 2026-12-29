@@ -10,6 +10,7 @@ import type {Feed,Lens} from '../../shared/ipc'
 import {stories,countdown,reminder,type Article,type Story} from '../../shared/announcements'
 import type {Display} from '../display'
 import {resetTimestamp} from '../alerts'
+import {quotaForecasts,recoveredStories} from '../quota-forecasts'
 import {quotaLevel} from '../quota-view'
 
 type Item=Story
@@ -26,23 +27,23 @@ export function NewsLabel({item,ui}:{item:Story,ui:Display}){
  return <span className="news-label" data-kind={item.kind}>{ui.t(item.plan&&item.plan.history.length>1?'correction':item.kind)}</span>
 }
 
-export function Schedule({item,ui}:{item:Story,ui:Display}){
+export function Schedule({item,ui,recovered=false}:{item:Story,ui:Display,recovered?:boolean}){
  const [now,tick]=useState(Date.now)
  const plan=item.plan,at=plan?.at
  useEffect(()=>{
   tick(Date.now())
-  if(!at||at<=Date.now())return
+  if(recovered||!at||at<=Date.now())return
   const id=setInterval(()=>{tick(Date.now());if(Date.now()>=at)clearInterval(id)},1000)
   return ()=>clearInterval(id)
- },[at])
+ },[at,recovered])
  if(!plan)return null
  const {t}=ui
  if(plan.cancelled)return <small>{t(plan.reportedComplete?'resetReported':'resetStopped')}</small>
  if(!at)return <small>{t('resetUnknown')}</small>
- return <span className="news-schedule">
+ return <span className="news-schedule" data-recovered={recovered}>
   <b>{t(plan.by?'resetDeadline':'announcedReset')}</b>
   <time title={ui.fullTime(at)}>{ui.eventTime(at)}</time>
-  {at>now?<strong>{countdown(at,now)}</strong>:<small>{t('resetElapsed')}</small>}
+  {recovered?<b>{t('forecastRecovered')}</b>:at>now?<strong>{countdown(at,now)}</strong>:<small>{t('resetElapsed')}</small>}
  </span>
 }
 
@@ -59,7 +60,7 @@ function useList(name:string){
  return {list,toggle,add:(ids:string[])=>set(old=>Array.from(new Set([...ids,...old])).slice(0,3000))}
 }
 
-export function useNews(api:Lens,accounts:string){
+export function useNews(api:Lens,accounts:string,meters:any[],ui:Display){
  const [snapshot,set]=useState<{accounts:string,feeds:Feed[]}>(),[failed,fail]=useState(false)
  const feeds=snapshot?.accounts===accounts?snapshot.feeds:undefined
  const disabled=useList('disabledSources'),read=useList('readNews'),following=useList('followedSources')
@@ -98,7 +99,13 @@ export function useNews(api:Lens,accounts:string){
  const seen=new Set(read.list)
  const unread=(item:Item)=>!seen.has(key(item))
  const now=Date.now()
+ const events=failed?[]:meters.flatMap(m=>{
+  const account=monitors.find(a=>a.id===m.id)
+  return account?.metric==='subscription'?quotaForecasts(m,account.name,items,now,ui.calendar):[]
+ }).sort((a,b)=>a.at-b.at)
+ const recovered=recoveredStories(events)
  const alerts=items.filter(i=>{
+  if(recovered.has(i))return false
   if(failed||i.feed.failed||i.feed.paused||i.feed.at>now||now-i.feed.at>=3600000)return false
   const phase=reminder(i,now)
   if(phase==='off')return false
@@ -110,7 +117,7 @@ export function useNews(api:Lens,accounts:string){
  }
  function open(item:Item){select(item.plan?.history[0].url??item.url);mark([item])}
  const reports=failed?[]:feeds?.filter(f=>!f.author&&!f.failed&&!disabled.list.includes('*')&&!disabled.list.includes(f.id))
- return {feeds:feeds?.filter(f=>f.author),reports,items,disabled,following,mark,alerts,open,focus,unread,failed}
+ return {meters,events,recovered,feeds:feeds?.filter(f=>f.author),reports,items,disabled,following,mark,alerts,open,focus,unread,failed}
 }
 export type News=ReturnType<typeof useNews>
 
@@ -226,8 +233,8 @@ export function Intelligence({news:n,ui,meters,api}:{news:News,ui:Display,meters
      </div>
      <p>{current.text}</p>
      {current.kind==='featureNews'&&<div className="page-title intel-follow"><small>{t('newsNotify')}</small><button className="primary" onClick={()=>n.following.toggle(source(feed))}>{t(n.following.list.includes(source(feed))?'newsFollowing':'newsFollow')}</button></div>}
-     <Schedule item={current} ui={ui}/>
-     {current.plan?.at&&current.plan.at>Date.now()&&!feed.failed&&<small>{t('resetLead')}</small>}
+     <Schedule item={current} ui={ui} recovered={n.recovered.has(current)}/>
+     {current.plan?.at&&current.plan.at>Date.now()&&!feed.failed&&!n.recovered.has(current)&&<small>{t('resetLead')}</small>}
      {current.plan&&current.plan.history.length>1&&<div className="news-history">
       <h3>{t('resetHistory')}</h3>
       {current.plan.history.slice(0,-1).map(h=><button key={h.url} onClick={async()=>fail(await api.openBulletin(h.url).catch(()=>false)!==true)}>
