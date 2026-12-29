@@ -93,6 +93,12 @@
 }
 
 .al-usage button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 479px) {
+  .al-usage:lang(en) .monitor-tools:has(.time-dates[data-stacked]) .au-device span { display: none; }
+}
+@media (max-width: 359px) {
+  .al-usage .monitor-tools:has(.time-dates[data-stacked]) .au-device span { display: none; }
+}
 @media (max-width:410px) {
   .monitor-tools .au-device svg:last-of-type { display: none; }
 }

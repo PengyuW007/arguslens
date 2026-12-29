@@ -3,12 +3,57 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {AccountIcon} from './AccountIcon'
-import {useEffect, useId, useRef, useState} from 'react'
+import {useEffect, useId, useLayoutEffect, useRef, useState} from 'react'
 import {useLabels} from './language'
 import {CalendarIcon} from './CalendarIcon'
 import './time-picker.css'
 
 type Dates = {start: string, end: string}
+
+function CustomDates({start, end, max}: Dates & {max: string}) {
+  const {t, language} = useLabels()
+  const label = useRef<HTMLSpanElement>(null)
+  const crossYear = start.slice(0, 4) !== end.slice(0, 4)
+  const single = start === end
+  // These are calendar dates, not instants. Keep the year for older ranges.
+  const showYear = crossYear || start.slice(0, 4) !== max.slice(0, 4)
+  const display = (date: string) => showYear
+    ? date.replaceAll('-', '/') : Number(date.slice(5, 7)) + '/' + Number(date.slice(8))
+  const from = display(start)
+  const to = display(end)
+
+  useLayoutEffect(() => {
+    const text = label.current
+    const tools = text?.closest<HTMLElement>('.monitor-tools')
+    const toolbar = tools?.parentElement
+    const heading = toolbar?.querySelector('h1')
+    if (single || crossYear || !text || !tools || !toolbar || !heading) return
+    const fit = () => {
+      // Measure the single line even after stacking so a wider toolbar can restore it.
+      text.removeAttribute('data-stacked')
+      const device = tools.querySelector('.au-device span')
+      const tight = text.scrollWidth > text.clientWidth || tools.scrollWidth > tools.clientWidth ||
+        (showYear && device !== null && device.scrollWidth > device.clientWidth) ||
+        tools.offsetTop >= heading.offsetTop + heading.offsetHeight
+      text.toggleAttribute('data-stacked', tight)
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(toolbar)
+    observer.observe(heading)
+    observer.observe(tools)
+    return () => observer.disconnect()
+  }, [from, to, language, single, crossYear, showYear])
+
+  if (single) return <span>{from}</span>
+  return <span ref={label} className="time-dates" data-stacked={crossYear || undefined}>
+    {!crossYear && <bdi className="time-inline">{from}–{to}</bdi>}
+    <bdi className="time-pair">
+      <small>{t('From')}</small><time dateTime={start}>{from}</time>
+      <small>{t('To')}</small><time dateTime={end}>{to}</time>
+    </bdi>
+  </span>
+}
 
 type Props<T> = {
   presets: readonly T[]
@@ -61,11 +106,6 @@ export function TimePicker<T extends string | number>({
   const [draft, setDraft] = useState(initialDates)
   const error = editing ? validate(draft) : ''
   const current = typeof value === 'object' ? t('Custom') : label(value)
-  // Both supported locales use month/day. Leave other years explicit in the picker.
-  const shortDate = (date:string) => Number(date.slice(5, 7)) + '/' + Number(date.slice(8))
-  const compact = typeof value === 'object' && [value.start, value.end].every(date => date.slice(0, 4) === max.slice(0, 4))
-    ? shortDate(value.start) + (value.start === value.end ? '' : '–' + shortDate(value.end))
-    : current
   const period = applied ? calendarDate(applied.start) +
     (applied.start === applied.end ? '' : ' – ' + calendarDate(applied.end)) : t('All available history')
   return <>
@@ -77,7 +117,7 @@ export function TimePicker<T extends string | number>({
         if (!history.state?.timePicker) history.pushState({timePicker:true}, '')
       }}>
       <CalendarIcon/>
-      <span>{compact}</span>
+      {typeof value === 'object' ? <CustomDates {...value} max={max}/> : <span>{current}</span>}
     </button>
     <dialog className="time-dialog" ref={dialog} aria-labelledby={id}
       onCancel={event => { event.preventDefault(); dismiss() }}>

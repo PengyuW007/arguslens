@@ -119,7 +119,7 @@ export const chinese: Record<string, string> = {
   'All available history': '全部可用历史记录',
   'Last updated': '更新时间',
   'All time': '全部时间', 'Last 7 days': '近 7 天', 'Last 30 days': '近 30 天',
-  From: '开始日期', To: '结束日期', Type: '类型', Provider: '服务商', Status: '状态', Published: '已发布',
+  From: '起', To: '止', Type: '类型', Provider: '服务商', Status: '状态', Published: '已发布',
   'Choose both dates.': '请选择起止日期。', 'Enter valid dates with four-digit years.': '请输入有效日期，年份为四位数。',
   'Start date must be on or before the end date.': '开始日期不能晚于结束日期。',
   'Choose dates on or before the snapshot date.': '日期不能晚于快照日期。',

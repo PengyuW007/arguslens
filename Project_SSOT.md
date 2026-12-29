@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-28 - Keep mobile date ranges readable across years
+
+- Keep the 30-day label visible on narrow Intelligence screens. On Task usage and Intelligence, show both full dates on separate lines when a custom range crosses a year boundary. Keep other ranges on one line when they fit and adapt the adjacent controls in English and Chinese.
+- Document the layout and test localized labels, accessible dates, touch targets and resizing in both directions. Use an explicit English locale and platform-independent bundle paths for Chrome checks on Windows. Date limits and filtering are unchanged. No upgrade steps are required.
+
 ### 2026-12-28 - Stabilize Mobile Pages checks and isolate provider reading display
 
 - Pull public Docker Hub images before starting the isolated desktop test. Pin Mailpit, GoTrue and PostgREST by version and digest, keep Postgres 17 patch updates and retry only transient pull failures with sanitized diagnostics.
