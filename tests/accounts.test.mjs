@@ -292,7 +292,8 @@ test('DashScope queries only the selected workspace and keeps rate ceilings dist
   const entries=directory(discovery)
   // Localized names for Bailian, Tongyi Qianwen and Qianwen.
   for(const alias of ['qwen','dashscope','\u767e\u70bc','\u901a\u4e49\u5343\u95ee','\u5343\u95ee']){
-    assert.deepEqual(entries.filter(e=>matchesProvider(e,alias)).map(e=>e.monitor.id),['qwen-cn','qwen-sg'])
+    assert.deepEqual(entries.filter(e=>matchesProvider(e,alias)).map(e=>e.monitor.id),
+      alias==='\u767e\u70bc'?['bailian','qwen-cn','qwen-sg']:['qwen-cn','qwen-sg'])
   }
   for(const [id,region] of [['qwen-cn','cn-beijing'],['qwen-sg','ap-southeast-1']]){
     let page=0

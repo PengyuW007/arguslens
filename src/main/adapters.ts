@@ -2,7 +2,9 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {bailianPlan,grokPlan,antigravityPlan,arkPlan,kiroPlan,windsurfPlan} from './plan-readings.ts'
 import {cursorPlan} from './cursor-reading.ts'
+import {billingAdapters} from './provider-readings.ts'
 import Big from 'big.js'
 import type {Monitor} from '../shared/connections.ts'
 
@@ -131,7 +133,7 @@ function list(data:any){
 
 type Adapter<M extends Monitor>={
   parse:(data:any)=>{rows:unknown[],left:Remaining[M['metric']]}
-} & (M['auth'] extends 'key'?{url:string,header?:'raw'|'anthropic'|'google'}:
+} & (M['auth'] extends 'key'?{url:string,header?:'fal'|'raw'|'anthropic'|'google'}:
   M['id'] extends 'kimi-code'?{cn:string,global:string}:
   M['auth'] extends 'client'?{client:M['id']}:
   M['auth'] extends 'desktop'?{profile:string,wallet:string}:{command:'codex'})
@@ -149,6 +151,7 @@ function resetDate(value:unknown){
 
 // Each local monitor must supply a transport and a parser for its declared metric.
 export const adapters={
+  ...billingAdapters,
   go:{
     url:'https://opencode.ai/inference/go/v1/usage',
     parse(data){
@@ -169,6 +172,22 @@ export const adapters={
         hours:v.windowDurationMins?v.windowDurationMins/60:undefined,
         value:c.rateLimitReachedType?0:left(v.usedPercent),reset:v.resetsAt,state:c.rateLimitReachedType
       })))
+    }
+  },
+  bailian:{client:'bailian',parse:bailianPlan},
+  grok:{client:'grok',parse:grokPlan},
+  antigravity:{client:'antigravity',parse:antigravityPlan},
+  'ark-coding-plan':{client:'ark-coding-plan',parse:arkPlan},
+  kiro:{client:'kiro',parse:kiroPlan},
+  windsurf:{client:'windsurf',parse:windsurfPlan},
+  xai:{
+    url:'https://management-api.x.ai/auth/management-keys/validation',
+    parse(data){
+      const cents=data?.total?.val
+      if(data?.error||data?.success===false||typeof cents!=='string'||!/^-?\d{1,14}$/.test(cents))throw new AccountError('invalidReading')
+      // The prepaid ledger records credit purchases as negative USD cents.
+      const value=-Number(cents)/100||0
+      return {rows:[{currency:'USD',value}],left:value>0}
     }
   },
   cursor:{client:'cursor',parse:cursorPlan},
@@ -310,5 +329,7 @@ export const adapters={
 
 export function meter(id:Monitor['id'],data:unknown){
   if(!Object.hasOwn(adapters,id))throw Error('Unknown monitor')
+  if(Object.hasOwn(billingAdapters,id)&&(!data||typeof data!=='object'||
+    'error' in data&&data.error!=null||'success' in data&&data.success===false))throw Error('Invalid billing response')
   return adapters[id].parse(data)
 }

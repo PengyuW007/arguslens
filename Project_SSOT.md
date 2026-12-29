@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-28 - Expand desktop account connections and quota monitoring
+
+- Add opt-in desktop connections for local clients, private console sessions and scoped keys. Distinguish subscription windows, points, model credits and wallet balances. Validate xAI team and Hugging Face permissions and avoid counting the shared Grok and Cursor pool twice.
+- Show Codex account and credit details, isolate Harness profile failures from wallet checks and retain verified zero balances. Keep new readings out of routing and mobile uploads. Document provider limitations and how to connect in account settings.
+- Add desktop type checks and synthetic account, privacy, layout and Windows CLI and installer tests. Run `npm install` and rebuild. Replace overly broad Hub tokens and enable desired providers. No data migration is required.
+
 ### 2026-12-28 - Align numeric precision across desktop and mobile views
 
 - Limit USD and CNY costs, balances and budgets to two decimal places in charts, summaries, details, alerts and accessible text. Preserve signed sub-cent indicators, unpriced values, model rates and original values for copying and export.

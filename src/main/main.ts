@@ -4,13 +4,14 @@
 
 import {platformPreview} from './openai-window.ts'
 import {isBillingPage} from '../shared/openai-billing.ts'
-import {codexSetupUrl} from '../shared/connections.ts'
+import {desktopOnly,codexSetupUrl} from '../shared/connections.ts'
 import {desktopKeys} from './desktop-auth.ts'
 import {rollups,bulletins,failedReadings} from './monitor.ts'
 import {desktop,desktopConfig} from './desktop.ts'
 import {project} from '../shared/desktop.ts'
 import {createHmac,randomUUID} from 'node:crypto'
 import {authorizeRouter,loginClient} from './account-login.ts'
+import {consoleAccount} from './bailian-window.ts'
 import {cursorAccount} from './cursor.ts'
 import {createCatalog} from './catalog.ts'
 import {discover} from './discovery.ts'
@@ -40,15 +41,20 @@ const history=localHistory(env.CODEX_HOME||join(home,'.codex'),env.DSH_HOME||joi
 const files=userFiles(app.getPath('userData'))
 const {path,put,get}=files
 const cursor=cursorAccount(files)
+const sessions={
+ 'trae-cn':consoleAccount('trae-cn'),doubao:consoleAccount('doubao'),bailian:consoleAccount('bailian'),workbuddy:consoleAccount('workbuddy'),
+ stepfun:consoleAccount('stepfun'),qoder:consoleAccount('qoder'),'qoder-cn':consoleAccount('qoder-cn')
+}
+let language=languageOf(get('language.json')?.language)
 const {monitoring,blocked,sync,syncRouting,save,status,refresh}=createQuotas(files,safeStorage,fetch,{
- codex,cursor:cursor.read,harnessRoot:env.DSH_HOME||join(home,'.dsh'),clients:{home,env,appData:app.getPath('appData')}
+ codex,sessions,cursor:cursor.read,harnessRoot:env.DSH_HOME||join(home,'.dsh'),
+ harnessClient:()=>({version:app.getVersion(),language}),clients:{home,env,appData:app.getPath('appData')}
 })
 const configDir=join(env.XDG_CONFIG_HOME||join(home,'.config'),'opencode')
 const routing=createRouting(files,database,configDir,join(__dirname,'opencode'),{
  exe:process.execPath,args:app.isPackaged?[]:[app.getAppPath()]
 },()=>!!launcher('opencode',{home,env,appData:app.getPath('appData')}))
 
-let language=languageOf(get('language.json')?.language)
 const t=(key:Message)=>translate(language,key)
 function updateMenu(){
  const item=(role:Message & NonNullable<Electron.MenuItemConstructorOptions['role']>)=>({role,label:t(role)})
@@ -143,7 +149,8 @@ app.whenReady().then(async()=>{
      const local=await history()
      const now=Date.now()
      const costs=local.errors.length?undefined:syncUsage(database,catalog.read().providers,now,local.sessions)
-     const {meters,savedKeys}=status()
+     const {meters:all,savedKeys}=status()
+     const meters=all.filter(m=>!desktopOnly(m.id)&&!m.sharedGrok)
      const payload=project(meters.map(m=>{
        if(!savedKeys[m.id])return m
        let secret
@@ -166,13 +173,24 @@ app.whenReady().then(async()=>{
  w.once('closed',()=>login?.abort())
  const preview=platformPreview()
  const handlers:Record<Channel,(arg:any)=>unknown>={
-   monitoring:input=>{
+   monitoring:async input=>{
      if(!w.isFocused()||login)return 'failed'
+     const id=typeof input?.uid==='string'&&input.uid.startsWith('monitor:')?input.uid.slice(8):''
+     const account=Object.hasOwn(sessions,id)?sessions[id as keyof typeof sessions]:undefined
+     if(account&&input.state==='connect'){
+       if(blocked(id))return 'failed'
+       const outcome=await account.connect(w)
+       if(outcome!=='connected')return outcome
+     }
      const result=monitoring(input)
+     if(account&&(result!=='monitorUpdated'&&input.state==='connect'||
+       result==='monitorUpdated'&&input.state!=='connect'))await account.disconnect()
      if(result==='monitorUpdated'){
        revision++
        news.invalidate()
+       const outcome=input.state==='connect'?await refresh(id):undefined
        void cloud.republish()
+       if(outcome&&outcome!=='synced')return outcome
      }
      return result
    },

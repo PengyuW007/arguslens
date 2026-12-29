@@ -38,8 +38,9 @@ test('reveal and copy existing per-monitor files without modifying them or discl
  const {files,storage,clipboard,access,quotas}=setup(t)
  for(const {id,auth} of monitors){
    if(auth!=='key')continue
-   const key='synthetic-'+id
-   const encrypted=storage.encryptString(isDashScope(id)?JSON.stringify({key,workspace:'llm-test'}):key)
+   const key=id==='huggingface-org'?'hf_fixture':'synthetic-'+id
+   const encrypted=storage.encryptString(id==='huggingface-org'?JSON.stringify({key,workspace:'fixture-org'}):
+     isDashScope(id)?JSON.stringify({key,workspace:'llm-test'}):key)
    writeFileSync(files.path(id+'.key'),encrypted)
    assert.deepEqual(access({id,action:'reveal'}),{key})
    assert.notEqual(clipboard.text,key)
@@ -47,7 +48,7 @@ test('reveal and copy existing per-monitor files without modifying them or discl
    assert.equal(clipboard.text,key)
    assert.deepEqual(readFileSync(files.path(id+'.key')),encrypted)
  }
- assert.ok(!JSON.stringify(quotas.status()).includes('synthetic-'))
+ assert.doesNotMatch(JSON.stringify(quotas.status()),/synthetic-|hf_fixture|fixture-org/)
 })
 
 test('read the latest saved key after replacement or restart and honor removal even after a failed sync',async t=>{

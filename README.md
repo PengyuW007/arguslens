@@ -299,7 +299,7 @@ The model and provider rankings scroll independently. Hover over a daily bar to 
 
 ## Check account usage
 
-In **Subscription & quota**, open **Manage accounts** and select **Account connection settings**. Search for providers and models by name or ID. Select **Add connection** to see available API monitors. Open an account to see its sign-in options. Check the message beside the action buttons for the result. Use the language switch in account settings to change the sign-in instructions and feedback. For a manual connection, enter its key and select **Save and sync**. All models under that account share one key. Codex uses the CLI sign-in. ArgusLens encrypts keys with Electron `safeStorage` in its local user data directory. **Saved locally** means a key file exists. **Connected** means the latest monitor query succeeded. Check **Needs attention** for pending or failed checks.
+In **Subscription & quota**, open **Manage accounts** and select **Account connection settings**. Search for providers and models by name or ID. Select **Add connection** to see available monitors. Open an account to see its sign-in options. Check the message beside the action buttons for the result. Use the language switch in account settings to change the sign-in instructions and feedback. For a manual connection, enter its key and select **Save and sync**. All models under that account share one key. Codex uses the CLI sign-in. ArgusLens encrypts keys with Electron `safeStorage` in its local user data directory. **Saved locally** means a key file exists. **Connected** means the latest monitor query succeeded. Check **Needs attention** for pending or failed checks.
 
 Open a saved account and select the eye icon to show its full API key. Select it again to hide the key. The key also hides after 30 seconds, when the window loses focus or when you leave the account. **Copy** works while the key is hidden. The confirmation appears beside the saved key label in the selected language. It always copies the saved key, even if you have typed a replacement under **Edit API key**. Select **Save and sync** to apply the replacement.
 
@@ -406,7 +406,11 @@ Click anywhere on a row with a chevron or focus it and press Enter or Space. The
 
 Leave the field blank to check an existing key. Choose **Remove** and confirm to clear that local key and its reading. The dashboard's **Sync now** refreshes the CLI and all configured monitors. The dashboard shows saved API monitors, authorized Cursor accounts and local clients with readings. Configured monitors stay visible when a check fails temporarily. Use **Account connection settings** for initial setup, signed-out clients and detected accounts such as a cached Cursor identity. Use **Ignored / paused** to restore excluded monitors.
 
-Sign in to DeepSeek Harness Desktop and select **Sync now** in ArgusLens. Expand **DeepSeek Harness** to see a masked phone number or email when available and the combined recharge and bonus balance for each currency. The account reports wallet amounts without a subscription percentage or reset time. ArgusLens checks the local sign-in at startup and every minute. It uses the default Platform grant from `~/.dsh/.credentials.yaml` or the absolute `DSH_HOME` directory to request your profile and balances from `platform.deepseek.com`. It keeps the result in memory. Signing out in Desktop clears the reading on the next sync. The separate DeepSeek API monitor may show the same funds if you use the same account. Neither balance enables routing.
+Sign in to DeepSeek Harness Desktop and select **Sync now** in ArgusLens. Expand **DeepSeek Harness** to see a masked phone number or email when available and the combined recharge and bonus balance for each currency. The account reports wallet amounts without a subscription percentage or reset time. The separate DeepSeek API monitor may show the same funds if you use the same account. Neither balance enables routing.
+
+ArgusLens checks the local sign-in at startup and every minute. It uses the default Platform grant from `~/.dsh/.credentials.yaml` or the absolute `DSH_HOME` directory to request your profile and balances from `platform.deepseek.com`. Signing out in Desktop clears the reading on the next sync.
+
+If the profile request returns a [CloudFront block or verification challenge](https://github.com/deepseek-ai/deepseek-harness/discussions/11601), ArgusLens keeps checking the wallet every minute and retries the profile after 15 minutes. Choose **Check signed-in client** to retry immediately. A confirmed wallet balance of zero remains visible. **Last known contact** shows the time and masked contact from a successful ArgusLens check within the past hour for the same sign-in. This history stays in memory and clears when you pause monitoring or close ArgusLens.
 
 ### Connect without copying a key
 
@@ -426,17 +430,61 @@ Open **Subscription & quota** and select **Sync now** after signing in. Local cl
 - **Claude Code** uses `claude auth status`. To display recent limits, open **Claude Code** in account settings and select the text under **statusLine · settings.json**. Merge its `statusLine` property into your Claude Code user settings and restart Claude Code. The command requires Node.js. To apply the updated percentage formatting to a previously installed status line, update the command in your settings. If you already use a [custom status line](https://code.claude.com/docs/en/statusline), preserve it and integrate the numeric fields into your existing script instead of replacing it. Quota appears only when Claude Code supplies rate limits. After a minute without a fresh observation the app waits for the next one. Remove the added property to stop sharing limits.
 - **Cursor** shows a masked local account hint until you choose **Sign in to Cursor** in the card or account settings. Sign in on the official site in the separate window. Once the dashboard confirms your account, the window closes and ArgusLens checks the signed-in account immediately, on startup and every minute. The account may differ from the editor cache. The card shows the reported remaining percentage, plan, included spending, limit, extra spending and reset date when available. A missing quota stays unavailable. The dashboard interface is unofficial and can change. Use **Disconnect** in account settings to stop checks and clear the local web session.
 
+### Optional desktop quotas
+
+Open **Subscription & quota → Manage accounts → Account connection settings**. Search by account or by the connection method shown under its name.
+
+- **Local sign-in** reuses a signed-in client after you choose **Connect and sync**. The client may supply quota without an email or account name.
+- **CLI profile** needs a named local Tencent Cloud profile. Configure it in the CLI first.
+- **Web sign-in** opens the provider site in an isolated window. A local Cursor email is only a hint.
+- **API key**, **Billing token** and **Team key** identify the credentials you enter in the [provider key settings](#provider-keys-and-readings). The new key connections require a valid reading before ArgusLens saves a replacement.
+
+ArgusLens checks these connections once a minute. Choose **Disconnect** to stop a client check or **Pause monitoring** to suspend it. A failed check, a passed reset or a reading at least one minute old removes the new quota from the main page. Check account settings for errors and use **Sync now** to retry. A zero balance remains visible. A connected account can provide just one metric, such as points, with no cash balance or reset date.
+
+| Account | Setup and scope |
+| --- | --- |
+| Grok Build (shared) | Use a signed-in Grok Build CLI. Version 2 reports its weekly or monthly pool. Version 1 uses an unambiguous first-party login in `~/.grok/auth.json` to query SuperGrok billing. An explicit extra balance appears separately. Chat, Bot and Build shares are never added together. |
+| Meta Muse Code | Run `muse login` in Muse Code 1.4.20 or later. ArgusLens reads the session and weekly allowances that `muse usage --json` supplies. The chat app and API spend are outside this check. |
+| Cursor | Choose **Sign in to Cursor** to authorize a persistent dashboard session. A confirmed unified X subscription shows one shared weekly pool in place of legacy monthly figures. When both clients supply weekly readings, Grok Build takes priority even if the logins differ. Pause Grok Build to see the Cursor login's pool. |
+| Google Antigravity | Install Antigravity CLI 1.5.22 or later and sign in with Google. The app shows the percentage remaining per model group and period. Gemini Apps and AI credit balances are separate. |
+| Bailian Coding Plan (CN) | Sign in to the China console in the temporary window. Use an account allowed to view the plan. The console session can carry wider permissions. ArgusLens only requests user information and the latest plan. Pausing, disconnecting or quitting ends the session. Sign in again to resume. |
+| Volcengine Ark Coding Plan | Use `arkcli auth login volc-sso` with read access to your personal plan. Session, weekly and monthly windows exclude team seats and Agent Plan. |
+| Kiro | Sign in to Kiro CLI. Allow the local SQLite login to query AWS for monthly base credits. Trial, bonus, pooled and overage credits are outside this reading. |
+| Windsurf | Sign in to the editor. ArgusLens prefers a signed-in Devin Desktop client and otherwise checks Windsurf. It uses the local editor login to check visible daily and weekly limits and any reported extra USD balance. Hidden daily fields cannot establish weekly quota. |
+| Antigravity Model Credits | Connect separately with an eligible personal Google AI Pro or Ultra login. The CLI runs `/credits` in print mode and may start configured MCP servers. The balance is an integer, including zero. When credits are disabled the CLI may omit the balance. ArgusLens never turns on overages. |
+| Tencent TokenHub Personal and Hunyuan | Install a current Tencent Cloud CLI with TokenHub support. Configure a local `arguslens` profile restricted to `tokenhub:DescribeTokenPlanPersonalPackage`. Connect each product separately. The row shows package-wide credits and expiry. Do not use it as a current-cycle allowance. |
+| AIHubMix | Sign in with the official CLI. Its session has management rights. ArgusLens runs `aihubmix me --json` against the official host to read the raw quota and preserve balances below one cent. |
+| Qoder Global and China | Sign in to the matching site. View the base credit pool and any reported reset. Shared organizational credits are excluded. |
+| StepFun Step Plan (CN) | Sign in on the mainland platform. View the five-hour and weekly allowances or the base subscription credit percentage. |
+| WorkBuddy / CodeBuddy | Use the WorkBuddy China sign-in for the shared credit packages. The total covers packages in the dashboard summary. Individual rewards and reset dates can differ. |
+| Doubao Membership | Sign in to Doubao China to check personal quota windows. This excludes enterprise seats, campaign gifts and Volcengine Ark. |
+| TRAE China | Sign in on the China website to check remaining credits, total capacity and any overage. The summary does not establish individual package reset times or international plan usage. |
+
+Bailian, Qoder, StepFun, WorkBuddy, Doubao and TRAE China use separate temporary sign-in windows. Choose **Connect and sync** and complete sign-in there. These sessions can carry broader access. The app checks for a reading every five seconds during sign-in for up to five minutes. Close the window to cancel. Pausing, disconnecting or quitting clears the session. If login expires, disconnect and reconnect. Some external login flows may be unavailable in the private window.
+
+For these clients, install a native executable on PATH where applicable. Renew expired logins in the original client. Some versions and managed accounts do not expose a compatible reading. Masked identities appear when supplied. ArgusLens keeps these new readings on the desktop and never uses them for routing. See the [provider review](DESIGN.md#desktop-provider-review) for interfaces, evidence and limitations.
+
 ### Provider keys and readings
 
-Choose the region and plan that issued your key. Use an ordinary API key or the indicated subscription key. Never enter an admin or management key. Each entry has its own credentials. New monitors have no effect on routing.
+Choose the region and plan that issued your key. Use an ordinary API key or the indicated subscription key. Only **xAI API prepaid** accepts a dedicated, restricted team management key. Never enter an administrator or full-access key. Each entry has its own credentials. New monitors have no effect on routing.
 
 | Account | Setup | What the row shows |
 | --- | --- | --- |
 | OpenCode Go | Enter a Go API key. | The lowest remaining percentage across the five-hour, weekly, and monthly windows. |
-| Codex | Sign in with your ChatGPT account using a standalone CLI or a compatible desktop bundle. | Only the quota windows reported by Codex. Some plans share usage with ChatGPT. |
+| Codex | Sign in with your ChatGPT account using a standalone CLI or a compatible desktop bundle. | Quota windows plus the masked account, plan identifier and finite Codex credit balance when available. Expand the desktop entry for details. Credits have no effect on the quota percentage or routing. |
 | DeepSeek Harness | Sign in to Desktop. | Masked contact and remaining wallet balances by currency. |
 | DeepSeek API | Enter a direct DeepSeek API key. | Paid and granted balances by currency. The router never uses this account. |
 | Vercel AI Gateway | Enter an AI Gateway API key. | [Team credit balance and lifetime spend](https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api) in USD. The balance excludes Token Pass credits. |
+| Xiaomi MiMo Token Plan | Enter a mainland personal `tp-` key. | Remaining credits and percentage for the reported period, plus its UTC end shown in your selected time zone. |
+| Xiaomi MiMo API | Enter an ordinary `sk-` key. | Spendable funds after removing frozen amounts. Cash, grants and available credit appear separately. |
+| Poe | Enter a Poe API key. | Available points across the plan and add-ons. No cash value or reset is assumed. |
+| Hugging Face and Hugging Face Organization | Use a fine-grained token with only billing read access for one user or organization. For an organization, enter its slug with its token. Replace broader tokens if a permission check fails. | Shared Hub product credit in USD by account, including the reported billing mode, available breakdown and next credit expiry when supplied. |
+| Synthetic | Enter a Synthetic API key. | Weekly remaining percentage and next replenishment when available, otherwise the reported subscription request counter and renewal. |
+| Novita AI | Enter a Novita key. | Available USD credit, cash, credit limit and outstanding invoices. |
+| fal.ai | Restrict the key to `billing:usage:read`. | USD balance for the calling account. |
+| Venice AI | Use a spending-restricted `VENICE_INFERENCE_KEY_` key. | Account USD, DIEM and bundled credits remain separate. Inference access can be blocked independently. |
+| Ollama Cloud | Enter an Ollama cloud key. | Included credit or session and weekly windows. Purchased USD credit appears separately. |
+| xAI API prepaid | Create a [team management key](https://docs.grok.com/developers/management-api-guide) with only `team-token:endpoint:ListPrepaidBalanceChanges`. Choose **Save and sync**. The app validates the grant and balance before saving the key locally. | Masked team ID and prepaid API balance in USD, including zero. This excludes personal subscriptions, postpaid limits and spending. No reset is assumed. |
 | [OpenRouter](https://openrouter.ai/docs/api_reference/limits) | Authorize in the browser or enter a regular key. | Remaining key budget, cap, reset period and spend. Details include the effective budget, daily free requests and account credits when available. |
 | [OpenCode Zen](https://opencode.ai/docs/console/api/models) | Use a Console key with model read access. | Connection and visible OpenCode models. Go has its own monitor. |
 | [OpenAI API](https://developers.openai.com/api/reference/resources/models/methods/list), [Anthropic](https://platform.claude.com/docs/en/api/models/list), [Google Gemini](https://aistudio.google.com/api-reference/models/list-models) | Use the provider's API key. The OpenAI API entry is independent of Codex. | Connection and visible models only. |
@@ -563,13 +611,14 @@ Run all npm commands from the repository root. The desktop app and the optional 
 
 | Command | Result |
 | --- | --- |
-| `npm test` | Runs offline policy, mock hook, SQLite, quota, commit message and change record tests. |
+| `npm test` | Runs offline policy, mock CLI and hook, SQLite, quota, release and commit checks. Installer ZIP tests use Python 3.8 or later. On Windows they look for `py -3`, `python` or `python3` and report a skip if none is available. |
 | `npx --no-install electron tests/analytics-ui.mjs` | Checks Usage & costs after compilation with synthetic usage and subscription readings. |
 | `npm run test:records-ui` | Compiles the app and checks routing badges, filters and table layout in both languages using synthetic logs in an offscreen Electron window. |
 | `npm run test:task-ui` | Compiles the app and checks task tables, scrolling and alignment across all four pages in both languages with mock data in an offscreen Electron window. |
 | `npm run test:mobile-auth-ui` | Checks sign-in, error, registration, profile and sign-out layouts, focus and input retention when switching languages at four sizes in a hidden Electron window. Uses a temporary build and simulated Auth responses. |
 | `npx --no-install electron tests/openai-window-ui.mjs` | Tests private window isolation and grant previews using simulated HTTPS pages. |
 | `npm run test:quota-ui` | Compiles the app and tests quota row interactions and card layout in a hidden Electron window with mock accounts. |
+| `npm run check:types` | Checks TypeScript for the Electron main process, preload and renderer entry points without emitting files. |
 | `npm run compile` | Builds the Electron bundles and copies renderer and plugin resources into `out/`. |
 | `npm start` | Compiles and launches Electron with the current user's data. |
 | `npm run packapp` | Tests, compiles, and packages the current platform into `dist/` without publishing. Windows uses NSIS and macOS uses DMG. |

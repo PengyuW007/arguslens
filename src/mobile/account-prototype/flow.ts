@@ -2,10 +2,10 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {directory, matchesProvider, type Monitor} from '../../shared/connections.ts'
+import {directory, desktopOnly, monitors, matchesProvider, type Monitor} from '../../shared/connections.ts'
 
-// Match the desktop directory before personal discovery or an online catalog refresh.
-const entries = directory({configuration:[], history:[], plugin:[], warnings:[]})
+// Keep desktop-only credentials out of the simulated mobile directory.
+const entries = directory({configuration:[], history:[], plugin:[], warnings:[]},{},[],monitors.filter(m=>!desktopOnly(m.id)))
 type Id = Monitor['id']
 type Connections = ReadonlyMap<Id, {at:number, option:string}>
 export type Screen = {connections:Connections} & (

@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
+import childProcess, {execFileSync, spawnSync} from 'node:child_process'
+import {syncBuiltinESMExports} from 'node:module'
 import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -96,8 +97,34 @@ test('require current admin permission, public source and the exact current tip'
   await assert.rejects(authorize({...api,source:() => { throw new Error('Private') }},release))
 })
 
-// Only the Linux and Mac jobs exercise the Python standard-library ZIP reader.
-const unix = {skip:process.platform === 'win32'}
+// Keep the release verifier and its isolated Python ZIP reader intact. On
+// Windows resolve the interpreter once, before prepare restricts the child env.
+function windowsPython() {
+  for (const [command, ...args] of [['py','-3'],['python'],['python3']]) {
+    const result = spawnSync(command, [...args,'-I','-c',
+      'import sys; assert sys.version_info >= (3,8); sys.stdout.buffer.write(sys.executable.encode("utf-8"))'],
+      {encoding:'utf8',windowsHide:true,timeout:5000})
+    if (result.status === 0 && result.stdout.trim()) return result.stdout.trim()
+  }
+}
+const python = process.platform === 'win32' ? windowsPython() : 'python3'
+
+function zipTest(name, run) {
+  test(name, {skip:python ? false : 'Installer ZIP checks need Python 3.8 or later'}, async t => {
+    if (process.platform === 'win32') {
+      const exec = execFileSync
+      t.mock.method(childProcess, 'execFileSync', (command, args, options) => {
+        assert.equal(command, 'python3')
+        assert.equal(args[0], '-I')
+        return exec(python, args, {...options, windowsHide:true})
+      })
+      syncBuiltinESMExports()
+      t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports() })
+    }
+    await run(t)
+  })
+}
+
 function archive(file, mode = 'normal') {
   return execFileSync('python3',['-I','-c',`
 import io, sys, zipfile
@@ -157,7 +184,7 @@ function builds(recovery = false) {
   return {records, add, api:{json:path => records[path], file:path => records[path]}}
 }
 
-test('reuse verified primary and recovered installers from the exact run IDs', unix, async t => {
+zipTest('reuse verified primary and recovered installers from the exact run IDs', async t => {
   for (const recovery of [false,true,'scheduled']) {
     const {api,add} = builds(recovery)
     for (const file of release.files) add(file, archive(file))
@@ -168,7 +195,7 @@ test('reuse verified primary and recovered installers from the exact run IDs', u
   }
 })
 
-test('bind a bot recovery to the winning dispatch, scheduler and original request', unix, async t => {
+test('bind a bot recovery to the winning dispatch, scheduler and original request', async t => {
   for (const change of [
     ({run}) => { run.actor.login = 'PengyuW007' }, ({run}) => { run.event = 'workflow_run' },
     ({job}) => { job.name = job.name.replace('slot 3','slot 4') },
@@ -187,7 +214,7 @@ test('bind a bot recovery to the winning dispatch, scheduler and original reques
   }
 })
 
-test('reject observer-only success, ambiguous builds and missing or altered provenance', unix, async t => {
+zipTest('reject observer-only success, ambiguous builds and missing or altered provenance', async t => {
   const zipped = archive(dmg)
   for (const change of [
     ({run}) => { run.workflow_id = 1 }, ({job}) => { job.head_sha = 'b'.repeat(40) },
@@ -214,7 +241,7 @@ test('reject observer-only success, ambiguous builds and missing or altered prov
   }
 })
 
-test('reject untrusted ZIP entries even when their archive digest matches', unix, async t => {
+zipTest('reject untrusted ZIP entries even when their archive digest matches', async t => {
   for (const data of [
     archive(dmg,'link'), archive(dmg,'extra'), archive({...dmg,original:'../' + dmg.original}),
     archive({...dmg,original:'ArgusLens-1.0.0-arm64.dmg'}), Buffer.from('broken'),
@@ -408,7 +435,7 @@ test('send draft bytes only to GitHub uploads and distinguish absence from API f
   await assert.rejects(api.json('/git/ref/tags/v1.2.3',{optional:true}),/403/)
 })
 
-test('reject a skipped Windows job even when the run and archive claim success', unix, async t => {
+zipTest('reject a skipped Windows job even when the run and archive claim success', async t => {
   const {api,records,add} = builds()
   for (const file of release.files) add(file, archive(file))
   records['/actions/runs/20/attempts/1/jobs'].jobs[0].conclusion = 'skipped'

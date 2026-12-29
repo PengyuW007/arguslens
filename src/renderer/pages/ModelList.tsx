@@ -60,7 +60,7 @@ export function ModelList({models,initial,t,number,access}:{
     (!filter||model.visible)&&matchesModel(model,query)),[models,query,filter])
   if(!models.size&&!access)return <p>{t('noModels')}</p>
   const value=(x?:number)=><Price value={x}/>
-  const limitValue=(x?:number)=>x===undefined?'—':<UsageNumber ui={{t,number}} amount={x}/>
+  const limitValue=(x?:number)=>x===undefined?'—':<UsageNumber ui={{t}} amount={x}/>
   const support=(x?:boolean)=><StatusBadge state={x===undefined?'unknownFeature':x?'supported':'unsupported'} t={t}/>
   return <section className="model-list">
     <div className="connection-tools">

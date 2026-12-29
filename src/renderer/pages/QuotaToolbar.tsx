@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import React,{useEffect,useRef} from 'react'
+import type {Layout} from '../quota-view'
 import type {Display} from '../display'
 import type {Settings} from './Quota'
 import {compactCount} from './UsageNumber'
@@ -57,7 +58,6 @@ export function QuotaActions({ui:{t,lang},installed,routingVisible,trends,showSe
  </div>
 }
 
-type Layout='cards'|'list'
 export function AccountTools({ui:{t},query,setQuery,count,total,layout,switchLayout,canExpand,allOpen,toggle}:{
  ui:Display,query:string,setQuery:(value:string)=>void,count:number,total:number,
  layout:Layout,switchLayout:(value:Layout)=>void,canExpand:boolean,allOpen:boolean,toggle:(open:boolean)=>void

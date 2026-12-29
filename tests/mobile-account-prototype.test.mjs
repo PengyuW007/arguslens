@@ -6,15 +6,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile, readdir} from 'node:fs/promises'
 import {build} from 'esbuild'
-import {directory, monitors} from '../src/shared/connections.ts'
+import {directory, desktopOnly, monitors as allMonitors} from '../src/shared/connections.ts'
 import {connectedCount, initialScreen, providerGroups, searchProviders, transition} from '../src/mobile/account-prototype/flow.ts'
 import {brandFiles} from '../src/mobile/account-prototype/brands.ts'
 import {labels} from '../src/mobile/account-prototype/labels.ts'
 
+const monitors=allMonitors.filter(m=>!desktopOnly(m.id))
+
 test('The unselected directory follows desktop names, order and availability', () => {
   const state = initialScreen()
   assert.deepEqual(state, {step:'choose', connections:new Map()})
-  const desktop = directory({configuration:[], history:[], plugin:[], warnings:[]})
+  const desktop = directory({configuration:[], history:[], plugin:[], warnings:[]},{},[],monitors)
     .sort((a,b) => Number(!!b.monitor) - Number(!!a.monitor) || a.name.localeCompare(b.name))
   assert.deepEqual(searchProviders('', state.connections), desktop)
   for (const entry of desktop.filter(e => !e.monitor)) {

@@ -137,6 +137,14 @@ test('check real balances per currency, ignore key caps, stale data and incomple
   assert.deepEqual(preferences('{"USD":-1,"CNY":null,"balance":"false"}'),defaults)
 })
 
+test('keep low quota alerts without a timestamp separate from timed resets',()=>{
+  const rows=[{period:'weekly',value:5},{period:'daily',value:2,reset:'invalid'},...plan.rows]
+  const {alerts}=check([{...plan,rows}])
+  assert.deepEqual(alerts.map(({kind,period,reset})=>[kind,period,reset]),[
+    ['quota','weekly',undefined],['quota','daily',undefined],['reset','hours',now+3600000]
+  ])
+})
+
 test('deduplicate active alerts, preserve dismissals across errors and rearm on recovery or a new window',()=>{
   const {alerts}=check([balance,plan,plan])
   assert.equal(alerts.length,3)

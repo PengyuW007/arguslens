@@ -2,7 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {monitors,keyChange,type Monitor} from '../shared/connections.ts'
+import {currentReading,desktopOnly,monitors,keyChange,type SessionClient,type Monitor} from '../shared/connections.ts'
 import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
 import {join,isAbsolute,delimiter} from 'node:path'
@@ -13,8 +13,9 @@ import {createInterface} from 'node:readline'
 import {AccountError,meter} from './adapters.ts'
 import {readCredential} from './saved-key.ts'
 import {queryAccount} from './account-query.ts'
-import {clientUsage,type ClientPaths,type ClientID} from './client-usage.ts'
-import {harnessBalance} from './harness.ts'
+import {optionalUsage} from './optional-clients.ts'
+import {clientUsage,masked,type ClientPaths,type ClientID} from './client-usage.ts'
+import {harnessBalance,type HarnessCache,type HarnessClient} from './harness.ts'
 import {cachedMeter} from './data.ts'
 import type {userFiles} from './storage.ts'
 
@@ -164,6 +165,7 @@ export async function codex(home=homedir(),environment=process.env,current=()=>t
    spawn(exe,['app-server'],{windowsHide:true,stdio:['pipe','pipe','ignore'],cwd:home,env}),manual)
  return new Promise((resolve,reject)=>{
    const steps=['initialize','account/read','account/rateLimits/read']
+   let identity:string|undefined
    let id=1,done=false
    const timer=setTimeout(()=>fail('codexUnavailable',steps[id-1],true),12000)
    function finish(){
@@ -196,10 +198,11 @@ export async function codex(home=homedir(),environment=process.env,current=()=>t
        if(account===null)return fail('codexSignedOut')
        if(account?.type==='apiKey'||account?.type==='amazonBedrock')return fail('noQuotaSupport',account.type)
        if(account?.type!=='chatgpt')return fail('invalidReading')
+       identity=masked(account.email)
        send({id:++id,method:'account/rateLimits/read'})
      }else{
        finish()
-       resolve(v.result)
+       resolve({...v.result,identity})
      }
    })
    if(!current())return fail()
@@ -207,40 +210,69 @@ export async function codex(home=homedir(),environment=process.env,current=()=>t
  })
 }
 
+// Only the normalized subscription windows belong in the routing cache.
+function codexDetails(data:any){
+ const limits=data.rateLimitsByLimitId?.codex??data.rateLimits
+ const plan=limits?.planType
+ const planName=typeof plan==='string'&&plan!=='unknown'&&/^[a-z][a-z0-9_]{0,39}$/.test(plan)?plan:undefined
+ const credits=limits?.credits
+ const amount=credits?.balance
+ const codexCredits=credits?.unlimited===false&&typeof credits.hasCredits==='boolean'&&
+   typeof amount==='string'&&/^\d{1,15}(?:\.\d{1,12})?$/.test(amount)?amount:undefined
+ return {identity:data.identity,planName,codexCredits}
+}
+
 type KeyStorage=Pick<Electron.SafeStorage,'isEncryptionAvailable'|'encryptString'|'decryptString'>
-type LocalAccounts={codex:typeof codex,harnessRoot?:string,clients?:ClientPaths,cursor?:ReturnType<typeof import('./cursor.ts').cursorAccount>['read']}
+type LocalAccounts={
+  codex:typeof codex,harnessRoot?:string,harnessClient?:()=>HarnessClient,clients?:ClientPaths,optional?:typeof optionalUsage
+  sessions?:Partial<Record<SessionClient,ReturnType<typeof import('./bailian-window.ts').consoleAccount>>>
+  cursor?:ReturnType<typeof import('./cursor.ts').cursorAccount>['read']
+}
 export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyStorage,request=fetch,
  commands:LocalAccounts={codex,harnessRoot:process.env.DSH_HOME||join(homedir(),'.dsh')}){
  // Keep Desktop contacts and balances out of the plugin's file-based meter cache.
  let harness:(Awaited<ReturnType<typeof harnessBalance>>&{at:number})|undefined
+ let harnessCache:HarnessCache={}
+ let codexAccount:(ReturnType<typeof codexDetails>&{at:number})|undefined
  const connected=new Set<string>()
  const clients=new Map<ClientID,{id:ClientID,at:number,identity?:string,rows?:unknown[]}>()
  const {path,put,get}=files
  const saved=(id:string)=>fs.existsSync(path(id+'.key'))
  const legacy=(id:string)=>id==='go'||id==='codex'
  const preferences='monitoring.json'
- type Preferences={excluded?:Record<string,'monitorPaused'|'monitorIgnored'>,versions?:Record<string,string>}
+ type Preferences={enabled?:Record<string,boolean>,excluded?:Record<string,'monitorPaused'|'monitorIgnored'>,versions?:Record<string,string>}
  const readPreferences=():Preferences=>get(preferences)??{}
  const blocked=(id:string)=>!!readPreferences().excluded?.['monitor:'+id]
  function monitoring(input:unknown){
    if(!input||typeof input!=='object')return 'failed'
    const {uid,state}=input as Record<string,unknown>
-   if(typeof uid!=='string'||(state!=='monitorPaused'&&state!=='monitorIgnored'&&state!=='restore'))return 'failed'
+   if(typeof uid!=='string')return 'failed'
    const monitor=monitors.find(m=>'monitor:'+m.id===uid)
    if(!monitor&&(!/^provider:[^\x00-\x1f]{1,512}$/u.test(uid)||state==='monitorPaused'))return 'failed'
-   const {excluded={},versions={}}=readPreferences()
-   if(state==='restore')delete excluded[uid]
-   else excluded[uid]=state
+   const {enabled={},excluded={},versions={}}=readPreferences()
+   if(state==='connect'||state==='disconnect'){
+     if(!monitor||excluded[uid])return 'failed'
+     if('optIn' in monitor){
+       if(state==='connect')enabled[monitor.id]=true
+       else delete enabled[monitor.id]
+     }else if(!('sessionOnly' in monitor))return 'failed'
+   }else if(state==='restore')delete excluded[uid]
+   else if(state==='monitorPaused'||state==='monitorIgnored')excluded[uid]=state
+   else return 'failed'
    if(monitor){
      const id=monitor.id
      connected.delete(id)
+     if(id==='codex')codexAccount=undefined
      // Invalidate the routing cache before changing visibility, including on resume.
      if(monitor.auth==='cli'||monitor.auth==='key')put(id+'.meter',{at:0,left:null})
      if(monitor.auth==='client')clients.delete(monitor.id)
-     if(monitor.auth==='desktop')harness=undefined
+     if(monitor.auth==='desktop'){
+       harness=undefined
+       harnessCache={}
+     }
      versions[id]=randomUUID()
    }
-   put(preferences,{excluded,versions})
+   put(preferences,{enabled,excluded,versions})
    return 'monitorUpdated'
  }
  async function update(monitor:Monitor,timer:boolean){
@@ -259,9 +291,17 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    }
    if(monitor.auth==='client'){
      if(!commands.clients)return
-     const remote=monitor.id==='cursor'?await commands.cursor?.(current):undefined
-     if(!current())return
-     const result=remote??await clientUsage(monitor.id,commands.clients,guarded)
+     if('optIn' in monitor&&prefs.enabled?.[monitor.id]!==true)return
+     let remote,result
+     try{
+       remote=monitor.id==='cursor'?await commands.cursor?.(current):undefined
+       if(!current())return
+       result='sessionOnly' in monitor?await commands.sessions?.[monitor.id]?.read(current):
+         'optIn' in monitor?await (commands.optional??optionalUsage)(monitor.id,commands.clients,guarded,current):
+         remote??await clientUsage(monitor.id,commands.clients,guarded)
+     }catch{
+       result={left:null,error:'clientUnavailable'}
+     }
      if(!current())return
      const reading=remember(result)
      if(reading)clients.set(monitor.id,{id:monitor.id,at:Date.now(),...reading,
@@ -271,7 +311,11 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    }
    if(monitor.auth==='desktop'){
      const root=commands.harnessRoot
-     const balance=root&&fs.existsSync(root)?{...await harnessBalance(root,guarded),at:Date.now()}:undefined
+     const installed=root&&fs.existsSync(root)
+     if(!installed)harnessCache={}
+     const balance=installed?{...await harnessBalance(root,guarded,{
+       cache:harnessCache,timer,client:commands.harnessClient?.()
+     }),at:Date.now()}:undefined
      if(current())harness=remember(balance)
      return
    }
@@ -281,11 +325,14 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
      if(legacy(n))put(n+'.meter',{at:Date.now(),left:null,error:'noKey',version})
      return
    }
-   let info
+   let info,details
    try{
      if(monitor.auth==='cli'){
        const reading=await commands.codex(undefined,undefined,current,!timer)
-       try{info=meter(n,reading)}
+       try{
+         info=meter(n,reading)
+         details=codexDetails(reading)
+       }
        catch{throw new CodexError('invalidReading','account/rateLimits/read')}
      }else{
        const {key,workspace}=readCredential(n,safeStorage.decryptString(fs.readFileSync(path(n+'.key'))))
@@ -301,7 +348,11 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
      const previous=get(n+'.meter')
      if(previous&&previous.version===version&&(previous.rows?.length||previous.previouslyConnected))info.previouslyConnected=true
    }
-   if(current())put(n+'.meter',{at:Date.now(),...info,version})
+   if(current()){
+     const at=Date.now()
+     put(n+'.meter',{at,...info,version})
+     if(n==='codex')codexAccount=details?{at,...details}:undefined
+   }
  }
  let pending:Promise<void>|undefined
  function sync(mode:'startup'|'timer'|'routing'|'manual'='startup',id?:Monitor['id']){
@@ -319,6 +370,14 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    if(id!==undefined&&(!target||blocked(target.id)))return 'failed'
    while(pending)await pending
    await sync('manual',target?.id)
+   if(target?.id==='harness'){
+     if(!harness)return 'harnessUnavailable'
+     if('error' in harness)return harness.error
+   }
+   if(target&&(desktopOnly(target.id)||target.id==='cursor')){
+     const result=status().meters.find(m=>m.id===target.id)
+     if(!currentReading(result))return result?.error??result?.notice??'failed'
+   }
    return 'synced'
  }
  async function save(input:unknown){
@@ -328,24 +387,46 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    const n=change.id
    if(blocked(n))return 'failed'
    if(change.key&&!safeStorage.isEncryptionAvailable())return 'encryptionError'
-   put(n+'.meter',{left:null,at:0})
-   if(change.key){
-     const value=change.workspace?JSON.stringify({workspace:change.workspace,key:change.key}):change.key
-     fs.writeFileSync(path(n+'.key'),safeStorage.encryptString(value),{mode:0o600})
+   const credential=change.workspace?JSON.stringify({workspace:change.workspace,key:change.key}):change.key
+   if(desktopOnly(n)&&change.key){
+     // Verify a reading before replacing a working credential.
+     const version=readPreferences().versions?.[n]
+     const current=()=>!blocked(n)&&readPreferences().versions?.[n]===version
+     const key=change.key
+     let result='failed'
+     pending=(async()=>{
+       try{
+         const info=await queryAccount(n,key,(url,options)=>current()?request(url,options):Promise.reject(),true,change.workspace)
+         if(!current())return
+         put(n+'.meter',{left:null,at:0})
+         fs.writeFileSync(path(n+'.key'),safeStorage.encryptString(credential!),{mode:0o600})
+         put(n+'.meter',{at:Date.now(),...info,version})
+         result='saved'
+       }catch(error){if(error instanceof AccountError)result=error.code}
+     })().finally(()=>pending=undefined)
+     await pending
+     return result
    }
+   put(n+'.meter',{left:null,at:0})
+   if(credential)fs.writeFileSync(path(n+'.key'),safeStorage.encryptString(credential),{mode:0o600})
    else fs.rmSync(path(n+'.key'),{force:true})
    if(!change.key&&!legacy(n))fs.rmSync(path(n+'.meter'),{force:true})
    else await sync('manual',n)
    return 'saved'
  }
  function status(){
-  const {excluded={},versions={}}=readPreferences()
+  const {enabled={},excluded={},versions={}}=readPreferences()
   const active=(id:string)=>!excluded['monitor:'+id]
   const savedKeys=Object.fromEntries(monitors.filter(m=>m.auth==='key').map(m=>[m.id,active(m.id)&&saved(m.id)]))
   const visible=monitors.filter(m=>active(m.id)&&(legacy(m.id)||savedKeys[m.id]))
   const meters=visible.map(({id})=>{
     const cached=get(id+'.meter')
-    return {...cachedMeter(id,cached?.version===versions[id]?cached:{}),id}
+    const meter=cachedMeter(id,cached?.version===versions[id]?cached:{})
+    if(id==='codex'&&codexAccount&&codexAccount.at===meter.at&&meter.rows?.length&&!meter.error){
+      const age=Date.now()-meter.at
+      if(age>=0&&age<60000)return {...meter,...codexAccount,id}
+    }
+    return {...meter,id}
   })
   if(harness)meters.push({...harness,id:'harness'})
   for(const m of monitors){
@@ -356,7 +437,19 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
       meters.push({id:m.id,at:reading.at,identity:reading.identity,left:null,notice:'statusLineWaiting',previouslyConnected:true})
     }else meters.push(reading)
   }
-  return {savedKeys,meters:meters.filter(m=>active(m.id)),excluded}
+  const now=Date.now()
+  const visibleMeters=meters.filter(m=>active(m.id)).map(m=>{
+    if((desktopOnly(m.id)||m.id==='cursor')&&m.rows?.length&&!currentReading(m,now))
+      return {id:m.id,at:m.at,cursorEnabled:m.cursorEnabled,sharedGrok:m.sharedGrok,left:null,notice:'noReadings'}
+    return m
+  })
+  // Keep a single weekly X pool on desktop. The CLI does not identify its account,
+  // so this is a source preference, never an account match or a sum.
+  const preferCLI=visibleMeters.some(m=>m.id==='grok'&&m.rows?.[0]?.period==='weekly')
+  const metersForDisplay=visibleMeters.map(m=>m.sharedGrok&&preferCLI?
+    {id:m.id,at:m.at,identity:m.identity,cursorEnabled:true,sharedGrok:true,notice:'cursorUnavailable',left:null}:m)
+  for(const m of monitors)if('sessionOnly' in m)enabled[m.id]=clients.has(m.id)
+  return {enabledClients:enabled,savedKeys,meters:metersForDisplay,excluded}
  }
  return {monitoring,blocked,sync,syncRouting:()=>sync('routing'),save,status,refresh}
 }

@@ -6,9 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {authorizeRouter,loginClient} from '../src/main/account-login.ts'
-import {mkdirSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs'
-import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {cliFixture} from './cli-fixture.mjs'
 
 test('OpenRouter accepts only the matching callback and exchanges a fresh PKCE proof',async()=>{
   let challenge
@@ -50,15 +48,16 @@ test('Cancelled and expired logins never exchange credentials',async()=>{
   assert.equal(requests,0)
 })
 
-test('Official CLI login uses fixed arguments and rejects unsuccessful exits',{skip:process.platform==='win32'},async t=>{
-  const home=mkdtempSync(join(tmpdir(),'argus-login-'))
-  t.after(()=>rmSync(home,{recursive:true,force:true}))
+test('Official CLI login uses fixed arguments and rejects unsuccessful exits',async t=>{
+  const {home,install}=cliFixture(t,'argus-login-')
   const paths={home,appData:home,env:{PATH:home,ANTHROPIC_API_KEY:'synthetic'}}
   // Use the private bin directory searched before global installations.
-  mkdirSync(join(home,'.local/bin'),{recursive:true})
-  const file=join(home,'.local/bin/claude')
-  writeFileSync(file,'#!/bin/sh\n[ "$*" = "auth login" ] && [ -z "$ANTHROPIC_API_KEY" ]\n',{mode:0o700})
+  const update=install('claude',`
+    const assert=require('node:assert/strict')
+    assert.deepEqual(process.argv.slice(2),['auth','login'])
+    assert.equal(process.env.ANTHROPIC_API_KEY,undefined)
+  `)
   await loginClient('claude-code',paths,AbortSignal.timeout(15000))
-  writeFileSync(file,'#!/bin/sh\nexit 1\n')
+  update('process.exitCode=1')
   await assert.rejects(loginClient('claude-code',paths,AbortSignal.timeout(15000)))
 })

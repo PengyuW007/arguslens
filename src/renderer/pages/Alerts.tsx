@@ -51,7 +51,7 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
           <button onClick={()=>dismiss(a)}>{t('dismissAlert')}</button></div>
         <div className="metric">
           {balance?t('shortBalance'):reset?t('resetIn'):null}
-          <em>{balance?money(a.currency,a.value):reset?countdown(a.reset!):remaining}</em>
+          <em>{balance?money(a.currency,a.value):reset?countdown(a.reset):remaining}</em>
           {!reset&&<span className="desc">{t('alertThreshold')} {balance?money(a.currency,options[a.currency]):<Percent value={options.percent}/>}</span>}
         </div>
         {!balance&&a.reset&&<div className="when">{t('reset')} {time(a.reset)}{reset&&<> · {remaining}</>}</div>}
@@ -59,7 +59,7 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
     </div>
   }
   const attention=alerts.filter(a=>a.kind!=='reset').sort((a,b)=>a.kind.localeCompare(b.kind))
-  const resets=alerts.filter(a=>a.kind==='reset').sort((a,b)=>a.reset!-b.reset!)
+  const resets=alerts.filter(a=>a.kind==='reset').sort((a,b)=>a.reset-b.reset)
   const count=alerts.length+news.alerts.filter(entry=>entry.unread).length
   return <>
     <button className="bell" popoverTarget="notifications" aria-label={t('alertCenter')+' '+number(count)}>

@@ -45,7 +45,7 @@ function candidates(c:any,database:string,listed:unknown,opencode:boolean):Routi
  for(const model of [c.model,c.small_model,...Object.values<any>(c.agents??{}).map(a=>a?.model)]){
   if(typeof model==='string'&&model.includes('/'))sources.set(model.split('#')[0],'configuration')
  }
- const models=Object.entries(routingModels).flatMap(([provider,ids])=>ids.map(id=>{
+ const models=Object.entries<readonly string[]>(routingModels).flatMap(([provider,ids])=>ids.map(id=>{
   const ref=provider+'/'+id
   const blocked=sources.has(ref)&&excluded(c,provider,id)
   return {ref,free:provider===FREE,blocked,source:blocked?undefined:sources.get(ref)}

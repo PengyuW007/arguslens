@@ -28,10 +28,11 @@ function bounds(scope:Scope){
 
 function overviewFor(rows:Iterable<{session:string,kind:string,at:number,tokens?:number[]}>,scope:Scope,count:number){
  if(typeof scope==='boolean')return {count,...summarizeCalls(rows)}
+ const {start,through}=scope
  const sessions=new Set<string>()
  function* today(){
    for(const row of rows){
-     if(row.kind!=='assistant'||!(row.at>=scope.start&&row.at<=scope.through))continue
+     if(row.kind!=='assistant'||!(row.at>=start&&row.at<=through))continue
      sessions.add(row.session)
      yield row
    }

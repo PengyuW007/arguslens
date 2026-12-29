@@ -52,13 +52,48 @@ writeFileSync(preload,`
    {id:'zhipuai-coding-plan',at:Date.now(),left:6,rows:[{period:'weekly',value:6}]},
    {id:'minimax-coding-plan',left:null,rows:[{period:'hours',hours:5,value:null}]}
  ]
+ const plans=location.search.includes('plans')
+ const optional=['meta-muse','trae-cn','tokenhub','tokenhub-hunyuan','antigravity-credits','aihubmix','qoder','qoder-cn','stepfun',
+   'workbuddy','doubao','bailian','grok','antigravity','ark-coding-plan','kiro','windsurf']
+ const enabledClients=Object.fromEntries(optional.map(id=>[id,true]))
+ const planRows=[{period:'subscription',value:25}]
+ const readings=[
+   {id:'meta-muse',left:0,rows:[{group:'Session',period:'subscription',value:0},{period:'weekly',value:78}]},
+   {id:'trae-cn',left:null,creditsTotal:0,creditsLeft:0,creditsUsed:2,rows:[{period:'subscription',value:null}]},
+   {id:'mimo-plan',left:25,rows:planRows,creditsLeft:25,creditsTotal:100},
+   {id:'mimo',left:true,rows:[{currency:'CNY',value:123.01,parts:{'Available credit':123.01,'Frozen funds':0,Cash:0,Grants:0}}]},
+   ...['tokenhub','tokenhub-hunyuan'].map(id=>({id,left:25,rows:planRows,creditsLeft:25,creditsTotal:100,expires:4070908800000})),
+   {id:'poe',left:false,rows:[{value:0,unit:'points'}]},
+   {id:'antigravity-credits',left:false,rows:[{value:0,unit:'credits'}]},
+   {id:'doubao',left:15,rows:[{period:'weekly',group:'Group 1',value:15,reset:Date.now()+7200000}]},
+   ...['huggingface','huggingface-org','novita','fal','aihubmix'].map(id=>({id,left:true,
+     expires:id==='huggingface'?4070908800000:undefined,rows:[{currency:'USD',value:id==='aihubmix'?0.000002:20,parts:{}}]})),
+   {id:'synthetic',left:25,rows:[{period:'weekly',value:25}],refill:Date.now()+7200000},
+   location.search.includes('plans=940')?{id:'ollama-cloud',left:null,rows:[{period:'subscription',value:null}],includedUSD:0,allowanceUSD:0,extraUSD:2}:
+     {id:'ollama-cloud',left:25,rows:planRows,includedUSD:10,allowanceUSD:40,extraUSD:0},
+   {id:'venice',left:true,rows:[{currency:'USD',value:20,parts:{}}],diem:1.23,bundled:0,accessPermitted:false},
+   ...['qoder','qoder-cn','workbuddy'].map(id=>({id,left:25,rows:planRows,creditsLeft:25,creditsTotal:100})),
+   {id:'stepfun',left:25,rows:planRows},
+   {id:'xai',identity:'Team ...123456',left:false,rows:[{currency:'USD',value:0}]},
+   {id:'grok',planName:'Premium',left:0,rows:[{period:'weekly',value:0}]},
+   {id:'antigravity',left:10,rows:[{group:'Gemini and other models with a long group name',period:'hours',hours:5,value:10,reset:Date.now()+3000000},{group:'Claude and GPT models',period:'weekly',value:70}]},
+   {id:'bailian',left:22,rows:[{period:'monthly',value:22}]},
+   {id:'ark-coding-plan',identity:'de...',left:20,rows:[{period:'weekly',value:20}]},
+   {id:'kiro',left:50,creditsLeft:15,creditsTotal:30,rows:[{period:'monthly',value:50}]},
+   {id:'windsurf',left:60,extraUSD:0,rows:[{period:'daily',value:60}]}
+ ].map(m=>({...m,at:Date.now()}))
  const single=location.search.includes('single')
  const login=location.search.includes('login')
  const paused=location.search.includes('paused')
  let cancel
  const extended=location.search.includes('accounts')
  const accounts=${JSON.stringify(accounts)}
- let meters=single?[{id:'go',error:'noKey'},{id:'codex',error:'codexSignedOut'},
+ let meters=location.search.includes('localAccounts')?[
+   {...codex,identity:'a...@example.org',planName:'prolite',codexCredits:'0'},
+   {id:'harness',at:Date.now(),left:false,profileUnavailable:true,rows:[{currency:'USD',value:'0',paid:'0',bonus:'0'}],
+     ...location.search.includes('localAccounts=940')?{profileBlock:'blocked'}:
+       {profileBlock:'challenge',previousContact:{value:'a•••@very-long-contact-domain-1234.example.org',at:Date.now()-60000}}}
+ ]:plans?readings:single?[{id:'go',error:'noKey'},{id:'codex',error:'codexSignedOut'},
    {id:'minimax-cn',rows:[{models:Array.from({length:11},(_,i)=>'MiniMax-'+i)}]},
    {id:'cursor',cursorEnabled:false,notice:'cachedAccount'}]:paused?[]:login?[{id:'codex',error:'codexMissing'},{id:'cursor',notice:'cachedAccount'}]:extended?[go,codex,...accounts]:[go,codex,error]
 
@@ -79,6 +114,13 @@ writeFileSync(preload,`
    })}
  }
  contextBridge.exposeInMainWorld('lens',{
+   monitoring:async({uid,state})=>{
+     const id=uid.slice(8)
+     enabledClients[id]=state==='connect'
+     meters=meters.filter(m=>m.id!==id)
+     if(enabledClients[id])meters.push({id,error:'clientUnavailable'})
+     return enabledClients[id]?'clientUnavailable':'monitorUpdated'
+   },
    openBulletin:async url=>{document.documentElement.dataset.opened=url;return true},
    holdTrend:()=>{pending=new Promise(resolve=>{release=resolve})},
    releaseTrend:()=>{release();pending=undefined},
@@ -98,7 +140,7 @@ writeFileSync(preload,`
      meters:meters.map(m=>!extended&&m.at?{...m,at:Date.now()}:m),
      excluded:paused?{'monitor:codex':'monitorPaused','monitor:go':'monitorIgnored'}:{},
      error:'dbError',historyErrors:['Codex'],
-     savedKeys:single?{'minimax-cn':true}:login?{}:{go:true,deepseek:true,moonshotai:true,...Object.fromEntries(more.map(m=>[m.id,true]))}}),
+     enabledClients:plans?enabledClients:{},savedKeys:plans?{xai:true,'huggingface-org':true,'mimo-plan':true,'mimo':true,'poe':true,'huggingface':true,'synthetic':true,'novita':true,'fal':true,'ollama-cloud':true,'venice':true}:single?{'minimax-cn':true}:login?{}:{go:true,deepseek:true,moonshotai:true,...Object.fromEntries(more.map(m=>[m.id,true]))}}),
    discover:async()=>({configuration:[{provider:'openai',model:'local-model'}],history:[],plugin:[],warnings:[]}),
    routingCheck:async()=>({opencode:true,detected:true,models:[{ref:'opencode-go/gpt-6-luna',source:'configuration',free:false}]}),
    catalog:async()=>({at:1,providers:{opencode:{id:'opencode',models:{
@@ -110,7 +152,7 @@ writeFileSync(preload,`
        return 'synced'
      }
      if(extended)meters=meters.map(m=>m.id==='openrouter'?{...m,...${JSON.stringify(uncapped)}}:
-       m.id==='cursor'?{id:'cursor',cursorEnabled:true,identity:'c•••@example.org',left:68,rows:[{period:'monthly',value:68,reset:4070908800000}],
+       m.id==='cursor'?{id:'cursor',at:Date.now(),cursorEnabled:true,identity:'c•••@example.org',left:68,rows:[{period:'monthly',value:68,reset:4070908800000}],
          cursorPlan:{tier:'pro',used:640,limit:2000,extra:230}}:
        m.id==='harness'?{id:'harness',error:'harnessSignedOut'}:m)
      else {
@@ -692,6 +734,87 @@ async function test(win){
  }
  for(const [width,height] of [[940,650],[1250,820]]){
    win.setContentSize(width,height)
+   await win.loadFile('../out/renderer/index.html',{query:{localAccounts:String(width)}})
+   await until("document.querySelector('nav')")
+   await press('nav button:nth-child(2)')
+   await until("document.querySelector('.quota-switch')")
+   for(const layout of ['first','last']){
+     await press('.quota-switch button:'+layout+'-child')
+     await until("document.querySelectorAll('.quota-summary,.quota-card').length===2")
+     await run("document.querySelector('.expand-all')?.click()")
+     await until("document.body.textContent.includes('Codex credits')")
+     const content=await run("document.body.textContent")
+     const profile=width===940?'Blocked (CloudFront 403)':'Verification required'
+     for(const field of ['a...@example.org','prolite','Codex credits0','Account profile'+profile,'USD'])assert.ok(content.includes(field),content)
+     assert.equal(content.includes('Last known contact'),width===1250)
+     await fits('body,.quota-line,.quota-card,.card-period')
+     await capture('local-accounts-'+layout+'-'+width)
+   }
+   await press('.quota-actions .primary')
+   await press('#quota-menu button')
+   await until("document.querySelector('.provider-row')")
+   await run("[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('DeepSeek Harness')).click()")
+   await until("document.querySelector('.connection-detail')?.textContent.includes('Wallet verified')")
+   const detail=await run("document.querySelector('.connection-detail').textContent")
+   assert.match(detail,/15 minutes/)
+   assert.ok(detail.includes(width===940?'CloudFront returned HTTP 403':'browser verification'),detail)
+   assert.equal(detail.includes('Last known contact'),width===1250)
+   await fits('dialog,.connection-detail,.form-actions')
+   await capture('local-profile-'+width)
+   await win.loadFile('../out/renderer/index.html',{query:{plans:String(width)}})
+   await until("document.querySelector('nav')")
+   await press('nav button:nth-child(2)')
+   await until("document.querySelector('.quota-switch')")
+   for(const layout of ['first','last']){
+     await press('.quota-switch button:'+layout+'-child')
+     await until("document.querySelectorAll('.quota-summary,.quota-card').length===28")
+     await run("document.querySelector('.expand-all')?.click()")
+     await until("document.body.innerText.includes('Base credits left')")
+     const content=await run("document.body.textContent")
+     for(const field of ['Team ...123456','USD 0','Extra usage balance','Premium','Claude and GPT models','Volcengine Ark Coding Plan'])assert.ok(content.includes(field),content)
+     for(const value of ['Meta Muse Code','Session','TRAE China','Credits used','0 points','0 credits','Bundled credits','Package expires',
+       'Next credit expiry','USD <0.01','Frozen funds',width===940?'Included allowance':'Included balance'])assert.ok(content.includes(value),value)
+     assert.ok(!content.includes(translate('en','unlimitedWindow')))
+     await fits('body,.quota-line,.quota-card,.card-period')
+     await capture('billing-'+layout+'-'+width)
+   }
+   await press('.quota-switch button:first-child')
+   await press('.quota-actions .primary')
+   await press('#quota-menu button')
+   await until("document.querySelector('.provider-row')")
+   const methods=await run("document.querySelector('.connection-scroll').textContent")
+   for(const label of ['Local sign-in','CLI profile','Team key','API key','Web sign-in','Billing token'])assert.ok(methods.includes(label),label)
+   await capture('billing-methods-'+width)
+   for(const [term,count] of [['local sign-in',8],['web sign-in',8],['cli profile',2],['billing token',2],['team key',1],['api key',8],['',null]]){
+     await run(`(()=>{
+       const input=document.querySelector('.connection-tools input')
+       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(term)})
+       input.dispatchEvent(new Event('input',{bubbles:true}))
+     })()`)
+     await until("document.querySelectorAll('.provider-row').length"+(count?'==='+count:'>28'))
+   }
+   for(const name of ['Meta Muse Code','TRAE China','Doubao Membership','Xiaomi MiMo Token Plan','Xiaomi MiMo API','Tencent TokenHub Personal','Tencent TokenHub Hunyuan','Poe','Hugging Face','Hugging Face Organization','Synthetic','Novita AI','fal.ai',
+     'Antigravity Model Credits','Ollama Cloud','Venice AI','AIHubMix','Qoder Global','Qoder China','StepFun Step Plan (CN)','WorkBuddy / CodeBuddy',
+     'xAI API prepaid','Google Antigravity','Volcengine Ark Coding Plan','Bailian Coding Plan','Grok Build','Kiro','Windsurf']){
+     await run("[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('"+name+"')).click()")
+     await until("document.querySelector('.connection-detail')")
+     if(["Xiaomi MiMo Token Plan","Xiaomi MiMo API","Poe","Hugging Face","Hugging Face Organization","Synthetic","Novita AI","fal.ai","Ollama Cloud","Venice AI"].includes(name)){
+       await until("document.querySelector('#monitor-key')")
+       if(name==='Hugging Face Organization')await until("document.querySelector('#workspace-id')")
+     }else if(name==='xAI API prepaid'){
+       assert.ok(await run("document.querySelector('.connection-detail').textContent.includes('ListPrepaidBalanceChanges')"))
+       assert.ok(await run("(()=>{const input=document.querySelector('#monitor-key');input.value='invalid';return !input.checkValidity()})()"))
+     }else{
+       await press('.form-actions button')
+       await until("document.querySelector('.form-actions')?.textContent.includes('Connect and sync')")
+       await press('.form-actions button.primary')
+       await until("document.querySelector('.connection-detail')?.textContent.includes('Quota check failed')")
+     }
+     await fits('dialog,.connection-detail,.form-actions')
+     await press('dialog .connection-tools button')
+   }
+   await press('dialog .panel-heading>button')
+   await until("document.querySelector('.view-tools [role=status]')?.textContent==='11 / 11'")
    await win.loadFile('../out/renderer/index.html',{query:{single:String(width)}})
    await until("document.querySelector('nav')")
    await press('nav button:nth-child(2)')

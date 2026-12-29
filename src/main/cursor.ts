@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {BrowserWindow,net,session} from 'electron'
-import {cursorReading} from './cursor-reading.ts'
+import {cursorReading,type CursorPath} from './cursor-reading.ts'
 import type {userFiles} from './storage.ts'
 
 const origin='https://cursor.com'
@@ -11,9 +11,10 @@ const dashboard=origin+'/dashboard?tab=usage'
 const partition='persist:arguslens-cursor'
 const store=()=>session.fromPartition(partition)
 
-function query(path:'/api/usage-summary'|'/api/auth/me'){
+function query(path:CursorPath){
+  const post=path==='/api/dashboard/get-sand-usage-status'
   return new Promise<any>((resolve,reject)=>{
-    const request=net.request({url:origin+path,method:'GET',session:store(),useSessionCookies:true,redirect:'manual'})
+    const request=net.request({url:origin+path,method:post?'POST':'GET',session:store(),useSessionCookies:true,redirect:'manual'})
     const timer=setTimeout(()=>{reject();request.abort()},10000)
     request.on('close',()=>clearTimeout(timer))
     request.on('error',()=>reject())
@@ -37,6 +38,11 @@ function query(path:'/api/usage-summary'|'/api/auth/me'){
       })
     })
     request.setHeader('Cache-Control','no-cache')
+    if(post){
+      request.setHeader('Content-Type','application/json')
+      request.setHeader('Origin',origin)
+      request.write('{}')
+    }
     request.end()
   })
 }
@@ -66,7 +72,7 @@ export function cursorAccount(files:ReturnType<typeof userFiles>){
     web.setWindowOpenHandler(()=>({action:'deny'}))
     const guard=(event:Electron.Event,url:string)=>{
       const u=new URL(url)
-      if(u.protocol!=='https:'||!['cursor.com','www.cursor.com','api.workos.com','authenticate.cursor.sh','accounts.spacexsi.com','authenticator.cursor.sh','authenticator.cursor.com','auth.cursor.com','github.com','accounts.google.com','appleid.apple.com','login.microsoftonline.com'].includes(u.hostname))event.preventDefault()
+      if(u.protocol!=='https:'||u.username||u.password||u.port||!['cursor.com','www.cursor.com','api.workos.com','authenticate.cursor.sh','accounts.spacexsi.com','authenticator.cursor.sh','authenticator.cursor.com','auth.cursor.com','github.com','accounts.google.com','appleid.apple.com','login.microsoftonline.com'].includes(u.hostname))event.preventDefault()
     }
     web.on('will-navigate',guard)
     web.on('will-redirect',guard)

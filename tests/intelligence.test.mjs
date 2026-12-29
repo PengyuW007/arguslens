@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createIntelligence,sources,parseFeed,classify} from '../src/main/intelligence.ts'
-import {monitors} from '../src/shared/connections.ts'
+import {monitors,desktopOnly} from '../src/shared/connections.ts'
 
 const now=Date.UTC(2026,11,22)
 const date=new Date(now).toUTCString()
@@ -14,7 +14,10 @@ const rss='<rss><channel><item><title>R to @example: Reset</title><dc:creator>@t
  '<link>https://teapawt.net/thsottiaux/status/1234567890123456789</link></item></channel></rss>'
 const state={meters:[{id:'codex',rows:[{}]}],savedKeys:{}}
 test('match every monitor and keep personal sources separate from API-only accounts',async()=>{
- for(const {id} of monitors)assert.ok(sources[id]?.length)
+ for(const {id} of monitors){
+   if(desktopOnly(id))assert.deepEqual(sources[id],[])
+   else assert.ok(sources[id]?.length)
+ }
  assert.equal(sources['openai-api'].some(s=>s.author==='thsottiaux'),false)
  const news=createIntelligence(async()=>assert.fail('Unexpected network request'))
  assert.deepEqual(await news.read({meters:[{id:'codex',error:'codexLogin'}],savedKeys:{}},[]),[])

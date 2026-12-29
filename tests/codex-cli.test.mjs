@@ -7,9 +7,11 @@ import {syncBuiltinESMExports} from 'node:module'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs,{mkdtempSync,mkdirSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
-import {join} from 'node:path'
+import {join,sep,delimiter} from 'node:path'
 import {tmpdir} from 'node:os'
+import {cliFixture} from './cli-fixture.mjs'
 import {codex,codexCommand,createQuotas} from '../src/main/quotas.ts'
+import {project} from '../src/shared/desktop.ts'
 
 const server=`require('node:readline').createInterface({input:process.stdin}).on('line',line=>{
  const {id,method,params}=JSON.parse(line)
@@ -24,40 +26,52 @@ const server=`require('node:readline').createInterface({input:process.stdin}).on
  if(method==='account/read'&&mode==='rpc')return console.log(JSON.stringify({id,error:{message:'synthetic-private-detail'}}))
  if(method==='account/rateLimits/read'&&mode==='empty')return console.log(JSON.stringify({id,result:{rateLimits:{primary:null,secondary:null}}}))
  if(method==='account/rateLimits/read'&&mode==='error')return console.log(JSON.stringify({id,error:{code:-1}}))
- const result=method==='account/read'?{account:mode==='out'?null:{type:'chatgpt'}}:
+ const result=method==='account/read'?{account:mode==='out'?null:{type:'chatgpt',email:'example@example.org'}}:
  method==='account/rateLimits/read'?{rateLimits:{primary:{usedPercent:20,windowDurationMins:300,resetsAt:2000000000}}}:{}
  console.log(JSON.stringify({id,result}))
 })
 `
 
-test('Desktop launches find NVM Node and distinguish Codex failures',{skip:process.platform==='win32'},async t=>{
- const home=mkdtempSync(join(tmpdir(),'argus-cli-'))
- t.after(()=>rmSync(home,{recursive:true,force:true}))
+test('Desktop launches find NVM Node and distinguish Codex failures',async t=>{
+ const {home,install:installCli}=cliFixture(t,'argus-cli-')
  const env={PATH:join(home,'empty'),NVM_DIR:join(home,'custom')}
  const data=new Map()
  const files={get:key=>data.get(key),put:(key,value)=>data.set(key,value),path:key=>join(home,key)}
- const quotas=createQuotas(files,{},fetch,{codex:()=>codex(home,env)})
+ // Exercise the Unix resolver explicitly on Windows, then use its PATH to
+ // run the selected mock through the native Windows app-server transport.
+ const resolveNvm=environment=>codexCommand(home,environment,'linux')
+ const quotas=createQuotas(files,{},assert.fail,{codex:async()=>{
+   const launch=process.platform==='win32'?(await resolveNvm(env)).env:env
+   return codex(home,launch)
+ }})
  async function check(){
    await quotas.sync('manual','codex')
    return quotas.status().meters.find(m=>m.id==='codex')
  }
  const access=fs.accessSync
  t.mock.method(fs,'accessSync',(path,mode)=>{
-   if(!path.startsWith(home+'/'))throw Error('Outside fixture')
+   if(!path.startsWith(home+sep))throw Error('Outside fixture')
    access(path,mode)
  })
  assert.equal((await check()).error,'codexMissing')
  function install(version){
    const bin=join(env.NVM_DIR,'versions/node',version,'bin')
    mkdirSync(bin,{recursive:true})
+   if(process.platform==='win32'){
+     writeFileSync(join(bin,'node'),'')
+     installCli('codex',server,bin)
+     return bin
+   }
    symlinkSync(process.execPath,join(bin,'node'))
    writeFileSync(join(bin,'codex'),`#!/usr/bin/env node
 ${server}`,{mode:0o755})
    return bin
  }
  const older=install('v24.9.0'),latest=install('v24.15.0')
- assert.equal((await codexCommand(home,env)).exe,join(latest,'codex'))
- assert.equal((await codexCommand(home,{...env,NVM_BIN:older})).exe,join(older,'codex'))
+ const selected=await resolveNvm(env)
+ assert.equal(selected.exe,join(latest,'codex'))
+ assert.equal(selected.env.PATH.split(delimiter)[0],latest)
+ assert.equal((await resolveNvm({...env,NVM_BIN:older})).exe,join(older,'codex'))
  env.MODE='out'
  assert.equal((await check()).error,'codexSignedOut')
  env.MODE='error'
@@ -126,6 +140,8 @@ test('Windows checks use only the existing account and distinguish missing, sign
  writeFileSync(bundle,'')
  const broken=await check('broken')
  assert.equal(broken.left,80)
+ assert.equal(broken.identity,'e•••@example.org')
+ assert.doesNotMatch(JSON.stringify(data.get('codex.meter')),/example/)
  assert.deepEqual(launches.splice(0),[[exe,['app-server']],[bundle,['app-server']]])
  assert.equal(lookups,3)
  assert.equal((await check('out')).error,'codexSignedOut')
@@ -155,6 +171,45 @@ test('Windows checks use only the existing account and distinguish missing, sign
  assert.equal(timeout.codexTimeout,true)
  assert.equal(timeout.codexStep,'account/read')
  assert.equal(launches.length,9)
+})
+
+test('keep Codex credit and plan details in memory and separate from routing and mobile',async t=>{
+ const home=mkdtempSync(join(tmpdir(),'argus-codex-details-'))
+ t.after(()=>rmSync(home,{recursive:true,force:true}))
+ t.mock.timers.enable({apis:['Date'],now:Date.now()})
+ const saved=new Map()
+ const files={path:key=>join(home,key),put:(key,value)=>saved.set(key,value),get:key=>saved.get(key)}
+ const credits={balance:'0',hasCredits:false,unlimited:false}
+ const limits={planType:'prolite',secondary:{windowDurationMins:10080,usedPercent:23},credits}
+ let response={rateLimitsByLimitId:{codex:limits},identity:'e...@example.org'}
+ const q=createQuotas(files,{},assert.fail,{codex:async()=>response})
+ const read=()=>q.status().meters.find(m=>m.id==='codex')
+ const sync=async()=>{await q.refresh('codex');return read()}
+ const first=await sync()
+ assert.equal(first.left,77)
+ assert.equal(first.codexCredits,'0')
+ assert.equal(first.planName,'prolite')
+ assert.equal(first.identity,response.identity)
+ for(const data of [saved.get('codex.meter'),project([first],[],1)]){
+   assert.doesNotMatch(JSON.stringify(data),/prolite|example|identity|codexCredits/)
+ }
+ t.mock.timers.tick(60000)
+ assert.equal(read().identity,undefined)
+ assert.equal(read().codexCredits,undefined)
+ credits.balance='3.125'
+ credits.hasCredits=true
+ assert.equal((await sync()).codexCredits,'3.125')
+ for(const invalid of [null,'','invalid','-2',42]){
+   credits.balance=invalid
+   assert.equal((await sync()).codexCredits,undefined)
+   assert.equal(read().left,77)
+ }
+ credits.unlimited=true
+ credits.balance='0'
+ assert.equal((await sync()).codexCredits,undefined)
+ response={}
+ assert.equal((await sync()).identity,undefined)
+ assert.equal(read().planName,undefined)
 })
 
 test('Desktop Codex is a fallback for empty launch paths on Windows and macOS',async t=>{
