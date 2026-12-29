@@ -9,7 +9,9 @@ for(const key of ['five_hour','seven_day']){
  const row=input.rate_limits?.[key];
  if(Number.isFinite(row?.used_percentage)){
   limits[key]={used_percentage:row.used_percentage,resets_at:Number.isFinite(row.resets_at)?row.resets_at:null};
-  labels.push((key==='five_hour'?'5h ':'7d ')+(100-row.used_percentage)+'% left')
+  const left=100-row.used_percentage;
+  const text=left>0&&left<0.01?'<0.01':left>99.99&&left<100?'>99.99':left.toLocaleString('en-US',{maximumFractionDigits:2});
+  labels.push((key==='five_hour'?'5h ':'7d ')+text+'% left')
  }
 }
 const file=path.join(process.env.CLAUDE_CONFIG_DIR||path.join(os.homedir(),'.claude'),'arguslens-limits.json');

@@ -305,10 +305,10 @@ export function Tasks({d,ui,selection,onChange,filters,drill,parent,back}:{
            <article>
              <h3>{t('composition')}</h3>
              <div className="token-parts">
-               <div style={{background:total?'conic-gradient('+stops.join(',')+')':'var(--border)'}}><b>{compactCount(total)}</b></div>
+               <div style={{background:total?'conic-gradient('+stops.join(',')+')':'var(--border)'}}><b title={number(total)}>{compactCount(total)}</b></div>
                <div>{[3,0,1,2,4].map(i=><div key={i} title={number(totals[i])}>
                  <i style={{background:colors[i]}}/>{shortLabel(tokenLabels[i])}
-                 <b className={tokenLabels[i]}><UsageNumber amount={totals[i]} ui={ui}/></b><span>{total?Math.round(100*totals[i]/total)+'%':'—'}</span>
+                 <b className={tokenLabels[i]}><UsageNumber amount={totals[i]} ui={ui}/></b><span title=""><Percent value={total?100*totals[i]/total:null}/></span>
                </div>)}</div>
              </div>
            </article>

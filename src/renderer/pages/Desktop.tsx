@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {menuIdentity} from '../../shared/accountIdentity'
-import {compactCount} from '../../shared/count'
+import {compactCount,durationValue} from '../../shared/count'
 import {Count,Money,Percent} from '../../shared/NumberDetail'
 import React,{useEffect,useRef,useState} from 'react'
 import {desktopMessage,type Message} from '../../shared/i18n'
@@ -42,7 +42,7 @@ function SyncPanel({state,ui,view,select,refreshing,failed}:{
      {icon('desktop')}
      {sources.length>1?<select aria-label={t('readingSource')} aria-describedby="source-scope"
        title={t('sourceScope')} value={view} onChange={e=>select(e.target.value)}>
-       <option value="">{t('allDevices')} ({sources.length})</option>
+       <option value="">{t('allDevices')} ({compactCount(sources.length)})</option>
        {sources.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}
      </select>:sources[0]?.label??t('readingSource')+' —'}
      {sources.length>1&&<span hidden id="source-scope">{t('sourceScope')}</span>}
@@ -59,13 +59,13 @@ function SyncPanel({state,ui,view,select,refreshing,failed}:{
 }
 
 function Readings({state,view,ui}:{state:DesktopState,view:string,ui:Display}){
- const {t,number,clock:{zone},eventTime,fullTime}=ui
+ const {t,clock:{zone},eventTime,fullTime}=ui
  const now=Date.now()
  const {meters,usage,start,gaps,stale:staleUsage}=summary(state.devices.filter(d=>!view||view===d.device),now,zone)
  const total=usage.reduce((t,g)=>({calls:t.calls+g.calls,tokens:t.tokens+g.tokens,usd:t.usd+g.usd}),{calls:0,tokens:0,usd:0})
  type Reading=typeof meters[number]['rows'][number]
  function period(r:Reading){
-   if(r.hours)return number(r.hours)+' '+t(r.hours===1?'hour':'hours')
+   if(r.hours)return durationValue(r.hours)+' '+t(r.hours===1?'hour':'hours')
    return r.period?t(r.period):'—'
  }
  const [before,after]=t('quotaLeft').split('{value}%')

@@ -66,7 +66,8 @@ try {
           ] } }];
         if (mode === "resets") devices.push({ device: "test", platform: "Mac", received: now - 240000,
           payload: { tasks: [], collected: now - 240000, meters: [{ id: "codex", at: now - 240000,
-            rows: [5,168].map(hours => ({ value: 30.123456, period: "hours", hours, reset: now + hours * 3600000 })) }] } });
+            rows: [5,168].map(hours => ({ value: 30.123456, period: "hours", hours, reset: now + hours * 3600000 })) },
+            { id: "deepseek", at: now - 240000, rows: [{ currency: "USD", value: 117.7122044 }] }] } });
         if (cards) devices.push({ device: "synthetic", platform: "Mac", received: now,
           payload: { tasks: [], collected: now, meters: [
             { id: "codex", at: now, rows: [
@@ -191,7 +192,8 @@ try {
           assert.equal(await page.locator(".aq .aq-row time").count(), 2);
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
           await page.screenshot({ path: directory + "/" + language + "-" + width + "-quota.png" });
-          const reading = page.locator(".aq-reading").first();
+          const reading = page.locator(".aq-reading").filter({ hasText: "30.12%" }).first();
+          assert.equal(await page.locator(".aq meter").first().getAttribute("aria-valuetext"), "30.1235%");
           const numberToggle = reading.locator(".number-toggle");
           await numberToggle.click();
           const detail = reading.locator(".number-inline");
@@ -210,6 +212,13 @@ try {
           await detail.locator("button").press("Escape");
           assert.equal(await numberToggle.getAttribute("aria-expanded"), "false");
           assert.ok(await numberToggle.evaluate(el => document.activeElement === el));
+          const wallet = page.locator('.aq .number-toggle[aria-label="USD 117.71"]');
+          await wallet.click();
+          const amount = page.locator(".aq .number-inline");
+          assert.equal(await amount.locator("bdi").innerText(), "USD 117.71");
+          await page.screenshot({ path: directory + "/" + language + "-" + width + "-balance.png" });
+          await amount.locator("button").click();
+          assert.equal(await page.evaluate(() => window.copied), "117.7122044");
           await page.evaluate(() => localStorage.removeItem("arguslens.mobile.dismissedResets"));
           mode = "cards";
           await page.reload();

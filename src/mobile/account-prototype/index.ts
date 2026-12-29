@@ -199,7 +199,7 @@ function picker(t:Copy, state:Extract<Screen,{step:'choose'}>) {
       if (card.supported) {
         const active = connectedCount(card, state.connections)
         const count = card.options.filter(o => o.entry.monitor).length
-        const label = count > 1 ? count + ' ' + t.choices : t.connect
+        const label = count > 1 ? compactCount(count) + ' ' + t.choices : t.connect
         const action = element('strong', active ? t.active : label,
           active ? 'active' : 'connect')
         if (active && count === 1) action.prepend(icon('success'))

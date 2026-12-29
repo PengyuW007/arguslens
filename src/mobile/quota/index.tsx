@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {durationValue,formatNumber} from '../../shared/count'
 import {Count,Money,Percent} from '../../shared/NumberDetail'
 import {subscriptions} from './aggregate'
 import {useLabels} from '../language'
@@ -19,7 +20,7 @@ import './quota.css'
 function countdown(ms: number, t: ReturnType<typeof useLabels>['t']) {
   const minutes = Math.ceil(ms / 60000)
   return [Math.floor(minutes / 1440), Math.floor(minutes / 60) % 24, minutes % 60]
-    .map((n, i) => n ? t(['{n}d', '{n}h', '{n}m'][i], {n}) : '').filter(Boolean).join(' ')
+    .map((n, i) => n ? t(['{n}d', '{n}h', '{n}m'][i], {n:durationValue(n)}) : '').filter(Boolean).join(' ')
 }
 
 const statusLabels = {
@@ -33,8 +34,8 @@ function windowLabel(label:string, labels:ReturnType<typeof useLabels>) {
   if (label === 'Credit balance') return translate(labels.language,'accountCredit')
   if (label === 'Key limit') return translate(labels.language,'keyLimit')
   if (label === 'weekly') return labels.t('Weekly')
-  const hours = label.match(/^(\d+) hours$/)
-  return hours ? hours[1] + ' ' + translate(labels.language,'hours') : labels.t(label)
+  const hours = label.match(/^(\d+(?:\.\d+)?) hours$/)
+  return hours ? durationValue(hours[1]) + ' ' + translate(labels.language,Number(hours[1])===1?'hour':'hours') : labels.t(label)
 }
 
 function scopeLabel(scope:string, {language,t}:ReturnType<typeof useLabels>) {
@@ -52,7 +53,7 @@ function Meter({account, reading, now, grouped, showTime, expanded, children}: {
   showTime: boolean, expanded: boolean, children?: React.ReactNode
 }) {
   const labels = useLabels()
-  const {t, local, number, language} = labels
+  const {t, local, language} = labels
   const label = windowLabel(reading.label, labels)
   const state = status(account, reading, now)
   const past = !reading.balance && reading.reset <= now
@@ -77,7 +78,7 @@ function Meter({account, reading, now, grouped, showTime, expanded, children}: {
         <b>{language === 'zh' && caption} {spent && translate(language,'amountSpent').replace('{amount}','')}{value} {language === 'en' && !balance && caption}</b>
       </div>
       {spent && <div>{translate(language,'keyLimit')} · {t('Unknown')}</div>}
-      {!balance && <meter aria-label={annotate(label)} min="0" max="100" value={remaining}/>}
+      {!balance && <meter aria-valuetext={formatNumber(remaining,'percent','detail')} aria-label={annotate(label)} min="0" max="100" value={remaining}/>}
       {!balance && (reviews ? <div>{annotate(t('{remaining} of {limit} reviews')).split(/(\{remaining\}|\{limit\})/).map(part =>
         part === '{remaining}' ? <Count key={part} value={reviews[1]}/> :
         part === '{limit}' ? <Count key={part} value={reviews[2]}/> : part
@@ -93,7 +94,7 @@ function Meter({account, reading, now, grouped, showTime, expanded, children}: {
         <ResetTime reading={reading} now={now} expanded={expanded}/>
       </>}
       {(balance || showTime) && <div className="aq-updated">{t(outdated ? 'Last successful reading' : 'Updated')} · {local.format(reading.at ?? account.synced)}</div>}
-      {!balance && !outdated && !!reading.earlyHours && <aside>{t('Forecast · Runs out {n}h before reset', {n:number(reading.earlyHours)})}</aside>}
+      {!balance && !outdated && !!reading.earlyHours && <aside>{t('Forecast · Runs out {n}h before reset', {n:durationValue(reading.earlyHours)})}</aside>}
       {children}
     </div>
   </section>

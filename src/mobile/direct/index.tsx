@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {formatNumber} from '../../shared/count'
 import {Count,Money,Percent} from '../../shared/NumberDetail'
 import {useEffect, useRef, useState} from 'react'
 import type {Session} from '../auth-client'
@@ -28,7 +29,7 @@ function Reading({item,now,historical}:{item:Connection,now:number,historical:bo
         <span>{t.windows[i]}</span>
         {reset <= now ? <small>{t.refreshDue}</small> : <>
           <b>{language==='zh' && caption+' '}<Percent value={remaining}/>{language==='en' && ' '+caption}</b>
-          <progress value={remaining} max={100} aria-label={t.windows[i]}/>
+          <progress aria-valuetext={formatNumber(remaining,'percent','detail')} value={remaining} max={100} aria-label={t.windows[i]}/>
           <small>{t.resets} · {fullStamp(reset)}</small>
         </>}
       </div>)}

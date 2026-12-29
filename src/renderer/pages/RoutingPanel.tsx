@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import React,{useEffect,useState} from 'react'
+import {compactCount} from '../../shared/count'
 import {routingCandidates,type RoutingCheck} from '../../shared/ipc'
 import {displayValue,type Message} from '../../shared/i18n'
 import type {Display} from '../display'
@@ -40,7 +41,7 @@ export function RoutingPanel({report,rescan,d,ui,busy,act,msg,clear}:{
      {!d.installed&&<div className="routing-check">
        <div className="routing-tools">
          <b role="status">{!report?t('checking'):report.error?t(report.error):!report.opencode?t('noLocalTool'):ready?
-           t(matches.length===1?'oneModel':'modelCount').replace('{count}',String(matches.length)):
+           t(matches.length===1?'oneModel':'modelCount').replace('{count}',compactCount(matches.length)):
            t(report.detected?'noModelMatches':'noModels')}</b>
          <button disabled={!report||busy} onClick={()=>{clear();rescan()}}>{t('rescan')}</button>
        </div>

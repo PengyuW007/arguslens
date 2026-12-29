@@ -398,7 +398,7 @@ async function test(win){
        ['—','<0.01','0.00','999.99K','117.71','1M','8.13','66.86'])
      const details=await run("Array.from(document.querySelectorAll('.trend-chart button'),b=>b.ariaDescription)")
      assert.deepEqual(details.map(text=>text.split('\n')[0]),
-       ['—','0.006','0.00','999,994.00','117.7122','999,995.00','8.1346','66.856'].map(value=>translate(lang,'estimateUSD')+'  '+value))
+       ['—','<0.01','0.00','999,994.00','117.71','999,995.00','8.13','66.86'].map(value=>translate(lang,'estimateUSD')+'  '+value))
      assert.ok(details[3].includes(translate(lang,'modelCalls')+'  999,994\n'+translate(lang,'usageTokens')+'  257,100'))
      await run("document.querySelector('.trend-chart button:nth-child(5) b').dispatchEvent(new MouseEvent('mouseover',{bubbles:true}))")
      assert.equal(await run("document.querySelector('.analytics-page .number-hint:not([hidden])').textContent"),
@@ -408,12 +408,12 @@ async function test(win){
      assert.equal(await run("document.querySelector('.trend-total b:last-child button').dataset.raw"),'66.8559872')
      assert.ok(await run("document.querySelector('.usage-group>summary').textContent.includes('USD 66.86')"))
      await run("document.querySelector('.trend-total b:last-child button').dispatchEvent(new FocusEvent('focusin',{bubbles:true}))")
-     await until("document.querySelector('.analytics-page .number-hint:not([hidden])')?.textContent.startsWith('66.856 · ')")
+     await until("document.querySelector('.analytics-page .number-hint:not([hidden])')?.textContent.startsWith('66.86 · ')")
      await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>window.copied=text}})")
      await run("document.querySelector('.trend-total b:last-child button').click()")
      await until("window.copied==='66.8559872'")
      const feedback=await run("document.querySelector('.analytics-page .number-hint:not([hidden])').textContent")
-     assert.equal(feedback,'✓ '+translate(lang,'copy')+' · 66.856')
+     assert.equal(feedback,'✓ '+translate(lang,'copy')+' · 66.86')
      await run("document.querySelector('.trend-chart button:nth-child(2)').click()")
      await until("document.querySelector('.trend-total').innerText.includes('<0.01')")
      await switchZone('Asia/Shanghai')
@@ -513,7 +513,7 @@ async function test(win){
      const balance='.alert-line.wallet .metric .number-detail'
      assert.equal(await run(`document.querySelector('${balance}').textContent`),'CNY 25.12')
      await run(`document.querySelector('${balance}').click()`)
-     await until("document.querySelector('#notifications:popover-open .number-detail-tip:popover-open bdi')?.textContent==='CNY 25.1235'")
+     await until("document.querySelector('#notifications:popover-open .number-detail-tip:popover-open bdi')?.textContent==='CNY 25.12'")
      await run("document.querySelector('#notifications .number-copy').click()")
      await until("window.copied==='25.12345'")
      await pressAlert('#notifications .textbtn')

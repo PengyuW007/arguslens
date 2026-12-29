@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import React,{useMemo,useState} from 'react'
-import {compactCount,formatMoney,percentage,formatNumber} from '../../shared/count'
+import {compactCount,percentage,formatNumber} from '../../shared/count'
+import {Money,Percent,PercentChange} from '../../shared/NumberDetail'
 import type {Lens} from '../../shared/ipc'
 import {measure,type Activity,type Analysis,type Measurement} from '../../shared/usage'
 import type {Display} from '../display'
@@ -28,11 +29,12 @@ function value(m:MeasureKey,row:Measurement){
  if(m==='seconds')return row.timed?row.elapsed/row.timed/1000:null
  return row[m]
 }
-function label(ui:Display,m:MeasureKey,n:number|null){
- if(m==='cache')return percentage(n,true)
+function label(ui:Display,m:MeasureKey,n:number|null,mode:'compact'|'detail'='compact'){
  if(n===null)return '—'
- if(m==='usd')return '$'+formatMoney(n)
- return m==='seconds'?ui.t('durationSeconds').replace('{n}',compactCount(n)):compactCount(n)
+ if(m==='usd')return '$'+formatNumber(n,'money',mode)
+ if(m==='cache')return formatNumber(n,'hitRate',mode)
+ if(m==='seconds')return ui.t('durationSeconds').replace('{n}',formatNumber(n,'duration',mode))
+ return formatNumber(n,'count',mode)
 }
 
 function summarize(result:Analysis,provider:string){
@@ -87,7 +89,7 @@ function Chart({daily,metric,ui,inspect,mode,result,provider}:{ui:Display,daily:
      const n=value(metric,row),usd=value('usd',row)
      const future=hourly&&day===ui.clock.day&&i>currentHour
      const period=hourly?day+' '+String(i).padStart(2,'0')+':00':row.day
-     const tooltip=future?ui.t('chartFuture'):!row.calls?ui.t('chartMissing'):ui.t('usageCalls')+'  '+ui.number(row.calls)+' · '+ui.t('usageTokens')+'  '+ui.number(row.tokens)+' · '+ui.t('cost')+'  '+(usd===null?ui.t('chartUnpriced'):'$'+formatNumber(usd,'money','detail'))
+     const tooltip=future?ui.t('chartFuture'):!row.calls?ui.t('chartMissing'):ui.t('usageCalls')+'  '+ui.number(row.calls)+' · '+ui.t('usageTokens')+'  '+ui.number(row.tokens)+' · '+ui.t('cost')+'  '+(usd===null?ui.t('chartUnpriced'):label(ui,'usd',usd,'detail'))
      const slot=hourly?((new Date(day).getUTCDay()+6)%7)*24+i:undefined
      return <button key={period} aria-label={period+' · '+tooltip} data-tooltip={tooltip} aria-disabled={!row.calls||future} data-state={future?'future':!row.calls?'missing':n===null?'unpriced':n===0?'zero':'value'}
        onClick={()=>{if(row.calls&&!future)inspect({day:row.day,slot})}}>
@@ -111,12 +113,13 @@ function Ranking({rows,ui,metric,providers=false,inspect}:{rows:Activity[],ui:Di
      {sorted.map(({key,n,provider,model})=>{
        const name=providers?providerName(provider):model||'—'
        const share=n!==null&&total?n/total*100:null
-       return <button key={key} className="rank-row" title={providerName(provider)+(providers?'':' / '+name)+' · '+formatNumber(n,metric==='usd'?'money':'count','detail')}
+       const detail=providerName(provider)+(providers?'':' / '+name)+' · '+label(ui,metric,n,'detail')+' · '+formatNumber(share,'percent','detail')
+       return <button key={key} className="rank-row" title={detail} aria-label={detail}
          onClick={()=>inspect(providers?{provider}:{provider,model})}>
          <span>{name} ↗</span>
          <i><i style={{width:(share??0)+'%'}}/></i>
          <span>{label(ui,metric,n)}</span>
-         <b>{share===null?'—':share.toFixed(1)+'%'}</b>
+         <b>{percentage(share)}</b>
        </button>
      })}
    </div>
@@ -126,7 +129,7 @@ function Ranking({rows,ui,metric,providers=false,inspect}:{rows:Activity[],ui:Di
 function Projects({projects,metric,ui}:{projects:ReturnType<typeof summarize>['projects'],metric:Metric,ui:Display}){
  const [all,expand]=useState(false)
  const sorted=projects.toSorted((a,b)=>(value(metric,b)??-1)-(value(metric,a)??-1)||b.calls-a.calls)
- const cells=(r:Measurement)=>projectMetrics.map(m=><span key={m} data-active={m===metric} title={formatNumber(value(m,r),m==='usd'?'money':'count','detail')}>{label(ui,m,value(m,r))}</span>)
+ const cells=(r:Measurement)=>projectMetrics.map(m=><span key={m} data-active={m===metric} title={label(ui,m,value(m,r),'detail')}>{label(ui,m,value(m,r))}</span>)
  return <article className="analysis-projects">
    <div className="page-title"><h3>{ui.t('projects')} · {compactCount(projects.length)}</h3>
      {projects.length>5&&<button onClick={()=>expand(!all)}>{ui.t(all?'topProjects':'allProjects')}</button>}
@@ -192,15 +195,15 @@ export function Analytics(props:Props){
  const prior=summary?value('usd',summary.previous):null
  const peak=summary&&usd!==null?Math.max(...summary.daily.map(row=>row.usd)):null
  const delta=usd!==null&&prior?(usd-prior)*100/prior:null
- const cards:[string,number|string][]=total?(showTrends?[
-   [t('estimatedCost'),label(ui,'usd',usd)],
-   [t('averageCost'),label(ui,'usd',usd===null?null:usd/range)],
-   [t('peakCost'),label(ui,'usd',peak)],
-   [t('costChange'),(delta&&delta>0?'+':'')+percentage(delta)]
+ const cards:[string,React.ReactNode][]=total?(showTrends?[
+   [t('estimatedCost'),<Money prefix="$" value={usd}/>],
+   [t('averageCost'),<Money prefix="$" value={usd===null?null:usd/range}/>],
+   [t('peakCost'),<Money prefix="$" value={peak}/>],
+   [t('costChange'),<PercentChange value={delta}/>]
  ]:[
    [t('modelCalls'),total.calls],
    [t('totalTokens'),total.tokens],
-   [t('cacheHitRate'),label(ui,'cache',value('cache',total))],
+   [t('cacheHitRate'),<Percent fixed value={value('cache',total)}/>],
    [t('dailyAverage'),Math.round(total.tokens/range)]
  ]):[]
  return <div className="analytics-page" ref={root}>
@@ -233,7 +236,7 @@ export function Analytics(props:Props){
            <button aria-pressed={!heat} onClick={()=>setHeat(false)}>{t(range===1?'hourlyTokens':'dailyUsage')}</button>
            <button aria-pressed={heat} onClick={()=>setHeat(true)}>{t('activityGrid')}</button>
          </div>}
-         {showTrends?<small title={t('estimateHelp')+' '+t('sharedHelp')}>
+         {showTrends?<small title={t('pricedCalls')+' '+ui.number(total.recorded+total.catalogPrice)+' / '+ui.number(total.calls)+' · '+t('estimateHelp')+' '+t('sharedHelp')}>
            {t('pricedCalls')} {compactCount(total.recorded+total.catalogPrice)} / {compactCount(total.calls)}
          </small>:<small title={heat?t('activityHelp'):undefined}>
            {heat||range===1?ui.clock.zone:t('usageTokens')}

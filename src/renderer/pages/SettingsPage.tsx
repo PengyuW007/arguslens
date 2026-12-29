@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import React,{useEffect,useState} from 'react'
+import {compactCount} from '../../shared/count'
 import {Legal} from '../../shared/Legal'
 import {monitors} from '../../shared/connections'
 import type {Message} from '../../shared/i18n'
@@ -87,7 +88,7 @@ export function SettingsPage({api,ui,d,languages,busy,act,msg,reminders,routing,
  const matches=routingCandidates(report).length
  const available=routingShortcut(d.installed,report)
  const status=!report?t('checking'):report.error&&!d.installed?t(report.error):!report.opencode?t('noLocalTool'):
-   d.installed?t('routingOn'):matches?t(matches===1?'oneModel':'modelCount').replace('{count}',String(matches)):
+   d.installed?t('routingOn'):matches?t(matches===1?'oneModel':'modelCount').replace('{count}',compactCount(matches)):
    t(report.detected?'noModelMatches':'noModels')
  function go(next:Section,id?:string){
    clear()
@@ -107,7 +108,7 @@ export function SettingsPage({api,ui,d,languages,busy,act,msg,reminders,routing,
        {sections.map(key=><button key={key} data-section={key} aria-pressed={active===key} onClick={()=>go(key)}>{symbol(key)}{t(key)}</button>)}
      </div>
      {section==='toolIntegrations'&&<section className="integrations">
-       <div className="panel-heading"><h3>{t('toolIntegrations')} <small aria-live="polite">{t('localDetection')} · {tools.filter(tool=>tool.detected).length}</small></h3>
+       <div className="panel-heading"><h3>{t('toolIntegrations')} <small aria-live="polite">{t('localDetection')} · {compactCount(tools.filter(tool=>tool.detected).length)}</small></h3>
          <button disabled={!report} onClick={rescan}>{icon('refresh',15)}{t(report?'rescan':'checking')}</button>
        </div>
        <article>{tools.map(({id,name,detected,history})=>{

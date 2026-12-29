@@ -2,7 +2,8 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {Price} from '../../shared/NumberDetail'
+import {durationValue} from '../../shared/count'
+import {Count,Price} from '../../shared/NumberDetail'
 import {compactCount,UsageNumber} from './UsageNumber'
 import React,{useMemo,useState} from 'react'
 import {matchesModel,type ListedModel} from '../../shared/connections'
@@ -36,8 +37,10 @@ const pageSize=40
 type Rate={amount:number,period:number,unit:'requests'|'tokens'}
 type Limits={account:Rate[],workspace:Rate[]}
 
-function RateLimits({limits,number}:{limits:Limits,number:(value:number)=>string}){
-  const format=(rates:Rate[])=>rates.map(rate=>number(rate.amount)+' '+rate.unit+' / '+number(rate.period)+' s').join(' · ')||'—'
+function RateLimits({limits}:{limits:Limits}){
+  const format=(rates:Rate[])=>rates.length?rates.map((rate,i)=><React.Fragment key={i}>
+    {i>0&&' · '}<Count value={rate.amount}/> {rate.unit} / {durationValue(rate.period)} s
+  </React.Fragment>):'—'
   return <div className="model-rates">
     <div>Account · {format(limits.account)}</div>
     <div>Workspace · {format(limits.workspace)}</div>
@@ -86,7 +89,7 @@ export function ModelList({models,initial,t,number,access}:{
           <small>{limits?'Rate limits':<StatusBadge state={visible?'keyVisible':'modelUnverified'} t={t}/>}
             {[...Array.from(sources,t),...(info?['Models.dev']:[])].join(' · ')}</small>
         </div>
-        {limits&&<RateLimits limits={limits} number={number}/>}
+        {limits&&<RateLimits limits={limits}/>}
         <div className="model-stats">
           <span>{t('contextWindow')} <b>{limitValue(info?.limit.context)}</b></span>
           <span>{t('maxOutput')} <b>{limitValue(info?.limit.output)}</b></span>

@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-28 - Align numeric precision across desktop and mobile views
+
+- Limit USD and CNY costs, balances and budgets to two decimal places in charts, summaries, details, alerts and accessible text. Preserve signed sub-cent indicators, unpriced values, model rates and original values for copying and export.
+- Use consistent formatting for token shares, rankings, signed changes, time intervals, model limits, counts and mobile pagination. Keep precise quota readings behind accessible meter labels and round the optional Claude Code status line.
+- Document the rules and cover rounding boundaries, keyboard and pointer hints, clipboard values and exports with synthetic tests. Rebuild the clients. Users of an existing Claude Code status line can update the command to adopt the new display. No data migration is required.
+
 ### 2026-12-28 - Keep read Intelligence posts in the desktop bell
 
 - Keep eligible posts in place with a muted Read label and let users reopen their details. Count unread reminder phases and active account alerts in the badge. Preserve the final 30-minute reminder, expiry rules and account alert dismissals.

@@ -2,7 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {percentage} from '../../shared/count'
+import {durationValue,percentage} from '../../shared/count'
 import {Money,Percent} from '../../shared/NumberDetail'
 import {OpenAICredits} from '../../shared/OpenAICredits'
 import {Collapsible,CollapsibleContent,CollapsibleTrigger} from '../collapsible'
@@ -69,7 +69,7 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
  const {root,hint}=useUsageNumbers<HTMLDivElement>(ui,settings??layout)
  useEffect(()=>{if(settings)dialog.current?.showModal()},[settings])
  function period(row:any){
-   if(row.period==='hours')return number(row.hours)+' '+t(row.hours===1?'hour':'hours')
+   if(row.period==='hours')return durationValue(row.hours)+' '+t(row.hours===1?'hour':'hours')
    return row.period?t(row.period):row.title||''
  }
  const meters=news.meters.filter(m=>accounts.has(m.id))

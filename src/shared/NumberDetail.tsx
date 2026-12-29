@@ -132,6 +132,10 @@ export function Percent({value,fixed=false,summary=false,inline=false}:{value?:n
   return <Metric kind={fixed?'hitRate':'percent'} value={value} summary={summary} inline={inline}/>
 }
 
+export function PercentChange({value}:{value:number|null}) {
+  return <Metric kind="change" value={value}/>
+}
+
 export function Price({value}:{value?:number}) {
   return <Metric kind="price" value={value}/>
 }
