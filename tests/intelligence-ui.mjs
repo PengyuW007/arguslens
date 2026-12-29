@@ -13,11 +13,11 @@ const preload=join(directory,'mock.cjs')
 writeFileSync(preload,`
 const {contextBridge}=require('electron')
 const args=new URLSearchParams(location.search),toronto=args.has('toronto')
-const morning=args.has('morning')
+const morning=args.has('morning'),delivered=args.has('delivered')
 const deadline=Date.parse('2026-12-27T19:00:00-05:00')
-const now=morning?Date.parse('2026-12-27T08:44:10-05:00'):
+const now=delivered?Date.parse('2026-12-28T18:55:45-05:00'):morning?Date.parse('2026-12-27T08:44:10-05:00'):
  args.has('midnight')?Date.parse('2026-12-27T23:59:50-05:00'):toronto?deadline-30000:Date.now()
-const remaining=morning?89:93
+const remaining=delivered?99:morning?89:93
 let checks=[]
 const item={kind:'resetNews',date:now-600000,text:'Sample announcement: Reset in 2 hours.'+(args.has('long')?'LongLabel'.repeat(22):''),url:'https://x.com/example/status/1',reply:true}
 const feed={id:'https://example.com/rss',author:'example',ids:['codex'],at:now,items:[item]}
@@ -70,6 +70,8 @@ if(args.has('multi')){
 if(toronto){
  feed.author='thsottiaux'
  feed.items=[{...item,date:deadline-600000,text:'Codex weekly reset by 4pm PST today.'}]
+ if(delivered)feed.items=[{...item,date:Date.parse('2026-12-28T18:03:00-05:00'),
+   text:'We considered some changes, but instead we will ship a reset by 4pm PST.'}]
  if(morning)feed.items=[
    {...item,date:Date.parse('2026-12-25T22:49Z'),text:'Codex weekly reset tomorrow by 4pm PST.'},
    {...item,date:Date.parse('2026-12-26T22:49Z'),url:item.url+'4',text:'A second Codex weekly reset tomorrow by 4pm PST.'}
@@ -92,7 +94,7 @@ contextBridge.exposeInMainWorld('lens',{
  dashboard:async()=>({rows:[],sessions:[],events:[],meters:toronto?[
    {id:'go',at:now,left:100,rows:[{period:'hours',hours:5,value:100,reset:now+18000000}]},
    {id:'codex',at:checks.length?deadline+1000:now,left:checks.length>1?100:remaining,
-     rows:[{period:'hours',hours:168,value:checks.length>1?100:remaining,reset:checks.length>1?deadline+168*3600000:Date.parse('2027-01-02T17:56:54-05:00')}]}
+     rows:[{period:'hours',hours:168,value:checks.length>1?100:remaining,reset:delivered?Date.parse('2027-01-04T18:36:27-05:00'):checks.length>1?deadline+168*3600000:Date.parse('2027-01-02T17:56:54-05:00')}]}
  ]:[...(args.has('multi')?[{id:'go',at:now,left:72,rows:[{period:'hours',hours:5,value:72,reset:now+14400000}]}]:[]),{id:'codex',at:now,left:args.has('multi')?51:early?82:null,error:args.has('reports')?'codexUnavailable':undefined,
   previouslyConnected:args.has('reports'),
   rows:args.has('multi')||args.has('busy')||args.has('rounds')||early?[{period:'hours',hours:5,value:82,reset:now+7200000},{period:'weekly',value:early?91:51,reset:now+172800000}]:[{period:'weekly',value:50}]},
@@ -341,6 +343,17 @@ try{
   await click('.forecast-source button:last-child')
   await wait("!!document.querySelector('.early-reset[data-phase=recovered]')")
   assert.deepEqual(await run("window.lens.checks()"),['codex','codex'])
+  await win.loadFile('../out/renderer/index.html',{query:{lang,toronto:'1',delivered:'1'}})
+  await run("Date.now=()=>Date.parse('2026-12-28T18:56:29-05:00');void 0")
+  await click('nav button:nth-child(2)')
+  await wait("document.querySelectorAll('.early-reset[data-phase=recovered]').length===2")
+  assert.ok(await run("!document.querySelector('.quota-announcement,.news-link')&&document.querySelector('.quota-overview .early-reset small').textContent.includes(':36:27')"))
+  await click('.quota-switch button:last-child')
+  await wait("!!document.querySelector('.quota-card .early-reset[data-phase=recovered]')")
+  assert.ok(await run("!document.querySelector('.forecast-source').textContent.includes('00:03:31')"))
+  await click('.forecast-source button')
+  await wait("!!document.querySelector('.news-schedule[data-recovered=true] time')")
+  assert.ok(await run("!document.querySelector('.news-schedule strong,.news-link')&&document.querySelector('.news-schedule time').title.includes(':00:00')"))
   await run('localStorage.clear()')
   await win.loadFile('../out/renderer/index.html',{query:{lang,multi:'1'}})
   await click('nav button:nth-child(2)')

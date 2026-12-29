@@ -16,6 +16,7 @@ import {display} from './display'
 import {Alerts,icon} from './pages/Alerts'
 import {resolveDates,type Drill,type Period} from './pages/UsageFilters'
 import {Tasks} from './pages/Tasks'
+import {showReading} from './quota-view'
 import {Quota} from './pages/Quota'
 import {SettingsPage,useRoutingCheck,routingShortcut} from './pages/SettingsPage'
 import {Analytics} from './pages/Analytics'
@@ -153,7 +154,6 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  const routing=useRoutingCheck(api,!!d&&(page===1||preferences),d?.installed)
  const reminders=useAlerts(d?.meters)
  const codex=d?.meters?.find(m=>m.id==='codex')
- const news=useNews(api,JSON.stringify([d?.excluded,d?.savedKeys,!!codex?.rows?.length&&!codex.error]))
  const [visit,reveal]=useState(0)
  function showIntelligence(){navigate(3);reveal(v=>v+1)}
  const [msg,notice]=useState<Message>(),[action,wait]=useState<Action>()
@@ -161,6 +161,15 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  const busy=!!action,syncing=action==='sync'
  const clock=useSystemTime()
  const ui=useMemo(()=>display(lang,clock),[lang,clock])
+ const meters=(d?.meters||[]).filter((m:any)=>!d.excluded?.['monitor:'+m.id]&&showReading(m,d.savedKeys?.[m.id]))
+ const news=useNews(api,JSON.stringify([d?.excluded,d?.savedKeys,!!codex?.rows?.length&&!codex.error]),meters,ui)
+ const tickForecasts=page===1&&news.events.length>0
+ const [,tick]=useState(0)
+ useEffect(()=>{
+   if(!tickForecasts)return
+   const timer=setInterval(()=>tick(n=>n+1),1000)
+   return ()=>clearInterval(timer)
+ },[tickForecasts])
  const {t}=ui
  function showSettings(next:typeof settings){
    if(next)notice(undefined)
