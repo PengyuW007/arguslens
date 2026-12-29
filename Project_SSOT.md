@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-29 - Separate desktop account preferences from service settings
+
+- Group ArgusLens sign-in, devices, sync status, language, appearance and time zone in the desktop brand menu. Keep the language selector exclusively in that menu. Sign-in, device, provider and routing dialogs use the selected language.
+- Distinguish AI provider connections from the ArgusLens account. Keep tool integrations, alerts and About in Settings. Show the package version with the existing source and license information. Preserve the settings section, unsaved input and return destination during preference changes.
+- Update the guides and release checklist. Cover keyboard navigation, focus, form state and legal information in mock desktop tests. Rebuild the desktop app. No migration or mobile update is required.
+
 ### 2026-12-29 - Add local appearance controls to desktop and mobile
 
 - Add System, Light and Dark to both ArgusLens menus. Follow the device by default, remember manual choices locally and apply them before the first page renders. Keep filters, form entries and account data intact.

@@ -17,7 +17,7 @@ export function TrendIcon(){
  return icon('M2 13l6-6 4 4 6-7M4 17v-1m6 1v-4m6 4v-6')
 }
 
-export function QuotaActions({ui:{t,lang},installed,routingVisible,trends,showSettings}:{
+export function QuotaActions({ui:{t,lang,providerConnections},installed,routingVisible,trends,showSettings}:{
  ui:Display,installed:boolean,routingVisible:boolean,trends:()=>void,showSettings:(value:Settings)=>void
 }){
  const menu=useRef<HTMLDivElement>(null)
@@ -47,7 +47,7 @@ export function QuotaActions({ui:{t,lang},installed,routingVisible,trends,showSe
      }}>
        <button aria-haspopup="dialog" onClick={()=>choose('accounts')}>
          {icon('M7 2v4m6-4v4M4 6h12v2a6 6 0 0 1-12 0zM10 14v4')}
-         <span>{t('accountSettings')}<small>{t('addConnection')} · {t('signIn')} · {t('manage')}</small></span>
+         <span>{providerConnections}<small>{t('addConnection')} · {t('signIn')} · {t('manage')}</small></span>
        </button>
        {routingVisible&&<button className="routing-open" aria-haspopup="dialog" onClick={()=>choose('routing')}>
          {icon('M5 7v6M5 10h6q4 0 4-4M3 3h4v4H3zM3 13h4v4H3zM13 2h4v4h-4z')}

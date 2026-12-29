@@ -46,6 +46,7 @@ export function display(lang:Language,clock:ViewerClock){
  }
  return {
    lang,clock,calendar,stamp,shortDate,eventTime,taskTime,turnTime,offsetAt,fullTime,periodTime,currentOffset:utcOffset(clock.offset),
+   providerConnections:lang==='zh'?'AI '+translate(lang,'usageProvider')+translate(lang,'connect'):'AI provider connections',
    t:(key:Message)=>translate(lang,key),
    value:(code?:string)=>displayValue(lang,code),
    ...values

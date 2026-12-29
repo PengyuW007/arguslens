@@ -20,7 +20,7 @@ strong{display:flex;align-items:center;gap:9px;font-size:20px;letter-spacing:-.5
 .app-trigger{justify-self:start;padding:5px 7px 5px 0;gap:5px}
 .app-trigger>svg,#app-menu>button>svg,.app-language>svg{color:var(--icon)}
 .app-trigger:hover,.app-trigger[aria-expanded=true],#app-menu>button:hover{background:var(--hover);color:var(--heading)}
-#app-menu,.app-about{background:var(--overlay);color:var(--text);border:1px solid var(--outline);border-radius:12px;box-shadow:0 15px 44px var(--shadow-deep)}
+#app-menu{background:var(--overlay);color:var(--text);border:1px solid var(--outline);border-radius:12px;box-shadow:0 15px 44px var(--shadow-deep)}
 #app-menu{max-height:calc(100dvh - 80px);overflow:auto;position:fixed;inset:calc(anchor(bottom) + 7px) auto auto anchor(left);margin:0;width:310px;padding:6px}
 #app-menu>button,.app-language{padding:11px 12px;width:100%;text-align:left}
 #app-menu .account-entry{padding:12px;font-size:14px;font-weight:600}
@@ -31,9 +31,10 @@ strong{display:flex;align-items:center;gap:9px;font-size:20px;letter-spacing:-.5
 .account-entry .account-note{color:var(--warning)}
 .account-entry small{font-weight:400;font-size:12px;color:var(--secondary);margin-top:3px}
 .account-entry>svg,.app-language .languages{margin-left:auto}
-.app-language{border-block:1px solid var(--border);margin:4px 0}
-.app-about{max-width:360px;text-align:center;padding:32px}.app-about p{margin:14px 0 22px;color:var(--secondary)}
-.app-about::backdrop{background:var(--scrim)}
+.app-language{border-top:1px solid var(--border);margin-top:4px;padding-bottom:6px}
+#app-menu .appearance{padding-block:6px;border:0}
+#app-menu :is(.languages,.theme-switch){width:162px}
+#app-menu .languages button{flex:1;padding-inline:4px}
 nav{display:flex;align-self:stretch;gap:12px}
 nav button{position:relative;padding:0 12px;background:transparent;color:var(--secondary);font-size:14px;font-weight:500;border:0;border-radius:0}
 nav button:hover{color:var(--text);background:var(--hover)}
@@ -360,7 +361,6 @@ dialog.quota-drawer{margin:0 0 0 auto;padding:0;width:clamp(440px,45vw,640px);he
 dialog.settings{width:min(540px,94vw);padding:20px;background:var(--panel);color:var(--text);border:1px solid var(--outline);border-radius:9px}
 .settings::backdrop{background:var(--scrim)}
 .settings>.panel-heading{margin-bottom:14px}
-.settings>.panel-heading .languages{margin-left:auto}
 .settings>.panel-heading>button{font-size:18px;padding:2px 9px}
 .dialog-message{margin-top:12px}
 .connections .dialog-message{margin:0 auto 0 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -442,8 +442,9 @@ input[type=checkbox]{accent-color:var(--accent);vertical-align:middle}
 .preferences-open,.preferences-heading,.preferences-heading>button,.preferences .panel-heading button,.integration-row{display:flex;align-items:center;gap:8px}
 .preferences-open{padding:7px 10px}
 .preferences-open[aria-pressed=true],.preferences-menu button[aria-pressed=true]{background:var(--accent-dim);color:var(--accent)}
-.preferences-heading h2{margin-right:auto}
-.preferences-heading{margin-bottom:14px}
+.preferences-heading{justify-content:space-between;margin-bottom:16px}
+.preferences-heading>button{padding:6px 10px;color:var(--secondary)}
+.preferences-heading>button:hover{color:var(--accent)}
 .preferences-layout{display:grid;grid-template-columns:232px minmax(0,1fr);gap:20px;align-items:start}
 .preferences-menu{display:grid;gap:5px}
 .preferences-menu button{display:flex;align-items:center;gap:9px;padding:10px 12px;background:transparent;color:var(--secondary)}
@@ -462,7 +463,13 @@ input[type=checkbox]{accent-color:var(--accent);vertical-align:middle}
 .preferences .connections,.routing-settings,.settings-alerts{display:flex;flex-direction:column;min-height:0}
 .preferences .connections{padding:16px;gap:8px}
 .settings-alerts{max-width:720px}
-.preferences .app-about{justify-self:center}
+.app-about{width:min(100%,720px);padding:22px 24px}
+.about-product{display:flex;align-items:center;gap:16px;padding-bottom:18px;border-bottom:1px solid var(--border)}
+.about-product h3{font-size:18px}
+.about-product small{display:inline;font-size:13px;font-weight:400;margin-left:5px}
+.about-product p,.about-product small{color:var(--secondary)}
+.app-about .legal{margin-bottom:0}
+.app-about .legal strong{font-size:14px;letter-spacing:normal}
 .preferences .routing-settings{min-width:0}
 dialog.routing-settings:not([open]){display:none}
 dialog.routing-settings[open]{width:min(580px,94vw);max-height:94vh}

@@ -60,11 +60,11 @@ function CardDetails({name,items,ui}:{name:string,items:React.ReactNode[],ui:Dis
 
 export type Settings='accounts'|'routing'|null
 
-export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api,options,languages,clear,d,ui,views,settings,routing,routingVisible,showSettings,busy,msg,act}:{
+export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api,options,clear,d,ui,views,settings,routing,routingVisible,showSettings,busy,msg,act}:{
  folded:Set<string>,setFolded:React.Dispatch<React.SetStateAction<Set<string>>>,
  query:string,setQuery:(v:string)=>void,analyze:(provider?:string)=>void,news:News,navigate:()=>void,
  options:Options,
- api:Lens,languages:React.ReactNode,clear:()=>void,
+ api:Lens,clear:()=>void,
  d:any,ui:Display,views:ReturnType<typeof useQuotaPreferences>,
  settings:Settings,routing:ReturnType<typeof useRoutingCheck>,routingVisible:boolean,showSettings:(next:Settings)=>void,
  busy:boolean,msg?:Message,act:(key:Action,value?:unknown)=>Promise<void>
@@ -86,7 +86,7 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
  const search=query.trim().toLowerCase()
  const visible=meters.filter(m=>accounts.get(m.id)!.name.toLowerCase().includes(search)||m.id.toLowerCase().includes(search))
  const emptyMessage=meters.length?t('noProviderMatches'):<>
-   {t('noReadings')} <button onClick={()=>showSettings('accounts')}>{t('accountSettings')}</button>
+   {t('noReadings')} <button onClick={()=>showSettings('accounts')}>{ui.providerConnections}</button>
    {Object.keys(d.excluded||{}).some(uid=>uid.startsWith('monitor:'))&&' › '+t('excludedMonitors')}
  </>
  const names=visible.filter(m=>m.rows?.length&&!m.error).map(m=>accounts.get(m.id)!.name)
@@ -304,7 +304,7 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
    }
    const credits=m.id==='openai-api'&&<OpenAICredits display={ui} open={api.openBulletin} preview={api.previewGrants}/>
    const service=dashScope?<button className="model-limits" onClick={()=>{openMonitor(m.id);showSettings('accounts')}}>
-     {m.error?t('accountSettings'):'View model limits'} ↗
+     {m.error?ui.providerConnections:'View model limits'} ↗
    </button>:m.id==='cursor'?<div className="cursor-actions">
      {(!m.cursorEnabled||m.error)&&<button className="cursor-usage" disabled={busy} onClick={()=>act('cursorConnect')}>{t('cursorConnect')}</button>}
      <button className="cursor-usage" onClick={()=>api.openBulletin('https://cursor.com/dashboard?tab=usage')}>{t('cursorUsage')} ↗</button></div>:report?.stage&&<button className="service-report" data-stage={report.stage} title={t('incidentNote')} onClick={()=>api.openBulletin(report.url)}>
@@ -417,8 +417,7 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
      {routingVisible&&<small>{t('quotaNote')}</small>}
      {settings&&<dialog ref={dialog} className={settings==='accounts'?'settings connections':'settings routing-settings'} aria-labelledby="settings-title" onClose={()=>showSettings(null)}>
        <output className="number-hint" hidden/>
-       <div className="panel-heading"><h2 id="settings-title">{settings==='accounts'?t('accountSettings'):'OpenCode '+t('routeSettings')}</h2>
-         {languages}
+       <div className="panel-heading"><h2 id="settings-title">{settings==='accounts'?ui.providerConnections:'OpenCode '+t('routeSettings')}</h2>
          <button aria-label={t('close')} onClick={()=>dialog.current?.close()}>×</button>
        </div>
        {settings==='accounts'?<AccountPanel initialMonitor={initialMonitor} lang={lang} clock={ui.clock} msg={msg} api={api} dashboard={d} busy={busy} act={act} t={t} time={time} number={number} clear={clear}/>:<RoutingPanel {...routing} {...{d,ui,busy,act,msg,clear}}/>}
