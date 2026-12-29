@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-28 - Stabilize Mobile Pages checks and isolate provider reading display
+
+- Pull public Docker Hub images before starting the isolated desktop test. Pin Mailpit, GoTrue and PostgREST by version and digest, keep Postgres 17 patch updates and retry only transient pull failures with sanitized diagnostics.
+- Cover integration script changes on pull requests without publishing test-only changes. Include the protected desktop Intelligence module in both trigger lists. Run provider UI checks in Chrome, wait for each refresh to start and finish before checking results and focus the tab under test during release checks. Exercise retry limits, cleanup, release paths, accessibility and approval boundaries with synthetic tests.
+- Render validated provider readings outside the protected connection controls and flag provider ticket access in the security scan. Keep all existing protected paths and require operator review of the new revision and outstanding changes before publication. No database migration is required.
+
 ### 2026-12-28 - Expand desktop account connections and quota monitoring
 
 - Add opt-in desktop connections for local clients, private console sessions and scoped keys. Distinguish subscription windows, points, model credits and wallet balances. Validate xAI team and Hugging Face permissions and avoid counting the shared Grok and Cursor pool twice.

@@ -19,7 +19,7 @@ const git = (...args) => execFileSync('git', args)
 const inputs = git('ls-files', '--stage', '-z', '--', ...protectedPaths)
 const hash = createHash('sha256').update('mobile-security-v2').update(inputs)
 // Escalate new network or session access even in a display module.
-const sensitive = /\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|sessionStorage|Authorization|access_token|refresh_token|indexedDB)\b|\.access\b/
+const sensitive = /\b(fetch|XMLHttpRequest|WebSocket|sendBeacon|sessionStorage|Authorization|access_token|refresh_token|ticket|indexedDB)\b|\.access\b/
 const files = git('ls-files','--stage','-z','--','src/mobile','src/shared').toString().split('\0')
 for (const entry of files) {
   if (!entry || !/\.[cm]?[jt]sx?$/.test(entry)) continue

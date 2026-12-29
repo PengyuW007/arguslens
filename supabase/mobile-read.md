@@ -7,6 +7,12 @@
 3. Register the Mac public key as described below. Restart the upgraded app, sign in with the intended account and choose **Enable sync**. Review the expanded sharing scope. Verify signed writes and reader denials with synthetic accounts on staging before production.
 4. Connect the mobile account entry to the reader. Check concurrent sessions, sign-out, offline expiry and root navigation with the matching project and publishable key before changing the public site. To roll back, suspend publication and keep direct table access revoked.
 
+### Mobile Pages approval
+
+Review all protected changes since the last approved revision, including changes that predate the current pull request. Check desktop IPC and external link restrictions, the provider authorization and display boundary, and the release workflow and classifier. Verify the live project settings, authentication redirects, grants, reader denials and signed desktop uploads before approving a release. Offline simulations exercise failure handling only.
+
+Run `node scripts/mobile-backend.mjs` in the reviewed clean main checkout. Only an operator who has completed these checks should set `MOBILE_BACKEND_REVISION` to the full result. Moving display code out of a protected module changes the revision once. Later edits confined to the reading display can reuse a matching approval while still running Docker checks. Missing or stale approval continues to block publication.
+
 ## Mac device setup
 
 1. On the trusted Mac, run `npm run mac:bind` from the checkout with Node 24 and the Xcode command line tools. The same paired environment overrides as the desktop select the project. The command requires an unlocked Mac with a [Secure Enclave](https://developer.apple.com/documentation/security/protecting-keys-with-the-secure-enclave). It makes no service request and needs no Apple developer subscription.

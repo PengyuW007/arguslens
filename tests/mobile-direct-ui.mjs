@@ -64,7 +64,7 @@ try {
     const errors = []
     let discovery=0
     let refresh = 0, devices = [], syncError = false, discoveryError = false
-    let hold, delayed, setup, olderGo=false
+    let hold, delayed, setup, refreshGate, olderGo=false
     const initialList=Promise.withResolvers()
     const copy=labels[lang==='zh-CN'?'zh':'en']
     const header=page.locator('.reader-refresh')
@@ -73,7 +73,17 @@ try {
     const cards=page.locator('.direct article')
     const balance=cards.nth(1).locator('strong')
     const tap=async()=>{
-      await header.click()
+      // Fast mock responses can finish before Playwright sees the busy state.
+      // Hold this refresh until it starts so the old idle button cannot satisfy the wait.
+      await page.waitForSelector('.reader-refresh[aria-busy=false]')
+      refreshGate=Promise.withResolvers()
+      try {
+        await header.click()
+        await page.waitForSelector('.reader-refresh[aria-busy=true]')
+      } finally {
+        refreshGate.resolve()
+        refreshGate=undefined
+      }
       await page.waitForSelector('.reader-refresh[aria-busy=false]')
     }
     page.on('pageerror',e=>errors.push(e.message))
@@ -88,10 +98,12 @@ try {
       if (['/192.png','/512.png'].includes(path)) return route.fulfill({path:'src/mobile'+path})
       if (path === '/auth/v1/token') return route.fulfill({json:{user:{id:owner,email:'sample@example.test'},access_token:token,refresh_token:'test',expires_in:3600}})
       if (path === '/rest/v1/rpc/read_monitor') {
+        await refreshGate?.promise
         await hold?.promise
         return route.fulfill(syncError ? {status:503} : {json:{owner,now:Date.now(),devices}})
       }
       if (path === '/functions/v1/provider-read') {
+        await refreshGate?.promise
         const body=request.postDataJSON()
         if (body.action==='available') {
           discovery++
@@ -273,6 +285,8 @@ try {
     await page.fill('.direct input',key)
     await click('dialog .direct-actions button:last-child')
     await page.waitForSelector('.direct progress')
+    assert.deepEqual(await cards.first().locator('progress').evaluateAll(meters =>
+      meters.map(meter=>meter.getAttribute('aria-valuetext'))), ['75%','62%','10%'])
     await click('article button')
     await page.waitForSelector('.direct article[aria-busy=false]')
     assert.equal(refresh,1)
@@ -381,6 +395,8 @@ try {
     assert.equal(await page.getAttribute('.sync-status','aria-label'),receipt)
     devices[1]=device('Windows',0)
     await tap()
+    // Verify the new desktop receipt before counting the remaining warnings.
+    await page.locator(`.sync-status time[datetime="${new Date(devices[1].received).toISOString()}"]`).waitFor()
     assert.equal(await page.locator('.reader-warnings div').count(),1)
     assert.equal(await page.locator('.sync-status time').count(),1)
     await page.click('nav a[href="#quota"]')
@@ -429,6 +445,7 @@ try {
     cents=6688
     const beforeUsage=refresh
     await tap()
+    await page.locator(`.sync-status time[datetime="${new Date(devices[0].received).toISOString()}"]`).waitFor()
     assert.equal(refresh,beforeUsage)
     await page.click('nav a[href="#quota"]')
     assert.equal(await page.locator('.reader-warnings').count(),0)
@@ -589,6 +606,7 @@ try {
     devices=[device('Mac',0),device('Windows',600000)]
     await tap()
     await page.waitForSelector('.aq-grid article:nth-child(2)')
+    await page.locator('.aq-grid article[data-provider=Codex]').waitFor({state:'detached'})
     assert.equal(await page.locator('.aq-grid .aq-history').count(),1)
     await shot('restored')
     await manage()
