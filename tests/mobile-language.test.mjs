@@ -192,6 +192,16 @@ test('Mobile counts match desktop across categories, model rows and suffix bound
   }
 })
 
+test('Mobile model pagination groups exact positions and totals without changing model IDs', () => {
+  const rows = Array.from({length:1001},(_,i)=>({device:'PC',daysAgo:0,provider:'Provider',model:'Model '+(1000+i),tier:'Low',
+    calls:1,input:1,output:0,reasoning:0,reads:0,writes:0}))
+  for (const language of ['en','zh']) {
+    const html = preview(language).render(()=>rows)
+    assert.match(html,/Model 1000/)
+    assert.match(html,/1–10[^<]*1,001/)
+  }
+})
+
 test('Mobile review counts and caps preserve integer text precision and leave money alone', () => {
   for (const language of ['en','zh']) {
     const html = preview(language).render(undefined, undefined, undefined, '128000 of 10000004999999999 reviews')
@@ -212,9 +222,9 @@ test('Mobile wallets keep sub-cent debt, large limits and spend without a cap di
     const html = preview(language).quotas([account],now)
     assert.equal(html.match(/class="number-detail number-toggle"/g)?.length,3)
     const readings = html.replace(/<span class="number-unit">(.*?)<\/span>/g,'$1')
-    assert.ok(readings.includes('aria-label="USD -0.0001" aria-expanded="false">USD −(&lt;0.01)'))
+    assert.ok(readings.includes('aria-label="USD −(&lt;0.01)" aria-expanded="false">USD −(&lt;0.01)'))
     assert.match(readings,/aria-label="CNY 999,995\.00" aria-expanded="false">CNY 1M/)
-    assert.match(readings,/aria-label="USD 117\.7122" aria-expanded="false">USD 117.71/)
+    assert.match(readings,/aria-label="USD 117\.71" aria-expanded="false">USD 117\.71</)
     assert.doesNotMatch(html,/<meter|null|NaN|undefined/)
   }
 })

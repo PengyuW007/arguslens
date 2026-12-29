@@ -2,7 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {compactCount} from '../../shared/count'
+import {compactCount,durationValue} from '../../shared/count'
 import {Money,Percent} from '../../shared/NumberDetail'
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {monitors,type Monitor} from '../../shared/connections'
@@ -151,7 +151,7 @@ function AccountReading({monitor,meter,ui}:{monitor:Monitor,meter:any,ui:Display
      <span>{t(monitor.metric)}{monitor.metric==='keyLimit'&&' · '+t('remaining')}</span>
      <b>{row.value===null?t('noKeyLimit'):<Money currency={row.currency} value={row.value}/>}</b>
     </div>
-    const period=row.hours?row.hours+' '+t(row.hours===1?'hour':'hours'):t(row.period==='weekly'||row.period==='monthly'||['mcpQuota','premium_interactions','chat','completions'].includes(row.period)?row.period:'subscription')
+    const period=row.hours?durationValue(row.hours)+' '+t(row.hours===1?'hour':'hours'):t(row.period==='weekly'||row.period==='monthly'||['mcpQuota','premium_interactions','chat','completions'].includes(row.period)?row.period:'subscription')
     return <div className="intel-window" key={index}>
      <span>{period}</span>
      {row.value===null?<span>{t('unlimitedWindow')}</span>:!Number.isFinite(row.value)?<span>—</span>:<span className={'quota-value '+(quotaLevel(row.value)||'')}>

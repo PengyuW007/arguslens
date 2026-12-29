@@ -26,3 +26,11 @@ test('call exports preserve raw values and omit prompt and routing events',async
  assert.doesNotMatch(csv,/private prompt|route/)
  assert.match(csv,/,4567800,120,12,800,0,4568732,0,/)
 })
+
+test('CSV and JSON retain fractional cents when the display rounds an estimate',async()=>{
+ const rows=callRows([{kind:'assistant',at:500,session:'s',cost:117.7122044}],new Map())
+ const headers=Object.keys(rows[0])
+ const csv=await exportFile(rows,headers,'csv',false).text()
+ assert.equal(csv.split('\r\n')[1].split(',')[headers.indexOf('estimatedUsd')],'117.7122044')
+ assert.equal(JSON.parse(await exportFile(rows,headers,'json',false).text())[0].estimatedUsd,117.7122044)
+})

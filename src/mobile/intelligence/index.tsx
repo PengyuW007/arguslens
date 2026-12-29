@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {Percent} from '../../shared/NumberDetail'
-import {compactCount} from '../../shared/count'
+import {compactCount,formatNumber} from '../../shared/count'
 import {translate as message} from "../../shared/i18n";
 import {useLabels} from "../language";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -109,7 +109,7 @@ function Card({ item, now, past, translate, newsDate }: {
       {!past && "remaining" in item && <strong>{language === "zh" && <span>{t("left")} </span>}<Percent value={item.remaining}/>{language === "en" && <span> left</span>}</strong>}
     </div>}
     {!past && item.topic==="forecast" && <>
-      <meter aria-label={t("Quota remaining")} value={item.remaining} max={100} />
+      <meter aria-valuetext={formatNumber(item.remaining,'percent','detail')} aria-label={t("Quota remaining")} value={item.remaining} max={100} />
       {resets}
       <p>
         {lead && lead + " · "}

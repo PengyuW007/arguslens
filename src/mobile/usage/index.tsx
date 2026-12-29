@@ -21,7 +21,7 @@ const shortcuts = [1, 'yesterday', 3, 7, 14, 30, Infinity] as const
 type Metric = 'calls' | 'tokens'
 
 export default function UsagePage({data,now,missing}: {missing?: boolean, now?: number, data: Usage[] | null}) {
-  const {t, calendarDate, zone, locale, stamp} = useLabels()
+  const {t, calendarDate, zone, locale, stamp, number} = useLabels()
   const devices = useMemo(() => {
     const names = new Map<string, string>()
     for (const row of data ?? []) names.set(row.device, row.deviceLabel ?? row.device)
@@ -59,7 +59,7 @@ export default function UsagePage({data,now,missing}: {missing?: boolean, now?: 
 
   const pager = <div className="au-pages">
     <button disabled={!current} onClick={() => setPage(current - 1)}>{t('Previous')}</button>
-    <span role="status">{t('{start}–{end} of {total}', {start, end, total: rows.length})}</span>
+    <span role="status">{t('{start}–{end} of {total}', {start:number(start), end:number(end), total:number(rows.length)})}</span>
     <button disabled={end === rows.length} onClick={() => setPage(current + 1)}>{t('Next')}</button>
   </div>
 

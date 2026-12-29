@@ -111,6 +111,8 @@ async function test(win){
    await click('.form-actions .primary')
    await wait('.model-rates')
    assert.ok(await run("document.querySelector('.model-rates').innerText.includes('300 requests / 60 s')"))
+   assert.equal(await run("document.querySelector('.model-rates .number-detail').textContent"),'50K')
+   assert.equal(await run("document.querySelector('.model-rates .number-detail').ariaLabel"),'50,000')
    assert.equal(await run("document.querySelector('#monitor-key').value"),'')
    await run("document.querySelector('.model-rates').scrollIntoView({block:'center'})")
    await capture('qwen-limits')

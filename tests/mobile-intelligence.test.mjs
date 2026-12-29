@@ -128,6 +128,7 @@ test("Mobile forecast leads round before splitting hours and minutes", () => {
     [-1, ""], [0, ""], [1, "Less than 1 min early"], [59999, "Less than 1 min early"],
     [60000, "1m early"], [3569999, "59m early"], [3570000, "1h early"],
     [7200000, "2h early"], [8117000, "2h 15m early"], [10799999, "3h early"],
+    [3600060000, "1,000h 1m early"],
   ]) assert.equal(forecastLead(ms, translate), expected, String(ms));
 });
 

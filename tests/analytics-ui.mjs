@@ -28,14 +28,15 @@ writeFileSync(preload,`
    const days=Array.from({length:interval},(_,i)=>new Date(Date.parse(view.to)-(interval-i-1)*86400000).toISOString().slice(0,10))
    const rows=[]
    if(state!=='empty')for(const [i,day] of ['',...days].entries()){
-     for(let j=0;j<7;j++){
+     const lastDay=interval===7&&i===interval
+     for(let j=0;j<(lastDay?1:7);j++){
        const provider=j===1?'opencode-go':'openai'
        const model=['gpt-5.2','deepseek-v4.1-flash','gpt-5-mini','gpt-5.1','model-'.repeat(20),'gpt-4.1','gpt-4o'][j]
        const project=['/work/private/ArgusLens','Mobile','Notes','Design system','API','Sync','long-'.repeat(40)][j]
        const calls=i?Math.round((7-j)*(4+2*Math.sin(i)+Math.sin(i*1.6))):200
        const recorded=j===1?0:calls
        rows.push({day,project,model,provider,calls,recorded,catalogPrice:0,unpriced:0,subscription:calls-recorded,
-         inputVolume:recorded*100,cacheRead:recorded*(i?70:60),usd:recorded*0.064,tokens:calls*121000,elapsed:recorded*1840,timed:recorded})
+         inputVolume:recorded*100,cacheRead:recorded*(i?70:60),usd:lastDay?117.7122044:recorded*0.064,tokens:calls*121000,elapsed:recorded*1847,timed:recorded})
      }
    }
    const activity=['openai','opencode-go'].map(provider=>{
@@ -203,6 +204,26 @@ async function test(win,width,height,lang){
  await capture('cost')
  await click('.chart-modes button:nth-child(3)')
  await capture('cost-both')
+ const last="document.querySelector('.daily-chart button:last-child')"
+ const tip=await run(last+'.dataset.tooltip')
+ assert.ok(tip.endsWith('$117.71'),tip)
+ assert.ok((await run(last+'.ariaLabel')).endsWith(tip))
+ const hint=()=>run("document.querySelector('.analytics-page .number-hint:not([hidden])')?.textContent")
+ await run(last+".dispatchEvent(new MouseEvent('mouseover',{bubbles:true}))")
+ assert.equal(await hint(),tip)
+ await capture('cost-tooltip')
+ await run(last+".dispatchEvent(new MouseEvent('mouseout',{bubbles:true}))")
+ assert.equal(await hint(),undefined)
+ // Offscreen windows can change the active element without firing focus events.
+ win.webContents.debugger.attach()
+ try{
+   await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true})
+   await run(last+".focus({preventScroll:true})")
+   assert.equal(await hint(),tip)
+   await run(last+".blur()")
+ }finally{win.webContents.debugger.detach()}
+ assert.ok(await run("Array.from(document.querySelectorAll('.rank-row')).every(row=>row.title===row.ariaLabel && row.querySelector('b').scrollWidth<=row.querySelector('b').clientWidth)"))
+ assert.equal(await run("document.querySelector('.token-summary article:nth-child(3) b button').ariaLabel"),'$117.71')
  await click('.chart-modes button:nth-child(2)')
  await capture('cost-line')
  await click('.chart-modes button:first-child')
@@ -220,6 +241,7 @@ async function test(win,width,height,lang){
  await click('.analysis-projects button')
  await until("document.querySelectorAll('.analysis-projects summary').length===7")
  await click('.analysis-projects details:last-child summary')
+ assert.equal(await run("document.querySelector('.analysis-projects summary span:last-child').title"),translate(lang,'durationSeconds').replace('{n}','1.85'))
  assert.ok(await run(`(()=>{
    const edges=row=>Array.from(row.children,cell=>cell.getBoundingClientRect().right)
    const header=document.querySelector('.analysis-projects>.project-line')

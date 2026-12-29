@@ -248,7 +248,7 @@ async function test(win,width,height,lang){
  assert.equal(await query(estimate,'textContent'),'<0.01')
  assert.equal(await query('td.timeline-cost','textContent'),'0.00')
  assert.equal(await query('.timeline tbody tr:nth-child(5) .timeline-cost','textContent'),'2.90')
- assert.equal(await query(estimate,'dataset.full'),t('catalogPrice')+' · 0.001')
+ assert.equal(await query(estimate,'dataset.full'),t('catalogPrice')+' · <0.01')
  assert.equal(await query(estimate,'dataset.raw'),'0.001')
  assert.equal(await query('th.timeline-cost','textContent'),'USD ⓘ')
  assert.equal(await query('th.timeline-cost','title'),t('estimateHelp'))
@@ -276,6 +276,9 @@ async function test(win,width,height,lang){
    return style.backgroundColor+style.borderColor
  })).size`),1)
  assert.equal(await run("document.querySelectorAll('.token-parts i').length"),5)
+ assert.ok(await run(`[...document.querySelectorAll('.token-parts>div+div div>span')].every(cell=>
+   cell.scrollWidth<=cell.clientWidth && cell.parentElement.scrollWidth<=cell.parentElement.clientWidth)`))
+ assert.ok(await run("!!document.querySelector('.token-parts span button[aria-label]')"))
  const positioning=await run("("+function(){
    const get=selector=>document.querySelector(selector)
    const tree=get('.session-list'),table=get('.timeline')
@@ -389,12 +392,12 @@ async function test(win,width,height,lang){
  const point=await query(cost,'getBoundingClientRect().toJSON()')
  win.webContents.sendInputEvent({type:'mouseMove',x:Math.round(point.left+12),y:Math.round(point.top+12)})
  await until("!document.querySelector('.number-hint').hidden")
- assert.equal(await query('.number-hint','textContent'),t('recorded')+' · 1,234,567.9877 · '+t('copy'))
+ assert.equal(await query('.number-hint','textContent'),t('recorded')+' · 1,234,567.99 · '+t('copy'))
  await capture('precise')
  await query(cost,'click()')
  await until("window.copied==='1234567.98765'")
  await capture('copied')
- assert.equal(await query('.number-hint','textContent'),'✓ '+t('copy')+' · '+t('recorded')+' · 1,234,567.9877')
+ assert.equal(await query('.number-hint','textContent'),'✓ '+t('copy')+' · '+t('recorded')+' · 1,234,567.99')
  const input='.token-parts .input button'
  await query(input,'dispatchEvent(new FocusEvent("focusin",{bubbles:true}))')
  assert.equal(await query('.number-hint','textContent'),'1,012,430,617 · '+t('copy'))

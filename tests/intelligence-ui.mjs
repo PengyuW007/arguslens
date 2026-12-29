@@ -99,7 +99,7 @@ contextBridge.exposeInMainWorld('lens',{
  ]:[...(args.has('multi')?[{id:'go',at:now,left:72,rows:[{period:'hours',hours:5,value:72,reset:now+14400000}]}]:[]),{id:'codex',at:now,left:args.has('multi')?51:early?82:null,error:args.has('reports')?'codexUnavailable':undefined,
   previouslyConnected:args.has('reports'),
   rows:args.has('multi')||args.has('busy')||args.has('rounds')||early?[{period:'hours',hours:5,value:82,reset:now+7200000},{period:'weekly',value:early?91:51,reset:now+172800000}]:[{period:'weekly',value:50}]},
-  {id:'deepseek',at:now,left:true,rows:[{currency:'CNY',value:'95.50',paid:'95.50',bonus:'0'}]},
+  {id:'deepseek',at:now,left:true,rows:[{currency:'CNY',value:'95.504987',paid:'95.504987',bonus:'0'}]},
   {id:'minimax-coding-plan',at:now-61000,left:73,rows:[{period:'weekly',value:73}]}
  ]}),
  intelligence:async()=>args.has('ipc')?'failed':args.has('empty')?[]:
@@ -183,6 +183,8 @@ try{
   assert.ok(await run("document.querySelector('.intel-list [aria-pressed=true] b').textContent.includes('fast mode')"))
   await click('.intel-list button:nth-child(4)')
   await wait("document.querySelector('.intel-account').textContent.includes('CNY 95.50')")
+  assert.equal(await run("document.querySelector('.intel-account .number-detail').ariaLabel"),'CNY 95.50')
+  await capture('balance-'+lang+width)
   await run("const account=document.querySelector('.intel-tools select');account.selectedIndex=account.length-1;account.dispatchEvent(new Event('change',{bubbles:true}))")
   await wait("document.querySelectorAll('.intel-list button').length===1")
   assert.ok(await run("!document.querySelector('.intel-window')"))

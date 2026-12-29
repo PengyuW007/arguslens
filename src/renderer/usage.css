@@ -94,7 +94,7 @@ main:has(.analytics-page,.task-page) header{flex:none}
 .token-parts>div+div{flex:1;display:grid;height:100%;max-height:145px}
 .token-parts>div+div div{display:flex;align-items:center;white-space:nowrap;gap:6px;font-size:12px;color:#b8cad9}
 .token-parts i{width:7px;height:7px;border-radius:50%}
-.token-parts span{width:34px;text-align:right}
+.token-parts>div+div div>span{min-width:54px;text-align:right}
 .token-parts b{margin-left:auto;color:var(--text);font-weight:500}
 .detail-bar{min-height:28px;gap:12px;flex:none}
 .detail-bar h3{white-space:nowrap}
@@ -140,7 +140,7 @@ main:has(.analytics-page,.task-page) header{flex:none}
  .usage-split article,.analytics-page .token-summary article{padding:6px 9px}
  .token-parts>div:first-child{max-height:86px;padding:7px}
  .token-parts>div+div div,.token-parts>div:first-child b{font-size:11px}
- .rank-row{height:29px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 78px 45px;gap:6px}
+ .rank-row{height:29px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 78px 54px;gap:6px}
  .task-split .rank-row{height:22px}
  .analysis-heading{gap:4px}
  .analysis-heading button{padding-inline:6px}

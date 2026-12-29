@@ -292,7 +292,7 @@ try{
          writeFileSync(join(process.env.ARGUS_UI_CAPTURE,width+'-account-'+label+'.png'),(await win.webContents.capturePage()).toPNG())
        }
      }
-     assert.equal(await run("document.querySelector('.desktop tfoot td:last-child button').ariaLabel"),'66.856')
+     assert.equal(await run("document.querySelector('.desktop tfoot td:last-child button').ariaLabel"),'66.86')
      await capture('shanghai')
      assert.ok(await run("!document.querySelector('.desktop').innerText.includes('Asia/Shanghai')"))
      assert.ok(await run("document.querySelector('.desk-status time').title.includes('Asia/Shanghai')"))

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {useId, useState} from 'react'
+import {compactCount} from '../../shared/count'
 import {countdown} from '../../shared/announcements'
 import {translate} from '../../shared/i18n'
 import {useResetClock, useResetDismissals} from '../intelligence/ResetNotice'
@@ -24,7 +25,7 @@ export function QuotaResets({notices, accounts = [], now, onShowAccount}: {
   const {providers, keys, phase, changed, outdated} = summary
   const n = providers.length
   const title = changed ? t('Revised forecast') :
-    t(n === 1 ? '1 provider has a reset forecast' : '{n} providers have reset forecasts', {n})
+    t(n === 1 ? '1 provider has a reset forecast' : '{n} providers have reset forecasts', {n:compactCount(n)})
   return <div className="quota-resets" data-reminder={phase}>
     <button type="button" className="reset-toggle" aria-expanded={open} aria-controls={panel}
       onClick={() => setOpen(value => !value)}>

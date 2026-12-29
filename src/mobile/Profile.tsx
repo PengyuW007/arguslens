@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {compactCount} from '../shared/count'
 import {AccountIcon} from './AccountIcon'
 import {running} from './release'
 import {useRef} from 'react'
@@ -67,7 +68,7 @@ export function Profile({manageAccounts, showSetup=false, connections=[], deskto
       {manageAccounts && <button onClick={manageAccounts}>{t('Manage AI accounts')}<AccountIcon name="right"/></button>}
     </section>
     <details className="profile-card profile-connection dg-card" open={showSetup || receipts.length>0}>
-      <summary>{t('Desktop devices')}{receipts.length>0 && ' ('+receipts.length+')'}<AccountIcon name="down"/></summary>
+      <summary>{t('Desktop devices')}{receipts.length>0 && ' ('+compactCount(receipts.length)+')'}<AccountIcon name="down"/></summary>
       <p>{t('Desktop sync is optional. It shares local readings and task history.')}</p>
       {desktopMessage && <p role="status">{t(desktopMessage)}</p>}
       {!receipts.length && <div className="dg-heading">

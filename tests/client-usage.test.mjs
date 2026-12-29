@@ -70,6 +70,17 @@ test('Cursor identifies only a masked cached account without claiming a quota',a
  assert.deepEqual(await clientUsage('cursor',paths,noNetwork),{identity:'e•••@example.org',notice:'cachedAccount',left:null})
 })
 
+test('Claude Code rounds visible percentages and keeps original rate limits for the reader',t=>{
+ const paths=fixture(t)
+ const command=JSON.parse(claudeSettings).statusLine.command
+ for(const [used,expected] of [[11.123456,'88.88%'],[99.999,'<0.01%'],[0.001,'>99.99%'],[100,'0%']]){
+   const input=JSON.stringify({rate_limits:{five_hour:{used_percentage:used}}})
+   const output=execFileSync(process.execPath,['-e',command.slice(9,-1)],{input,env:paths.env,encoding:'utf8'})
+   assert.equal(output.trim(),'5h '+expected+' left')
+   assert.equal(JSON.parse(readFileSync(join(paths.home,'arguslens-limits.json'),'utf8')).limits.five_hour.used_percentage,used)
+ }
+})
+
 test('Claude Code status line stores only numeric rate limits and declines stale data',{skip:process.platform==='win32'},async t=>{
  const paths=fixture(t)
  cli(paths,'claude',`if(process.argv.slice(2).join(' ')==='auth status')console.log(JSON.stringify({loggedIn:true,email:'example@example.org'}))`)

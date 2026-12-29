@@ -2,7 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {compactCount} from '../../shared/count'
+import {compactCount,durationValue} from '../../shared/count'
 import {Money,Percent} from '../../shared/NumberDetail'
 import React,{useState} from 'react'
 import type {Display} from '../display'
@@ -47,7 +47,7 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
     return <div className={'alert-line entry '+symbol} key={a.key}>
       <div className="symbol">{icon(symbol,16)}</div>
       <div className="copy">
-        <div className="row"><b>{a.name}{!balance&&' · '+(a.hours?number(a.hours)+' '+t(a.hours===1?'hour':'hours'):t(a.period))}</b>
+        <div className="row"><b>{a.name}{!balance&&' · '+(a.hours?durationValue(a.hours)+' '+t(a.hours===1?'hour':'hours'):t(a.period))}</b>
           <button onClick={()=>dismiss(a)}>{t('dismissAlert')}</button></div>
         <div className="metric">
           {balance?t('shortBalance'):reset?t('resetIn'):null}
@@ -62,7 +62,7 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
   const resets=alerts.filter(a=>a.kind==='reset').sort((a,b)=>a.reset!-b.reset!)
   const count=alerts.length+news.alerts.filter(entry=>entry.unread).length
   return <>
-    <button className="bell" popoverTarget="notifications" aria-label={t('alertCenter')+' '+count}>
+    <button className="bell" popoverTarget="notifications" aria-label={t('alertCenter')+' '+number(count)}>
       {icon('bell',21)}{count>0&&<b>{compactCount(count)}</b>}
     </button>
     <aside id="notifications" className={settings?undefined:"compact"} popover="auto" aria-label={t('alertCenter')} onToggle={e=>{if(e.newState==='closed')show(false)}}>
