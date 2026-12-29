@@ -4,6 +4,7 @@
 
 import {app,BrowserWindow} from 'electron'
 import assert from 'node:assert/strict'
+import {once} from 'node:events'
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -16,7 +17,7 @@ const args=new URLSearchParams(location.search),toronto=args.has('toronto')
 const morning=args.has('morning'),delivered=args.has('delivered')
 const deadline=Date.parse('2026-12-27T19:00:00-05:00')
 const now=delivered?Date.parse('2026-12-28T18:55:45-05:00'):morning?Date.parse('2026-12-27T08:44:10-05:00'):
- args.has('midnight')?Date.parse('2026-12-27T23:59:50-05:00'):toronto?deadline-30000:Date.now()
+ args.has('midnight')?Date.parse('2026-12-27T23:59:50-05:00'):toronto?deadline-30000:Number(args.get('now'))||Date.now()
 const remaining=delivered?99:morning?89:93
 let checks=[]
 const item={kind:'resetNews',date:now-600000,text:'Sample announcement: Reset in 2 hours.'+(args.has('long')?'LongLabel'.repeat(22):''),url:'https://x.com/example/status/1',reply:true}
@@ -126,13 +127,14 @@ async function click(selector){
  await run('document.querySelector("'+selector+'").click()')
  await delay(100)
 }
-// Offscreen windows can deliver a paint frame even when capturePage fails on Windows.
-let frame
-if(process.env.ARGUS_NEWS_CAPTURE)win.webContents.on('paint',(_,dirty,image)=>{frame=image})
 async function capture(name){
  if(!process.env.ARGUS_NEWS_CAPTURE)return
  await delay(100)
- writeFileSync(join(process.env.ARGUS_NEWS_CAPTURE,name+'.png'),frame.toPNG())
+ // Wait for a fresh offscreen frame after opening or updating the bell.
+ const frame=once(win.webContents,'paint',{signal:AbortSignal.timeout(5000)})
+ win.webContents.invalidate()
+ const [,,image]=await frame
+ writeFileSync(join(process.env.ARGUS_NEWS_CAPTURE,name+'.png'),image.toPNG())
 }
 async function checkPicker(index,name,scrolled=false){
  const selector='.intel-tools select:nth-child('+index+')'
@@ -154,6 +156,15 @@ async function checkPicker(index,name,scrolled=false){
 }
 const color=selector=>run('getComputedStyle(document.querySelector("'+selector+'")).color')
 const warning=()=>run("document.querySelector('.intel>.page-title em')?.textContent")
+async function checkBell(count,read){
+ assert.equal(await run("Number(document.querySelector('.bell b')?.textContent??0)"),count)
+ assert.ok(await run("document.querySelector('.bell').ariaLabel.endsWith(' "+count+"')"))
+ if(!count)assert.ok(await run("!document.querySelector('.bell b')"))
+ assert.deepEqual(await run("Array.from(document.querySelectorAll('.news-link'),row=>row.dataset.read==='true')"),read)
+ assert.deepEqual(await run("Array.from(document.querySelectorAll('.news-link'),row=>!row.querySelector('.news-unread[aria-label]'))"),read)
+ assert.equal(await run("!!document.querySelector('#notifications .blank')"),!count&&!read.length)
+ assert.ok(await run("Array.from(document.querySelectorAll('#notifications .inside,.news-link')).every(e=>e.scrollWidth<=e.clientWidth)"))
+}
 try{
  for(const [width,height] of [[940,650],[1250,820]])for(const lang of ['zh','en']){
   win.setContentSize(width,height)
@@ -186,17 +197,23 @@ try{
   await wait("!!document.querySelector('.intel-detail p')")
   assert.ok(await run("document.body.scrollWidth<=innerWidth"))
   await capture('long-'+lang+width)
+  await click('.intel-list button')
+  await click('.bell')
+  await checkBell(0,[true])
+  await capture('long-read-'+lang+width)
   await run('localStorage.clear()')
-  await win.loadFile('../out/renderer/index.html',{query:{lang}})
+  const now=Date.now(),query={lang,now:String(now)}
+  await win.loadFile('../out/renderer/index.html',{query})
   await click('.bell')
   await wait("!!document.querySelector('.news-link .news-schedule')")
+  await checkBell(1,[false])
   await click('.news-link')
   await wait("!!document.querySelector('.intel-detail')")
   assert.equal(await run("document.querySelectorAll('.intel-list button').length"),1)
   assert.equal(await run("document.querySelectorAll('.news-history button').length"),1)
-  assert.ok(await run("document.querySelector('.news-schedule strong').textContent.startsWith('00:59:')"))
-  const initial=await run("document.querySelector('.news-schedule strong').textContent")
-  await wait("document.querySelector('.news-schedule strong').textContent!=='"+initial+"'")
+  assert.ok(await run("document.querySelector('.intel-detail .news-schedule strong').textContent.startsWith('00:59:')"))
+  const initial=await run("document.querySelector('.intel-detail .news-schedule strong').textContent")
+  await wait("document.querySelector('.intel-detail .news-schedule strong').textContent!=='"+initial+"'")
   assert.ok(await run("document.body.scrollWidth<=innerWidth&&!!document.querySelector('.intel em')"))
   const summary=await run("document.querySelector('.intel>.page-title small').textContent")
   assert.deepEqual(summary.match(/\d+/g).slice(-2),['2','1'])
@@ -209,6 +226,28 @@ try{
       body.querySelector('.news-schedule time').title.includes(zone) && body.querySelector('.intel-account small').title.includes(zone)
   })()`))
   await capture(lang+width)
+  await win.loadFile('../out/renderer/index.html',{query})
+  await click('.bell')
+  await checkBell(0,[true])
+  await capture('read-reset-'+lang+width)
+  await click('.news-link')
+  await wait("document.querySelector('.intel-detail p')?.textContent.includes('Correction')")
+  // The correction was posted five seconds before the mock clock started.
+  const reset=now-5000+3600000
+  await run(`Date.now=()=>${reset-1800000};void 0`)
+  await wait("!!document.querySelector('.news-link .news-unread')")
+  assert.ok(await run("!document.querySelector('.intel-list .news-unread')"))
+  await click('.bell')
+  await checkBell(1,[false])
+  await click('.news-link')
+  await click('.bell')
+  await checkBell(0,[true])
+  await run(`Date.now=()=>${reset};void 0`)
+  await wait("!!document.querySelector('#notifications .blank')")
+  await checkBell(0,[])
+  await click('.bell')
+  await win.loadFile('../out/renderer/index.html',{query})
+  await click('nav button:last-child')
   await click('.intel>.page-title button')
   await wait("!!document.querySelector('.intel-source')")
   assert.ok(await run("document.body.scrollWidth<=innerWidth"))
@@ -386,13 +425,29 @@ try{
   await wait("document.querySelectorAll('.news-link .news-schedule strong').length===1")
   await click('.news-link')
   await wait("document.querySelectorAll('.intel-list button').length===2")
-  assert.ok(await run("!document.querySelector('.news-history,.news-link')&&document.querySelector('.bell b').textContent==='1'&&document.body.scrollWidth<=innerWidth"))
+  assert.ok(await run("!document.querySelector('.news-history')&&document.body.scrollWidth<=innerWidth"))
+  await click('.bell')
+  await checkBell(1,[true])
+  await click('.alert-line .row button')
+  await checkBell(0,[true])
   await run('localStorage.clear()')
   await win.loadFile('../out/renderer/index.html',{query:{lang,reports:'1'}})
   await click('.bell')
   await wait("document.querySelectorAll('.news-link').length===2")
   assert.ok(await run("!document.querySelector('.news-link [data-stage],.news-link [data-kind=featureNews]')"))
+  await click('.news-link:nth-child(2)')
+  await wait("document.querySelector('.intel-detail p')?.textContent.includes('New model')")
   await click('.bell')
+  await checkBell(1,[false,true])
+  assert.notEqual(await color('.news-link[data-read=false]'),await color('.news-link[data-read=true]'))
+  await capture('mixed-'+lang+width)
+  await click('.news-link:first-child')
+  await wait("document.querySelector('.intel-detail p')?.textContent.includes('Weekly usage')")
+  await click('.bell')
+  await checkBell(0,[true,true])
+  await capture('all-read-'+lang+width)
+  await click('.news-link:nth-child(2)')
+  await wait("document.querySelector('.intel-detail p')?.textContent.includes('New model')")
   await click('nav button:nth-child(2)')
   await wait("!!document.querySelector('.service-report')")
   assert.ok(await run("document.querySelector('.service-report').textContent.includes('Higher latency')"))

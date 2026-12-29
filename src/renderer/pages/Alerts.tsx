@@ -60,7 +60,7 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
   }
   const attention=alerts.filter(a=>a.kind!=='reset').sort((a,b)=>a.kind.localeCompare(b.kind))
   const resets=alerts.filter(a=>a.kind==='reset').sort((a,b)=>a.reset!-b.reset!)
-  const count=alerts.length+news.alerts.length
+  const count=alerts.length+news.alerts.filter(entry=>entry.unread).length
   return <>
     <button className="bell" popoverTarget="notifications" aria-label={t('alertCenter')+' '+count}>
       {icon('bell',21)}{count>0&&<b>{compactCount(count)}</b>}
@@ -75,14 +75,18 @@ export function Alerts({state,ui,meters,news,navigate}:{state:ReturnType<typeof 
       {settings?<AlertPreferences state={state} ui={ui}/>:<div className="inside">
         {attention.map(line)}
         {resets.map(line)}
-        {news.alerts.map(item=><button className="news-link" key={item.url} popoverTarget="notifications" popoverTargetAction="hide"
+        {news.alerts.map(({item,unread})=><button className="news-link" data-read={!unread} key={item.url} popoverTarget="notifications" popoverTargetAction="hide"
           onClick={()=>{news.open(item);navigate()}}>
-          <small><NewsLabel item={item} ui={ui}/> {item.kind==='incident'&&<time>{time(item.date)}</time>}</small>
+          <small className="news-meta">
+            <NewsLabel item={item} ui={ui}/>
+            {item.kind==='incident'&&<time>{time(item.date)}</time>}
+            {unread?<span className="news-unread" role="img" aria-label={t('unreadItem')} title={t('unreadItem')}>●</span>:<span>{t('readItem')}</span>}
+          </small>
           {item.text.slice(0,105)}
           <small>{item.feed.author||new URL(item.feed.id).hostname}</small>
-            <Schedule item={item} ui={ui}/>
+          <Schedule item={item} ui={ui}/>
         </button>)}
-        {!count&&<div className="blank"><div className="silent">{icon('bell',32)}<b>{icon('ok',14)}</b></div>
+        {!alerts.length&&!news.alerts.length&&<div className="blank"><div className="silent">{icon('bell',32)}<b>{icon('ok',14)}</b></div>
           <h3>{t('emptyCenter')}</h3><p>{t('noAlerts')}</p></div>}
       </div>}
       {!settings&&
