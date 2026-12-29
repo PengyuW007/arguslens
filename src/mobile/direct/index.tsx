@@ -2,13 +2,12 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {formatNumber} from '../../shared/count'
-import {Count,Money,Percent} from '../../shared/NumberDetail'
+import {ProviderReading} from '../ProviderReading'
 import {useEffect, useRef, useState} from 'react'
 import type {Session} from '../auth-client'
 import {useLabels} from '../language'
 import {AccountIcon} from '../AccountIcon'
-import {connection, providers, readError, send, type Connection, type Provider, type SetupIssue} from './client'
+import {connection, providers, readError, send, type Provider, type SetupIssue} from './client'
 import {discover, ids, type useDirectAvailability} from './availability'
 import type {useProviderReads} from './readings'
 import {labels} from './labels'
@@ -16,31 +15,6 @@ import './style.css'
 
 const settings = {xai:'https://console.x.ai/',go:'https://opencode.ai/console',copilot:'https://github.com/settings/apps/authorizations'}
 const marks = {go:'OC',xai:'xAI',copilot:'GH'}
-
-function Reading({item,now,historical}:{item:Connection,now:number,historical:boolean}) {
-  const {language,fullStamp,zone} = useLabels()
-  const t = labels[language]
-  const data = item.reading
-  const caption = historical ? t.lastSeen : t.left
-  return <>
-    <small>{t.metrics[data.provider]}</small>
-    {data.provider === 'go' && data.windows.map(({remaining,reset},i) =>
-      <div key={i} className="direct-window">
-        <span>{t.windows[i]}</span>
-        {reset <= now ? <small>{t.refreshDue}</small> : <>
-          <b>{language==='zh' && caption+' '}<Percent value={remaining}/>{language==='en' && ' '+caption}</b>
-          <progress aria-valuetext={formatNumber(remaining,'percent','detail')} value={remaining} max={100} aria-label={t.windows[i]}/>
-          <small>{t.resets} · {fullStamp(reset)}</small>
-        </>}
-      </div>)}
-    {data.provider === 'xai' && <strong><Money value={data.cents/100}/></strong>}
-    {data.provider === 'copilot' && <>
-      <strong>{data.used === null ? t.noUsage : <Count value={data.used}/>}</strong>
-      <small>{data.period} · UTC</small>
-    </>}
-    <small>{historical ? t.stale : t.ago} · {fullStamp(item.at)} · {zone}</small>
-  </>
-}
 
 type Props = {session:Session, offline:boolean,
   reads:ReturnType<typeof useProviderReads>, availability:ReturnType<typeof useDirectAvailability>}
@@ -207,7 +181,7 @@ export function Direct({session,offline,reads,availability}:Props) {
             <h3><i aria-hidden="true">{marks[id]}</i>{providers[id]}</h3>
             {valid && <small>{t.source}</small>}
           </div>
-          {valid && <Reading item={item} now={now} historical={historical}/>}
+          {valid && <ProviderReading data={item.reading} at={item.at} now={now} historical={historical}/>}
           {valid &&
             <small>{t.expires} · {fullStamp(item.until)}</small>}
           {error && <p role="alert">{withdrawn ? t.errors.provider_unavailable : message(error)}</p>}

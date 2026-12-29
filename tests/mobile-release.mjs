@@ -101,6 +101,8 @@ try {
     await tab.evaluate(() => window.dispatchEvent(new Event('online')))
     await tab.getByText('New version available').waitFor()
   }
+  // Keep the tab under test active while Chrome checks layout across viewports.
+  await page.bringToFront()
   for (const [width,height] of [[320,640],[940,650],[1250,820]]) {
     await page.setViewportSize({width,height})
     for (const lang of ['zh','en']) {
@@ -140,6 +142,7 @@ try {
   await page.locator('.brand-trigger').click()
   await page.locator('.account-open').click()
   await page.locator('.profile-version').filter({hasText:JSON.parse(second['version.json']).release}).waitFor()
+  await other.bringToFront()
   await other.locator('.brand-trigger').click()
   await other.locator('.account-open').click()
   await other.locator('.profile-version').filter({hasText:JSON.parse(first['version.json']).release}).waitFor()

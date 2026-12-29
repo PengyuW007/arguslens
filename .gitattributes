@@ -1,3 +1,4 @@
 .githooks/* text eol=lf
+scripts/test-desktop-local.sh text eol=lf
 scripts/legal.mjs export-subst
 LICENSE text eol=lf

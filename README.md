@@ -29,6 +29,8 @@ The account dialog opens with a combined summary. The panel below your email sho
 
 Run `bash scripts/test-desktop-local.sh` from the repository root with Docker Desktop, Node 24 and OpenSSL for an isolated service test. It uses ports 48925–48927 and 48929, disposable Postgres, GoTrue, Mailpit and PostgREST, synthetic accounts and a local substitute for the Supabase gateway and external identity provider. Run `npm run compile` and `node_modules/.bin/electron tests/desktop-ui.mjs` for the mock dialog checks.
 
+The script pulls public images from Docker Hub without requiring an AWS account. Mailpit, GoTrue and PostgREST use pinned versions and manifest digests. Postgres follows the latest 17.x patches. A transient pull failure gets at most two retries after 5 and 10 seconds. On failure, check the image name and error category in the log. Resolve access, quota or digest issues before trying again. `npm test` exercises the pull and cleanup paths offline using Bash (Git Bash on Windows).
+
 See the [mobile read contract](supabase/mobile-read.md) for rollout, enrollment, verification and limitations. The [platform diagnostics](supabase/mobile-read.md#diagnostics) check local prerequisites only.
 
 ## Usage values
@@ -213,10 +215,10 @@ Leave the app open. Profile shows each device and the time its data arrived. Ope
 
 [Mobile Pages](.github/workflows/mobile-pages.yml) tests and builds relevant pull requests to `main` without production secrets. Mobile source, shared modules, imported desktop helpers, package and build configuration and the workflow itself trigger publication on pushes to `main`. Documentation and desktop-only UI changes do not. The workflow publishes only `out/mobile` to the existing [production site](https://arguslens-mobile.pages.dev/).
 
-The run summary reports one of three tiers. Every tier runs tests, two synthetic Chrome releases and a mobile build.
+Changes limited to the desktop integration script and its tests run Mobile Pages checks on pull requests only. The run summary reports one of three tiers. Every tier runs tests, two synthetic Chrome releases, provider UI checks and a mobile build.
 
 - **Presentation** covers styles, PNGs, translations and display formatting. A matching security revision permits automatic publication.
-- **Verified** covers other changes with matching approval, including polling and read-only snapshot interpretation. These runs also test signed uploads and reader isolation in disposable Docker services.
+- **Verified** covers other changes with matching approval, including polling, read-only snapshot interpretation and provider reading display in `src/mobile/ProviderReading.tsx`. These runs also test signed uploads and reader isolation in disposable Docker services.
 - **Manual** applies whenever the full security revision differs or approval is absent. PR checks still run. Production blocks before upload until an operator approves the reviewed revision. This includes the initial migration to the new policy. CI never writes its own approval.
 
 Keep authentication, authorization, exported fields, consent and network access in protected modules. Review new sensitive code paths and extend the protected list before merging. A file classifier cannot prove arbitrary code safe.

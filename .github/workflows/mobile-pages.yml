@@ -6,11 +6,12 @@ name: Mobile Pages
 on:
   push:
     branches: [main]
-    paths: &mobile
+    paths:
       - 'src/mobile/**'
       - 'supabase/**'
       - 'src/preload/**'
       - 'src/main/main.ts'
+      - 'src/main/intelligence.ts'
       - 'src/main/monitor.ts'
       - 'src/main/mac-sync.ts'
       - 'src/main/mac-key.swift'
@@ -33,7 +34,39 @@ on:
       - 'src/renderer/assets/logo.svg'
   pull_request:
     branches: [main]
-    paths: *mobile
+    # Keep the production paths above in sync. Test changes alone only run PR checks.
+    paths:
+      - 'src/mobile/**'
+      - 'supabase/**'
+      - 'src/preload/**'
+      - 'src/main/main.ts'
+      - 'src/main/intelligence.ts'
+      - 'src/main/monitor.ts'
+      - 'src/main/mac-sync.ts'
+      - 'src/main/mac-key.swift'
+      - 'src/main/quotas.ts'
+      - 'src/shared/**'
+      - 'src/renderer/alerts.ts'
+      - 'src/main/desktop.ts'
+      - 'src/main/desktop-auth.ts'
+      - 'scripts/mobile*.mjs'
+      - 'package*.json'
+      - '.npmrc'
+      - 'tsconfig*.json'
+      - '.github/workflows/mobile-pages.yml'
+      - '!**/*.md'
+      - 'LICENSE'
+      - 'NOTICE'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'scripts/legal.mjs'
+      - 'scripts/icons.mjs'
+      - 'src/renderer/assets/logo.svg'
+      - 'scripts/test-desktop-local.sh'
+      - 'tests/desktop-local.mjs'
+      - 'tests/desktop-pulls.test.mjs'
+      - 'tests/mobile-backend.test.mjs'
+      - 'tests/mobile-direct-ui.mjs'
+      - 'tests/mobile-release.mjs'
 
 permissions:
   contents: read
@@ -73,10 +106,12 @@ jobs:
       - name: Verify reader isolation and signed desktop uploads
         if: steps.policy.outputs.tier != 'presentation'
         run: bash scripts/test-desktop-local.sh
-      - name: Test two releases in Chrome with a synthetic account
+      - name: Test two releases and provider readings in Chrome with synthetic accounts
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
-          MOBILE_BROWSER="$RUNNER_TEMP/browser/node_modules/playwright-core/index.mjs" node tests/mobile-release.mjs
+          export MOBILE_BROWSER="$RUNNER_TEMP/browser/node_modules/playwright-core/index.mjs"
+          node tests/mobile-release.mjs
+          node tests/mobile-direct-ui.mjs
       - run: MOBILE_COMMIT=$(git rev-parse HEAD) npm run mobile:build
       - name: Require verified backend and current main
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
