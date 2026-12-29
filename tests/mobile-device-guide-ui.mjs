@@ -30,7 +30,8 @@ const entry = `
   window.useRelease = () => { stableRelease.verified = true }
   import {AccountIcon} from './src/mobile/AccountIcon'
   import './src/mobile/shell.css'
-  const root = createRoot(document.getElementById('root'))
+  let root
+  document.addEventListener('DOMContentLoaded', () => { root = createRoot(document.getElementById('root')) })
   window.show = (devices, long = false, selfEnrollment) => flushSync(()=>root.render(
     <LanguageProvider><div className="al-shell auth-shell">
       <header><button className="account-close" autoFocus><AccountIcon name="close"/></button></header>

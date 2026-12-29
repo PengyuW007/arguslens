@@ -3,17 +3,12 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 
 .al-usage {
-  --mint: #60e6c2;
-  --blue: #84caff;
-  --line: #263747;
-  --muted: #a6bdcf;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   padding: 0 16px 16px;
-  background: #0b1118;
-  color: #ecf4fa;
-  color-scheme: dark;
+  background: var(--bg);
+  color: var(--heading);
   font: 500 14px/1.4 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -24,19 +19,19 @@
 .al-usage :is(button:focus-visible, .au-device:focus-within) { outline: 2px solid var(--blue); outline-offset: 1px; }
 .al-usage article {
   min-width: 0;
-  border: 1px solid var(--line);
-  background: #111b25;
+  border: 1px solid var(--border);
+  background: var(--panel);
   border-radius: 16px;
   padding: 16px;
 }
-.al-usage .au-excluded { margin-top: 8px; color: var(--muted); font-size: 13px; }
+.al-usage .au-excluded { margin-top: 8px; color: var(--secondary); font-size: 13px; }
 .al-usage .au-totals {
   display: grid;
   row-gap: 8px;
   padding-bottom: 14px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   margin-bottom: 12px;
-  color: var(--muted);
+  color: var(--secondary);
   font-size: 13px;
 }
 .al-usage .au-totals > div {
@@ -52,19 +47,19 @@
   line-height: 1.2;
 }
 .al-usage .au-rate strong { color: var(--blue); }
-.al-usage small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.al-usage small { display: block; color: var(--secondary); font-size: 12px; font-weight: 400; }
 .al-usage dl { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px 4px; text-align: center; }
 .al-usage dl div { grid-column: span 2; }
 .al-usage dl div:nth-child(n+4) { grid-column: span 3; }
-.al-usage dt { color: var(--muted); font-size: 12px; }
+.al-usage dt { color: var(--secondary); font-size: 12px; }
 .al-usage dd { font-size: 15px; font-weight: 600; }
 .al-usage .au-models { padding: 0; }
 .al-usage table { color: inherit; border-collapse: collapse; width: 100%; font-size: 13px; text-align: right; table-layout: fixed; }
-.al-usage :is(td, th) { box-sizing: border-box; border-top: 1px solid var(--line); padding: 11px 4px; }
+.al-usage :is(td, th) { box-sizing: border-box; border-top: 1px solid var(--border); padding: 11px 4px; }
 .al-usage th:first-child { text-align: left; width: min(46%, 65% - 76px); padding-left: 16px; }
 .al-usage :is(td, th):last-child { width: 35%; padding-right: 16px; }
 .al-usage td:last-child { font-weight: 650; }
-.al-usage thead { color: var(--muted); font-size: 12px; }
+.al-usage thead { color: var(--secondary); font-size: 12px; }
 .al-usage thead th { padding-block: 0; border: none; }
 .al-usage th button { display: flex; align-items: center; justify-content: flex-end; gap: 3px; width: 100%; white-space: nowrap; color: inherit; }
 .al-usage th button svg { flex: none; }
@@ -78,7 +73,7 @@
   .al-usage thead { font-size: 11px; }
   .al-usage th:first-child { width: calc(100% - 176px); padding-left: 10px; }
 }
-.al-usage .au-pages { display: flex; align-items: center; justify-content: space-between; padding-inline: 16px; font-size: 13px; color: var(--muted); }
+.al-usage .au-pages { display: flex; align-items: center; justify-content: space-between; padding-inline: 16px; font-size: 13px; color: var(--secondary); }
 .al-usage .au-pages button { min-width: 44px; }
 @media (min-width: 600px) {
   .al-usage dl { grid-template-columns: repeat(5, 1fr); }
@@ -88,7 +83,7 @@
 @media (min-width: 760px) {
   .al-usage .au-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .al-usage .au-totals > div { justify-content: center; }
-  .al-usage .au-totals > div + div { border-left: 1px solid var(--line); }
+  .al-usage .au-totals > div + div { border-left: 1px solid var(--border); }
   .al-usage .au-totals strong { font-size: min(3vw, 29px); }
 }
 

@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {startTheme} from '../shared/theme'
 import './ui.css'
 import './usage.css'
 import React from 'react'
@@ -14,6 +15,9 @@ declare global {
  interface Window {lens:Lens}
 }
 
-const api=window.lens
-const root=createRoot(document.getElementById('root')!)
-api.language().then(languageOf,()=>languageOf(null)).then(initial=>root.render(<App initial={initial} api={api}/>))
+startTheme()
+document.addEventListener('DOMContentLoaded', () => {
+  const api=window.lens
+  const root=createRoot(document.getElementById('root')!)
+  api.language().then(languageOf,()=>languageOf(null)).then(initial=>root.render(<App initial={initial} api={api}/>))
+})

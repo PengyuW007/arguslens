@@ -76,6 +76,21 @@ try{
    if(process.env.ARGUS_UI_CAPTURE){
      writeFileSync(join(process.env.ARGUS_UI_CAPTURE,width+'-desktop-zone.png'),(await win.webContents.capturePage()).toPNG())
    }
+   for (const choice of ['dark','light','system']) {
+     const result=await run(`(() => {
+       const search=document.querySelector('.zone-options input')
+       document.querySelector('.theme-switch button[value="${choice}"]').click()
+       return {
+         saved:localStorage.getItem('arguslens.appearance'),
+         scheme:getComputedStyle(document.documentElement).colorScheme,
+         system:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',
+         retained:search===document.querySelector('.zone-options input')
+       }
+     })()`)
+     assert.equal(result.saved,choice==='system'?null:choice)
+     assert.equal(result.scheme,choice==='system'?result.system:choice)
+     assert.ok(result.retained)
+   }
    await run(`document.querySelector('.zone-results button[value="Asia/Shanghai"]').click()`)
    await delay(80)
    assert.equal(await run("document.querySelector('.clock-status small').textContent"),'Asia/Shanghai')

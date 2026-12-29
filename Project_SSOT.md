@@ -12,6 +12,11 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-29 - Add local appearance controls to desktop and mobile
+
+- Add System, Light and Dark to both ArgusLens menus. Follow the device by default, remember manual choices locally and apply them before the first page renders. Keep filters, form entries and account data intact.
+- Share colors for dashboards, charts, dialogs and mobile sign-in. Update the mobile browser bar, allow room for cross-year dates in narrow desktop filters and cover switching with synthetic tests. Rebuild both clients. The mobile security review must be renewed before publication. No data migration is required.
+
 ### 2026-12-28 - Keep mobile date ranges readable across years
 
 - Keep the 30-day label visible on narrow Intelligence screens. On Task usage and Intelligence, show both full dates on separate lines when a custom range crosses a year boundary. Keep other ranges on one line when they fit and adapt the adjacent controls in English and Chinese.

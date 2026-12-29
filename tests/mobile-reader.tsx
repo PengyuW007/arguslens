@@ -29,5 +29,5 @@ function Harness(){
  </div>
 }
 window.refreshes=0
-createRoot(document.getElementById('root')!).render(<Harness/>)
+document.addEventListener('DOMContentLoaded', () => createRoot(document.getElementById('root')!).render(<Harness/>))
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js')

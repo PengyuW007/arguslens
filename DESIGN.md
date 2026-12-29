@@ -114,11 +114,19 @@ The Node bundle uses esbuild's `mainFields: ['module', 'main']` to select the ES
 
 All four pages share a centered content area up to 1944 px wide. The renderer calculates its margins from the viewport width so the document scrollbar fits in the right margin without moving the header or narrowing the page. Fixed panels account for the scrollbar width when aligning to the right edge. Short windows use the same compact header on every page.
 
-The shared header separates the product name, page navigation and controls. The center navigation uses the pressed state to underline the active page. The product name opens a native popover with account access, language selection and About. The routing mode, sync button and notification bell share the right side. Hovering over the sync button or focusing it reveals the refresh schedule. Sync feedback appears over the page without moving the tables. The button keeps keyboard focus and ignores repeat activation while an action is pending. The progress animation respects reduced motion preferences.
+The shared header separates the product name, page navigation and controls. The center navigation uses the pressed state to underline the active page. The product name opens a native popover with account access, language, appearance, time zone and About. The routing mode, sync button and notification bell share the right side. Hovering over the sync button or focusing it reveals the refresh schedule. Sync feedback appears over the page without moving the tables. The button keeps keyboard focus and ignores repeat activation while an action is pending. The progress animation respects reduced motion preferences.
 
 Database errors appear independently of dismissible action messages. Only the sync confirmation expires automatically after five seconds.
 
 The main process saves the selected language in `language.json` under userData. The renderer uses `i18n.ts` to format dates, numbers, labels and messages without resetting the current view. New plugin installations read the preference when reporting a stopped request. Existing installations keep their previous messages until reinstalled.
+
+## Appearance
+
+The desktop and mobile entry scripts run in the document head after the stylesheet loads. They call `startTheme` before parsing the body and mount React on `DOMContentLoaded`. Electron waits for `ready-to-show`. Both clients use the existing bundles and content security policies.
+
+The shared switch stores only `light` or `dark` under `arguslens.appearance` in local storage. System removes the override. Missing or invalid values follow `prefers-color-scheme`. The document keeps an in-memory selection when storage is blocked. Storage events carry changes between tabs on the same origin. Only the switch subscribes to the selection, so updates leave routes, drafts and data requests alone.
+
+The resolved theme sets `data-theme` on the document root. Both shells import `src/shared/theme.css` for native control colors, surfaces, text, status indicators and chart series. Mobile sets the browser's `theme-color` from the active background. The installed PWA's launch screen can use the static manifest colors before the document runs.
 
 ## Viewer time zones
 

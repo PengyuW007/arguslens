@@ -107,7 +107,8 @@ app.whenReady().then(async()=>{
  if(process.argv.includes('--refresh-quotas')){try{await syncRouting()}finally{app.quit()}return}
  if(!app.requestSingleInstanceLock()){app.quit();return}
  updateMenu()
- const w=new BrowserWindow({width:1250,height:820,minWidth:940,minHeight:650,backgroundColor:'#0e131b',autoHideMenuBar:true,webPreferences:{preload:join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false}})
+ const w=new BrowserWindow({width:1250,height:820,minWidth:940,minHeight:650,show:false,autoHideMenuBar:true,webPreferences:{preload:join(__dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false}})
+ w.once('ready-to-show',()=>w.show())
  w.webContents.setWindowOpenHandler(()=>({action:'deny'}))
  w.webContents.on('will-navigate',e=>e.preventDefault())
  app.on('second-instance',()=>{w.restore();w.show();w.focus()})

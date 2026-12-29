@@ -84,6 +84,12 @@ async function checkLayout() {
     for (const language of ['en', 'zh', 'en']) {
       find('.auth-languages [lang^=' + language + ']').click()
       await waitFor('html[lang^=' + language + '] .auth-languages [aria-pressed=true][lang^=' + language + ']')
+      const mode = language === 'en' ? 'light' : 'dark'
+      find('.theme-switch button[value=' + mode + ']').click()
+      await waitFor('html[data-theme=' + mode + '] .theme-switch [aria-pressed=true][value=' + mode + ']')
+      const root = getComputedStyle(document.documentElement)
+      if (root.colorScheme !== mode || find('meta[name=theme-color]').content !== root.getPropertyValue('--bg').trim() ||
+          find('#brand-menu').scrollWidth > find('#brand-menu').clientWidth) throw Error('Incorrect appearance or menu overflow')
       if (!document.documentElement.lang.startsWith(language) || !find('h1').innerText.trim()) throw Error('Missing heading')
       if (document.documentElement.scrollWidth > innerWidth) throw Error('Horizontal overflow')
       if (email.value !== 'sample@example.test' || password.value !== 'test-password' ||
@@ -92,6 +98,7 @@ async function checkLayout() {
     }
     find('.brand-trigger').click()
     await waitFor('.brand-trigger[aria-expanded=false]')
+    await waitForMenuHistory()
   }
   find('.auth-mode').click()
   await waitFor('input[autocomplete=current-password]')
@@ -342,6 +349,7 @@ async function checkLayout() {
     for (const lang of ['en','zh','en']) {
       window.scrollTo(0,0)
       await expand()
+      if (!find('.theme-switch [value=light][aria-pressed=true]')) throw Error('Appearance lost after sign-in or navigation')
       const group = find('header .auth-languages')
       if (group.textContent !== '\u4e2d\u6587English') throw Error('Unexpected language options')
       group.querySelector('[lang^=' + lang + ']').click()

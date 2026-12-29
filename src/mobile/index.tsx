@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {startTheme} from '../shared/theme'
 import {useDirectAvailability} from './direct/availability'
 import {Direct} from './direct'
 import {useProviderReads} from './direct/readings'
@@ -124,4 +125,7 @@ function SignedIn({session,refresh,logout,profile,openProfile,update}:{
   </div>
 }
 
-createRoot(document.getElementById('root')!).render(<LanguageProvider><Shell/></LanguageProvider>)
+startTheme()
+document.addEventListener('DOMContentLoaded', () => {
+  createRoot(document.getElementById('root')!).render(<LanguageProvider><Shell/></LanguageProvider>)
+})
