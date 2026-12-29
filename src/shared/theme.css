@@ -1,0 +1,162 @@
+/* Copyright 2026 PengyuW007 */
+/* https://github.com/PengyuW007/arguslens */
+/* SPDX-License-Identifier: MPL-2.0 */
+
+:root {
+  color-scheme: dark;
+  background:var(--bg);
+  color:var(--text);
+  --bg: #0b1118;
+  --panel: #111a24;
+  --panel2: #0e161f;
+  --inset-bg: #0b141e;
+  --overlay: #131e2a;
+  --tooltip: #203342;
+  --button-bg: #1a2734;
+  --hover: #1c2a38;
+  --pressed: #294357;
+  --track: #283847;
+  --border: #243342;
+  --outline: #334c60;
+  --scroll-thumb: #416077;
+  --neutral: #586877;
+  --text: #e3ecf4;
+  --heading: #edf5fc;
+  --body-text: #c6d6e5;
+  --secondary: #a6bdcf;
+  --muted: #879bad;
+  --icon: #9daec2;
+  --accent: #65e4c2;
+  --mint: #60e6c2;
+  --accent-strong: #80f4d2;
+  --accent-dim: #173b39;
+  --accent-soft: #153432;
+  --accent-border: #36796d;
+  --focus: #509786;
+  --on-accent: #082820;
+  --success: #65e39b;
+  --running: #58dfdb;
+  --stopped: #f5d46c;
+  --cancelled: #d6afff;
+  --blue: #84caff;
+  --blue-dim: #1b2c43;
+  --violet: #bcaaff;
+  --warning: #ffc471;
+  --warning-dim: #30291e;
+  --warning-soft: #1c2024;
+  --warning-tag: #493722;
+  --warning-border: #56452e;
+  --caution: #ffab87;
+  --caution-dim: #342c29;
+  --danger: #ff9995;
+  --danger-dim: #402933;
+  --danger-border: #613941;
+  --danger-fill: #ff7975;
+  --on-danger: #240f14;
+  --chart-blue: #89b7ff;
+  --chart-violet: #b59bff;
+  --chart-orange: #ffbf76;
+  --chart-mint: #6ce0bd;
+  --chart-pink: #ed92bd;
+  --chart-line: #8bf4d5;
+  --auth-bg: #080e18;
+  --auth-sky: #102438;
+  --auth-glow: #163637;
+  --primary-start: #80f3cf;
+  --primary-end: #54e0d2;
+  --shadow: #0005;
+  --shadow-deep: #0007;
+  --scrim: #030910bb;
+  --scrim-soft: #03090f66;
+  --glow: #4af2c01c;
+  --halo: #65e4c277;
+  --orbit: #78ffde0a;
+}
+:root[data-theme=light] {
+  color-scheme: light;
+  --bg: #f3f6f9;
+  --panel: #ffffff;
+  --panel2: #f7f9fb;
+  --inset-bg: #edf2f6;
+  --overlay: #ffffff;
+  --tooltip: #ffffff;
+  --button-bg: #eaf0f5;
+  --hover: #e7eff5;
+  --pressed: #d4e3ed;
+  --track: #dee7ee;
+  --border: #d9e2ea;
+  --outline: #c4d2de;
+  --scroll-thumb: #8da2b4;
+  --neutral: #687f92;
+  --text: #162737;
+  --heading: #101e2b;
+  --body-text: #31475b;
+  --secondary: #475f74;
+  --muted: #586e81;
+  --icon: #50687e;
+  --accent: #006b57;
+  --mint: #006b57;
+  --accent-strong: #005b49;
+  --accent-dim: #d7f3eb;
+  --accent-soft: #e6f7f1;
+  --accent-border: #82bfae;
+  --focus: #007965;
+  --on-accent: #ffffff;
+  --success: #11703d;
+  --running: #006772;
+  --stopped: #796000;
+  --cancelled: #8241a0;
+  --blue: #195fa2;
+  --blue-dim: #e6f1fc;
+  --violet: #6943af;
+  --warning: #8a4c00;
+  --warning-dim: #fff5e1;
+  --warning-soft: #fffbf2;
+  --warning-tag: #ffe7bc;
+  --warning-border: #eac888;
+  --caution: #993f18;
+  --caution-dim: #ffede3;
+  --danger: #b32537;
+  --danger-dim: #ffe7e9;
+  --danger-border: #f3b7bd;
+  --danger-fill: #b32537;
+  --on-danger: #ffffff;
+  --chart-blue: #397bcc;
+  --chart-violet: #8462ce;
+  --chart-orange: #cf7417;
+  --chart-mint: #098369;
+  --chart-pink: #c35289;
+  --chart-line: #005645;
+  --auth-bg: #f7fafc;
+  --auth-sky: #e0f0fc;
+  --auth-glow: #d1f4e9;
+  --primary-start: #00795f;
+  --primary-end: #006961;
+  --shadow: #18364e1a;
+  --shadow-deep: #18364e26;
+  --scrim: #0d243b61;
+  --scrim-soft: #0d243b30;
+  --glow: #00866818;
+  --halo: #00866844;
+  --orbit: #00796509;
+}
+
+.appearance {
+  display:flex; gap:10px; align-items:center; padding:11px 12px;
+  border-bottom:1px solid var(--border);
+}
+.appearance > svg {flex:none; color:var(--icon)}
+.theme-switch {
+  margin-left:auto; display:grid; grid-template-columns:repeat(3, 1fr);
+  padding:2px; gap:2px; background:var(--panel2); border:1px solid var(--border);
+  border-radius:6px;
+}
+.theme-switch button {
+  padding:0 4px; border:0; background:transparent; border-radius:4px;
+  color:var(--secondary); font:500 12px/28px system-ui,sans-serif; cursor:pointer;
+}
+.theme-switch button:hover {color:var(--accent); background:var(--accent-soft)}
+.theme-switch button[aria-pressed=true] {
+  background:var(--accent); color:var(--on-accent); font-weight:600;
+}
+.theme-switch button:focus-visible {outline:2px solid var(--accent); outline-offset:2px}

@@ -15,7 +15,7 @@ import {routingNote,displayValue,translate,type Language,type Message} from '../
 import {idleStatus,revealAncestors,savedBranches,sessionList,sessionStatus,summarizeCalls,taskUsage,timelineRows,tokenLabels,type TimelineEntry} from '../../shared/task'
 import type {Display} from '../display'
 
-const colors=['#89b7ff','#b59bff','#ffbf76','#6ce0bd','#ed92bd']
+const colors=['var(--chart-blue)','var(--chart-violet)','var(--chart-orange)','var(--chart-mint)','var(--chart-pink)']
 const revealSession=(button:HTMLButtonElement|null)=>button?.scrollIntoView({block:'nearest'})
 
 const statusPaths={

@@ -102,6 +102,12 @@ On the right, the circular arrows beside the routing mode run **Sync now**. Hove
 
 Open **ArgusLens** at the top left and select **English** or **中文** under **Language**. The same menu includes **About ArgusLens**. ArgusLens starts in Chinese and remembers your choice. Switching keeps the current page, filters and unsaved form values. Session content and model identifiers remain unchanged.
 
+## Appearance on desktop and mobile
+
+Open **ArgusLens → Appearance** at the top left, just below **Language**. Choose **Light** or **Dark** before or after signing in. **System** is the default. Select it again to follow changes to the device appearance.
+
+The change takes effect immediately and keeps the current page, filters and form entries. Each desktop app or browser remembers its own choice. If local storage is unavailable, the choice lasts until reload.
+
 ## Time zones on desktop and mobile
 
 ArgusLens follows the device’s time zone by default without requesting location access. To view another zone, open **ArgusLens → Time zone** at the top left. Choose **UTC** or search by city, time zone name or IANA identifier, such as `Shanghai`, `Eastern Time` or `America/New_York`. Select **Follow system** to resume automatic updates. The app checks on return to the foreground and every 30 seconds while visible.

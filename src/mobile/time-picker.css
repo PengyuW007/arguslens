@@ -12,7 +12,7 @@
   line-height: 17px;
   font-variant-numeric: tabular-nums;
 }
-.time-dates .time-pair small { color: var(--muted); font: 500 11px system-ui, sans-serif; }
+.time-dates .time-pair small { color: var(--secondary); font: 500 11px system-ui, sans-serif; }
 .monitor-toolbar .monitor-tools > button:has(.time-dates[data-stacked]) { flex: none; }
 @media (max-width: 349px) {
   .monitor-tools:lang(en) .time-trigger:has(.time-dates[data-stacked]) svg { display: none; }
@@ -24,35 +24,35 @@
   margin: 14px 0;
   border-radius: 12px;
   padding: 3px;
-  background: #0b141e;
+  background: var(--inset-bg);
 }
-.time-dialog .time-ranges button { border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.time-dialog .time-ranges [aria-pressed="false"]:hover { color: #fff; }
-.time-dialog .time-ranges [aria-pressed="true"] { background: #60e6c2; color: #082820; }
+.time-dialog .time-ranges button { border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--secondary); }
+.time-dialog .time-ranges [aria-pressed="false"]:hover { color: var(--heading); }
+.time-dialog .time-ranges [aria-pressed="true"] { background: var(--mint); color: var(--on-accent); }
 @media (max-width: 360px) {
   .time-dialog .time-ranges button { font-size: 12px; }
 }
 dialog.time-dialog {
   font: 500 14px/1.4 system-ui, sans-serif;
-  color: #ecf4fa;
+  color: var(--heading);
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
   max-height: 95dvh;
   margin: auto auto 0;
   padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
-  background: #111b25;
-  border: 1px solid var(--line);
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 16px 16px 0 0;
 }
-dialog.time-dialog::backdrop { background: #03070cbc; }
+dialog.time-dialog::backdrop { background: var(--scrim); }
 .time-dialog .time-dialog-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 dialog.time-dialog h2 { margin: 0; padding: 0; font-size: 20px; }
 .time-dialog .time-context {
-  display: grid; gap: 3px; color: var(--muted); overflow-wrap: anywhere; font-size: 13px;
+  display: grid; gap: 3px; color: var(--secondary); overflow-wrap: anywhere; font-size: 13px;
 }
-.time-dialog .time-context strong { color: #ecf4fa; font-size: 15px; font-weight: 550; }
-dialog.time-dialog p { margin: 6px 0 16px; color: var(--muted); }
+.time-dialog .time-context strong { color: var(--heading); font-size: 15px; font-weight: 550; }
+dialog.time-dialog p { margin: 6px 0 16px; color: var(--secondary); }
 dialog.time-dialog label {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -68,20 +68,20 @@ dialog.time-dialog input {
   appearance: none;
   min-height: 46px;
   padding: 8px 12px;
-  background: #0b1118;
+  background: var(--bg);
   color: inherit;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 10px;
   font: inherit;
   font-size: 16px;
 }
-.time-dialog .time-error { margin-top: 8px; min-height: 22px; color: #ffabab; }
+.time-dialog .time-error { margin-top: 8px; min-height: 22px; color: var(--danger); }
 .time-dialog button[type="submit"] {
   width: 100%;
   margin-top: 8px;
   border-radius: 10px;
-  background: #60e6c2;
-  color: #082820;
+  background: var(--mint);
+  color: var(--on-accent);
   font: inherit;
   font-weight: 600;
 }

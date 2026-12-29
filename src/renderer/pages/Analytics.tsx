@@ -172,7 +172,7 @@ function Heatmap({result,provider,ui,inspect}:{result:Analysis,provider:string,u
      {bins.map((count,i)=><React.Fragment key={i}>
        {i%24===0&&<small>{days[i/24]}</small>}
        <button tabIndex={active===i?0:-1} aria-label={describe(i)} data-tooltip={describe(i)} aria-disabled={!count}
-         style={{background:'color-mix(in srgb,var(--accent) '+(peak?count*100/peak:0)+'%,#213142)'}}
+         style={{background:'color-mix(in srgb,var(--accent) '+(peak?count*100/peak:0)+'%,var(--track))'}}
          onFocus={()=>choose(i)} onClick={()=>{if(count)inspect({slot:i})}} onKeyDown={e=>move(e,i)}/>
      </React.Fragment>)}
    </div>

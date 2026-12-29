@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import {menuIdentity} from '../shared/accountIdentity'
+import {ThemeSwitch} from '../shared/ThemeSwitch'
 import {TimeZonePicker} from '../shared/TimeZonePicker'
 import {useSystemTime} from '../shared/useSystemTime'
 import {Legal} from '../shared/Legal'
@@ -29,7 +30,7 @@ function glyph(path:string){
  return <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>
 }
 
-function AppMenu({api,t,languages,zonePicker,open}:{zonePicker:React.ReactNode,api:Lens,t:(key:Message)=>string,languages:React.ReactNode,open:()=>void}){
+function AppMenu({api,t,language,languages,zonePicker,open}:{language:Language,zonePicker:React.ReactNode,api:Lens,t:(key:Message)=>string,languages:React.ReactNode,open:()=>void}){
  const trigger=React.useRef<HTMLButtonElement>(null)
  const menu=React.useRef<HTMLDivElement>(null)
  const [visible,show]=useState(false)
@@ -74,6 +75,7 @@ function AppMenu({api,t,languages,zonePicker,open}:{zonePicker:React.ReactNode,a
        {glyph('M9 6l6 6-6 6')}
      </button>
      <div className="app-language">{glyph('M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18')}{t('menuLanguage')}{languages}</div>
+     <ThemeSwitch language={language}/>
      {visible&&zonePicker}
      <button aria-haspopup="dialog" onClick={()=>{dismiss();info(true)}}>{glyph('M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 11v5M12 8v.2')}{t('aboutApp')}</button>
    </div>
@@ -235,7 +237,7 @@ export function App({initial,api}:{initial:Language,api:Lens}){
    </div>
  const header=<header>
    {desktop&&<Desktop ui={ui} api={api} close={()=>open(false)}/>}
-   <AppMenu zonePicker={<TimeZonePicker clock={clock} language={lang}/>} api={api} t={t} languages={languages} open={()=>open(true)}/>
+   <AppMenu language={lang} zonePicker={<TimeZonePicker clock={clock} language={lang}/>} api={api} t={t} languages={languages} open={()=>open(true)}/>
    <nav>{pages.map((key,i)=><button key={key} aria-pressed={!preferences&&page===i} onClick={()=>navigate(i)}>{t(key)}</button>)}</nav>
    <div className="header-tools">
      {d&&<div className="statusbar">

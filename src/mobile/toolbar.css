@@ -12,7 +12,7 @@
   gap: 8px;
   margin: 0 -16px -8px;
   padding: 8px 16px;
-  background: #0b1118;
+  background: var(--bg);
 }
 .monitor-toolbar h1 {
   white-space: nowrap;
@@ -25,8 +25,8 @@
   align-items: center;
   min-width: 0;
   border-radius: 24px;
-  background: #14212e;
-  box-shadow: inset 0 0 0 1px #253546;
+  background: var(--button-bg);
+  box-shadow: inset 0 0 0 1px var(--border);
   font: 600 13px/1.3 system-ui, sans-serif;
 }
 .monitor-tools:has(> :is(label, button) ~ button)::before {
@@ -35,7 +35,7 @@
   flex: none;
   width: 1px;
   height: 18px;
-  background: #344556;
+  background: var(--outline);
 }
 .monitor-toolbar .monitor-tools > :is(label, button) {
   display: flex;
@@ -56,9 +56,9 @@
   flex: 0 1 auto;
   position: relative;
   border-radius: 24px 6px 6px 24px;
-  color: #dbe6f0;
+  color: var(--text);
 }
-.monitor-tools > :is(label, .aq-sort, .time-trigger:has(~ button)) svg { flex: none; color: var(--muted); }
+.monitor-tools > :is(label, .aq-sort, .time-trigger:has(~ button)) svg { flex: none; color: var(--secondary); }
 .monitor-toolbar .monitor-tools > :is(label, .aq-sort, .time-trigger) span {
   color: inherit;
   font: inherit;
@@ -77,16 +77,16 @@
 .monitor-toolbar .monitor-tools > button {
   order: 2;
   flex: none;
-  color: #60e6c2;
+  color: var(--mint);
   border-radius: 6px 24px 24px 6px;
 }
 .monitor-toolbar .monitor-tools > button:only-of-type:first-child { border-radius: 24px; }
-.monitor-toolbar .monitor-tools > label[data-filtered=true] { color: #60e6c2; }
-.monitor-tools > label:focus-within { outline: 2px solid #84caff; outline-offset: 2px; }
+.monitor-toolbar .monitor-tools > label[data-filtered=true] { color: var(--mint); }
+.monitor-tools > label:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
 @media (hover:hover) {
-  .monitor-toolbar .monitor-tools > :is(label,button):hover { background: #203346; }
+  .monitor-toolbar .monitor-tools > :is(label,button):hover { background: var(--hover); }
 }
-.monitor-toolbar .monitor-tools > :is(label,button):active { background: #294357; }
+.monitor-toolbar .monitor-tools > :is(label,button):active { background: var(--pressed); }
 @media (prefers-reduced-motion:no-preference) {
   .monitor-tools > :is(label,button) { transition: background-color 140ms ease; }
 }

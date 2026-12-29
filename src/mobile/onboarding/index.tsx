@@ -51,9 +51,9 @@ export function DesktopHint({onOpenProfile}:{onOpenProfile:()=>void}) {
 function DesktopGraphic() {
   return <svg className="desktop-graphic" viewBox="0 0 156 92" fill="none" aria-hidden="true"
     stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <ellipse cx="78" cy="46" rx="75" ry="27" transform="rotate(-14 78 46)" stroke="#385867" strokeDasharray="2 6"/>
+    <ellipse cx="78" cy="46" rx="75" ry="27" transform="rotate(-14 78 46)" stroke="var(--scroll-thumb)" strokeDasharray="2 6"/>
     <path d="M16 32h8m-4-4v8m112 24h6m-3-3v6"/>
-    <rect x="37" y="13" width="82" height="56" rx="7" fill="#122f3a"/>
+    <rect x="37" y="13" width="82" height="56" rx="7" fill="var(--accent-soft)"/>
     <path d="M68 70l-2 9h24l-2-9M59 79h38"/>
     <path d="M58 52V41m13 11V30m14 22V36m13 16V26" strokeWidth="6"/>
   </svg>

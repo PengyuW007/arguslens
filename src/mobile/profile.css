@@ -10,50 +10,50 @@
 }
 .profile-status::before {
   content:''; width:7px; height:7px; border-radius:50%; background:currentColor;
-  box-shadow:0 0 0 4px #6bedcf16, 0 0 14px #6bedcf66;
+  box-shadow:0 0 0 4px var(--glow), 0 0 14px var(--halo);
 }
 .profile-card {
-  padding:clamp(16px,5vw,22px); border-radius:20px; border:1px solid #293b50;
-  background:linear-gradient(120deg,#132234,#0e1825);
+  padding:clamp(16px,5vw,22px); border-radius:20px; border:1px solid var(--border);
+  background:linear-gradient(120deg,var(--auth-sky),var(--panel2));
 }
 .profile h2 {font-size:16px; line-height:24px; font-weight:600; margin:0}
 .profile-identity {display:flex; gap:14px; align-items:center}
 .profile-identity svg {
   width:26px; height:26px; padding:12px; flex:none; color:var(--accent);
-  border:1px solid #336566; border-radius:50%; background:linear-gradient(140deg,#1a4949,#112938);
+  border:1px solid var(--accent-border); border-radius:50%; background:linear-gradient(140deg,var(--auth-glow),var(--accent-soft));
 }
-.profile-identity h2 {color:#a4b8cb; font-size:13px; line-height:20px; margin-bottom:3px; font-weight:500}
+.profile-identity h2 {color:var(--secondary); font-size:13px; line-height:20px; margin-bottom:3px; font-weight:500}
 .profile-identity bdi {font-size:16px; line-height:24px; font-weight:550}
 .profile-providers {margin-top:16px}
-.profile-providers p {margin:4px 0 0; color:#adbdcf; font-size:14px; text-align:left}
+.profile-providers p {margin:4px 0 0; color:var(--secondary); font-size:14px; text-align:left}
 .profile-connection {margin-block:16px 24px}
 .profile-devices {
   display:block; width:166px; margin:18px auto 12px; color:var(--accent);
-  background:radial-gradient(ellipse,#225d6366,transparent 70%);
+  background:radial-gradient(ellipse,var(--halo),transparent 70%);
 }
 .profile-connection p, .profile-confirm p {
-  color:#adbdcf; font-size:14px; line-height:21px; margin:0; text-align:center;
+  color:var(--secondary); font-size:14px; line-height:21px; margin:0; text-align:center;
 }
 .profile-connection > p {margin-bottom:12px}
 .profile .profile-exit, .profile-actions button {
-  border-radius:15px; border:1px solid #384960; background:#142030; min-height:var(--control);
+  border-radius:15px; border:1px solid var(--outline); background:var(--button-bg); min-height:var(--control);
 }
 .profile .profile-exit {
   display:flex; justify-content:center; align-items:center; gap:10px; width:100%;
-  color:#ffaaa9; border-color:#613941; background:#231820;
+  color:var(--danger); border-color:var(--danger-border); background:var(--danger-dim);
 }
 .profile-exit svg {width:20px; height:20px}
 .profile dialog {
   box-sizing:border-box; width:min(90%,390px); padding:0; border-radius:24px;
-  background:#101b29; color:inherit; border:1px solid #314257;
+  background:var(--panel2); color:inherit; border:1px solid var(--outline);
 }
-.profile dialog::backdrop {background:#030910bd; backdrop-filter:blur(6px)}
+.profile dialog::backdrop {background:var(--scrim); backdrop-filter:blur(6px)}
 .profile-confirm {display:grid; padding:22px; gap:12px}
 .profile-confirm h2 {font-size:22px; line-height:30px; text-align:center}
 .profile-actions {display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px}
 .profile-actions button:last-child {
   display:flex; align-items:center; justify-content:center; gap:6px;
-  background:#ffb3b2; color:#3a1217; border:0;
+  background:var(--danger-fill); color:var(--on-danger); border:0;
 }
 .profile .profile-exit:hover, .profile-actions button:hover {filter:brightness(1.15)}
 @media (max-height:740px) {
@@ -62,7 +62,7 @@
   .profile-card {padding:15px}
 }
 .profile .profile-status {margin-bottom:6px}
-.profile .profile-version {color:#adbdcf; font-size:14px; margin-bottom:16px; overflow-wrap:anywhere}
+.profile .profile-version {color:var(--secondary); font-size:14px; margin-bottom:16px; overflow-wrap:anywhere}
 @media (min-width:850px) {
   .auth-shell .mobile-auth.profile {grid-column:1/-1; justify-self:center}
 }

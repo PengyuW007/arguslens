@@ -2,6 +2,7 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {ThemeSwitch} from '../shared/ThemeSwitch'
 import {TimeZonePicker} from '../shared/TimeZonePicker'
 import {Legal} from '../shared/Legal'
 import {type ReactNode, useEffect, useRef, useState} from 'react'
@@ -100,6 +101,7 @@ export function BrandMenu({notice, pinSession, enter, restore, children}:Props) 
         <AccountIcon name="right"/>
       </button>
       <div className="brand-language"><AccountIcon name="globe"/>{t('Language')}<LanguageSwitch segmented/></div>
+      <ThemeSwitch language={language}/>
       {open && clock && <TimeZonePicker language={language} clock={clock}/>}
       <button aria-haspopup="dialog" onClick={()=>{dismiss(); about.current?.showModal()}}>
         <AccountIcon name="info"/>{t('About ArgusLens')}
