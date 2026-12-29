@@ -2,13 +2,16 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {legalDefines} from '../scripts/legal.mjs'
 import {translate,desktopMessage} from '../src/shared/i18n.ts'
 import {app,BrowserWindow} from 'electron'
 import assert from 'node:assert/strict'
-import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
+import {mkdtempSync,rmSync,writeFileSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
 
+const {url}=JSON.parse(legalDefines().ARGUS_LEGAL)
+const {version}=JSON.parse(readFileSync('package.json','utf8'))
 const dir=mkdtempSync(join(app.getPath('temp'),'desktop-ui-'))
 app.setPath('userData',dir)
 const preload=join(dir,'mock.cjs')
@@ -95,28 +98,54 @@ try{
    await delay(80)
    assert.equal(await run("document.querySelector('.clock-status small').textContent"),'Asia/Shanghai')
    assert.equal(await run("document.querySelector('.clock-status small').title"),'UTC+8')
-   await run("document.querySelector('#app-menu > button:last-child').click()")
+   assert.equal(await run("document.querySelectorAll('#app-menu > button').length"),1)
+   assert.ok(!await run("document.querySelector('#app-menu').textContent.includes('About ArgusLens')"))
+   await run("document.querySelector('#app-menu').hidePopover()")
+   await run("document.querySelector('.preferences-open').click()")
    await delay(80)
-   assert.ok(await run("document.querySelector('.app-about').open"))
+   assert.equal(await run("document.querySelectorAll('.preferences .languages').length"),0)
+   await run("document.querySelector('[data-section=aboutApp]').click()")
+   await delay(80)
+   assert.equal(await run("document.querySelector('.preferences .app-about h3 small').textContent"),'v'+version)
    assert.ok(await run(`['.app-trigger img','.app-about img'].every(selector=>{
      const image=document.querySelector(selector)
      return image.naturalWidth>0 && image.width===image.height
    })`))
    assert.ok(await run(`(() => {
-     const dialog=document.querySelector('.app-about')
-     const details=dialog.querySelectorAll('.legal details')
+     const panel=document.querySelector('.app-about')
+     const details=panel.querySelectorAll('.legal details')
      for(const item of details) {
        item.open=true
-       if(dialog.scrollWidth>dialog.clientWidth || !item.innerText.trim()) return false
-       item.open=false
+       if(panel.scrollWidth>panel.clientWidth || !item.innerText.trim()) return false
      }
-     return details.length===3 && dialog.textContent.includes('Copyright 2026 PengyuW007')
+     return details.length===3 && panel.textContent.includes('Copyright 2026 PengyuW007') &&
+       details[0].textContent.includes('Mozilla Public License Version 2.0') &&
+       details[0].textContent.includes('SPDX-License-Identifier: MPL-2.0') &&
+       details[1].querySelector('pre').textContent.includes('react ')
    })()`))
-   await run("document.querySelector('.app-about button').click()")
+   if(url){
+     // Offscreen windows can change the active element without firing focus events.
+     win.webContents.debugger.attach()
+     try{
+       await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true})
+       assert.equal(await run(`(()=>{
+         const input=document.querySelector('.legal input[readonly]')
+         input.focus()
+         return input.value.slice(input.selectionStart,input.selectionEnd)
+       })()`),url)
+     }finally{win.webContents.debugger.detach()}
+   }else{
+     assert.ok(await run("document.querySelector('.legal details:last-child').textContent.includes('Local build.')"))
+   }
+   await run("document.querySelector('.preferences-heading>button').click()")
    await delay(80)
+   assert.ok(await run("document.activeElement.matches('.preferences-open')"))
    for(const lang of ['zh','en']){
-     await run(`document.querySelector('.languages [lang="${lang}"]').click()`)
+     await run("document.querySelector('.app-trigger').click()")
+     await delay(80)
+     await run(`document.querySelector('#app-menu:popover-open .languages [lang="${lang}"]').click()`)
      await delay(60)
+     await run("document.querySelector('#app-menu').hidePopover()")
      for(const page of [1,2,3,0]){
        await run(`document.querySelectorAll('header nav button')[${page}].click()`)
        await delay(80)
@@ -144,7 +173,8 @@ try{
      const provider=name=>t('continueWith').replace('{name}',name)
      async function changeLanguage(next){
        lang=next
-       await run(`document.querySelector('.languages [lang="${lang}"]').click()`)
+       assert.equal(await run("document.querySelectorAll('.languages [lang=en]').length"),1)
+       await run(`document.querySelector('#app-menu:popover-open .languages [lang="${lang}"]').click()`)
        await delay(80)
      }
      if(initial==='zh'){
@@ -188,10 +218,9 @@ try{
      await click(t('createAccount'),t('validEmail'))
      await credentials()
      await click(t('show'),t('hide'))
-     await changeLanguage(lang==='en'?'zh':'en')
+     assert.ok(await run("document.querySelector('#app-menu .languages')&&!document.querySelector('dialog .languages')"))
      assert.equal(await run("document.querySelector('.access-password button').ariaLabel"),t('hidePassword'))
      assert.equal(await run("document.querySelector('.access-password input').value"),'synthetic-test')
-     await changeLanguage(initial)
      await click(t('backToLogin'),t('emailLogin'))
      assert.equal(await run("document.querySelector('.access input[type=password]').value"),'')
      await click(t('createAccount'),t('passwordLength'))
@@ -217,6 +246,7 @@ try{
          const left=rect(buttons[0].querySelector('svg')).left
          return {
            closeOnly:document.querySelectorAll('.desk-head button').length===1,
+           oneSelector:document.querySelectorAll('.languages [lang=en]').length===1&&!!document.querySelector('#app-menu .languages [lang=en]'),
            exitLeft:buttons[0].matches('.desk-logout')&&left===rect(document.querySelector('.desk-avatar')).left,
            rightAligned:box.right-last.right===left-box.left,
            aligned:buttons.every(button=>rect(button).top===first.top),
@@ -230,7 +260,7 @@ try{
              rect(panel.querySelector('.desk-source')).right<=rect(status.firstElementChild).left
          }
        })()`)
-       assert.deepEqual(layout,{closeOnly:true,exitLeft:true,rightAligned:true,aligned:true,visible:true,
+       assert.deepEqual(layout,{closeOnly:true,oneSelector:true,exitLeft:true,rightAligned:true,aligned:true,visible:true,
          controls:enabled?3:2,status:enabled,issue,actionsOnly:true,above:true,compact:true})
      }
      await checkLayout(true)
@@ -362,7 +392,6 @@ try{
      assert.equal(await run("document.querySelectorAll('.desk-meter').length"),1)
      assert.equal(await run("document.querySelector('.desktop tfoot td:nth-child(2)').textContent"),'2')
      assert.ok(await run("!document.querySelector('#source-scope').textContent.includes('Asia/Shanghai')"))
-     await changeLanguage(initial==='en'?'zh':'en')
      assert.equal(await run("document.querySelector('.desk-source select').value"),'2ed43a')
      assert.ok((await run("document.querySelector('.desk-meter').textContent")).includes(t('weekly')))
      await run("document.querySelector('.desk-head [aria-label]').click()")
@@ -371,6 +400,7 @@ try{
      await run("document.querySelector('.app-trigger').click()")
      await delay(100)
      assert.ok((await run("document.querySelector('.account-entry').innerText")).includes(t('syncIssue')))
+     await changeLanguage(initial==='en'?'zh':'en')
      async function chooseZone(zone){
        await run("document.querySelector('.zone-picker > button').click()")
        await delay(100)

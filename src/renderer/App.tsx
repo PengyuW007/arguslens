@@ -6,7 +6,6 @@ import {menuIdentity} from '../shared/accountIdentity'
 import {ThemeSwitch} from '../shared/ThemeSwitch'
 import {TimeZonePicker} from '../shared/TimeZonePicker'
 import {useSystemTime} from '../shared/useSystemTime'
-import {Legal} from '../shared/Legal'
 import {Desktop} from './pages/Desktop'
 import React,{useState,useEffect,useMemo,useLayoutEffect} from 'react'
 import {translate,type Language,type Message} from '../shared/i18n'
@@ -30,11 +29,10 @@ function glyph(path:string){
  return <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>
 }
 
-function AppMenu({api,t,language,languages,zonePicker,open}:{language:Language,zonePicker:React.ReactNode,api:Lens,t:(key:Message)=>string,languages:React.ReactNode,open:()=>void}){
+function AppMenu({api,t,language,switchLanguage,zonePicker,open}:{language:Language,zonePicker:React.ReactNode,api:Lens,t:(key:Message)=>string,switchLanguage:(next:Language)=>void,open:()=>void}){
  const trigger=React.useRef<HTMLButtonElement>(null)
  const menu=React.useRef<HTMLDivElement>(null)
  const [visible,show]=useState(false)
- const [about,info]=useState(false)
  const [status,setStatus]=useState<{signIn?:boolean,label?:Message,avatar?:string,address?:string}>()
  useEffect(()=>{
    if(!visible)return
@@ -55,16 +53,24 @@ function AppMenu({api,t,language,languages,zonePicker,open}:{language:Language,z
    check()
    return ()=>{active=false}
  },[visible,api])
+ const languages=<div className="languages" role="group" aria-label={t('language')}>
+     {(['zh','en'] as const).map(l=><button key={l} type="button" lang={l} aria-pressed={language===l} onClick={()=>switchLanguage(l)}>{l==='zh'?'中文':'English'}</button>)}
+   </div>
  function dismiss(){
    menu.current?.hidePopover()
    trigger.current?.focus()
  }
  return <>
-   <button className="app-trigger" ref={trigger} popoverTarget="app-menu" aria-expanded={visible}>
+   <button className="app-trigger" ref={trigger} popoverTarget="app-menu" aria-expanded={visible} aria-description={[t('desktopAccount'),t('menuLanguage'),t('appearance'),t('timeZone')].join(' · ')}>
      <strong title={t('subtitle')}><img src="assets/logo.svg" width="28" height="28" alt=""/>ArgusLens</strong>
      {glyph(visible?'M7 14l5-5 5 5':'M7 10l5 5 5-5')}
    </button>
-   <div id="app-menu" popover="auto" ref={menu} onToggle={e=>{show(e.newState==='open');setStatus(undefined)}}>
+   <div id="app-menu" popover="auto" ref={menu} onToggle={e=>{
+     const opened=e.newState==='open'
+     show(opened)
+     setStatus(undefined)
+     if(opened)e.currentTarget.querySelector('button')?.focus()
+   }}>
      <button className="account-entry" aria-haspopup="dialog" onClick={()=>{dismiss();open()}}>
        <i aria-hidden="true">{status?.avatar||glyph('M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0')}</i>
        <span>{t(status?.signIn?'desktopLogin':'accountDevices')}
@@ -77,14 +83,7 @@ function AppMenu({api,t,language,languages,zonePicker,open}:{language:Language,z
      <div className="app-language">{glyph('M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18')}{t('menuLanguage')}{languages}</div>
      <ThemeSwitch language={language}/>
      {visible&&zonePicker}
-     <button aria-haspopup="dialog" onClick={()=>{dismiss();info(true)}}>{glyph('M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 11v5M12 8v.2')}{t('aboutApp')}</button>
    </div>
-   {about&&<dialog className="app-about" aria-label={t('aboutApp')} ref={el=>{if(el&&!el.open)el.showModal()}} onClose={()=>info(false)}>
-     <img src="assets/logo.svg" width="54" alt=""/><h2>ArgusLens</h2>
-     <p>{t('aboutSummary')}</p>
-     <Legal/>
-     <form method="dialog"><button>{t('close')}</button></form>
-   </dialog>}
  </>
 }
 
@@ -102,6 +101,8 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  const views=useQuotaPreferences()
  const [settings,setSettings]=useState<'accounts'|'tools'|'routing'|null>(null)
  const preferences=settings==='tools'
+ const settingsButton=React.useRef<HTMLButtonElement>(null)
+ const settingsOrigin=React.useRef<{page:number,top:number}>(null)
  const [selection,onChange]=useState({id:'',turn:'',search:''})
  const [lang,setLang]=useState(initial)
  const [d,set]=useState<any>(),[page,nav]=useState(0)
@@ -151,8 +152,13 @@ export function App({initial,api}:{initial:Language,api:Lens}){
    nav(2)
  }
  useLayoutEffect(()=>{
-   window.scrollTo(0,page===1?quotaScroll.current:0)
- },[page])
+   const origin=settingsOrigin.current
+   if(preferences)window.scrollTo(0,0)
+   else{
+     window.scrollTo(0,origin?.page===page?origin.top:page===1?quotaScroll.current:0)
+     settingsOrigin.current=null
+   }
+ },[page,preferences])
  const routing=useRoutingCheck(api,!!d&&(page===1||preferences),d?.installed)
  const reminders=useAlerts(d?.meters)
  const codex=d?.meters?.find(m=>m.id==='codex')
@@ -174,6 +180,7 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  },[tickForecasts])
  const {t}=ui
  function showSettings(next:typeof settings){
+   if(next==='tools')settingsOrigin.current={page,top:window.scrollY}
    if(next)notice(undefined)
    setSettings(next)
  }
@@ -232,12 +239,9 @@ export function App({initial,api}:{initial:Language,api:Lens}){
    wait(k)
    try{notice(await api[k](v));await refresh()}catch{notice('failed')}finally{wait(undefined)}
  }
- const languages=<div className="languages" role="group" aria-label={t('language')}>
-     {(['zh','en'] as const).map(l=><button key={l} type="button" lang={l} aria-pressed={lang===l} onClick={()=>switchLanguage(l)}>{l==='zh'?'中文':'English'}</button>)}
-   </div>
  const header=<header>
    {desktop&&<Desktop ui={ui} api={api} close={()=>open(false)}/>}
-   <AppMenu language={lang} zonePicker={<TimeZonePicker clock={clock} language={lang}/>} api={api} t={t} languages={languages} open={()=>open(true)}/>
+   <AppMenu language={lang} zonePicker={<TimeZonePicker clock={clock} language={lang}/>} api={api} t={t} switchLanguage={switchLanguage} open={()=>open(true)}/>
    <nav>{pages.map((key,i)=><button key={key} aria-pressed={!preferences&&page===i} onClick={()=>navigate(i)}>{t(key)}</button>)}</nav>
    <div className="header-tools">
      {d&&<div className="statusbar">
@@ -253,7 +257,7 @@ export function App({initial,api}:{initial:Language,api:Lens}){
          </svg>
        </button>
      </div>}
-     {d&&<button className="preferences-open" aria-pressed={preferences} aria-label={t('preferences')}
+     {d&&<button ref={settingsButton} className="preferences-open" aria-pressed={preferences} aria-label={t('preferences')}
        onClick={()=>showSettings(preferences?null:'tools')}>{icon('gear')}<span>{t('preferences')}</span></button>}
      <Alerts state={reminders} ui={ui} meters={d?.meters||[]} news={news} navigate={showIntelligence}/>
      {msg==='synced'&&!settings&&!busy?<div className="notice sync-feedback" role="status">
@@ -272,11 +276,11 @@ export function App({initial,api}:{initial:Language,api:Lens}){
    {msg&&msg!=='synced'&&!settings&&<div className="notice" role="status">{t(msg)}
      <button aria-label={t('close')} onClick={()=>notice(undefined)}>×</button>
    </div>}
-   {preferences?<SettingsPage {...{api,ui,d,languages,busy,act,msg,reminders,routing}}
-     returnLabel={t(pages[page])} close={()=>showSettings(null)} clear={()=>notice(undefined)}/>:
+   {preferences?<SettingsPage {...{api,ui,d,busy,act,msg,reminders,routing}}
+     returnLabel={t(pages[page])} close={()=>{showSettings(null);settingsButton.current?.focus({preventScroll:true})}} clear={()=>notice(undefined)}/>:
     page===0?<Tasks d={loaded===scope?d:{sessions:[],rows:[],pending:true}} ui={ui} filters={filters}
       drill={source?.drill} parent={showTrends?'trends':'usageOverview'} back={returnToChart} selection={selection} onChange={onChange}/>:
-    page===1?<Quota folded={folded} setFolded={setFolded} query={query} setQuery={setQuery} analyze={analyze} news={news} navigate={showIntelligence} api={api} options={reminders.options} languages={languages} clear={()=>notice(undefined)} d={d} ui={ui} views={views} settings={settings} routing={routing} routingVisible={routingShortcut(d.installed,routing.report)} showSettings={showSettings} busy={busy} msg={msg} act={act}/>:
+    page===1?<Quota folded={folded} setFolded={setFolded} query={query} setQuery={setQuery} analyze={analyze} news={news} navigate={showIntelligence} api={api} options={reminders.options} clear={()=>notice(undefined)} d={d} ui={ui} views={views} settings={settings} routing={routing} routingVisible={routingShortcut(d.installed,routing.report)} showSettings={showSettings} busy={busy} msg={msg} act={act}/>:
     page===2?<Analytics api={api} ui={ui} busy={busy} catalogAt={d.catalog?.at} selection={trends} showTrends={showTrends} setTrends={setTrends}
       filters={filters} heat={heat} setHeat={setHeat} inspect={inspect} back={fromQuota?()=>nav(1):undefined}/>:<Intelligence key={visit} news={news} ui={ui} meters={d.meters||[]} api={api}/>}
  </main>

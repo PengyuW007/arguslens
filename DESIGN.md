@@ -114,9 +114,11 @@ The Node bundle uses esbuild's `mainFields: ['module', 'main']` to select the ES
 
 All four pages share a centered content area up to 1944 px wide. The renderer calculates its margins from the viewport width so the document scrollbar fits in the right margin without moving the header or narrowing the page. Fixed panels account for the scrollbar width when aligning to the right edge. Short windows use the same compact header on every page.
 
-The shared header separates the product name, page navigation and controls. The center navigation uses the pressed state to underline the active page. The product name opens a native popover with account access, language, appearance, time zone and About. The routing mode, sync button and notification bell share the right side. Hovering over the sync button or focusing it reveals the refresh schedule. Sync feedback appears over the page without moving the tables. The button keeps keyboard focus and ignores repeat activation while an action is pending. The progress animation respects reduced motion preferences.
+The shared header separates the product name, page navigation and controls. The center navigation uses the pressed state to underline the active page. The product name opens a native popover with ArgusLens account access, device sync status, language, appearance and time zone. Focus starts on the account entry. Escape closes the expanded time zone picker first, then the popover. Routing status, sync, Settings and the notification bell share the right side. Hovering over the sync button or focusing it reveals the refresh schedule. Sync feedback appears over the page without moving the tables. The button keeps keyboard focus and ignores repeat activation while an action is pending. The progress animation respects reduced motion preferences.
 
 Database errors appear independently of dismissible action messages. Only the sync confirmation expires automatically after five seconds.
+
+Settings keeps the header available. The brand menu owns the only desktop language selector. Sign-in, device, provider and routing dialogs inherit the current language and leave the header inert until they close. The settings section and provider form stay mounted during preference changes. The app retains the originating page and scroll position and returns keyboard focus to Settings on Back.
 
 The main process saves the selected language in `language.json` under userData. The renderer uses `i18n.ts` to format dates, numbers, labels and messages without resetting the current view. New plugin installations read the preference when reporting a stopped request. Existing installations keep their previous messages until reinstalled.
 
@@ -564,7 +566,7 @@ After a tool call the plugin can switch models for the next request. A recognize
 
 ### Routing records
 
-The Settings button opens Tool integrations while retaining the return page. Account connections and alerts use the same controls as the quota page and notification center. Client readings and local session sources identify independent tools. An empty Codex meter is insufficient. The OpenCode integration switches between setup and records. The log remains accessible before installation, after restore and when the compatibility check fails.
+The Settings button opens Tool integrations while retaining the return page. AI provider connections and alerts use the same controls as the quota page and notification center. The plug icon identifies provider setup separately from the ArgusLens account in the brand menu. Client readings and local session sources identify independent tools. An empty Codex meter is insufficient. The OpenCode integration switches between setup and records. The log remains accessible before installation, after restore and when the compatibility check fails.
 
 The renderer displays the latest 200 entries from the dashboard snapshot in reverse log order. A local, case-insensitive search matches the recorded session suffix or model reference. Selecting a session suffix fills and selects the search text. Filtering leaves the snapshot and the task timeline unchanged.
 
@@ -603,6 +605,6 @@ Mobile PNGs use a full background so the device can apply its own shape. The mas
 
 ## License and source delivery
 
-Both About dialogs render plain text embedded by esbuild. The PWA caches the notices with the integrity-checked application script. Desktop provides a selectable address while navigation and new windows stay blocked. No renderer filesystem access or new IPC channel is needed.
+The desktop About section in Settings displays the version from package.json. It shares the legal component with the mobile About dialog. Both render plain text embedded by esbuild. The PWA caches the notices with the integrity-checked application script. Desktop provides a selectable address while navigation and new windows stay blocked. No renderer filesystem access or new IPC channel is needed.
 
 The build uses the full Git revision of a clean source checkout or a commit expanded by Git archive. MOBILE_COMMIT and ARGUS_RELEASE pin expected mobile and desktop revisions respectively. A mismatch or dirty release fails the build. An unpinned build without a verified revision displays a local source message. The desktop archive includes the legal documents, and Electron and Chromium notices are copied into the resources directory.

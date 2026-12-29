@@ -80,9 +80,9 @@ The app reads local sessions without API keys. You can use each client independe
 
 Search for `Codex` or `DeepSeek Harness` in **Task scheduling** to find those sessions. The app reads session titles, directories, activity and reported usage locally. Local client monitors can use existing sign-ins. API monitors use provider keys. Activity from other devices or clients needs a local record in one of these sources.
 
-Local history remains visible even when an account check fails. In **Subscription & quota**, open **Manage accounts** and select **Account connection settings**. Choose **Codex**. Use **Check signed-in client** first. ArgusLens looks for a standalone CLI, including NVM installations on macOS and Linux. If none is found, it checks the registered Windows Store app or the Codex executable bundled with ChatGPT.app or Codex.app in /Applications or ~/Applications on macOS. It supports the legacy flat executable and current bundled CLI layouts.
+Local history remains visible even when an account check fails. In **Subscription & quota**, open **Manage accounts** and select **AI provider connections**. Choose **Codex**. Use **Check signed-in client** first. ArgusLens looks for a standalone CLI, including NVM installations on macOS and Linux. If none is found, it checks the registered Windows Store app or the Codex executable bundled with ChatGPT.app or Codex.app in /Applications or ~/Applications on macOS. It supports the legacy flat executable and current bundled CLI layouts.
 
-Two installers can show the same version. Open **ArgusLens → About ArgusLens → Source code** and compare the commit at the end of the address with the build you received. For support, share the short commit, operating system, provider and status line. Keep account details and credentials private.
+Two installers can show the same version. Open **Settings → About ArgusLens → Source code** and compare the commit at the end of the address with the build you received. For support, share the short commit, operating system, provider and status line. Keep account details and credentials private.
 
 **No readings available** means the monitor has no data yet. For Codex, use the account detail to narrow down the cause.
 
@@ -100,7 +100,7 @@ On the right, the circular arrows beside the routing mode run **Sync now**. Hove
 
 ## Interface language
 
-Open **ArgusLens** at the top left and select **English** or **中文** under **Language**. The same menu includes **About ArgusLens**. ArgusLens starts in Chinese and remembers your choice. Switching keeps the current page, filters and unsaved form values. Session content and model identifiers remain unchanged.
+Open **ArgusLens** at the top left and select **English** or **中文** under **Language**. The menu groups your ArgusLens account and device sync with language, appearance and time zone. ArgusLens starts in Chinese and remembers your choice. Switching keeps the current page, filters and unsaved form values. Session content and model identifiers remain unchanged.
 
 ## Appearance on desktop and mobile
 
@@ -307,7 +307,7 @@ The model and provider rankings scroll independently. Hover over a daily bar to 
 
 ## Check account usage
 
-In **Subscription & quota**, open **Manage accounts** and select **Account connection settings**. Search for providers and models by name or ID. Select **Add connection** to see available monitors. Open an account to see its sign-in options. Check the message beside the action buttons for the result. Use the language switch in account settings to change the sign-in instructions and feedback. For a manual connection, enter its key and select **Save and sync**. All models under that account share one key. Codex uses the CLI sign-in. ArgusLens encrypts keys with Electron `safeStorage` in its local user data directory. **Saved locally** means a key file exists. **Connected** means the latest monitor query succeeded. Check **Needs attention** for pending or failed checks.
+In **Subscription & quota**, open **Manage accounts** and select **AI provider connections**. Search for providers and models by name or ID. Select **Add connection** to see available monitors. Open an account to see its sign-in options. Check the message beside the action buttons for the result. For a manual connection, enter its key and select **Save and sync**. All models under that account share one key. Codex uses the CLI sign-in. ArgusLens encrypts keys with Electron `safeStorage` in its local user data directory. **Saved locally** means a key file exists. **Connected** means the latest monitor query succeeded. Check **Needs attention** for pending or failed checks.
 
 Open a saved account and select the eye icon to show its full API key. Select it again to hide the key. The key also hides after 30 seconds, when the window loses focus or when you leave the account. **Copy** works while the key is hidden. The confirmation appears beside the saved key label in the selected language. It always copies the saved key, even if you have typed a replacement under **Edit API key**. Select **Save and sync** to apply the replacement.
 
@@ -315,11 +315,11 @@ ArgusLens tries to clear the copied key after 30 seconds or on normal exit, whic
 
 Opening the dialog or choosing **Rescan** combines global OpenCode provider declarations, recorded calls and the latest model list saved by the optional routing plugin. **Local** shows every provider found on this device. **Detected only** narrows that list to providers without an account monitor. Look under **Needs attention** for supported local clients waiting for readings. If all monitors are hidden, use **Ignored / paused** to restore the ones you want. **All** includes supported monitors and built-in directory suggestions. Only supported API monitors accept keys. Discovery works without routing and never changes OpenCode settings.
 
-The language switch inside account settings updates the entire app. It keeps your search, filter, open provider and unsaved input.
+You can also open **Settings → AI provider connections**. On desktop, change the interface language only under **ArgusLens → Language** at the top left. Choose your language before opening a dialog. In Settings, you can switch languages without losing your search, filter, open provider or unsaved input.
 
 ### Browse the model catalog
 
-In **Account connection settings**, choose **Online catalog** to browse the [Models.dev public catalog](https://github.com/anomalyco/models.dev). Select a provider to see its models. Search within the list or use **Show more models**. Local sources and Models.dev can both appear on the same model. A listing does not confirm access, a connection or quota support.
+In **AI provider connections**, choose **Online catalog** to browse the [Models.dev public catalog](https://github.com/anomalyco/models.dev). Select a provider to see its models. Search within the list or use **Show more models**. Local sources and Models.dev can both appear on the same model. A listing does not confirm access, a connection or quota support.
 
 Context and maximum output are token counts. Input and output prices are base estimates in US dollars per million tokens. Discounts, caching and longer contexts may change the actual price. The list also shows reasoning, tool calling and multimodal support. A dash indicates missing information. Zero is a reported price.
 
@@ -412,7 +412,7 @@ Press `/` to focus the **Account** field below any reset forecasts. Search by ac
 
 Click anywhere on a row with a chevron or focus it and press Enter or Space. The chevron points right when collapsed and down when expanded. A dot marks an account with no details. Click a card title with a chevron to toggle its details. Cards start expanded and keep their state until you leave the page. **Expand all** changes to **Collapse all** when every matching account with details is open. The action disappears when none have details.
 
-Leave the field blank to check an existing key. Choose **Remove** and confirm to clear that local key and its reading. The dashboard's **Sync now** refreshes the CLI and all configured monitors. The dashboard shows saved API monitors, authorized Cursor accounts and local clients with readings. Configured monitors stay visible when a check fails temporarily. Use **Account connection settings** for initial setup, signed-out clients and detected accounts such as a cached Cursor identity. Use **Ignored / paused** to restore excluded monitors.
+Leave the field blank to check an existing key. Choose **Remove** and confirm to clear that local key and its reading. The dashboard's **Sync now** refreshes the CLI and all configured monitors. The dashboard shows saved API monitors, authorized Cursor accounts and local clients with readings. Configured monitors stay visible when a check fails temporarily. Use **AI provider connections** for initial setup, signed-out clients and detected accounts such as a cached Cursor identity. Use **Ignored / paused** to restore excluded monitors.
 
 Sign in to DeepSeek Harness Desktop and select **Sync now** in ArgusLens. Expand **DeepSeek Harness** to see a masked phone number or email when available and the combined recharge and bonus balance for each currency. The account reports wallet amounts without a subscription percentage or reset time. The separate DeepSeek API monitor may show the same funds if you use the same account. Neither balance enables routing.
 
@@ -422,7 +422,7 @@ If the profile request returns a [CloudFront block or verification challenge](ht
 
 ### Connect without copying a key
 
-In **Account connection settings**, select an account. A successful check only confirms what that monitor can read. It does not authorize inference, transfer subscription credits to an API account or enable routing.
+In **AI provider connections**, select an account. A successful check only confirms what that monitor can read. It does not authorize inference, transfer subscription credits to an API account or enable routing.
 
 - **OpenRouter** offers [browser authorization](https://openrouter.ai/docs/guides/overview/auth/oauth) when no key is saved. Choose **Sign in with OpenRouter** and review the workspace, spending limit and expiry. The browser shows a localhost callback with a temporary port. Approval creates a spending-capable key. ArgusLens encrypts it locally and checks the key budget and available credits. Remove a saved key before connecting another account. Removing it locally does not revoke it. Manage or revoke keys at [OpenRouter](https://openrouter.ai/keys), including after an interrupted exchange.
 - **Codex** and **Claude Code** offer sign-in through the installed CLI when a reading is missing or failed. Finish in the system browser within three minutes. This can change the account used by other CLI sessions. If the CLI needs terminal interaction, run [codex login](https://developers.openai.com/codex/auth) or [claude auth login](https://code.claude.com/docs/en/cli-reference) yourself. Check the account status after the automatic refresh.
@@ -431,7 +431,7 @@ In **Account connection settings**, select an account. A successful check only c
 
 ### Local client accounts
 
-Open **Subscription & quota** and select **Sync now** after signing in. Local clients are checked at startup and once a minute. Find the setup notes for each client under **Account connection settings**. These checks do not change routing or send prompts.
+Open **Subscription & quota** and select **Sync now** after signing in. Local clients are checked at startup and once a minute. Find the setup notes for each client under **AI provider connections**. These checks do not change routing or send prompts.
 
 - **GitHub Copilot** requires a compatible standalone `copilot` CLI on PATH or in a common install location. Sign in through the CLI. The [account quota interface](https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/usage-and-billing) reports the remaining percentages and reset dates it has for premium requests, chat and completions. Unlimited categories are excluded from the minimum.
 - **Kimi Code** uses a current Kimi Code login in `~/.kimi-code` or `KIMI_CODE_HOME`. For a global account, launch both clients with `KIMI_CODE_BASE_URL=https://api.kimi.ai/coding/v1`. The default is `https://api.kimi.com/coding/v1`. Reopen Kimi Code to renew an expired login. Kimi API cash balances remain separate.
@@ -440,7 +440,7 @@ Open **Subscription & quota** and select **Sync now** after signing in. Local cl
 
 ### Optional desktop quotas
 
-Open **Subscription & quota → Manage accounts → Account connection settings**. Search by account or by the connection method shown under its name.
+Open **Subscription & quota → Manage accounts → AI provider connections**. Search by account or by the connection method shown under its name.
 
 - **Local sign-in** reuses a signed-in client after you choose **Connect and sync**. The client may supply quota without an email or account name.
 - **CLI profile** needs a named local Tencent Cloud profile. Configure it in the CLI first.
@@ -510,7 +510,7 @@ For MiniMax, select **MiniMax M Plan** with the matching region and subscription
 
 ### Check Qwen limits and local usage
 
-In **Subscription & quota → Manage accounts → Account connection settings**, search for **Qwen**, **DashScope** or **Bailian**. Select the region where you created the key. Copy the workspace ID (starting with `llm-`) and its standard API key from Model Studio, then choose **Save and sync**. Leave both fields blank for a later check or replace them together. Checks run at startup and on manual refresh. They never send a prompt.
+In **Subscription & quota → Manage accounts → AI provider connections**, search for **Qwen**, **DashScope** or **Bailian**. Select the region where you created the key. Copy the workspace ID (starting with `llm-`) and its standard API key from Model Studio, then choose **Save and sync**. Leave both fields blank for a later check or replace them together. Checks run at startup and on manual refresh. They never send a prompt.
 
 Choose **View model limits** and search by model. The count covers models with returned limit entries. A plus sign indicates partial results. Read **Account** and **Workspace** separately. For example, 300 requests / 60 s is a ceiling over 60 seconds. A dash means no supported ceiling was returned. The service does not report how much of that limit is left.
 
@@ -531,7 +531,7 @@ For [subscription credits](https://help.openai.com/en/articles/20001626-api-cred
 
 ## Tool integrations
 
-Select **Settings** in the upper right to open **Tool integrations**. Local session history and client readings identify tools such as Codex, Claude Code and Cursor. Select **Account connection settings** next to a detected client to review its monitor. The sidebar also provides account connections, alert settings and About. Use the back button to return to the previous page.
+Select **Settings** in the upper right to open **Tool integrations**. Local session history and client readings identify tools such as Codex, Claude Code and Cursor. Choose **Manage** next to a detected client to review its monitor. Use **AI provider connections** for third-party services, **Alert settings** for reminders and **About ArgusLens** for the version, source and licenses. The back button names the page you came from. Changing language, appearance or time zone keeps the current settings section and return destination.
 
 **Manage accounts** in **Subscription & quota** shows a routing shortcut when ArgusLens finds OpenCode and a matching subscription model. If only a free model is available, use **Settings** and select **Check compatibility** beside OpenCode to review it. After installation, **Manage OpenCode routing** stays available even if detection fails. A standalone client or a saved plugin snapshot alone cannot activate the shortcut.
 
@@ -734,6 +734,6 @@ Edit [the vector master](src/renderer/assets/logo.svg) and run `npm run icons` t
 
 Copyright 2026 PengyuW007. [ArgusLens](https://github.com/PengyuW007/arguslens) uses the [Mozilla Public License 2.0](LICENSE) (MPL-2.0). Commercial use and sale are allowed. When distributing covered source, keep it under the MPL and preserve applicable notices. When distributing executables, tell recipients how to obtain the corresponding covered source, including your modifications, under the MPL by reasonable means in a timely manner for no more than the cost of distribution. Independent new files containing no covered code may use other licenses. See the [Mozilla FAQ](https://www.mozilla.org/en-US/MPL/2.0/FAQ/).
 
-Choose **ArgusLens → About ArgusLens** on desktop or mobile for copyright, offline license text, third-party notices and **Source code**. Copy the desktop address into a browser or follow the mobile link. Local builds with uncommitted code or unknown revisions identify themselves as local. Do not distribute these builds without providing matching source.
+Choose **Settings → About ArgusLens** on desktop or **ArgusLens → About ArgusLens** on mobile for copyright, offline license text, third-party notices and **Source code**. Copy the desktop address into a browser or follow the mobile link. Local builds with uncommitted code or unknown revisions identify themselves as local. Do not distribute these builds without providing matching source.
 
 Before release, verify the full commit URL works for recipients and retain access to that revision. Forks should update the distribution URL in [scripts/legal.mjs](scripts/legal.mjs) while preserving original attribution. Review [NOTICE](NOTICE), [brand guidance](TRADEMARK.md) and [third-party notices and open provenance questions](THIRD_PARTY_NOTICES.md).

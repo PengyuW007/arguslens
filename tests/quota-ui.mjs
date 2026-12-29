@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
-import {translate} from '../src/shared/i18n.ts'
+import {displayValue,translate} from '../src/shared/i18n.ts'
 import {calendarIn,calendarStart} from '../src/shared/calendar.ts'
 import {meter} from '../src/main/adapters.ts'
 
@@ -832,72 +832,64 @@ async function test(win){
    await press('nav button:nth-child(2)')
    await until("document.querySelector('.quota-list .empty,.quota-cards .empty')?.textContent.includes('Ignored / paused')")
    await fits('.quota-actions,.empty')
-   await win.loadFile('../out/renderer/index.html',{query:{login:String(width)}})
-   await until("document.querySelector('nav')")
-   await press('nav button:nth-child(2)')
-   await until("document.querySelector('.empty button')")
-   await press('.empty button')
-   await until("document.querySelector('.provider-row')")
-   await press('.connection-filters button:nth-child(4)')
-   await until("document.querySelector('.provider-row [data-state=pendingCheck]')")
-   assert.equal(await run("document.querySelectorAll('.provider-row').length"),2)
-   await run("[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('Codex')).click()")
-   await until("document.querySelector('.connection-detail')?.textContent.includes('Codex CLI not found')")
-   assert.equal(await run("!!document.querySelector('.account-login')"),false)
-   assert.ok(await run("document.querySelector('.connection-tools [data-state=pendingCheck]')!==null"))
-   assert.match(await run("document.querySelector('.connection-detail').textContent"),/Update the ChatGPT desktop app.*official Codex CLI.*Check signed-in client/)
-   await press('.codex-setup')
-   assert.equal(await run("document.documentElement.dataset.opened"),'https://developers.openai.com/codex/cli')
-   await fits('dialog,.connection-detail,.form-actions,.codex-setup')
-   await press('dialog [lang=zh]')
-   await until("document.documentElement.lang.startsWith('zh')")
-   assert.ok((await run("document.querySelector('.connection-detail').textContent")).includes(translate('zh','clientMissing')))
-   await fits('dialog,.connection-detail,.form-actions,.codex-setup')
-   await press('dialog [lang=en]')
-   await until("document.documentElement.lang==='en'")
-   await press('.form-actions .primary')
-   await until("document.querySelector('.connection-detail')?.textContent.includes('Codex Desktop · account/read · Timeout')")
-   assert.ok(await run("!!document.querySelector('.connection-tools [data-state=checkFailed]')&&!document.querySelector('.codex-setup')"))
    for(const lang of ['zh','en']){
-     await press('dialog [lang='+lang+']')
+     await win.loadFile('../out/renderer/index.html',{query:{login:String(width)}})
+     await until("document.querySelector('nav')")
+     await press('nav button:nth-child(2)')
+     await until("document.querySelector('.empty button')")
+     await press('.app-trigger')
+     await until("document.querySelector('#app-menu:popover-open')")
+     await press('#app-menu [lang='+lang+']')
      await until(`document.documentElement.lang.startsWith('${lang}')`)
+     await press('.app-trigger')
+     await press('.empty button')
+     await until("document.querySelector('.provider-row')")
+     await press('.connection-filters button:nth-child(4)')
+     await until("document.querySelector('.provider-row [data-state=pendingCheck]')")
+     assert.equal(await run("document.querySelectorAll('.provider-row').length"),2)
+     await run("[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('Codex')).click()")
+     await until(`document.querySelector('.connection-detail')?.textContent.includes('${translate(lang,'codexMissing')}')`)
+     assert.equal(await run("!!document.querySelector('.account-login')"),false)
+     assert.ok(await run("document.querySelector('.connection-tools [data-state=pendingCheck]')!==null"))
+     if(lang==='zh')assert.ok((await run("document.querySelector('.connection-detail').textContent")).includes(translate(lang,'clientMissing')))
+     else assert.match(await run("document.querySelector('.connection-detail').textContent"),/Update the ChatGPT desktop app.*official Codex CLI.*Check signed-in client/)
+     await press('.codex-setup')
+     assert.equal(await run("document.documentElement.dataset.opened"),'https://developers.openai.com/codex/cli')
+     await fits('dialog,.connection-detail,.form-actions,.codex-setup')
+     assert.ok(await run("document.querySelector('#app-menu .languages')&&!document.querySelector('dialog .languages')"))
+     await press('.form-actions .primary')
+     await until(`document.querySelector('.connection-detail')?.textContent.includes('Codex Desktop · account/read · ${displayValue(lang,'timeout')}')`)
+     assert.ok(await run("!!document.querySelector('.connection-tools [data-state=checkFailed]')&&!document.querySelector('.codex-setup')"))
      await fits('dialog,.connection-detail,.form-actions')
-   }
-   await fits('dialog,.connection-detail,.form-actions')
-   await press('.connection-tools button')
-   await press('.connection-filters button:first-child')
-   const actionPosition=()=>run(`['.connection-detail','.form-actions .primary'].map(selector=>{
-     const {bottom,right}=document.querySelector(selector).getBoundingClientRect()
-     return [bottom,right]
-   })`)
-   for(const name of ['OpenRouter','Claude Code']){
-     await run(`[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('${name}')).click()`)
-     await until("document.querySelector('.account-login')")
-     await fits('dialog,.connection-detail,.form-actions')
-     const before=await actionPosition()
-     await capture('login-'+name+'-'+width)
-     await press('.account-login')
-     if(name==='OpenRouter'){
-       await until("document.querySelector('.connection-detail [role=status] button')")
-       await press('.connection-detail [role=status] button')
-     }
-     await until(`document.querySelector('.dialog-message')?.textContent===${JSON.stringify(translate('en',name==='OpenRouter'?'cancelled':'loginFailed'))}`)
-     assert.deepEqual(await actionPosition(),before)
-     assert.ok(await run("document.querySelector('.form-actions .dialog-message')?.scrollHeight<=22"))
-     for(const lang of ['zh','en']){
-       await press('dialog [lang='+lang+']')
-       await until(`document.documentElement.lang.startsWith('${lang}')`)
-       assert.equal(await run("document.querySelector('.account-login').textContent"),translate(lang,'loginButton').replace('{name}',name))
-       assert.equal(await run("document.querySelector('.dialog-message').textContent"),translate(lang,name==='OpenRouter'?'cancelled':'loginFailed'))
+     await press('.connection-tools button')
+     await press('.connection-filters button:first-child')
+     const actionPosition=()=>run(`['.connection-detail','.form-actions .primary'].map(selector=>{
+       const {bottom,right}=document.querySelector(selector).getBoundingClientRect()
+       return [bottom,right]
+     })`)
+     for(const name of ['OpenRouter','Claude Code']){
+       await run(`[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('${name}')).click()`)
+       await until("document.querySelector('.account-login')")
        await fits('dialog,.connection-detail,.form-actions')
-     }
-     if(name==='Claude Code'){
-       await press('.form-actions .primary')
-       await until(`document.querySelector('.form-actions .dialog-message')?.textContent===${JSON.stringify(translate('en','synced'))}`)
+       const before=await actionPosition()
+       await capture('login-'+name+'-'+lang+'-'+width)
+       await press('.account-login')
+       if(name==='OpenRouter'){
+         await until("document.querySelector('.connection-detail [role=status] button')")
+         await press('.connection-detail [role=status] button')
+       }
+       await until(`document.querySelector('.dialog-message')?.textContent===${JSON.stringify(translate(lang,name==='OpenRouter'?'cancelled':'loginFailed'))}`)
        assert.deepEqual(await actionPosition(),before)
+       assert.ok(await run("document.querySelector('.form-actions .dialog-message')?.scrollHeight<=22"))
+       assert.equal(await run("document.querySelector('.account-login').textContent"),translate(lang,'loginButton').replace('{name}',name))
+       if(name==='Claude Code'){
+         await press('.form-actions .primary')
+         await until(`document.querySelector('.form-actions .dialog-message')?.textContent===${JSON.stringify(translate(lang,'synced'))}`)
+         assert.deepEqual(await actionPosition(),before)
+       }
+       await fits('dialog,.connection-detail,.form-actions')
+       await press('dialog .connection-tools button')
      }
-     await fits('dialog,.connection-detail,.form-actions')
-     await press('dialog .connection-tools button')
    }
    await until("document.querySelector('.provider-row')")
    await run(`[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('OpenAI API')).click()`)
@@ -914,6 +906,14 @@ async function test(win){
    if(await run("!!document.querySelector('.collapse-all')"))await press('.collapse-all')
    await press('.expand-all')
    await until("document.querySelectorAll('.quota-group:nth-child(4) .quota-detail').length>=2")
+   const returnTop=await run("window.scrollTo(0,160);window.scrollY")
+   assert.ok(returnTop>0)
+   await press('.preferences-open')
+   await until("window.scrollY===0 && document.querySelector('.integrations')")
+   await press('.preferences-heading button')
+   await until("document.querySelectorAll('.quota-summary').length===10")
+   assert.equal(await run("window.scrollY"),returnTop)
+   await run("window.scrollTo(0,0)")
    for(const lang of ['en','zh']){
      const t=key=>translate(lang,key)
      await press('header [lang='+lang+']')
