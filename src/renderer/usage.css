@@ -114,11 +114,67 @@ main:has(.analytics-page,.task-page) header{flex:none}
 .analytics-page .empty{flex:1;display:grid;place-items:center}
 .analytics-page .chart-panel{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
 .chart-panel .usage-tabs button{padding:4px 10px}
-.heat-grid{display:grid;flex:1;min-height:0;grid-template-columns:35px repeat(24,minmax(0,1fr));grid-template-rows:18px repeat(7,1fr);gap:4px}
-.heat-grid small{align-self:center;text-align:center}
-.heat-grid>button{border:none;border-radius:4px;padding:0}
+.chart-panel:has(.heat-grid,.date-heat){position:relative}
+.heat-range{border-left:1px solid var(--outline);padding-left:var(--gap);flex:none}
+.date-heat{display:flex;flex-direction:column;flex:1;min-height:0;gap:8px;font-variant-numeric:tabular-nums}
+.calendar-grid{display:grid;flex:1;min-height:0;gap:4px}
+.calendar-grid small{align-self:center;line-height:1;text-align:center;color:var(--secondary)}
+.calendar-grid small[data-active=true]{color:var(--accent)}
+.calendar-grid .calendar-month{text-align:left;white-space:nowrap}
+.calendar-grid button,.calendar-outside{border:0;padding:0;border-radius:4px;min-width:0;min-height:0}
+.calendar-outside{background:repeating-linear-gradient(135deg,transparent 0 5px,var(--border) 5px 7px)}
+.calendar-grid button{display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1}
+.calendar-grid button:has(b){justify-content:space-between;padding-inline:12px;font-size:12px}
+.calendar-grid button[aria-disabled=true]{cursor:default}
+.calendar-grid button[data-active=true],.calendar-grid button:focus-visible{box-shadow:inset 0 0 0 2px currentColor}
+.date-heat[data-dense=true] .calendar-grid{gap:3px}
+.date-heat[data-dense=true] .calendar-grid>*{border-radius:3px}
+.date-heat[data-strip=true] .calendar-grid button{flex-direction:column;justify-content:center;gap:10px}
+.date-heat[data-strip=true] .calendar-grid b{font-size:20px}
+.date-heat [data-level]{background:color-mix(in srgb,var(--accent) var(--strength),var(--track));color:var(--text)}
+.date-heat [data-level="0"]{--strength:0%}
+.date-heat [data-level="1"]{--strength:14%}
+.date-heat [data-level="2"]{--strength:30%}
+.date-heat [data-level="3"]{--strength:49%}
+:root[data-theme=dark] .date-heat [data-level="3"]{--strength:56%;color:var(--on-accent)}
+.date-heat [data-level="4"]{--strength:82%;color:var(--on-accent)}
+.date-heat [data-level="5"]{--strength:100%;color:var(--on-accent)}
+.calendar-key{display:flex;gap:5px;align-items:center;line-height:14px;color:var(--secondary)}
+.calendar-key span{margin-right:auto}
+.calendar-key i{width:12px;height:12px;border-radius:3px}
+.date-heat .heat-detail{width:max-content}
+.date-heat .heat-detail>div{gap:20px}
+.analytics-page[aria-busy=true]{cursor:progress}
+.chart-panel[inert] .heat-detail{display:none}
+/* Reserve the same space for a weekday and MM/DD on every range. */
+.heat-grid{display:grid;flex:1;min-height:0;grid-template-columns:66px repeat(24,minmax(0,1fr));grid-template-rows:18px repeat(7,minmax(0,1fr));gap:4px;font-variant-numeric:tabular-nums}
+.heat-grid small{align-self:center;text-align:center;line-height:1}
+.heat-grid .heat-label{display:grid;grid-template-columns:26px 1fr;gap:6px;text-align:right}
+.heat-label span{color:var(--muted);white-space:nowrap;text-align:left}
+.heat-label span[data-grouped=true]{text-align:right;padding-right:4px}
+.heat-grid small[data-active=true],.heat-grid small[data-active=true] span{color:var(--accent)}
+.heat-grid>button{border:none;border-radius:4px;padding:0;background:var(--track)}
+.heat-grid>button[data-outside=true]{background:repeating-linear-gradient(135deg,transparent 0 4px,var(--border) 4px 6px)}
 .heat-grid>button[aria-disabled=true]{cursor:default}
-.heat-grid>button:hover,.heat-grid>button:focus-visible{box-shadow:inset 0 0 0 2px var(--text)}
+.heat-grid>button[data-active=true],.heat-grid>button:focus-visible{box-shadow:inset 0 0 0 2px var(--text)}
+/* Leave the whole grid and its toolbar visible, even for a 366-day selection. */
+.heat-detail{position:absolute;z-index:2;bottom:calc(100% + 6px);max-width:100%;pointer-events:none;background:var(--overlay);border:1px solid var(--outline);box-shadow:0 6px 22px var(--shadow);border-radius:10px;padding:10px 13px;font-size:12px}
+.heat-detail>div:first-child,.heat-stats,.heat-rank{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.heat-detail b:last-child{color:var(--accent)}
+.heat-stats{min-width:278px;margin-top:5px;color:var(--secondary);white-space:nowrap;gap:18px}
+.heat-detail .heat-stats b{margin-left:3px;color:var(--text)}
+.heat-rank{border-top:1px solid var(--border);margin-top:7px;padding-top:5px;color:var(--secondary);font-size:11px}
+.heat-rank kbd{font:inherit;border:1px solid var(--outline);border-radius:4px;padding:0 4px;background:var(--panel2)}
+.heat-rank+.heat-dates{border:0;margin-top:3px;padding-top:0}
+.heat-dates{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;column-gap:22px;border-top:1px solid var(--border);margin-top:7px;padding-top:5px}
+.heat-dates>div{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(24px,auto);align-items:center;gap:9px;line-height:22px;color:var(--body-text);text-align:right}
+.heat-dates i{display:block;height:5px;border-radius:4px;background:var(--track)}
+.heat-dates i i{background:var(--accent)}
+.heat-dates [data-empty=true] :is(b,time){color:var(--muted)}
+@media(max-height:720px){
+ .heat-detail{padding-block:7px}
+ .heat-dates>div{line-height:18px}
+}
 .day-scroll{min-height:0;flex:1;overflow:auto;scrollbar-width:thin;padding:4px 19px 24px}
 .day-scroll[data-years=true]{padding-inline:34px}
 .daily-chart{height:100%;display:flex;background:repeating-linear-gradient(to bottom,var(--border) 0 1px,transparent 1px 25%);border-bottom:1px solid var(--border)}

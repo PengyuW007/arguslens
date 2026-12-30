@@ -308,11 +308,48 @@ test('attribute repeated hours to the same local slot and weight cache reads by 
   const current=measure(rows.filter(r=>r.day&&r.provider==='openai'))
   assert.equal(current.inputVolume,120)
   assert.equal(current.cacheRead,90)
-  const hours=activity.find(a=>a.provider==='openai').hours
-  assert.equal(hours.length,168)
-  assert.equal(hours[6*24+1],2)
+  const {day,hours}=activity.find(a=>a.provider==='openai')
+  assert.equal(day,'2026-11-01')
+  assert.equal(hours.length,24)
+  assert.equal(hours[1],2)
   assert.equal(hours.reduce((sum,n)=>sum+n,0),2)
-  assert.equal(activity.find(a=>a.provider==='deepseek').hours[6*24],1)
+  assert.equal(activity.find(a=>a.provider==='deepseek').hours[0],1)
+  assert.equal(activity.length,2)
+})
+
+test('keep local dates and providers separate for the same weekday and hour',t=>{
+  const {file,db,add}=fixture(t)
+  db.exec("ALTER TABLE session_v2 ADD COLUMN directory TEXT")
+  const at=Date.parse('2026-12-29T23:00Z')
+  for(const date of ['2026-11-24','2026-12-01','2026-12-08','2026-12-22','2026-12-29']){
+    add(Date.parse(date+'T02:30Z'),'openai')
+  }
+  add(Date.parse('2026-12-08T02:10Z'),'openai','other')
+  add(Date.parse('2026-12-08T02:50Z'),'deepseek')
+  const local=[{session:{directory:'work'},rows:[at+1,Date.parse('2026-12-29T02:15Z')].map(time=>({
+    kind:'assistant',provider:'openai',model:'m',at:time,tokens:[1,2,0,0,0]
+  }))}]
+  const {days,activity,rows}=usageAnalysis(file,30,catalog,at,local,'America/Toronto')
+  const mondays=days.filter(day=>new Date(day).getUTCDay()===1)
+  assert.deepEqual(mondays,['2026-11-30','2026-12-07','2026-12-14','2026-12-21','2026-12-28'])
+  const counts=provider=>mondays.map(day=>activity.find(a=>a.day===day&&a.provider===provider)?.hours[21]??0)
+  assert.deepEqual(counts('openai'),[1,2,0,1,2])
+  assert.deepEqual(counts('deepseek'),[0,1,0,0,0])
+  assert.equal(activity.flatMap(a=>a.hours).reduce((sum,n)=>sum+n,0),measure(rows.filter(r=>r.day)).calls)
+  assert.ok(activity.every(a=>days.includes(a.day)))
+  assert.doesNotMatch(JSON.stringify(activity),/private fixture|work|other/)
+  const utc=usageAnalysis(file,30,catalog,at,local,'UTC')
+  assert.ok(utc.activity.every(a=>new Date(a.day).getUTCDay()===2&&a.hours[2]>0))
+})
+
+test('leave the skipped spring hour empty and keep adjacent calls on the same date',t=>{
+  const {file,db,add}=fixture(t)
+  db.exec("ALTER TABLE session_v2 ADD COLUMN directory TEXT")
+  for(const time of ['06:59','07:00'])add(Date.parse('2026-03-08T'+time+'Z'))
+  const {activity}=usageAnalysis(file,90,catalog,Date.parse('2026-03-09T08:00Z'),[],'America/Toronto')
+  assert.equal(activity.length,1)
+  assert.equal(activity[0].day,'2026-03-08')
+  assert.deepEqual(activity[0].hours.slice(1,4),[1,0,1])
 })
 
 test('aggregate single-day hours from calls without inventing prices',t=>{

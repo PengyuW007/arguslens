@@ -25,7 +25,7 @@ export function HistoryWarning({result,ui:{t}}:{result?:HistoryStatus|null,ui:Di
 }
 
 export function useTrend<I extends Interval|number>(api:Lens,interval:I,busy:boolean,catalogAt:number,clock:Display['clock'],dates?:Dates){
-  const [reading,setReading]=useState<{clock:typeof clock, end?:string,result:(I extends number?Analysis:Trend)|null}>()
+  const [reading,setReading]=useState<{clock:typeof clock,dates?:Dates,interval:I,result:(I extends number?Analysis:Trend)|null}>()
   useEffect(()=>{
     if(busy)return
     let stopped=false
@@ -40,14 +40,15 @@ export function useTrend<I extends Interval|number>(api:Lens,interval:I,busy:boo
         if(data?.interval===interval)trend=data
       }catch{}
       if(stopped)return
-      setReading({clock,end:dates?.to,result:trend})
+      setReading({clock,dates,interval,result:trend})
       timer=setTimeout(refresh,60000)
     }
     refresh()
     return ()=>{stopped=true;clearTimeout(timer)}
   },[api,interval,busy,catalogAt,clock,dates?.from,dates?.to])
-  const result=reading?.clock===clock&&reading.end===dates?.to?reading.result:undefined
-  return result&&result.interval!==interval?undefined:result
+  const local=reading?.clock===clock?reading:undefined
+  const current=local?.interval===interval&&local.dates?.from===dates?.from&&local.dates?.to===dates?.to
+  return {result:current?local.result:undefined,previous:current?undefined:local}
 }
 
 export function useTrendSelection(){
@@ -60,7 +61,7 @@ export function useTrendSelection(){
 export function Trends({api,ui,busy,catalogAt,selection}:{api:Lens,ui:Display,busy:boolean,catalogAt:number,selection:ReturnType<typeof useTrendSelection>}){
   const {lang,t,time}=ui
   const {interval,selectInterval,provider,filter,selected,select}=selection
-  const result=useTrend(api,interval,busy,catalogAt,ui.clock)
+  const {result}=useTrend(api,interval,busy,catalogAt,ui.clock)
   const locale=lang==='zh'?'zh-CN':'en-US'
   const timeZone=ui.clock.zone
   const date=new Intl.DateTimeFormat(locale,{timeZone,month:'short',day:'numeric'})

@@ -71,8 +71,13 @@ export function historyWindow(from:unknown,to:unknown,zone:string,now=Date.now()
   return {start,through,days,day:to,zone}
 }
 
+// The ISO date already belongs to the viewer's calendar. Monday is row zero.
+export function weekdayIndex(day:string){
+  return (new Date(day).getUTCDay()+6)%7
+}
+
 export function hourSlot(zone:string){
   const calendar=calendarIn(zone)
   const hour=new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'2-digit',hourCycle:'h23'})
-  return (at:number)=>((new Date(calendar(at)).getUTCDay()+6)%7)*24+Number(hour.format(at))
+  return (at:number)=>weekdayIndex(calendar(at))*24+Number(hour.format(at))
 }

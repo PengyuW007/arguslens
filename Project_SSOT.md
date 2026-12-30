@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-29 - Show desktop call activity by date and hour
+
+- Open the multi-day call heatmap by date and keep hourly analysis available. Show a single day by hour. Use the selected provider and time zone for daily and hourly counts, distinguish quiet dates from excluded dates and preserve task inspection.
+- Show the date, hour and count on one line for up to seven days. Compare dates for longer ranges and summarize the five busiest dates beyond 90 days. Hold Shift to see all dates. Keep the grid aligned and retain the previous reading while a new range loads.
+- Update the guides and cover daylight saving time, cross-year ranges, keyboard navigation, delayed responses and both desktop layouts in English and Chinese. Rebuild the desktop app. No data migration is required.
+
 ### 2026-12-29 - Separate desktop account preferences from service settings
 
 - Group ArgusLens sign-in, devices, sync status, language, appearance and time zone in the desktop brand menu. Keep the language selector exclusively in that menu. Sign-in, device, provider and routing dialogs use the selected language.

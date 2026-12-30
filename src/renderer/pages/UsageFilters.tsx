@@ -21,10 +21,14 @@ export function resolveDates(period:Period,today:string):Dates{
  return {from:shiftDay(to,1-Math.abs(period)),to}
 }
 
-export function slotLabel(ui:Display,i:number){
+export function weekdayLabels(ui:Display){
  const weekday=new Intl.DateTimeFormat(ui.lang==='zh'?'zh-CN':'en-US',{weekday:'short',timeZone:'UTC'})
+ return Array.from({length:7},(_,i)=>weekday.format(Date.UTC(2024,0,1+i)))
+}
+
+export function slotLabel(ui:Display,i:number,labels=weekdayLabels(ui)){
  const hour=(n:number)=>String(n).padStart(2,'0')+':00'
- return weekday.format(Date.UTC(2024,0,1+Math.floor(i/24)))+' '+hour(i%24)+'–'+hour(i%24+1)
+ return labels[Math.floor(i/24)]+' '+hour(i%24)+'–'+hour(i%24+1)
 }
 
 export function providerName(id:string){
