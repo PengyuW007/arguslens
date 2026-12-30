@@ -26,9 +26,10 @@ Follow the [Areone Commit Message Guide](https://github.com/AreoneDev/Areone-Dev
 - For larger changes, use an optional body with `- ` bullets to explain details and motivation.
 - Before committing, verify that tests and compilation pass, inspect the staged diff for debug code and secrets, and review the message against the diff. Check the type, wording, rationale and scope yourself even when the format checks pass.
 
-## Use English for every change
+## Project language
 
 - Write all new and revised project content in natural English. This includes documentation, code identifiers, comments, UI labels, dates and number formats, dialogs, errors, log messages, agent templates, test descriptions, package metadata, workflows, commit messages, and pull request text.
+- The English requirement has one documentation exception. Keep `README.md` as the English default with a Simplified Chinese language link. Maintain `README.zh-CN.md` and its screenshot in Simplified Chinese. Keep both editions in sync and use synthetic data for screenshots.
 - Preserve external identifiers and contracts exactly, including model IDs, provider names, hook names, schema fields, file paths, and IPC keys.
 - Keep user data in its original language. Never translate stored prompts, session titles, directories, account data, or provider responses. Keep the agent's ability to answer users in their language.
 - Preserve multilingual input recognition. Use Unicode escapes for non-English matching patterns and compatibility fixtures. Explain their purpose in English and test the resulting behavior. Do not encode non-English interface copy as escapes.
