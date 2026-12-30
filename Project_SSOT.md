@@ -12,6 +12,13 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-29 - Shorten the README and add a Simplified Chinese edition
+
+- Keep the record date consistent with the GitHub squash timestamp.
+
+- Keep English as the default and link both README editions from the top of each page. Document the language exception and show the same synthetic usage data in each interface language. Guide readers through preview installation, provider connections, optional phone sync and feedback. Explain installer limits and what sharing sends.
+- Move the desktop, mobile, provider, routing and deployment instructions into linked English guides. Collect development and release procedures in CONTRIBUTING.md. Link directly to the new sections from design and release documentation while retaining existing README anchors. No application update or migration is required.
+
 ### 2026-12-29 - Show desktop call activity by date and hour
 
 - Open the multi-day call heatmap by date and keep hourly analysis available. Show a single day by hour. Use the selected provider and time zone for daily and hourly counts, distinguish quiet dates from excluded dates and preserve task inspection.
