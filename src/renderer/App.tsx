@@ -19,7 +19,7 @@ import {Tasks} from './pages/Tasks'
 import {showReading} from './quota-view'
 import {Quota} from './pages/Quota'
 import {SettingsPage,useRoutingCheck,routingShortcut} from './pages/SettingsPage'
-import {Analytics} from './pages/Analytics'
+import {Analytics,type HeatView} from './pages/Analytics'
 import {HistoryWarning,useTrendSelection} from './pages/Trends'
 
 import {Intelligence,useNews} from './pages/Intelligence'
@@ -109,7 +109,7 @@ export function App({initial,api}:{initial:Language,api:Lens}){
  const trends=useTrendSelection()
  const [showTrends,setTrends]=useState(false)
  const [period,setPeriod]=useState<Period>(1)
- const [heat,setHeat]=useState(false)
+ const [heat,setHeat]=useState<HeatView>(false)
  const [fromQuota,setFromQuota]=useState(false)
  const [source,setSource]=useState<{period:Period,provider:string,drill:Drill}>()
  function change(period:Period,provider:string){

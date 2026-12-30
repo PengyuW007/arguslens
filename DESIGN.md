@@ -318,7 +318,21 @@ Model and provider rankings sit above the daily chart or heatmap. Drill-down sav
 
 Analytics renders translated labels, accessibility text, comparisons and heatmap details from the current display language. Directory and model identifiers remain stable keys across language switches. CSV exports use localized column headings, ISO dates and raw numeric values. Chinese CSV files include a UTF-8 byte order mark for spreadsheet readers.
 
-The scanner aggregates cache reads and total input volume before calculating a rate for the selected scope. The heatmap receives 168 counts per provider for the current period. It combines repeated local hours in the same weekday and hour cell. Filtering and language changes reuse those counts. Provider IDs cannot identify which account made a call.
+The scanner aggregates cache reads and total input volume before calculating a rate for the selected scope. Provider IDs cannot identify which account made a call.
+
+The desktop analysis response carries 24 hourly counts for each active date and provider in the current period. The scanner derives the date and hour in the selected zone, combines repeated clock hours and leaves skipped hours at zero. The renderer starts with every selected date, applies the provider filter and groups dates by the same Monday-based weekday index used for task inspection. Each of the 168 cell totals is the sum of its date list. An empty list means the weekday falls outside the range. The comparison period, task query and daily exports are unchanged.
+
+The desktop heatmap opens in Date view for multi-day ranges. A single day always uses Hours without changing the multi-day selection. The app keeps the current view across task inspection. Both modes reuse the same analysis response. Pointer hover and keyboard focus show details above the chart.
+
+The hourly grid reserves 66 pixels for row labels and divides the remaining space evenly among the 24 hours. Weekdays stay in a fixed position. Short ranges show MM/DD six pixels after the weekday, even across year boundaries. The toolbar, date tooltip and cell details retain the full dates. Longer ranges align occurrence counts to the right, eight pixels from the first hour cell regardless of digit count.
+
+During range changes, the heatmap keeps the last successful reading from the same clock with its original date caption, totals and rankings. The date selector remains interactive while the displayed results are inert. The active request replaces the entire reading on completion, including empty and error responses. Superseded requests cannot overwrite the latest selection.
+
+Date view uses the provider-filtered daily measurements from the chart and export. Every selected date gets one button, including days with zero calls. Unselected positions are striped and have no button. Up to seven days use one chronological row. Longer ranges use Monday-first columns with leading and trailing gaps. ISO calendar labels determine placement independently of clock changes. The grid shows inline counts through seven columns, dates through sixteen columns and month headings for denser ranges. Five positive color levels scale to the busiest day, with a separate zero level. Selecting a populated cell passes only its day to the task filter.
+
+Hours view uses the selected range length to determine the layout. For up to seven days, each selected weekday has one date. The panel shows that date, the time slot and the count on one line without a bar. From eight days onward, weekday labels show frequencies and the panel includes comparison bars even if only one date matches a weekday. Through 90 days, the panel lists all matching dates chronologically. Longer selections show the number of dates with calls, the peak count and up to five nonzero dates sorted by descending call count and then newest date. Holding Shift reveals the full list. Each button exposes the slot and total in its accessible name and the current breakdown in its description.
+
+The renderer ranks dates after provider filtering. The weekday frequency includes every matching date, even for an hour with no calls. The cell color, total, task filter and daily export always cover the full selection. Releasing Shift or leaving the window resets the temporary expansion.
 
 ## Spending trends
 

@@ -8,8 +8,8 @@ import {Money,Percent,PercentChange} from '../../shared/NumberDetail'
 import type {Lens} from '../../shared/ipc'
 import {measure,type Activity,type Analysis,type Measurement} from '../../shared/usage'
 import type {Display} from '../display'
-import {dayCount} from '../../shared/calendar'
-import {UsageFilters,providerName,slotLabel,type Filters,type Drill} from './UsageFilters'
+import {dayCount,weekdayIndex} from '../../shared/calendar'
+import {UsageFilters,providerName,slotLabel,weekdayLabels,type Filters,type Drill} from './UsageFilters'
 import {ExportMenu} from './ExportMenu'
 import {UsageNumber,useUsageNumbers} from './UsageNumber'
 import {HistoryWarning,Trends,useTrend,type useTrendSelection} from './Trends'
@@ -18,10 +18,11 @@ import {usePreference} from '../hooks/useQuotaPreferences'
 const projectMetrics=['usd','tokens','calls','seconds'] as const
 type Metric='usd'|'tokens'
 type MeasureKey=typeof projectMetrics[number]|'cache'
+export type HeatView=false|'date'|'hour'
 type Props={
  api:Lens,ui:Display,busy:boolean,catalogAt:number,selection:ReturnType<typeof useTrendSelection>,
  showTrends:boolean,setTrends:(next:boolean)=>void,back?:()=>void,
- heat:boolean,setHeat:(next:boolean)=>void,filters:Filters,inspect:(drill:Drill)=>void
+ heat:HeatView,setHeat:(next:HeatView)=>void,filters:Filters,inspect:(drill:Drill)=>void
 }
 function value(m:MeasureKey,row:Measurement){
  if(m==='cache')return row.inputVolume?100*row.cacheRead/row.inputVolume:null
@@ -90,7 +91,7 @@ function Chart({daily,metric,ui,inspect,mode,result,provider}:{ui:Display,daily:
      const future=hourly&&day===ui.clock.day&&i>currentHour
      const period=hourly?day+' '+String(i).padStart(2,'0')+':00':row.day
      const tooltip=future?ui.t('chartFuture'):!row.calls?ui.t('chartMissing'):ui.t('usageCalls')+'  '+ui.number(row.calls)+' · '+ui.t('usageTokens')+'  '+ui.number(row.tokens)+' · '+ui.t('cost')+'  '+(usd===null?ui.t('chartUnpriced'):label(ui,'usd',usd,'detail'))
-     const slot=hourly?((new Date(day).getUTCDay()+6)%7)*24+i:undefined
+     const slot=hourly?weekdayIndex(day)*24+i:undefined
      return <button key={period} aria-label={period+' · '+tooltip} data-tooltip={tooltip} aria-disabled={!row.calls||future} data-state={future?'future':!row.calls?'missing':n===null?'unpriced':n===0?'zero':'value'}
        onClick={()=>{if(row.calls&&!future)inspect({day:row.day,slot})}}>
        {mode!=='line'&&n!==null&&row.calls>0&&<i style={{height:(peak?n*100/peak:0)+'%'}}/>}
@@ -145,21 +146,104 @@ function Projects({projects,metric,ui}:{projects:ReturnType<typeof summarize>['p
  </article>
 }
 
-function Heatmap({result,provider,ui,inspect}:{result:Analysis,provider:string,ui:Display,inspect:Inspect}){
- const bins=useMemo(()=>{
-   const counts=Array<number>(168).fill(0)
-   for(const group of result.activity){
-     if(!provider||group.provider===provider)group.hours.forEach((count,i)=>counts[i]+=count)
-   }
-   return counts
- },[result,provider])
+function heatCells(result:Analysis,provider:string,ui:Display){
+ // Start with the selected calendar so a quiet date still contributes a zero.
+ const days=new Map(result.days.map(day=>[day,Array<number>(24).fill(0)]))
+ for(const group of result.activity){
+   if(provider&&group.provider!==provider)continue
+   const hours=days.get(group.day)!
+   group.hours.forEach((n,h)=>hours[h]+=n)
+ }
+ const weekdays=Map.groupBy(days,([day])=>weekdayIndex(day))
+ const labels=weekdayLabels(ui)
+ const calls=(n:number)=>ui.number(n)+' '+ui.t(n===1?'call':'calls')
+ const dayUnit=new Intl.NumberFormat(ui.lang,{style:'unit',unit:'day',unitDisplay:'long'})
+ const describe=(rows:{day:string,count:number}[])=>rows.map(row=>row.day+' · '+ui.number(row.count)).join(', ')
+ return Array.from({length:168},(_,i)=>{
+   const weekday=Math.floor(i/24)
+   const all=(weekdays.get(weekday)??[]).map(([day,hours])=>({day,count:hours[i%24]}))
+   const count=all.reduce((sum,row)=>sum+row.count,0)
+   const peak=Math.max(0,...all.map(row=>row.count))
+   const slot=slotLabel(ui,i,labels)
+   const total=all.length?ui.t('usageTotal')+' '+calls(count):ui.t('usageDate')+' —'
+   const cell={dates:all,count,peak,slot,total,description:describe(all),label:labels[weekday]}
+   if(result.days.length<=90)return {...cell,summary:undefined}
+   // Break ties by most recent date, without changing the calendar order.
+   const active=all.filter(row=>row.count>0)
+   const dates=active.sort((a,b)=>b.count-a.count||b.day.localeCompare(a.day)).slice(0,5)
+   const activeLabel=ui.lang==='zh'?ui.t('usageCalls')+' > 0':'Days with calls'
+   const coverage=active.length+' / '+(ui.lang==='zh'?dayUnit.format(all.length):all.length)
+   const peakLabel=ui.lang==='zh'?ui.t('peakCost'):'Daily peak'
+   const peakCalls=calls(peak)
+   const ranking=dates.length?'Top '+dates.length:ui.t('chartMissing')
+   const description=[activeLabel+' '+coverage,peakLabel+' '+peakCalls,ranking,describe(dates),'Shift · '+ui.t('allProjects')].filter(Boolean).join(', ')
+   return {...cell,summary:{dates,activeLabel,coverage,peakLabel,peakCalls,ranking,description}}
+ })
+}
+
+function HeatDetail({cell,index,ui,expanded,grouped}:{cell:ReturnType<typeof heatCells>[number],index:number,ui:Display,expanded:boolean,grouped:boolean}){
+ const {slot,total,peak}=cell
+ const summary=expanded?undefined:cell.summary
+ const dates=summary?.dates??cell.dates
+ const columns=Math.max(1,Math.min(5,Math.ceil(dates.length/7)))
+ // Anchor the first and last hours to opposite panel edges, including on resize.
+ const position=(index%24)/23*100+'%'
+ const day=grouped?undefined:dates[0]?.day
+ return <div className="heat-detail" aria-hidden="true" style={{left:position,transform:'translateX(-'+position+')',width:!grouped||summary?'max-content':Math.max(270,columns*216)}}>
+   <div><b>{day&&<time dateTime={day}>{day.replaceAll('-','/')} · </time>}{slot}</b><b>{total}</b></div>
+   {summary&&<>
+     <div className="heat-stats">
+       <span>{summary.activeLabel} <b>{summary.coverage}</b></span>
+       <span>{summary.peakLabel} <b>{summary.peakCalls}</b></span>
+     </div>
+     <div className="heat-rank"><b>{summary.ranking}</b><span><kbd>Shift</kbd> {ui.t('allProjects')}</span></div>
+   </>}
+   {grouped&&dates.length>0&&<div className="heat-dates" style={{gridTemplateRows:'repeat('+Math.ceil(dates.length/columns)+',auto)'}}>
+     {dates.map(({day,count})=><div key={day} data-empty={!count}>
+       <time dateTime={day}>{day.replaceAll('-','/')}</time>
+       <i><i style={{width:(peak?count/peak*100:0)+'%'}}/></i>
+       <b>{ui.number(count)}</b>
+     </div>)}
+   </div>}
+ </div>
+}
+
+function useHeatFocus(){
+ const [expanded,expand]=useState(false)
  const [chosen,choose]=useState<number>()
- const peak=Math.max(...bins)
- const active=chosen??bins.indexOf(peak)
- const weekday=new Intl.DateTimeFormat(ui.lang==='zh'?'zh-CN':'en-US',{weekday:'short',timeZone:'UTC'})
- const days=Array.from({length:7},(_,i)=>weekday.format(Date.UTC(2024,0,i+1)))
+ const [detail,show]=useState<number>()
+ React.useEffect(()=>{
+   function key(e:KeyboardEvent){
+     if(e.key==='Escape')show(undefined)
+     if(e.key==='Shift')expand(e.type==='keydown')
+   }
+   function reset(){expand(false);show(undefined)}
+   window.addEventListener('keydown',key)
+   window.addEventListener('keyup',key)
+   window.addEventListener('blur',reset)
+   return ()=>{
+     window.removeEventListener('keydown',key)
+     window.removeEventListener('keyup',key)
+     window.removeEventListener('blur',reset)
+   }
+ },[])
+ function events(i:number){
+   return {
+     'data-active':detail===i,
+     onMouseEnter:()=>show(i),onMouseLeave:()=>show(undefined),
+     onFocus:()=>{choose(i);show(i)},onBlur:()=>show(undefined)
+   }
+ }
+ return {chosen,detail,expanded,events}
+}
+
+function HourHeatmap({result,provider,ui,inspect}:{result:Analysis,provider:string,ui:Display,inspect:Inspect}){
+ const cells=useMemo(()=>heatCells(result,provider,ui),[result,provider,ui])
+ const {chosen,detail,expanded,events}=useHeatFocus()
+ const peak=Math.max(...cells.map(c=>c.count))
+ const active=chosen??cells.findIndex(c=>c.count===peak)
  const hour=(n:number)=>String(n).padStart(2,'0')
- const describe=(i:number)=>slotLabel(ui,i)+' · '+ui.number(bins[i])+' '+ui.t('calls')
+ const grouped=result.days.length>7
  function move(e:React.KeyboardEvent<HTMLButtonElement>,i:number){
    const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-24,ArrowDown:24}[e.key]
    if(delta===undefined)return
@@ -168,25 +252,107 @@ function Heatmap({result,provider,ui,inspect}:{result:Analysis,provider:string,u
    e.currentTarget.parentElement?.querySelectorAll('button')[next].focus()
  }
  return <div className="heat-grid" role="group" aria-label={ui.t('activityHelp')}>
-     <span/>{bins.slice(0,24).map((_,h)=><small key={h}>{hour(h)}</small>)}
-     {bins.map((count,i)=><React.Fragment key={i}>
-       {i%24===0&&<small>{days[i/24]}</small>}
-       <button tabIndex={active===i?0:-1} aria-label={describe(i)} data-tooltip={describe(i)} aria-disabled={!count}
-         style={{background:'color-mix(in srgb,var(--accent) '+(peak?count*100/peak:0)+'%,var(--track))'}}
-         onFocus={()=>choose(i)} onClick={()=>{if(count)inspect({slot:i})}} onKeyDown={e=>move(e,i)}/>
+     <span/>{cells.slice(0,24).map((_,h)=><small key={h} data-active={detail!==undefined&&detail%24===h}>{hour(h)}</small>)}
+     {cells.map(({count,dates,slot,total,description,label,summary},i)=><React.Fragment key={i}>
+       {i%24===0&&<small className="heat-label" data-active={detail!==undefined&&Math.floor(detail/24)===i/24}>
+         {label}<span data-grouped={grouped} title={grouped?undefined:dates[0]?.day.replaceAll('-','/')}>
+           {grouped?'×'+dates.length:dates[0]?.day.slice(5).replace('-','/')??'—'}
+         </span>
+       </small>}
+       <button tabIndex={active===i?0:-1} aria-label={slot+' · '+total} aria-description={summary&&!expanded?summary.description:description||undefined}
+         aria-disabled={!count} data-outside={!dates.length} {...events(i)}
+         style={count?{background:'color-mix(in srgb,var(--accent) '+count*100/peak+'%,var(--track))'}:undefined}
+         onClick={()=>{if(count)inspect({slot:i})}} onKeyDown={e=>move(e,i)}/>
      </React.Fragment>)}
+     {detail!==undefined&&<HeatDetail cell={cells[detail]} index={detail} ui={ui} expanded={expanded} grouped={grouped}/>}
    </div>
+}
+
+function DateHeatmap({daily,ui,inspect}:{daily:Daily,ui:Display,inspect:Inspect}){
+ const {chosen,detail,events}=useHeatFocus()
+ const {t}=ui
+ const labels=weekdayLabels(ui)
+ const strip=daily.length<=7
+ const offset=strip?0:weekdayIndex(daily[0].day)
+ const columns=strip?daily.length:Math.ceil((offset+daily.length)/7)
+ const dense=columns>16
+ const peak=Math.max(...daily.map(row=>row.calls))
+ const active=chosen??daily.findIndex(row=>row.calls===peak)
+ const weekday=(i:number)=>strip?weekdayIndex(daily[i].day):(offset+i)%7
+ const column=(i:number)=>strip?i:Math.floor((offset+i)/7)
+ const rows=strip?1:7
+ const selected=detail===undefined?undefined:daily[detail]
+ const describe=(n:number)=>ui.number(n)+' '+t(n===1?'call':'calls')
+ const date=(i:number)=>daily[i].day.replaceAll('-','/')+' · '+labels[weekday(i)]
+ const position=detail===undefined?'0%':column(detail)/(columns-1)*100+'%'
+ function move(e:React.KeyboardEvent<HTMLButtonElement>,i:number){
+   const step=strip?1:7
+   const delta={ArrowLeft:-step,ArrowRight:step,ArrowUp:-1,ArrowDown:1}[e.key]
+   if(delta===undefined)return
+   e.preventDefault()
+   const next=Math.min(daily.length-1,Math.max(0,i+delta))
+   e.currentTarget.parentElement?.querySelectorAll('button')[next].focus()
+ }
+ // The month starts in the week containing its first day. Reserve space for the last label.
+ const months=useMemo(()=>{
+   if(!dense)return []
+   const format=new Intl.DateTimeFormat(ui.lang,{timeZone:'UTC',month:'short'})
+   const ticks:{week:number,text:string}[]=[]
+   daily.forEach(({day},i)=>{
+     if(i&&day.slice(-2)!=='01')return
+     const week=Math.floor((offset+i)/7)
+     if(week>columns-2)return
+     if(week-(ticks.at(-1)?.week??-3)<3)ticks.pop()
+     ticks.push({week,text:format.format(new Date(day))})
+   })
+   return ticks
+ },[daily,columns,offset,dense,ui.lang])
+ return <div className="date-heat" data-strip={strip} data-dense={dense} role="group" aria-label={t('activityGrid')+' · '+t('usageDate')}>
+   <div className="calendar-grid" style={{gridTemplateColumns:(strip?'':'32px ')+'repeat('+columns+',minmax(0,1fr))',
+     gridTemplateRows:(dense?'16px ':'')+'repeat('+rows+',minmax(0,1fr))'}}>
+     {months.map(({week,text})=><small className="calendar-month" key={week} style={{gridColumn:(week+2)+' / span 2',gridRow:1}}>{text}</small>)}
+     {!strip&&labels.map((label,i)=><small key={i} style={{gridColumn:1,gridRow:i+(dense?2:1)}}
+       data-active={detail!==undefined&&weekday(detail)===i}>{label}</small>)}
+     {Array.from({length:columns*rows},(_,slot)=>{
+       const i=slot-offset,row=daily[i]
+       const style={gridColumn:Math.floor(slot/rows)+(strip?1:2),gridRow:slot%rows+(dense?2:1)}
+       if(!row)return <span className="calendar-outside" key={slot} style={style} aria-hidden="true"/>
+       const level=row.calls?Math.ceil(row.calls*5/peak):0
+       return <button key={row.day} style={style} data-date={row.day} data-level={level}
+         tabIndex={i===active?0:-1} aria-disabled={!row.calls} aria-label={date(i)+' · '+describe(row.calls)}
+         {...events(i)} onKeyDown={e=>move(e,i)} onClick={()=>{if(row.calls)inspect({day:row.day})}}>
+         {strip&&<span>{labels[weekday(i)]}</span>}
+         {!dense&&<time dateTime={row.day}>{row.day.slice(5).replace('-','/')}</time>}
+         {columns<=7&&<b>{compactCount(row.calls)}</b>}
+       </button>
+     })}
+   </div>
+   <small className="calendar-key">
+     <span>{t('usageTotal')} {describe(daily.reduce((sum,row)=>sum+row.calls,0))}</span>
+     {t('usageCalls')}　0
+     {[0,1,2,3,4,5].map(level=><i key={level} data-level={level}/>)}
+     {ui.number(peak)}
+   </small>
+   {detail!==undefined&&selected&&<div className="heat-detail" aria-hidden="true" style={{left:position,transform:'translateX(-'+position+')'}}>
+     <div><b>{date(detail)}</b><b>{describe(selected.calls)}</b></div>
+   </div>}
+ </div>
 }
 
 export function Analytics(props:Props){
  const {api,ui,busy,catalogAt,selection,showTrends,setTrends,back,filters,heat,setHeat,inspect}=props
  const {t}=ui
- const {provider,dates}=filters
+ const {provider}=filters
+ const {result:current,previous}=useTrend(api,dayCount(filters.dates),busy,catalogAt,ui.clock,filters.dates)
+ // Keep the visible grid, caption and totals on the same snapshot until the new range resolves.
+ const pending=!!(heat&&!showTrends&&previous?.result&&previous.dates)
+ const dates=pending?previous.dates:filters.dates
+ const result=pending?previous.result:current
  const range=dayCount(dates)
+ const byHour=range===1||heat==='hour'
  const [dialog,open]=useState<'projects'|'periods'>()
  const [mode,setMode]=usePreference<ChartMode>('costChartMode',raw=>raw==='line'||raw==='both'?raw:'bar',value=>value)
  const {root,hint}=useUsageNumbers<HTMLDivElement>(ui,JSON.stringify([showTrends,heat,dates,provider,dialog]))
- const result=useTrend(api,range,busy,catalogAt,ui.clock,dates)
  const summary=useMemo(()=>result&&summarize(result,provider),[result,provider])
  const providers=useMemo(()=>result?.rows.filter(r=>r.day).map(r=>r.provider)??[],[result])
  const metric=showTrends?'usd':'tokens'
@@ -206,7 +372,7 @@ export function Analytics(props:Props){
    [t('cacheHitRate'),<Percent fixed value={value('cache',total)}/>],
    [t('dailyAverage'),Math.round(total.tokens/range)]
  ]):[]
- return <div className="analytics-page" ref={root}>
+ return <div className="analytics-page" ref={root} aria-busy={pending}>
    <output ref={hint} className="number-hint" hidden/>
    <div className="usage-toolbar">
      <div className="analysis-heading">
@@ -215,7 +381,7 @@ export function Analytics(props:Props){
          <button aria-pressed={!showTrends} onClick={()=>setTrends(false)}>{t('usageOverview')}</button>
          <button aria-pressed={showTrends} onClick={()=>setTrends(true)}>{t('trends')}</button>
        </div>
-       <button title={t('projectHelp')} aria-haspopup="dialog" disabled={!total?.calls} onClick={()=>open('projects')}>{t('projects')}</button>
+       <button title={t('projectHelp')} aria-haspopup="dialog" inert={pending} disabled={!total?.calls} onClick={()=>open('projects')}>{t('projects')}</button>
        {showTrends&&<button className="compare-periods" onClick={()=>open('periods')}>{t('periods')}</button>}
      </div>
      <UsageFilters ui={ui} filters={filters} providers={providers}/>
@@ -223,30 +389,39 @@ export function Analytics(props:Props){
    <HistoryWarning result={result} ui={ui}/>
    {!summary||!result||!total?<article className="empty" role="status">{result===null?t('unavailableSources').replace('{sources}',t('history')):t('loading')}</article>:
    !total.calls?<article className="empty">{t('noUsage')}</article>:<>
-     <div className="token-summary">{cards.map(([key,n])=><article key={key}>
+     <div className="token-summary" inert={pending}>{cards.map(([key,n])=><article key={key}>
        <span>{key}</span><b>{typeof n==='number'?<UsageNumber ui={ui} amount={n}/>:n}</b>
      </article>)}</div>
-     <div className="usage-split" key={JSON.stringify([metric,provider,dates])}>
+     <div className="usage-split" inert={pending} key={JSON.stringify([metric,provider,dates])}>
        <Ranking rows={summary.rows} {...{ui,metric,inspect}}/>
        <Ranking rows={summary.rows} {...{ui,metric,inspect}} providers/>
      </div>
-     <article className="chart-panel">
+     <article className="chart-panel" inert={pending}>
        <div className="detail-bar">
          {showTrends?<h3>{t(range===1?'hourlyCost':'dailyCost')} · USD</h3>:<div className="usage-tabs">
            <button aria-pressed={!heat} onClick={()=>setHeat(false)}>{t(range===1?'hourlyTokens':'dailyUsage')}</button>
-           <button aria-pressed={heat} onClick={()=>setHeat(true)}>{t('activityGrid')}</button>
+           <button aria-pressed={!!heat} onClick={()=>setHeat(heat||'date')}>{t('activityGrid')}</button>
          </div>}
          {showTrends?<small title={t('pricedCalls')+' '+ui.number(total.recorded+total.catalogPrice)+' / '+ui.number(total.calls)+' · '+t('estimateHelp')+' '+t('sharedHelp')}>
            {t('pricedCalls')} {compactCount(total.recorded+total.catalogPrice)} / {compactCount(total.calls)}
          </small>:<small title={heat?t('activityHelp'):undefined}>
            {heat||range===1?ui.clock.zone:t('usageTokens')}
          </small>}
+         {heat&&!showTrends&&<small className="heat-range">
+           {byHour&&range>7?t('periodTotal'):t('analyticsRange')} · {dates.from.replaceAll('-','/')}
+           {range>1&&' – '+dates.to.replaceAll('-','/')}
+         </small>}
          <div className="chart-actions">
+           {heat&&!showTrends&&range>1&&<div className="usage-tabs heat-modes" role="group" aria-label={t('activityGrid')}>
+             <button aria-pressed={!byHour} onClick={()=>setHeat('date')}>{t('usageDate')}</button>
+             <button aria-pressed={byHour} onClick={()=>setHeat('hour')}>{t('hours')}</button>
+           </div>}
            {(showTrends||!heat)&&<div className="usage-tabs chart-modes" role="group" aria-label={t('chartMode')}>{(['bar','line','both'] as const).map(m=><button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{t(m==='bar'?'chartBar':m==='line'?'chartLine':'chartBoth')}</button>)}</div>}
            <ExportMenu ui={ui} dates={dates} disabled={!!result.error||!!result.historyErrors?.length} contents={()=>dailyRows(summary.daily,ui)}/>
          </div>
        </div>
-       {heat&&!showTrends?<Heatmap {...{result,provider,ui,inspect}}/>:
+       {heat&&!showTrends?byHour?<HourHeatmap key={JSON.stringify([provider,dates,ui.clock.zone])} {...{result,provider,ui,inspect}}/>:
+         <DateHeatmap key={JSON.stringify([provider,dates,ui.clock.zone])} daily={summary.daily} {...{ui,inspect}}/>:
          <Chart daily={summary.daily} {...{metric,ui,inspect,mode,result,provider}}/>}
      </article>
    </>}
