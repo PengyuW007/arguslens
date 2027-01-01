@@ -6,6 +6,7 @@ import {BrowserWindow,session} from 'electron'
 import {randomUUID} from 'node:crypto'
 import {allowedPage,dashboardReady,sessionReading,pages} from './console-readings.ts'
 import type {SessionClient} from '../shared/connections.ts'
+import {clientFailure} from './client-usage.ts'
 import {AccountError} from './adapters.ts'
 
 export function consoleAccount(id:SessionClient){
@@ -37,7 +38,7 @@ export function consoleAccount(id:SessionClient){
     }
     try{return await query(ses,()=>current()&&active===ses)}
     catch(error){
-      return {left:null,error:error instanceof AccountError&&error.code==='invalidKey'?'clientSignedOut':'clientUnavailable'}
+      return clientFailure(error)
     }
   }
   async function connect(parent:BrowserWindow){
@@ -57,7 +58,7 @@ export function consoleAccount(id:SessionClient){
     let navigation=0
     web.on('did-start-navigation',event=>{if(event.isMainFrame)navigation++})
     web.on('did-navigate',(_event,url)=>win.setTitle(new URL(url).origin+' - Private sign-in'))
-    let checking=false,failed=false
+    let checking=false,failure:string|undefined
     const ready=()=>!win.isDestroyed()&&!web.isLoadingMainFrame()&&dashboardReady(id,web.getURL())
     async function check(){
       if(checking||!ready())return
@@ -72,7 +73,7 @@ export function consoleAccount(id:SessionClient){
         win.destroy()
       }catch(error){
         if(current()&&!(error instanceof AccountError&&error.code==='invalidKey')){
-          failed=true
+          failure=clientFailure(error).error
           // A signed-out dashboard may return HTML or a redirect while login is still in progress.
           if(error instanceof AccountError&&error.code==='tooManyChecks')win.destroy()
         }
@@ -88,7 +89,7 @@ export function consoleAccount(id:SessionClient){
     login=undefined
     if(active===ses)return 'connected'
     await ses.clearStorageData()
-    return failed?'invalidReading':'cancelled'
+    return failure??'cancelled'
   }
   return {read,connect,disconnect}
 }

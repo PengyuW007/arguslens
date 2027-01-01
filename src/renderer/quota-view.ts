@@ -2,20 +2,22 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
+import {translate,type Language} from '../shared/i18n.ts'
 import {currentReading,desktopOnly,connectionState,type Monitor} from '../shared/connections.ts'
 
-export function connectionMethod(m?:Monitor){
+export function connectionMethod(m?:Monitor,lang:Language='en'){
  if(!m)return ''
- if(m.id==='cursor'||'sessionOnly' in m)return 'Web sign-in'
- if(m.id==='tokenhub'||m.id==='tokenhub-hunyuan')return 'CLI profile'
- if('optIn' in m)return 'Local sign-in'
- if(m.id==='xai')return 'Team key'
- if(m.id==='huggingface'||m.id==='huggingface-org')return 'Billing token'
- return m.auth==='key'&&desktopOnly(m.id)?'API key':''
+ const key=m.id==='cursor'||'sessionOnly' in m?'methodWeb':
+   m.id==='tokenhub'||m.id==='tokenhub-hunyuan'?'methodProfile':
+   'optIn' in m?'methodLocal':m.id==='xai'?'methodTeam':
+   m.id==='huggingface'||m.id==='huggingface-org'?'methodBilling':
+   m.auth==='key'?'apiKey':'methodLocal'
+ return translate(lang,key)
 }
 
 export function localAccount(m:Monitor|undefined,meter:any){
  if(!m||!meter)return false
+ if(m.id==='codex')return !!(meter.rows?.length||meter.codexSource||meter.error==='codexSignedOut')
  if(m.id==='cursor')return meter.notice==='cachedAccount'&&!!meter.identity
  if('sessionOnly' in m)return false
  if('optIn' in m)return currentReading(meter)
@@ -25,7 +27,7 @@ export function localAccount(m:Monitor|undefined,meter:any){
 // Desktop filters distinguish a supported client awaiting data from an unsupported provider.
 export function accountState(monitor:Monitor|undefined,saved:boolean,meter:any,local:boolean){
  if(!monitor&&!local)return 'providerDirectory'
- if(monitor?.id==='codex'&&meter?.error==='codexMissing')return 'pendingCheck'
+ if(['codexMissing','cliMissing','cliVersion','clientNoAllowance','museNoAllowance','clientStale','tccliProfile','kimiRegion'].includes(meter?.error))return 'pendingCheck'
  if(monitor&&meter?.rows?.length&&(desktopOnly(monitor.id)||monitor.id==='cursor')&&!meter.error&&!currentReading(meter))return 'pendingCheck'
  if(monitor?.auth==='client'||monitor?.auth==='desktop'){
    if(!meter)return local?'pendingCheck':'providerDirectory'

@@ -12,6 +12,25 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2026-12-31 - Diagnose desktop provider setup and refresh failures
+
+- Display subscription windows in connection details for Codex, Copilot, Claude Code and Kimi Code when available. Hide completed sign-in instructions for clients with readings. Show Copilot automatic selection separately from model IDs, preserve unlimited entitlements and use the same Copilot configuration directory for login and quota checks. Test the profile, reset units, automatic selection and usage cards.
+- Run the Muse catalog command in an empty temporary directory so the client can list models when the home directory contains the temporary root. Remove the directory after success, failure or cancellation.
+- Show a specific recovery step for Muse keychain failures after browser approval. Avoid prompting for authorization again in the subscription guide when the CLI already returned no allowance. Cover both behaviors with synthetic client and bilingual panel tests.
+- Allow up to 15 seconds for native version checks on Grok, Muse and Antigravity and the initial sign-in help probe so OS verification can finish on first launch. Keep the command support checks in place.
+- Offer user-initiated installation of verified native client releases in a private directory. Reuse existing launchers, support cancellation and keep the system PATH unchanged. Update release pins when providers retire a download.
+- Guide browser and device sign-in for compatible clients through the existing focused login action. Check the current account before starting sign-in and refresh the selected meter afterwards. Remember the chosen Kimi region in ArgusLens and keep authorization codes out of the renderer.
+- Cover installation integrity, restricted arguments, cancellation, region selection and the install-to-reading flow with synthetic clients and bilingual UI tests. Document setup limits for key-based, organization and status-line integrations.
+- Show detected clients with pending setup directly in Subscription & quota. Match desktop names on macOS and Windows, share Codex discovery across the panel, login and quota checks, and recognize native Windows npm packages on x64 and ARM64.
+- Refresh pending local clients on window focus, respect existing consent and pause settings, and prefer a new installation scan over an older missing-tool result.
+- Show recognized client-listed models for Codex, GitHub Copilot, Grok Build and Muse Code only after a recent compatible response. Normalize Codex reset seconds for the catalog freshness check. Keep catalog results out of authorization, billing, routing and other accounts.
+- Separate desktop app hints, executable discovery, account checks and model listings in AI provider connections. Resolve native Windows installers and npm clients, verify Muse usage support and keep missing, expired and malformed readings distinct from zero.
+- Recognize Grok Bot as a desktop app hint and select the quota command using the unified Grok CLI version, independent of its public release number. Keep valid limits with a null period without inferring a weekly pool.
+- Distinguish a Muse Code response with no subscription allowance from a signed-out client and an exhausted window. Keep setup instructions collapsed for this response.
+- Discover Kimi and Kiro tools before login, bind regional Kimi grants to their official endpoints and distinguish missing Tencent profiles and signed-out Antigravity, Ark and AIHubMix tools from service errors.
+- Show localized setup guidance and one check result. Preserve the last valid observation time on temporary failures, keep scheduled checks running after targeted requests and discard late results on exit. Preserve the shared Grok and Cursor pool preference.
+- Update the provider guides and cover synthetic CLI, service, registry, refresh and bilingual layout cases. Rebuild the desktop app. No credential migration or mobile update is required.
+
 ### 2026-12-29 - Shorten the README and add a Simplified Chinese edition
 
 - Keep the record date consistent with the GitHub squash timestamp.

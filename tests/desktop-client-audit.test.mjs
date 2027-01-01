@@ -47,7 +47,7 @@ function mockCLI(t,name){
       assert.equal(options.env.MUSE_PROFILE,undefined)
       assert.equal(options.env.AIHUBMIX_TOKEN,undefined)
       calls.push(args)
-      return {stdout:args[0]==='--version'?version:JSON.stringify(output)}
+      return {stdout:args[0]==='--version'?version:args[0]==='--help'?'Commands:\n  usage  Print usage':JSON.stringify(output)}
     }
   }
   return {paths,calls,command}
@@ -69,7 +69,7 @@ test('read Muse subscription windows only on supported versions and expire the o
   assert.deepEqual(calls,[])
   quotas.monitoring({uid:'monitor:'+id,state:'connect'})
   await quotas.refresh(id)
-  assert.deepEqual(calls,[['--version'],['usage','--json']])
+  assert.deepEqual(calls,[['--version'],['--help'],['usage','--json']])
   assert.equal(read().at,allowance.asOfMs)
   assert.equal(read().left,0)
   assert.deepEqual(read().rows.map(row=>row.value),[0,80])
@@ -79,13 +79,14 @@ test('read Muse subscription windows only on supported versions and expire the o
   t.mock.timers.tick(1000)
   assert.equal(showReading(read(),true),false)
   await quotas.refresh(id)
-  assert.equal(read().error,'clientUnavailable')
+  assert.equal(read().error,'clientStale')
+  assert.equal(read().previousAt,allowance.asOfMs)
   assert.equal(read().rows,undefined)
   assert.doesNotMatch(JSON.stringify(read()),/private-/)
   for(const old of ['1.4.19','1.4.20-R8619.0']){
     calls.length=0
     const result=await optionalUsage(id,paths,assert.fail,()=>true,command(output,old))
-    assert.equal(result.error,'clientUnavailable')
+    assert.equal(result.error,'cliVersion')
     assert.deepEqual(calls,[['--version']])
   }
 })
@@ -102,7 +103,7 @@ test('retain the smallest AIHubMix wallet unit and reject missing balances witho
   assert.doesNotMatch(JSON.stringify(result),/private-|used_quota/)
   assert.equal((await read(0)).left,false)
   for(const value of [null,undefined,0.5]){
-    assert.deepEqual(await read(value),{left:null,error:'clientUnavailable'})
+    assert.deepEqual(await read(value),{left:null,error:'invalidReading'})
   }
 })
 
@@ -116,7 +117,8 @@ test('keep an explicit zero from Antigravity credits and hide unsupported or mis
   assert.deepEqual(calls[1].slice(-4),['-p','/credits','--output-format','json'])
   assert.deepEqual(result.rows,[{value:0,unit:'credits'}])
   assert.doesNotMatch(JSON.stringify(result),/private-/)
-  for(const value of [null,undefined,'disabled'])assert.deepEqual(await read(value),{left:null,error:'clientUnavailable'})
+  for(const value of [null,undefined])assert.deepEqual(await read(value),{left:null,error:'clientNoAllowance'})
+  assert.deepEqual(await read('disabled'),{left:null,error:'invalidReading'})
 })
 
 test('detect native installers without a refreshed PATH and reject old CLI versions',async t=>{
@@ -142,7 +144,7 @@ test('detect native installers without a refreshed PATH and reject old CLI versi
     return {stdout:'Antigravity CLI 1.5.21'}
   })
   assert.equal(calls,1)
-  assert.equal(old.error,'clientUnavailable')
+  assert.equal(old.error,'cliVersion')
 })
 
 test('keep measured Antigravity percentages alongside count-only windows and reject API key Ark sessions',()=>{

@@ -20,6 +20,8 @@ const statuses={
   monitorPaused:['waiting','M8 5v14M16 5v14'],
   monitorIgnored:['quiet','M3 3l18 18M9 5q8-2 13 7l-3 4M5 8l-3 4q5 9 14 6'],
   providerDirectory:['quiet','M4 5h6l2 2h8v12H4Z'],
+  signInNeeded:['waiting','M10 16l4-4-4-4M3 12h11M14 4h6v16h-6'],
+  noPlanReading:['quiet',unknown],
   modelUnverified:['quiet',unknown],unknownFeature:['quiet',unknown],
   unsupported:['quiet','M6 6l12 12M18 6 6 18']
 } as const
@@ -37,13 +39,13 @@ const pageSize=40
 type Rate={amount:number,period:number,unit:'requests'|'tokens'}
 type Limits={account:Rate[],workspace:Rate[]}
 
-function RateLimits({limits}:{limits:Limits}){
+function RateLimits({limits,t}:{limits:Limits,t:(key:Message)=>string}){
   const format=(rates:Rate[])=>rates.length?rates.map((rate,i)=><React.Fragment key={i}>
-    {i>0&&' · '}<Count value={rate.amount}/> {rate.unit} / {durationValue(rate.period)} s
+    {i>0&&' · '}<Count value={rate.amount}/> {t(rate.unit==='requests'?'rateRequests':'rateTokens')} / {durationValue(rate.period)} s
   </React.Fragment>):'—'
   return <div className="model-rates">
-    <div>Account · {format(limits.account)}</div>
-    <div>Workspace · {format(limits.workspace)}</div>
+    <div>{t('accountLabel')} · {format(limits.account)}</div>
+    <div>{t('workspaceLabel')} · {format(limits.workspace)}</div>
   </div>
 }
 
@@ -58,7 +60,7 @@ export function ModelList({models,initial,t,number,access}:{
   const filter=!!access&&visibleOnly
   const results:ListedModel[]=useMemo(()=>Array.from(models.values()).filter(model=>
     (!filter||model.visible)&&matchesModel(model,query)),[models,query,filter])
-  if(!models.size&&!access)return <p>{t('noModels')}</p>
+  if(!models.size&&!access)return <p>{t('emptyDirectory')}</p>
   const value=(x?:number)=><Price value={x}/>
   const limitValue=(x?:number)=>x===undefined?'—':<UsageNumber ui={{t}} amount={x}/>
   const support=(x?:boolean)=><StatusBadge state={x===undefined?'unknownFeature':x?'supported':'unsupported'} t={t}/>
@@ -74,10 +76,11 @@ export function ModelList({models,initial,t,number,access}:{
     </div>
     {access&&<label className="account-models" title={number(access.models.length)}>
       <input type="checkbox" checked={visibleOnly} onChange={e=>{setVisibleOnly(e.target.checked);setLimit(pageSize)}}/>
-      {access.limits?'Reported model limits':t('listedModels')} ({compactCount(access.models.length)}) {access.partial&&(access.limits?'Partial results':t('partialList'))}
+      {access.limits?t('reportedModels'):t('listedModels')} ({compactCount(access.models.length)}) {access.partial&&(access.limits?t('partialResults'):t('partialList'))}
     </label>}
     <small>{!access&&t('unverifiedModels')+' · '}{t('modelUnits')}</small>
-    {!results.length&&<p>{t('noModelMatches')}</p>}
+    {access&&!access.models.length&&<p>{t('emptyListing')}</p>}
+    {!results.length&&!!models.size&&(query||!filter||!!access?.models.length)&&<p>{t('noModelMatches')}</p>}
     {results.slice(0,limit).map(({id,info,sources,visible})=>{
       const limits=visible&&access?.limits?.[access.models.indexOf(id)]
       const {input,output}=info?.modalities||{}
@@ -86,10 +89,10 @@ export function ModelList({models,initial,t,number,access}:{
       return <article key={id}>
         <div className="model-summary">
           <div><b>{info?.name||id}</b>{info?.name&&<small>{id}</small>}</div>
-          <small>{limits?'Rate limits':<StatusBadge state={visible?'keyVisible':'modelUnverified'} t={t}/>}
+          <small>{limits?t('rateLabel'):<StatusBadge state={visible?'keyVisible':'modelUnverified'} t={t}/>}
             {[...Array.from(sources,t),...(info?['Models.dev']:[])].join(' · ')}</small>
         </div>
-        {limits&&<RateLimits limits={limits}/>}
+        {limits&&<RateLimits limits={limits} t={t}/>}
         <div className="model-stats">
           <span>{t('contextWindow')} <b>{limitValue(info?.limit.context)}</b></span>
           <span>{t('maxOutput')} <b>{limitValue(info?.limit.output)}</b></span>

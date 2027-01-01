@@ -35,7 +35,7 @@ export async function readAccountResponse(response:Response){
   if(!response.ok||!response.body){
     await response.body?.cancel()
     throw new AccountError(response.status===401?'invalidKey':response.status===403?'permissionDenied':
-      response.status===429?'tooManyChecks':'checkKey')
+      response.status===429?'tooManyChecks':response.status>=500?'serviceUnavailable':'checkKey')
   }
   const chunks:Uint8Array[]=[]
   let size=0
@@ -44,7 +44,7 @@ export async function readAccountResponse(response:Response){
     if(size>maxBytes)throw new AccountError('invalidReading')
     chunks.push(chunk)
   }
-  try{return JSON.parse(Buffer.concat(chunks).toString('utf8'))}
+  try{return JSON.parse(Buffer.concat(chunks).toString('utf8').replace(/^\uFEFF/,''))}
   catch{throw new AccountError('invalidReading')}
 }
 

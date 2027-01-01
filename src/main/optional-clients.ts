@@ -4,13 +4,17 @@
 
 import {execFile} from 'node:child_process'
 import {existsSync,lstatSync,readFileSync} from 'node:fs'
+import {mkdtemp,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
-import {promisify} from 'node:util'
-import type {OptionalClient} from '../shared/connections.ts'
-import {AccountError,meter} from './adapters.ts'
+import {promisify,stripVTControlCharacters} from 'node:util'
+import {desktopApps,type Installations,type Monitor,type OptionalClient} from '../shared/connections.ts'
+import {localCodex,localPath} from './codex-launcher.ts'
+import {releaseFor} from './tool-releases.ts'
+import {meter} from './adapters.ts'
 import {readAccountResponse} from './account-query.ts'
-import {launcher,masked,type ClientPaths} from './client-usage.ts'
+import {clientFailure,launcher,masked,type ClientPaths} from './client-usage.ts'
 
 const execute=promisify(execFile)
 function tencent(product:string){
@@ -61,41 +65,224 @@ async function legacyGrok(home:string,request:typeof fetch){
   return result
 }
 
-async function cli(id:keyof typeof commands,paths:ClientPaths,run:typeof execute,current:()=>boolean,request:typeof fetch){
-  const cmd=commands[id]
-  const launch=launcher(cmd.file,paths)
-  if(!launch)throw Error()
-  const {file,env}:{file:string,env:NodeJS.ProcessEnv}=launch
+// Scan known installation locations on dialog open and rescan. No process,
+// credential or account request is needed to report a launcher or app hint.
+export function clientInstallations(paths:ClientPaths,platform=process.platform){
+  const {env,home}=paths
+  const dirs:string[]=[]
+  if(platform==='darwin')dirs.push(join(home,'Applications'),'/Applications')
+  if(platform==='win32'){
+    if(env.LOCALAPPDATA&&localPath(env.LOCALAPPDATA))dirs.push(join(env.LOCALAPPDATA,'Programs'))
+    for(const dir of [env.ProgramFiles,env['ProgramFiles(x86)']])if(dir&&localPath(dir))dirs.push(dir)
+  }
+  function hasApp(name:string){
+    return dirs.some(dir=>{
+      const marker=platform==='darwin'?join(dir,name+'.app','Contents','Info.plist'):join(dir,name,name+'.exe')
+      try{return lstatSync(marker).isFile()}catch{return false}
+    })
+  }
+  const cli:Record<string,string>={'claude-code':'claude',copilot:'copilot','kimi-code':'kimi',kiro:'kiro-cli'}
+  for(const [id,command] of Object.entries(commands))cli[id]=command.file
+  const found:Installations={}
+  const available=new Map<string,boolean>()
+  for(const id of new Set([...Object.keys(desktopApps),...Object.keys(cli)])){
+    const names=desktopApps[id==='antigravity-credits'?'antigravity':id as Monitor['id']]
+    const app=names?.some(hasApp)
+    if(id==='codex'){
+      const command=localCodex(home,env,platform)
+      // The Windows Store lookup runs only during an account check.
+      if(app||command||platform!=='win32')found.codex={app:app||command?.bundled||undefined,
+        cli:command?true:platform==='win32'?undefined:false}
+      continue
+    }
+    const file=cli[id]
+    if(file&&!available.has(file))available.set(file,!!launcher(file,paths,platform))
+    // Kimi and Kiro can supply a valid local grant without a launcher on PATH.
+    const present=available.get(file)
+    const detected=(id==='kimi-code'||id==='kiro')&&!present?undefined:present
+    if(app||detected!==undefined)found[id]={app:app||undefined,cli:detected}
+  }
+  for(const id of ['codex',...Object.keys(cli)]){
+    const release=releaseFor(id,platform)
+    if(release)(found[id]??={}).release=release.version
+  }
+  return found
+}
+
+function versionOf(id:keyof typeof commands,output:string,minimumMusePatch=20){
+  const prefix=id==='grok'?/^Grok(?:[ -]Build)?(?:[ -](?:CLI|TUI))?[: ]+\s*/i:
+    id==='meta-muse'?/^(?:Meta )?Muse(?:[ -]Code)?(?: CLI)?[: ]+\s*/i:/^(?:Antigravity(?: CLI)?|agy)[: ]+\s*/i
+  const banner=stripVTControlCharacters(output).trim().replace(prefix,'')
+  // Grok reports its public release in parentheses after the CLI version.
+  const value=id==='grok'?banner.replace(/[ \t]+\[unified\]$/,''):banner
+  const match=/^(?:version[: ]+)?v?(\d+)\.(\d+)\.(\d+)(?:-R(\d+)(?:\.(\d+))?)?(?:[ \t]+\([^()\r\n]*\))?$/i.exec(value)
+  if(!match)return
+  const [,major,minor,patch,release,revision]=match.map(Number)
+  if(![major,minor,patch].every(Number.isSafeInteger))return
+  if(id==='grok')return major===1||major===2?major:undefined
+  if(id==='meta-muse'){
+    if(major<1||major===1&&(minor<4||minor===4&&patch<minimumMusePatch))return
+    if(major===1&&minor===4&&patch===20&&match[4]&&
+      (release<8619||release===8619&&!(revision>=1)))return
+  }else if(major<1||major===1&&(minor<5||minor===5&&patch<22))return
+  return major
+}
+
+function clientCommand(name:string,paths:ClientPaths){
+  const launch=launcher(name,paths)
+  if(!launch)return
+  const {env}=launch
   // Use the client's own login. Do not select an inherited automation key or project.
   for(const key of Object.keys(env)){
     if(/^(?:MUSE_|AGY_|TENCENT|TCCLI|AIHUBMIX_|GEMINI_|GOOGLE_|GROK_|XAI_|ARK_|VOLCENGINE_|VOLC_ACCESS|CURSOR_|AWS_)|(?:API_KEY|ACCESS_TOKEN|AUTH_TOKEN)$/i.test(key))delete env[key]
   }
   env.GROK_DISABLE_AUTOUPDATER='1'
   env.AGY_CLI_DISABLE_AUTO_UPDATE='true'
-  const options={cwd:paths.home,env,windowsHide:true,timeout:15000,maxBuffer:256*1024}
-  if(cmd.file==='agy'||id==='grok'||id==='meta-muse'){
-    // Older agent CLIs may interpret a positional argument as a prompt.
-    const version=(await run(file,['--version'],{...options,timeout:4000})).stdout.trim()
-    const prefix=id==='grok'?/^Grok(?: Build)?(?: CLI)?\s+/i:
-      id==='meta-muse'?/^(?:Meta )?Muse(?: Code)?(?: CLI)?\s+/i:/^(?:Antigravity CLI|agy)\s+/i
-    const match=/^(?:version\s+)?v?(\d+)\.(\d+)\.(\d+)\b(?:-R(\d+)\.(\d+))?/i.exec(version.replace(prefix,''))
-    if(!match||!current())throw Error()
-    const [,major,minor,patch]=match.map(Number)
-    if(id==='grok'&&major===1)return legacyGrok(paths.home,request)
-    if(id==='grok'&&major!==2)throw Error()
-    if(id==='meta-muse'){
-      if(major<1||major===1&&(minor<4||minor===4&&patch<20))throw Error()
-      if(major===1&&minor===4&&patch===20&&match[4]&&
-        (Number(match[4])<8619||Number(match[4])===8619&&Number(match[5])<1))throw Error()
-    }
-    if(cmd.file==='agy'&&(major<1||major===1&&(minor<5||minor===5&&patch<22)))throw Error()
+  env.MUSE_NO_AUTO_UPDATE='1'
+  env.MUSE_LOGIN='0'
+  env.NO_COLOR='1'
+  return launch
+}
+
+function hasCommand(help:string,name:string){
+  const list=stripVTControlCharacters(help).split(/^Commands:[ \t]*\r?$/im)[1]?.split(/^\S/m)[0]
+  if(!list)return false
+  const indent=list.match(/^([ \t]+)\S/m)?.[1]
+  return !!indent&&list.split(/\r?\n/).some(line=>
+    line.startsWith(indent)&&line.slice(indent.length).split(/[ \t]/,1)[0]===name)
+}
+
+// A configurable CLI catalog can list models that the account cannot use.
+// Expose only recognized first-party IDs, never a banner or a custom deployment name.
+function modelIds(id:'grok'|'meta-muse',output:string){
+  const grok=id==='grok'
+  if(grok){
+    const sections=output.split(/^Available models:[ \t]*\r?$/m)
+    if(sections.length!==2)return []
+    output=sections[1]
   }
-  const data=JSON.parse((await run(file,cmd.args,options)).stdout)
-  if(!current())throw Error()
-  if(id==='tokenhub'||id==='tokenhub-hunyuan')return meter(id,data)
-  const identity=id==='aihubmix'?masked(data.data?.username):id==='ark-coding-plan'?
-    masked(data.viewer?.user_name)??masked(data.viewer?.user_id)??masked(data.viewer?.account_id):undefined
-  return {...meter(id,data),identity}
+  const models=new Set<string>()
+  const rows=output.split(/\r?\n/).filter(line=>line.trim())
+  if(rows.length>128)return []
+  const known=grok?/^grok-(?:\d{1,2}(?:\.\d{1,2})?|code|build)(?:-(?:fast|reasoning|non|mini|beta|latest|\d{1,4})){0,4}$/:
+    /^muse-(?:ember|spark|wonder)(?:-\d{1,2}(?:\.\d{1,2})?)?$/
+  for(const line of rows){
+    const name=grok?/^[ \t]+(?:\*[ \t]+)?([a-z0-9.-]{1,64})(?:[ \t]+\(default\))?[ \t]*$/.exec(line)?.[1]:
+      /^([a-z0-9.-]{1,64})$/.exec(line)?.[1]
+    if(!name)return []
+    if(known.test(name))models.add(name)
+  }
+  return [...models]
+}
+
+export async function clientModelIds(id:'grok'|'meta-muse',paths:ClientPaths,current:()=>boolean,run:typeof execute=execute):Promise<string[]>{
+  try{
+    if(id!=='grok'&&id!=='meta-muse')return []
+    const launch=clientCommand(commands[id].file,paths)
+    if(!launch)return []
+    const {file,env}=launch
+    const options={cwd:paths.home,env,windowsHide:true,timeout:4000,maxBuffer:64*1024}
+    async function read(args:string[],cwd=paths.home){
+      if(!current())throw Error()
+      const {stdout,stderr}=await run(file,args,{...options,cwd})
+      if(!current())throw Error()
+      const output=args[0]==='--version'?stdout?.trim()||stderr:stdout
+      if(typeof output!=='string'||output.length>options.maxBuffer)throw Error()
+      return stripVTControlCharacters(output)
+    }
+    // An unknown command may be taken as a prompt. Muse added --list-models in 1.4.24.
+    const major=versionOf(id,await read(['--version']),24)
+    if(!major||id==='grok'&&major!==2)return []
+    const grok=id==='grok'
+    if(!hasCommand(await read(['--help']),grok?'models':'exec'))return []
+    if(grok)return modelIds(id,await read(['models']))
+    const help=await read(['exec','--help'])
+    const flags=help.split(/^Options:[ \t]*\r?$/m)[1]?.split(/^\S/m)[0]
+    if(!flags||!/^[ \t]+--list-models(?:[ \t]|\r?$)/m.test(flags))return []
+    // Muse treats cwd as a workspace even for --list-models. A home directory
+    // containing the temporary root is rejected, including common Windows layouts.
+    const workspace=await mkdtemp(join(tmpdir(),'argus-muse-'))
+    try{return modelIds(id,await read(['exec','--list-models'],workspace))}
+    finally{await rm(workspace,{recursive:true,force:true,maxRetries:2})}
+  }catch{return []}
+}
+
+function cliIssue(data:any){
+  const code=data?.reason??data?.error?.code??data?.Response?.Error?.Code??data?.status
+  if(['not_logged_in','signed_out','unauthenticated','UNAUTHENTICATED','not_authenticated','AuthFailure.TokenFailure'].includes(code)||
+     data?.viewer?.auth_method==='none')return 'clientSignedOut'
+  if(['no_usage','server_sent_no_usage','no_allowance'].includes(code))return 'clientNoAllowance'
+  if(['PERMISSION_DENIED','UnauthorizedOperation'].includes(code))return 'permissionDenied'
+  if(['RESOURCE_EXHAUSTED','RequestLimitExceeded'].includes(code))return 'tooManyChecks'
+  if(['UNAVAILABLE','unavailable','service_unavailable'].includes(code))return 'clientUnavailable'
+}
+
+async function cli(id:keyof typeof commands,paths:ClientPaths,run:typeof execute,current:()=>boolean,request:typeof fetch){
+  const cmd=commands[id]
+  const launch=clientCommand(cmd.file,paths)
+  if(!launch)return {left:null,error:'cliMissing'}
+  const {file,env}=launch
+  const options={cwd:paths.home,env,windowsHide:true,timeout:15000,maxBuffer:256*1024}
+  let data
+  try{
+    if(cmd.file==='agy'||id==='grok'||id==='meta-muse'){
+      // Older agent CLIs may interpret an unknown command as a prompt.
+      // OS verification of a newly installed native binary can take several seconds.
+      // Allow the full command timeout on first launch, then use a short help probe.
+      const {stdout,stderr}=await run(file,['--version'],options)
+      if(!current())return signedOut
+      const major=versionOf(id,stdout?.trim()||stderr||'')
+      if(!major)return {left:null,error:'cliVersion'}
+      if(id==='grok'&&major===1)return legacyGrok(paths.home,request)
+      if(id==='meta-muse'){
+        const {stdout}=await run(file,['--help'],{...options,timeout:4000})
+        if(!current())return signedOut
+        if(!hasCommand(stdout,'usage'))return {left:null,error:'cliVersion'}
+      }
+    }
+    const {stdout}=await run(file,cmd.args,options)
+    if(!current())return signedOut
+    data=JSON.parse(stdout.trim())
+  }catch(error){
+    const failure=error as {code?:string,killed?:boolean,stdout?:string,stderr?:string}
+    if(failure.killed||failure.code==='ETIMEDOUT')return {left:null,error:'clientTimeout'}
+    if(['ENOENT','EACCES','EPERM','ENOEXEC'].includes(failure.code??''))return {left:null,error:'cliLaunch'}
+    if(error instanceof SyntaxError)return {left:null,error:'invalidReading'}
+    // Never expose tool output, which can contain credentials or identifiers.
+    const stderr=failure.stderr??''
+    if(/\b(?:not logged in|not signed in|login required|authentication required|session expired)\b/i.test(stderr))return signedOut
+    if(cmd.file==='agy'&&/please sign in to view account usage/i.test(stderr))return signedOut
+    if(cmd.file==='tccli'&&/^secretId is invalid\s*$/im.test(stderr))return {left:null,error:'tccliProfile'}
+    if(/(?:unknown command|unrecognized subcommand) ['"]?usage/i.test(failure.stderr??''))return {left:null,error:'cliVersion'}
+    for(const output of [failure.stdout,stderr])try{
+      const payload=JSON.parse(output??'')
+      if(id==='ark-coding-plan'&&payload?.ok===false&&/^not configured, run .*arkcli auth login/i.test(payload.error?.message))return signedOut
+      if(id==='aihubmix'&&payload?.error?.code==='unauthorized')return signedOut
+      const issue=cliIssue(payload)
+      if(issue)return {left:null,error:issue}
+    }catch{}
+    return clientFailure(error)
+  }
+  if(id==='meta-muse'&&data?.schemaVersion===1&&data.allowance===null&&data.reason==='no_allowance'&&!data.error)
+    return {left:null,error:'museNoAllowance'}
+  const issue=cliIssue(data)
+  if(issue)return {left:null,error:issue}
+  if(id==='meta-muse'&&data?.schemaVersion===1&&Number.isSafeInteger(data.allowance?.asOfMs)&&
+    Date.now()-data.allowance.asOfMs>=60000)return {left:null,error:'clientStale'}
+  if(id==='antigravity-credits'&&data?.status==='SUCCESS'&&!data.error&&data.num_turns===0&&
+    data.command?.name==='credits'&&data.command.data&&data.command.data.remaining_credits==null)
+    return {left:null,error:'clientNoAllowance'}
+  if(id==='ark-coding-plan'&&!data?.error&&data?.viewer?.auth_method==='sso'&&data.viewer.tenant==='volc'&&
+    Array.isArray(data.items)&&data.items.length===1&&data.items[0]?.product==='coding-plan'&&
+    data.items[0].edition==='personal'&&data.items[0].subscribed===false&&!data.items[0].error)
+    return {left:null,error:'clientNoAllowance'}
+  const identity=id==='aihubmix'?masked(data?.data?.username):id==='ark-coding-plan'?
+    masked(data?.viewer?.user_name)??masked(data?.viewer?.user_id)??masked(data?.viewer?.account_id):undefined
+  try{
+    const reading=meter(id,data)
+    return identity?{...reading,identity}:reading
+  }
+  catch{return {left:null,error:'invalidReading'}}
 }
 
 // Limit each read to the current access grant. No refresh token is used or saved.
@@ -180,10 +367,6 @@ export async function optionalUsage(id:OptionalClient,paths:ClientPaths,request:
     if(!current())return signedOut
     return id==='kiro'||id==='windsurf'?await local(id,paths,request):await cli(id,paths,run,current,request)
   }catch(error){
-    if(error instanceof AccountError){
-      if(error.code==='invalidKey')return signedOut
-      if(error.code!=='checkKey')return {left:null,error:error.code}
-    }
-    return {left:null,error:'clientUnavailable'}
+    return clientFailure(error)
   }
 }

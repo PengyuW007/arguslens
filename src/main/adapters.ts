@@ -18,7 +18,7 @@ function subscription(rows:{value:number}[]){
 }
 
 export class AccountError extends Error {
-  code:'invalidKey'|'permissionDenied'|'tooManyChecks'|'invalidReading'|'checkKey'
+  code:'invalidKey'|'permissionDenied'|'tooManyChecks'|'invalidReading'|'checkKey'|'serviceUnavailable'
   constructor(code:AccountError['code']){
     super(code)
     this.code=code
@@ -259,6 +259,9 @@ export const adapters={
   deepseek:{
     url:'https://api.deepseek.com/user/balance',
     parse(data){
+      if(!Array.isArray(data.balance_infos)||data.balance_infos.some((row:any)=>
+        ![row?.total_balance,row?.topped_up_balance??'0',row?.granted_balance??'0'].every(value=>
+          typeof value==='string'&&/^-?\d{1,18}(?:\.\d{1,18})?$/.test(value))))throw new AccountError('invalidReading')
       const rows=data.balance_infos.map((v:any)=>({
         currency:v.currency,value:v.total_balance,paid:v.topped_up_balance,bonus:v.granted_balance
       }))
@@ -329,7 +332,8 @@ export const adapters={
 
 export function meter(id:Monitor['id'],data:unknown){
   if(!Object.hasOwn(adapters,id))throw Error('Unknown monitor')
-  if(Object.hasOwn(billingAdapters,id)&&(!data||typeof data!=='object'||
-    'error' in data&&data.error!=null||'success' in data&&data.success===false))throw Error('Invalid billing response')
+  if(!data||typeof data!=='object'||'success' in data&&data.success===false||
+    'error' in data&&(data.error||Object.hasOwn(billingAdapters,id)&&data.error!=null))
+    throw new AccountError('invalidReading')
   return adapters[id].parse(data)
 }

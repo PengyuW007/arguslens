@@ -9,7 +9,7 @@ import {join,dirname} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {DatabaseSync} from 'node:sqlite'
 import {meter} from '../src/main/adapters.ts'
-import {clientUsage} from '../src/main/client-usage.ts'
+import {clientUsage,copilotModels} from '../src/main/client-usage.ts'
 import {claudeSettings} from '../src/shared/claude-status.ts'
 import {createQuotas} from '../src/main/quotas.ts'
 import {userFiles} from '../src/main/storage.ts'
@@ -45,12 +45,32 @@ test('read Kimi Code OAuth quota only from the configured official region and cl
  assert.doesNotMatch(JSON.stringify(quotas.status()),/fixture-secret|private-refresh/)
  paths.env.KIMI_CODE_BASE_URL='https://api.kimi.ai/coding/v1'
  await quotas.refresh('kimi-code')
+ assert.equal(requests.length,1)
+ assert.equal(get().error,'clientSignedOut')
+ const globalFile=join(dirname(file),'kimi-code-env-0e4f99c69cc27850.json')
+ writeFileSync(globalFile,JSON.stringify({access_token:'fixture-global'}))
+ await quotas.refresh('kimi-code')
  assert.equal(requests[1].url,'https://api.kimi.ai/coding/v1/usages')
+ assert.equal(requests[1].options.headers.Authorization,'Bearer fixture-global')
+ delete paths.env.KIMI_CODE_BASE_URL
+ await quotas.refresh('kimi-code')
+ assert.equal(get().error,'kimiRegion')
+ assert.equal(requests.length,2)
+ userFiles(paths.home).put('kimi-region.json',{region:'global'})
+ await quotas.sync('timer')
+ assert.equal(requests[2].url,'https://api.kimi.ai/coding/v1/usages')
+ assert.equal(requests[2].options.headers.Authorization,'Bearer fixture-global')
+ assert.equal(paths.env.KIMI_CODE_BASE_URL,undefined)
+ rmSync(file)
+ writeFileSync(globalFile,JSON.stringify({access_token:'fixture-global',revoked_reason_code:'revoked'}))
+ await quotas.refresh('kimi-code')
+ assert.equal(get().error,'clientSignedOut')
  paths.env.KIMI_CODE_BASE_URL='https://example.org/'
  await quotas.refresh('kimi-code')
- assert.equal(requests.length,2)
+ assert.equal(requests.length,3)
  assert.equal(get().error,'clientUnavailable')
- rmSync(file)
+ delete paths.env.KIMI_CODE_BASE_URL
+ rmSync(globalFile)
  await quotas.refresh('kimi-code')
  assert.equal(get().error,'clientSignedOut')
  assert.equal(get().rows,undefined)
@@ -101,6 +121,7 @@ test('Copilot uses framed account requests without opening a session',async t=>{
  paths.install('copilot',`
  require('node:assert/strict').deepEqual(process.argv.slice(2),['--headless','--no-auto-update','--stdio'])
  const answers={'connect':{},'auth.getStatus':{isAuthenticated:true,activeLogin:'private'},
+   'models.list':{models:[{id:'auto'},{id:'auto'},{id:'gpt-5.5'},{id:'claude-sonnet-4.5',policy:{state:'disabled'}},{id:'private'}]},
    'account.getQuota':{quotaSnapshots:{premium_interactions:${JSON.stringify(premium)},chat:{isUnlimitedEntitlement:true}}}}
  let data=''
  process.stdin.on('data',chunk=>{
@@ -119,6 +140,8 @@ test('Copilot uses framed account requests without opening a session',async t=>{
  assert.equal(result.identity,'pr•••')
  assert.equal(result.rows[1].value,null)
  assert.equal(result.rows[0].reset,Date.parse(premium.resetDate))
+ assert.deepEqual(await copilotModels(paths,()=>true),['auto','gpt-5.5'])
+ assert.deepEqual(await copilotModels(paths,()=>false),[])
 })
 
 test('reject invalid quotas and ignore unrecognized buckets',()=>{
