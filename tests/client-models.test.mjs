@@ -62,7 +62,7 @@ test('read only first-party IDs from supported CLI catalogs without passing a pr
       assert.ok(!options.shell&&options.windowsHide)
       assert.ok(options.timeout>0&&options.timeout<=5000)
       assert.ok(options.maxBuffer>0&&options.maxBuffer<=65536)
-      assert.doesNotMatch(JSON.stringify(options.env),/private/)
+      assert.doesNotMatch(JSON.stringify(options.env),/XAI_API_KEY|META_API_KEY|MUSE_PROFILE|CURSOR_ACCESS_TOKEN|GROK_MODELS_LIST_URL/)
       assert.equal(options.env.MUSE_LOGIN,'0')
       assert.equal(options.env.MUSE_NO_AUTO_UPDATE,'1')
       assert.equal(options.env.GROK_DISABLE_AUTOUPDATER,'1')

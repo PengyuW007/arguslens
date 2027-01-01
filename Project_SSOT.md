@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2027-01-01 - Verify desktop provider tests across platforms
+
+- Keep macOS temporary path prefixes out of credential assertions and allow only the known Windows system tar executable through the fixture. Run provider setup regressions on both platform builds.
+
 ### 2026-12-31 - Diagnose desktop provider setup and refresh failures
 
 - Display subscription windows in connection details for Codex, Copilot, Claude Code and Kimi Code when available. Hide completed sign-in instructions for clients with readings. Show Copilot automatic selection separately from model IDs, preserve unlimited entitlements and use the same Copilot configuration directory for login and quota checks. Test the profile, reset units, automatic selection and usage cards.

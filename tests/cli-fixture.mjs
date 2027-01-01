@@ -23,6 +23,7 @@ export function cliFixture(t,prefix){
     const spawn=ChildProcess.prototype.spawn
     t.mock.method(ChildProcess.prototype,'spawn',function(options){
       const file=scripts.get(options.file)
+      if(!file&&options.file===join(process.env.SystemRoot,'System32','tar.exe'))return spawn.call(this,options)
       if(!file)throw Error('Unexpected CLI launch')
       const args=[process.execPath,file,...options.args.slice(1)]
       const result=spawn.call(this,{...options,file:process.execPath,args})
