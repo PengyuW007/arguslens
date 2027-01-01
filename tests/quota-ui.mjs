@@ -785,7 +785,7 @@ async function test(win){
    const methods=await run("document.querySelector('.connection-scroll').textContent")
    for(const label of ['Local sign-in','CLI profile','Team key','API key','Web sign-in','Billing token'])assert.ok(methods.includes(label),label)
    await capture('billing-methods-'+width)
-   for(const [term,count] of [['local sign-in',8],['web sign-in',8],['cli profile',2],['billing token',2],['team key',1],['api key',8],['',null]]){
+   for(const [term,count] of [['local sign-in',13],['web sign-in',8],['cli profile',2],['billing token',2],['team key',1],['api key',26],['',null]]){
      await run(`(()=>{
        const input=document.querySelector('.connection-tools input')
        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(term)})
@@ -966,7 +966,7 @@ async function test(win){
        await run(`[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('${name}')).click()`)
        await until("document.querySelector('#monitor-key')")
        const details=await run("document.querySelector('.connection-detail').textContent")
-       assert.ok(details.includes(t(help))&&details.includes(t('noModels')))
+       assert.ok(details.includes(t(help))&&details.includes(t('emptyDirectory')))
        await fits('dialog,.connection-detail,.form-actions')
        await press('dialog .connection-tools button')
      }

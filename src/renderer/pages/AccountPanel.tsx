@@ -5,43 +5,44 @@
 import {OpenAICredits} from '../../shared/OpenAICredits'
 import {claudeSettings} from '../../shared/claude-status'
 import type {Lens,Action} from '../../shared/ipc'
+import {formatMoney,percentage} from '../../shared/count'
 import {compactCount} from './UsageNumber'
-import React,{useEffect,useMemo,useState} from 'react'
+import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {ModelList,StatusBadge} from './ModelList'
 import {SavedKey} from './SavedKey'
 import {accountState,connectionMethod,localAccount} from '../quota-view'
-import {codexSetupUrl,isDashScope,accountModels,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
+import {canListClient,clientListings,codexSetupUrl,clientGuides,isDashScope,accountModels,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
 import type {ViewerClock} from '../../shared/useSystemTime'
 import {displayValue,type Language,type Message} from '../../shared/i18n'
 
-const instructions:Record<string,string>={
-  'mimo-plan':'Use a tp- personal Token Plan key for the China endpoint. This shows the current credit period.',
-  'mimo':'Use a regular sk- key. Available funds include grants and available credit, less frozen funds.',
-  'tokenhub':'Set up a tccli profile named arguslens with only tokenhub:DescribeTokenPlanPersonalPackage. Reads the personal package total and usage, separate from Hunyuan.',
-  'tokenhub-hunyuan':'Set up a tccli profile named arguslens with only tokenhub:DescribeTokenPlanPersonalPackage. Reads the personal Hunyuan package.',
-  'poe':'Use a Poe API key. The point balance includes plan and add-on points.',
-  'huggingface':'Use a fine-grained token with only billing read permission. Personal credits cover multiple Hub products.',
-  'huggingface-org':'Use the organization slug and a fine-grained token with only billing read permission for that organization. No personal fallback.',
-  'synthetic':'Use a Synthetic API key. Weekly credit replenishment is separate from a full quota reset.',
-  'novita':'Use a Novita API key. Available funds are separate from cash, credit limits and outstanding invoices.',
-  'fal':'Use a key restricted to billing:usage:read. Only the current account balance is requested.',
-  'antigravity-credits':'Use Antigravity CLI 1.5.22 or later with an eligible personal Google AI Pro or Ultra login. This runs /credits in print mode separately from model quotas. The CLI may start your configured MCP servers. If credits are disabled, a balance may be unavailable.',
-  'ollama-cloud':'Use an Ollama Cloud API key. Included usage and purchased USD credit are shown separately.',
-  'venice':'Use a VENICE_INFERENCE_KEY_ key with spending restricted. USD, DIEM and bundled credits are separate.',
-  'aihubmix':'Sign in to the official AIHubMix CLI first. Its login has management access. ArgusLens runs only me --json to read the identity and USD balance.',
-  'qoder':'Sign in to qoder.com to check the base quota. Shared quotas are excluded.',
-  'qoder-cn':'Sign in to qoder.com.cn to check the base quota. Shared quotas are excluded.',
-  'stepfun':'Sign in to StepFun China to check rolling windows or subscription credit remaining. Top-ups are excluded.',
-  doubao:'Sign in to Doubao China for personal membership windows. Enterprise, promotional and Volcengine Ark quotas are separate.',
-  'workbuddy':'Sign in to WorkBuddy China to check credit packages. Shared CodeBuddy credits appear here once.',
-  bailian:'Sign in to Bailian (China) in a private window. This console session can have wider access. ArgusLens requests only your profile and Coding Plan. Closing ArgusLens, pausing or disconnecting clears the session. No API key is needed.',
-  'meta-muse':'Sign in with muse login in Muse Code 1.4.20 or later. This runs muse usage --json to read the current coding allowance. Muse web and API spending are separate.',
-  'trae-cn':'Sign in to TRAE China. This checks the personal credit summary using a temporary web session. No IDE token or device identifier is required.',
-  grok:'Sign in to Grok Build. Version 2 uses grok usage --json. Version 1 uses the current .grok/auth.json login to read SuperGrok billing from Grok. This weekly reading takes priority over the shared Cursor pool.',
-  antigravity:'Sign in to Antigravity CLI 1.5.22 or later. This runs agy usage --json for model groups. Connect Antigravity Model Credits separately for the credit balance.',
-  'ark-coding-plan':'Sign in with arkcli auth login volc-sso. This runs arkcli usage plan for your personal Coding Plan. Team seats and API spending are excluded.',
-  kiro:'Sign in to Kiro CLI. Allow the current login in data.sqlite3 to request base credit usage from AWS CodeWhisperer. Bonus credits and overages are excluded. Renew expired sessions in Kiro.',
-  windsurf:'Allow the editor login in state.vscdb to check visible quotas and extra usage balance. Devin Desktop takes priority over Windsurf. Renew expired sessions in the editor.'
+const instructions:Record<string,Message>={
+  'mimo-plan':'setupMimoPlan',
+  'mimo':'setupMimo',
+  'tokenhub':'setupTokenhub',
+  'tokenhub-hunyuan':'setupTokenhubHunyuan',
+  'poe':'setupPoe',
+  'huggingface':'setupHuggingface',
+  'huggingface-org':'setupHuggingfaceOrg',
+  'synthetic':'setupSynthetic',
+  'novita':'setupNovita',
+  'fal':'setupFal',
+  'antigravity-credits':'setupAntigravityCredits',
+  'ollama-cloud':'setupOllamaCloud',
+  'venice':'setupVenice',
+  'aihubmix':'setupAihubmix',
+  'qoder':'setupQoder',
+  'qoder-cn':'setupQoderCn',
+  'stepfun':'setupStepfun',
+  'doubao':'setupDoubao',
+  'workbuddy':'setupWorkbuddy',
+  'bailian':'setupBailian',
+  'meta-muse':'setupMetaMuse',
+  'trae-cn':'setupTraeCn',
+  'grok':'setupGrok',
+  'antigravity':'setupAntigravity',
+  'ark-coding-plan':'setupArkCodingPlan',
+  'kiro':'setupKiro',
+  'windsurf':'setupWindsurf',
 }
 
 const empty:Discovery={configuration:[],history:[],plugin:[],warnings:[]}
@@ -61,20 +62,34 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
   const [filter,setFilter]=useState<typeof filters[number]>('allProviders')
   const [selected,select]=useState<string>(initialMonitor?'monitor:'+initialMonitor:undefined)
   const [loggingIn,setLoggingIn]=useState(false)
+  const [region,setRegion]=useState('')
   useEffect(()=>{
     if(loggingIn)return ()=>{void api.cancelLogin()}
   },[loggingIn,api])
   const [remove,confirmRemoval]=useState(false)
-  async function scan(){
+  const sequence=useRef(0)
+  const loaded=useRef(false)
+  const missingClients=dashboard.meters.filter((m:any)=>m.error==='cliMissing'||m.error==='codexMissing').map((m:any)=>m.id).join(',')
+  async function scan(installOnly=false){
+    const request=++sequence.current
     setLoading(true)
     try{
-      const result=await api.discover()
+      const partial=installOnly&&loaded.current
+      const result=await api.discover(partial?'installations':undefined)
+      if(request!==sequence.current)return
       if(result==='failed')throw Error()
-      setData(result)
-    }catch{setData({...empty,warnings:['discovery']})}
-    finally{setLoading(false)}
+      loaded.current=true
+      setData(previous=>partial?{...previous,installations:result.installations}:result)
+    }catch{if(request===sequence.current)setData(previous=>({...previous,warnings:['discovery']}))}
+    finally{if(request===sequence.current)setLoading(false)}
   }
-  useEffect(()=>{scan()},[])
+  useEffect(()=>{
+    if(busy)return
+    const rescan=()=>void scan(true)
+    rescan()
+    window.addEventListener('focus',rescan)
+    return ()=>window.removeEventListener('focus',rescan)
+  },[busy,missingClients])
   const status=dashboard.catalog
   useEffect(()=>{
     // A manual update may already have delivered this snapshot before the dashboard poll.
@@ -110,23 +125,48 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
     const saved=!!monitor&&dashboard.savedKeys?.[monitor.id]===true
     const hidden=excluded[entry.uid]
     const optional=monitor&&('optIn' in monitor||'sessionOnly' in monitor)
-    const state=hidden??(optional&&!dashboard.enabledClients?.[monitor.id]?'canConnect':accountState(monitor,saved,meter,entry.sources.size>0))
+    const install=monitor&&data.installations?.[monitor.id]
+    const installed=!!(install?.app||install?.cli)
+    const state=hidden??(optional&&!dashboard.enabledClients?.[monitor.id]?'canConnect':
+      install?.cli===false&&(installed||meter)?'pendingCheck':accountState(monitor,saved,meter,installed||entry.sources.size>0))
+    const badge=hidden||install?.cli===false?state:
+      ['codexSignedOut','clientSignedOut','harnessSignedOut','cursorExpired'].includes(meter?.error)?'signInNeeded':
+      meter?.error==='museNoAllowance'?'noPlanReading':state
     const category=state==='pendingCheck'||state==='checkFailed'?'needsAttention':state
     const models=accountModels(entry.models,meter?.rows?.[0]?.models)
-    const method=connectionMethod(monitor)
-    const detected=entry.sources.size>0||localAccount(monitor,meter)
-    return {...entry,hidden,models,meter,saved,state,category,method,detected} as const
+    const method=connectionMethod(monitor,lang)
+    const detected=installed||entry.sources.size>0||install?.cli!==false&&localAccount(monitor,meter)
+    return {...entry,install,installed,hidden,models,meter,saved,state,badge,category,method,detected} as const
   }).sort((a,b)=>Number(b.state==='connected')-Number(a.state==='connected')||
+    Number(b.installed)-Number(a.installed)||
     Number(!!b.monitor)-Number(!!a.monitor)||a.name.localeCompare(b.name))
   const query=search.trim().toLowerCase()
   const item=entries.find(e=>e.uid===selected)
+  const id=item?.monitor?.id
+  const listable=id&&!loggingIn&&!!api.clientModels&&!item.hidden&&item.install?.cli!==false&&canListClient(id,item.meter,dashboard.enabledClients?.[id]===true)
+  const [listing,setListing]=useState<{id:string,ids:string[]}>()
+  useEffect(()=>{
+    if(!listable){setListing(undefined);return}
+    let active=true
+    const read=()=>api.clientModels(id).then(ids=>{
+      if(active)setListing({id,ids:Array.isArray(ids)?ids:[]})
+    }).catch(()=>{if(active)setListing({id,ids:[]})})
+    void read()
+    window.addEventListener('focus',read)
+    return ()=>{active=false;window.removeEventListener('focus',read)}
+  },[id,listable,item?.meter?.at])
   function open(uid?:string){
     clear()
+    setRegion('')
     confirmRemoval(false)
     select(uid)
   }
-  const failedAction=msg&&['loginFailed','failed','encryptionError','languageError','permissionDenied','invalidKey','invalidReading','tooManyChecks','checkKey','clientUnavailable','clientSignedOut','cursorExpired','cursorUnavailable','harnessSignedOut','harnessUnavailable','noReadings'].includes(msg)
-  const feedback=msg&&<p className={'dialog-message'+(failedAction?' quotaEmpty':'')} role="status" title={t(msg)}>{t(msg)}</p>
+  // The current reading owns check feedback, including after a later poll.
+  useEffect(()=>{
+    if(!busy&&msg&&(msg===item?.meter?.error||msg===item?.meter?.notice))clear()
+  },[busy,msg,item?.meter?.error,item?.meter?.notice])
+  const failedAction=msg&&['installFailed','installUnavailable','cliMissing','tccliProfile','kimiRegion','cliLaunch','cliVersion','clientNoAllowance','clientStale','clientTimeout','serviceUnavailable','loginFailed','failed','encryptionError','languageError','permissionDenied','invalidKey','invalidReading','tooManyChecks','checkKey','clientUnavailable','clientSignedOut','cursorExpired','cursorUnavailable','harnessSignedOut','harnessUnavailable','noReadings'].includes(msg)
+  const feedback=msg&&msg!==item?.meter?.error&&msg!==item?.meter?.notice&&<p className={'dialog-message'+(failedAction?' quotaEmpty':'')} role="status" title={t(msg)}>{t(msg)}</p>
   if(item){
     const {name,monitor,meter,saved,models,state,sources,provider}=item
     const optional=monitor&&('optIn' in monitor||'sessionOnly' in monitor)
@@ -147,22 +187,79 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
     const codex=monitor?.id==='codex'
     const step=codex&&['Get-AppxPackage','launch','initialize','account/read','account/rateLimits/read','apiKey','amazonBedrock'].includes(meter?.codexStep)?meter.codexStep:null
     const source=codex&&['Desktop','CLI'].includes(meter?.codexSource)?'Codex '+meter.codexSource:null
-    const missing=meter?.error==='codexMissing'||step==='Get-AppxPackage'||step==='launch'
-    const canLogin=router?!saved:cli&&!missing&&(!meter||meter.error||!meter.rows&&!meter.notice)
+    const install=item.install
+    const noAllowance=install?.cli!==false&&meter?.error==='museNoAllowance'
+    const guide=monitor&&clientGuides[monitor.id]
+    const cliFound=install?.cli===true
+    const lastMissing=meter?.error==='cliMissing'||meter?.error==='codexMissing'
+    const missing=install?.cli===false||lastMissing&&!cliFound
+    const installOnly=id==='aihubmix'
+    const guided=monitor&&state!=='connected'&&!noAllowance&&!meter?.notice&&
+      (install?.release||id==='kiro'&&cliFound)&&(!installOnly||!cliFound)&&
+      (!meter?.error||missing||lastMissing||meter.error==='kimiRegion'||item.badge==='signInNeeded')
+    const needsInstall=!cliFound&&(!codex||missing)
+    const progress=dashboard.setupProgress
+    const selectRegion=id==='kimi-code'
+    async function startSetup(){
+      clear()
+      setLoggingIn(true)
+      try{
+        await act('accountLogin',{id,install:needsInstall,...selectRegion?{region}:{}})
+      }finally{setLoggingIn(false)}
+    }
+    const listed=listable&&listing?.id===id?listing.ids:undefined
+    const automatic=id==='copilot'&&listed?.includes('auto')
+    const clientIds=automatic?listed?.filter(name=>name!=='auto'):listed
+    const setup=optional&&<>
+      {!noAllowance&&<p>{t(cliFound&&monitor.id==='grok'?'grokReady':cliFound&&monitor.id==='meta-muse'?'museReady':instructions[monitor.id])}</p>}
+      {'sessionOnly' in monitor&&monitor.id!=='bailian'&&<p>{t('privateScope')}</p>}
+      {guide&&(missing||meter?.error==='cliVersion')&&<button onClick={()=>api.openBulletin(guide)}>{t('installGuide')} ↗</button>}
+      <small>{t('pollScope')}</small>
+    </>
+    const canLogin=router?!saved:cli&&!missing&&step!=='Get-AppxPackage'&&step!=='launch'&&(!meter||meter.error||!meter.rows&&!meter.notice)
     return <>
       <div className="connection-tools">
         <button disabled={busy} onClick={()=>open()}>{t('back')}</button>
         <b className="provider-title" title={name}>{name}</b>
-        <StatusBadge state={state} t={t}/>
+        <StatusBadge state={item.badge} t={t}/>
       </div>
       <div className="connection-scroll connection-detail" key={item.uid}>
-        <small>{item.method&&item.method+' · '}{provider} · {dashScope?'Model rate limits':t(monitor?.metric||'noQuotaSupport')} {meter?.at?' · '+time(meter.at):''}</small>
-        {controls}
-        {item.hidden?feedback:<>
+        <small>{[item.method,provider,dashScope?t('modelRateLimits'):t(monitor?.metric||'noQuotaSupport'),
+          meter?.at&&t('lastCheck')+' '+time(meter.at),meter?.previousAt&&t('previousReading')+' '+time(meter.previousAt)].filter(Boolean).join(' · ')}</small>
+        {!item.hidden&&monitor&&<div className="connection-result" role="status">
+          <small>{[install?.app&&t('appHint'),cliFound&&t('cliFound'),
+            !missing&&!key&&meter?.error!=='tccliProfile'&&(noAllowance?t('clientResponded'):state==='connected'||meter?.notice==='statusLineWaiting'||meter?.notice==='sharedPool'?t('loginVerified'):
+              !['clientSignedOut','codexSignedOut','harnessSignedOut','cursorExpired'].includes(meter?.error)&&t('loginUnknown')),
+            state==='connected'&&t(monitor.metric==='connectionOnly'?'accessVerified':'readingReady'),
+            !!clientIds?.length&&t('clientListing')+' '+t(clientIds.length===1?'oneModel':'modelCount').replace('{count}',number(clientIds.length)),
+            !missing&&meter?.identity].filter(Boolean).join(' · ')}</small>
+          {missing?!codex&&!guided&&<p>{t('cliMissing')}</p>:lastMissing?<p>{t('checkAfterInstall')}</p>:
+            meter?.error&&!(guided&&(meter.error==='kimiRegion'||item.badge==='signInNeeded'))&&<p className={item.badge==='checkFailed'?'quotaEmpty':'quotaLow'}>
+              {t(meter.error==='clientSignedOut'&&'sessionOnly' in monitor?'sessionExpired':meter.error)}
+              {meter.error==='clientUnavailable'&&' · '+t('retryProvider')}
+              {step&&<small> · {[source,step==='apiKey'?t('apiKey'):step,meter.codexTimeout&&displayValue(lang,'timeout')].filter(Boolean).join(' · ')}</small>}
+            </p>}
+          {!missing&&meter?.notice&&<p>{t(meter.notice)}</p>}
+        </div>}
+        {item.hidden?<>{controls}{feedback}</>:<>
         {!monitor&&feedback}
-        {loggingIn?<div role="status">
-          <p>{t('loginWaiting')}</p>
+        {loggingIn?<div role="status" className="client-onboarding">
+          <p>{t(progress?.stage??(guided?needsInstall?'downloadingClient':'checking':'loginWaiting'))}
+            {progress?.percent!=null&&' '+number(progress.percent)+'%'}</p>
           <button onClick={()=>api.cancelLogin()}>{t('cancel')}</button>
+        </div>:guided?<div className="client-onboarding">
+          {msg==='museKeychain'&&<p className="quotaEmpty" role="alert">{t(msg)}</p>}
+          {needsInstall&&<p>{t('installConsent').replace('{name}',name).replace('{version}',install.release)}</p>}
+          {!installOnly&&<p>{t('checkConsent')}</p>}
+          {id==='kiro'&&<p>{t('builderLogin')}</p>}
+          {selectRegion&&<select aria-label={t('loginRegion')} value={region} disabled={busy} onChange={e=>setRegion(e.target.value)}>
+            <option value="">{t('loginRegion')}</option>
+            <option value="mainland-cn">{t('kimiMainland')}</option>
+            <option value="global">{t('kimiGlobal')}</option>
+          </select>}
+          <button className="primary setup-client" disabled={busy||selectRegion&&!region} onClick={startSetup}>
+            {t(installOnly?'installOnly':needsInstall?'installConnect':'autoConnect')}
+          </button>
         </div>:canLogin&&monitor&&<>
           <button className="primary account-login" disabled={busy||remove} onClick={async()=>{
             clear()
@@ -171,50 +268,61 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
           }}>{t('loginButton').replace('{name}',name)}</button>
           <p>{t(router?'routerConsent':'clientConsent')}</p>
         </>}
-        {optional&&<>
-          <p>{instructions[monitor.id]}</p>
-          {'sessionOnly' in monitor&&monitor.id!=='bailian'&&<p>Use the private window. This session can have wider access. Close it to cancel if sign-in fails. Pausing, disconnecting or quitting clears the session.</p>}
-          <p>Checks run every minute until you pause or disconnect. Readings stay on this desktop. No prompts are sent.</p>
-        </>}
-        {monitor?.id==='gemini'&&<p>Google AI Pro and Ultra usage in Gemini Apps is unavailable here. Use Google Antigravity for its separate coding quotas.</p>}
-        {xai&&<p>Use an xAI team management key with only <code>team-token:endpoint:ListPrepaidBalanceChanges</code>. This checks the API team's prepaid USD balance every minute. Grok subscriptions are separate.</p>}
-        {key&&instructions[monitor.id]&&<p>{instructions[monitor.id]}</p>}
-        {key&&!router&&!xai&&!instructions[monitor.id]&&<p>{t(monitor.id==='gemini'?'geminiReason':'keyReason')}</p>}
+        {state==='connected'&&(optional||codex||id==='copilot'||id==='claude-code'||id==='kimi-code')&&!!meter?.rows?.length&&<div className="client-readings">
+            {meter.rows.map((row:any,index:number)=>{
+              const title=row.group==='Session'?t('sessionWindow'):row.group
+              const period=row.period==='hours'?number(row.hours)+' '+t('hours'):
+                row.period==='subscription'&&title?'':row.period?t(row.period):''
+              const amount=row.unit?number(row.value)+' '+t(row.unit==='points'?'pointUnit':'creditUnit'):
+                row.currency?row.currency+' '+formatMoney(row.value,row.currency):
+                row.value===null&&id==='copilot'?t('unlimitedWindow'):
+                row.value===null?'0 '+t('creditUnit'):percentage(row.value)
+              const reset=codex&&row.reset<1e11?row.reset*1000:row.reset
+              return <div key={index}>
+                <small>{[title,period,t('remaining')].filter(Boolean).join(' · ')}</small>
+                <strong>{amount}</strong>
+                {!!reset&&<small>{t('reset')} · {time(reset)}</small>}
+              </div>
+            })}
+          </div>}
+        {automatic&&<p className="copilot-auto">{t('copilotAuto')}</p>}
+        {optional&&(state==='connected'||noAllowance||guided)?
+          <details className="client-setup"><summary>{t('setupGuide')}</summary>{setup}</details>:setup}
+        {monitor?.id==='gemini'&&<p>{t('geminiScope')}</p>}
+        {xai&&<p>{t('teamScope')}</p>}
+        {key&&instructions[monitor.id]&&<p>{t(instructions[monitor.id])}</p>}
+        {key&&!router&&!xai&&!dashScope&&!instructions[monitor.id]&&<p>{t(monitor.id==='gemini'?'geminiReason':'keyReason')}</p>}
         {router&&saved&&<p>{t('routerExisting')}</p>}
-        {monitor&&!key&&!meter&&monitor.id!=='cursor'&&<p>{t('noReadings')}</p>}
-        {monitor?.id==='copilot'&&<p>{t('copilotLogin')}</p>}
-        {monitor?.id==='kimi-code'&&<p>{t('kimiLogin')}</p>}
-        {dashScope&&<p>Use a standard Model Studio API key and workspace ID from the selected region. Limits are maximum rates per model. Check the provider console for credit or plan usage. Coding Plan and Token Plan keys are unsupported.</p>}
+        {monitor&&!optional&&!key&&!meter&&!missing&&monitor.id!=='cursor'&&msg!=='noReadings'&&<p>{t('noReadings')}</p>}
+        {monitor?.id==='copilot'&&state!=='connected'&&!missing&&!guided&&<p>{t('copilotLogin')}</p>}
+        {monitor?.id==='kimi-code'&&state!=='connected'&&!guided&&<p>{t('kimiLogin')}</p>}
+        {dashScope&&<p>{t('workspaceScope')}</p>}
         {!dashScope&&monitor?.metric==='connectionOnly'&&<p>{t('connectionHelp')}</p>}
         {meter?.creditError&&<p className="quotaLow">{t('balance')} · {t(meter.creditError)}</p>}
         {monitor?.metric==='subscription'&&key&&monitor.id!=='go'&&!instructions[monitor.id]&&<p>{t('planHelp')}</p>}
-        {codex&&meter?.error==='codexMissing'?<>
+        {codex&&missing&&!guided?<>
           <p>{t('codexMissing')}</p>
           <p>{lang==='zh'?<>ChatGPT (Codex) / Codex CLI · {t('clientMissing')}</>:
             <>ChatGPT sign-in alone cannot provide a quota reading. Update the ChatGPT desktop app to use Codex or install the official Codex CLI. Sign in with your ChatGPT account, then choose “{t('clientCheck')}”.</>}</p>
           <button className="codex-setup" onClick={()=>api.openBulletin(codexSetupUrl)}>Codex CLI ↗</button>
-        </>:meter?.error&&<p className="quotaEmpty">
-          {t(meter.error)}
-          {step&&<small> · {[source,step==='apiKey'?t('apiKey'):step,meter.codexTimeout&&displayValue(lang,'timeout')].filter(Boolean).join(' · ')}</small>}
-        </p>}
-        {monitor&&meter?.identity&&<strong>{meter.identity}</strong>}
-        {meter?.notice&&<p>{t(meter.notice)}</p>}
-        {monitor?.id==='cursor'&&<p>The X Subscription shares a weekly pool with Grok. A current weekly Grok Build reading takes priority here. Pause Grok Build to use the Cursor account instead.</p>}
+        </>:null}
+        {monitor?.id==='cursor'&&<p>{t('cursorScope')}</p>}
         {monitor?.id==='cursor'&&(!meter?.cursorEnabled||meter.error)&&<button className="primary" disabled={busy} onClick={()=>act('cursorConnect')}>{t('cursorConnect')}</button>}
         {monitor?.id==='cursor'&&meter?.cursorEnabled&&<button disabled={busy} onClick={()=>act('cursorDisconnect')}>{t('cursorDisconnect')}</button>}
         {monitor?.id==='cursor'&&<button onClick={()=>api.openBulletin('https://cursor.com/dashboard?tab=usage')}>{t('cursorUsage')} ↗</button>}
         {monitor?.id==='harness'&&meter?.profileUnavailable&&<>
-          <p className="quotaLow">Wallet verified. {meter.profileBlock==='blocked'?'CloudFront returned HTTP 403 for the profile request.':
-            meter.profileBlock==='challenge'?'The profile request requires browser verification.':'The account profile is unavailable.'}</p>
-          {meter.previousContact&&<p>Last known contact · {meter.previousContact.value} · {time(meter.previousContact.at)}</p>}
-          {meter.profileBlock&&<p>ArgusLens retries the profile after 15 minutes. Choose “{t('clientCheck')}” to retry now.</p>}
+          <p className="quotaLow">{t('walletOK')} {t(meter.profileBlock==='blocked'?'profileBlocked':meter.profileBlock==='challenge'?'profileChallenge':'profileUnavailable')}</p>
+          {meter.previousContact&&<p>{t('contactPrevious')} · {meter.previousContact.value} · {time(meter.previousContact.at)}</p>}
+          {meter.profileBlock&&<p>{t('profileRetry')}</p>}
         </>}
         {monitor?.auth==='desktop'&&<p>{t('harnessHelp')}</p>}
         {codex&&!missing&&<p>{meter?.error==='noQuotaSupport'?'ChatGPT · '+t('subscription'):t('codexMonitorHelp')}</p>}
-        {monitor&&'help' in monitor&&<p>{t(monitor.help)}</p>}
+        {monitor&&'help' in monitor&&!(state==='connected'&&meter?.rows?.length&&
+          (id==='copilot'||id==='kimi-code'||id==='claude-code'))&&<p>{t(monitor.help)}</p>}
         {monitor?.id==='claude-code'&&<details><summary>statusLine · settings.json</summary>
           <textarea readOnly rows={6} style={{width:'100%'}} value={claudeSettings} onFocus={e=>e.target.select()}/>
         </details>}
+        {controls}
         {key&&<form id="account-key" onSubmit={async event=>{
           event.preventDefault()
           const form=event.currentTarget
@@ -223,7 +331,7 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
           const workspace=String(data.get('workspace')||'').trim()
           if((dashScope||organization)&&!!workspace!==!!input){
             const field=form.querySelector<HTMLInputElement>(input?'#workspace-id':'#monitor-key')!
-            field.setCustomValidity(organization?'Enter the organization and token together.':'Enter both the workspace ID and the API key.')
+            field.setCustomValidity(t(organization?'organizationRequired':'workspaceRequired'))
             field.reportValidity()
             field.setCustomValidity('')
             return
@@ -233,25 +341,26 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
         }}>
           {saved&&!busy&&!remove&&<SavedKey api={api} id={monitor.id} t={t}/>}
           {organization&&<>
-            <label htmlFor="workspace-id">Organization</label>
+            <label htmlFor="workspace-id">{t('organization')}</label>
             <input id="workspace-id" name="workspace" required={!saved} autoComplete="off" maxLength={96} disabled={busy||remove}/>
           </>}
           {dashScope&&<>
-            <label htmlFor="workspace-id">Workspace ID</label>
+            <label htmlFor="workspace-id">{t('workspaceID')}</label>
             <input id="workspace-id" name="workspace" required={!saved} autoComplete="off" pattern="llm-[a-z0-9]{1,59}"
               placeholder="llm-…" disabled={busy||remove}/>
           </>}
-          <label htmlFor="monitor-key">{saved&&t('edit')+' '}{xai?'Read-only team key':t('apiKey')}</label>
+          <label htmlFor="monitor-key">{saved&&t('edit')+' '}{xai?t('teamKey'):t('apiKey')}</label>
           <input id="monitor-key" name="key" type="password" autoComplete="off" disabled={busy||remove}
             required={!saved} pattern={xai?'xai-[a-zA-Z0-9_\\-]{16,256}':'.*\\S.*'} placeholder={t(saved?'keepSavedKey':'enterKey')}/>
-          <small>{xai?'Encrypted locally after a successful check. Never enter a full-access key.':t('keyPrivacy')}</small>
+          <small>{xai?t('teamPrivacy'):t('keyPrivacy')}</small>
         </form>}
         {monitor?.id==='openai-api'&&<OpenAICredits display={{time,clock}} compact open={api.openBulletin} preview={api.previewGrants}/>}
         {!monitor&&<p>{t('noMonitor')}</p>}
         </>}
         <small>{[...Array.from(sources,t),...(item.online?['Models.dev']:[])].join(' · ')}</small>
-        <ModelList models={models} access={meter?.rows?.[0]?.models?meter.rows[0]:undefined}
-          initial={matchesProvider(item,query)?'':search} t={t} number={number}/>
+        {listable&&!clientIds&&!models.size?<p>{t('loadingClientModels')}</p>:
+          <ModelList models={clientIds?.length?clientListings(models,clientIds):models} access={meter?.rows?.[0]?.models?meter.rows[0]:undefined}
+            initial={matchesProvider(item,query)?'':search} t={t} number={number}/>}
       </div>
       {!item.hidden&&monitor&&<div className="form-actions">
         {remove?<>
@@ -259,11 +368,12 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
           <button onClick={()=>confirmRemoval(false)}>{t('cancel')}</button>
           <button className="quotaEmpty" onClick={()=>{confirmRemoval(false);act('save',{id:monitor.id,remove:true})}}>{t('removeKey')}</button>
         </>:<>
-          {feedback}
+          {!(msg==='cliMissing'&&missing)&&!(guided&&msg==='museKeychain')&&feedback}
           {saved&&<button disabled={busy} onClick={()=>{clear();confirmRemoval(true)}}>{t('remove')}</button>}
-          {enabled&&<button disabled={busy} onClick={()=>act('monitoring',{uid:item.uid,state:'disconnect'})}>Disconnect</button>}
-          {optional&&!enabled?<button className="primary" disabled={busy} onClick={()=>act('monitoring',{uid:item.uid,state:'connect'})}>Connect and sync</button>:key?<button className="primary" disabled={busy} form="account-key">{t('save')}</button>:
-            <button className="primary" disabled={busy} onClick={()=>act('sync',monitor.id)}>{t(monitor.id==='cursor'?'sync':'clientCheck')}</button>}
+          {enabled&&<button disabled={busy} onClick={()=>act('monitoring',{uid:item.uid,state:'disconnect'})}>{t('cursorDisconnect')}</button>}
+          {guided?<button disabled={busy||loading} onClick={()=>scan(true)}>{t('rescan')}</button>:
+            optional&&!enabled?<button className="primary" disabled={busy} onClick={()=>act('monitoring',{uid:item.uid,state:'connect'})}>{t('connectSync')}</button>:key?<button className="primary" disabled={busy} form="account-key">{t('save')}</button>:
+            <button className="primary" disabled={busy} onClick={()=>act('sync',monitor.id)}>{t(monitor.id==='cursor'||'sessionOnly' in monitor||missing?'sync':'clientCheck')}</button>}
         </>}
       </div>}
     </>
@@ -296,11 +406,11 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
     <div className="connection-scroll" key={filter+query}>
       {results.map(e=><button key={e.uid} className="provider-row" onClick={()=>open(e.uid)}>
         <span className="provider-title" title={e.name+' · '+e.provider}><b>{e.name}</b><small title={number(e.models.size)}>
-          {[e.method,(!e.method||e.models.size>0)&&t(e.models.size===1?'oneModel':'modelCount').replace('{count}',compactCount(e.models.size)),
-            e.detected&&e.method!=='Local sign-in'&&t('localDetection'),e.online&&'Models.dev'].filter(Boolean).join(' · ')}
+          {[e.method,e.models.size>0&&t(e.models.size===1?'oneModel':'modelCount').replace('{count}',compactCount(e.models.size)),
+            e.detected&&t('localDetection'),e.online&&'Models.dev'].filter(Boolean).join(' · ')}
         </small></span>
-        <StatusBadge state={e.state} t={t}/>
-        <span>{t(e.monitor?.metric||'noQuotaSupport')}</span>
+        <StatusBadge state={e.badge} t={t}/>
+        <span>{t(isDashScope(e.monitor?.id)?'modelRateLimits':e.monitor?.metric||'noQuotaSupport')}</span>
         <b>{t(!e.monitor?'providerView':e.state==='canConnect'?'connect':'manage')} ›</b>
       </button>)}
       {!results.length&&<p>{loading?t('checking'):t(!query&&filter==='excludedMonitors'?'noExcluded':!query&&filter==='canConnect'?'noAvailableMonitors':!query&&filter==='detectedOnly'?'noDetectedProviders':'noProviderMatches')}</p>}
@@ -308,7 +418,7 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
     <div className="form-actions">
       {feedback??<span>{data.warnings.length?t('unavailableSources').replace('{sources}',data.warnings.map(w=>
         w==='history'||w==='discovery'?t(w):w).join(' / ')):t(filter==='detectedOnly'?'detectedHint':'providerHint')}</span>}
-      <button disabled={loading} onClick={scan}>{loading?t('checking'):t('rescan')}</button>
+      <button disabled={loading} onClick={()=>scan()}>{loading?t('checking'):t('rescan')}</button>
     </div>
   </>
 }

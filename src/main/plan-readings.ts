@@ -15,13 +15,15 @@ function remaining(value:unknown){
 
 function timestamp(raw:unknown){
   if(typeof raw==='number'&&Number.isSafeInteger(raw)&&raw>0&&raw<1e10)return raw*1000
+  if(typeof raw==='number'&&Number.isSafeInteger(raw)&&raw>=1e12&&raw<1e13)return raw
+  if(typeof raw==='string'&&/^[1-9]\d{12}$/.test(raw))return Number(raw)
   if(typeof raw==='string'&&/^\d{10}$/.test(raw))return Number(raw)*1000
   if(typeof raw!=='string'||!/^\d{4}-\d\d-\d\dT.*(Z|[+-]\d\d:\d\d)$/.test(raw)||!Number.isFinite(Date.parse(raw)))throw Error()
   return Date.parse(raw)
 }
 
 function window(period:string,value:number,raw:unknown,group?:string){
-  if(!['hours','daily','weekly','monthly'].includes(period))throw Error()
+  if(!['hours','daily','weekly','monthly','subscription'].includes(period))throw Error()
   const reset=raw==null?undefined:timestamp(raw)
   if(reset!==undefined&&reset<=Date.now())throw Error()
   return {period,hours:period==='hours'?5:undefined,group,value:remaining(value),reset}
@@ -45,8 +47,11 @@ export function grokPlan(data:any){
       Number.isSafeInteger(cents)&&cents>=0?cents/100:undefined
     return {...plan([window(period,100-remaining(creditUsagePercent),currentPeriod.end)],data.subscription_tier??data.subscriptionTier),extraUSD}
   }
-  if(data?.status!=='ok'||data.partialFailure!=null||!['weekly','monthly'].includes(data.period))throw Error()
-  return plan([window(data.period,100-remaining(data.usedPercent),data.resetsAt)],data.plan)
+  // The unified CLI can report a measured limit and reset with an unnamed period.
+  // Only an explicit weekly period can displace the shared Cursor reading.
+  if(data?.status!=='ok'||data.resetsAt==null||data.partialFailure!=null||
+    !['weekly','monthly',null].includes(data.period))throw Error()
+  return plan([window(data.period??'subscription',100-remaining(data.usedPercent),data.resetsAt)],data.plan)
 }
 
 export function antigravityPlan(data:any){

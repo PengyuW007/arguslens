@@ -4,6 +4,15 @@
 
 export const codexSetupUrl='https://developers.openai.com/codex/cli'
 
+// Only open fixed vendor documentation from account setup.
+export const clientGuides:Partial<Record<Monitor['id'],string>>={
+  grok:'https://docs.grok.com/build/agents-window/help/getting-started/install',
+  'meta-muse':'https://dev.meta.ai/docs/muse-code',
+  antigravity:'https://antigravity.google/docs/getting-started/?app=antigravity&tab=cli',
+  'antigravity-credits':'https://antigravity.google/docs/getting-started/?app=antigravity&tab=cli',
+  aihubmix:'https://docs.aihubmix.com/en/api/aihubmix-cli'
+}
+
 // Only these monitors can query accounts. Discovered IDs never select a URL or key file.
 export const monitors = [
   {id:'go', provider:'opencode-go', name:'OpenCode Go', auth:'key', metric:'subscription'},
@@ -68,6 +77,16 @@ const suggestions = new Map([
 export type Monitor = typeof monitors[number]
 export type OptionalClient=Extract<Monitor,{optIn:true}>['id']
 export type SessionClient=Extract<Monitor,{sessionOnly:true}>['id']
+// App names are search and installation hints only. No name selects a
+// launcher, account, region or source of credentials.
+export const desktopApps:Partial<Record<Monitor['id'],string[]>>={
+  codex:['ChatGPT','Codex'],'claude-code':['Claude','Claude Desktop'],
+  grok:['Grok Build','Grok','Grok Bot'],'meta-muse':['Muse','Muse Code'],
+  antigravity:['Antigravity','Antigravity IDE'],cursor:['Cursor'],harness:['DeepSeek Harness'],
+  kiro:['Kiro','Kiro CLI'],windsurf:['Devin','Windsurf'],'kimi-code':['Kimi','Kimi Code'],
+  'trae-cn':['TRAE CN','TRAE China'],qoder:['Qoder'],'qoder-cn':['Qoder CN'],
+  workbuddy:['WorkBuddy','CodeBuddy'],doubao:['Doubao','\u8c46\u5305'],stepfun:['StepFun']
+}
 export function desktopOnly(id:string){
   return id==='xai'||monitors.some(m=>m.id===id&&('desktop' in m||'optIn' in m||'sessionOnly' in m))
 }
@@ -83,13 +102,32 @@ export function currentReading(m:any,now=Date.now()){
   return m.rows.every((r:any)=>r&&open(r.reset)&&(Number.isFinite(r.value)||zero&&r.value===null))
 }
 
+// A confirmed Muse response can include a catalog even without a quota.
+// Never run a client for a directory suggestion, stale login or disabled pool.
+export type CatalogClient='codex'|'copilot'|'grok'|'meta-muse'
+export function canListClient(id:unknown,meter:any,enabled:boolean,now=Date.now()):id is CatalogClient{
+  if(id!=='codex'&&id!=='copilot'&&(!(id==='grok'||id==='meta-muse')||!enabled))return false
+  if(meter?.id!==id||!Number.isSafeInteger(meter.at)||meter.at>now||now-meter.at>=60000)return false
+  if(id==='meta-muse'&&meter.error==='museNoAllowance')return true
+  // Codex reports Unix seconds. Copilot uses null for unlimited entitlements.
+  if(id==='copilot'||id==='codex'){
+    if(meter.error||meter.notice||!Array.isArray(meter.rows)||!meter.rows.length)return false
+    return meter.rows.every((r:any)=>{
+      if(!r||!(Number.isFinite(r.value)||id==='copilot'&&r.value===null))return false
+      return r.reset==null||Number.isSafeInteger(r.reset)&&(id==='codex'&&r.reset<1e11?r.reset*1000:r.reset)>now
+    })
+  }
+  return currentReading(meter,now)
+}
+
 export function xaiKey(key:string){
   return /^xai-[a-zA-Z0-9_-]{16,256}$/.test(key)
 }
 
 export type ModelRef = {provider:string, model?:string}
-export type Source = "configuration"|"history"|"plugin"
-export type Discovery = {history:ModelRef[], configuration:ModelRef[], plugin:ModelRef[], warnings:string[]}
+export type Source = "configuration"|"history"|"plugin"|"clientListing"
+export type Installations=Record<string,{app?:boolean,cli?:boolean,release?:string}>
+export type Discovery = {installations?:Installations,history:ModelRef[], configuration:ModelRef[], plugin:ModelRef[], warnings:string[]}
 
 export type Model={
   id:string,name?:string,reasoning?:boolean,tool_call?:boolean,
@@ -158,6 +196,17 @@ export function accountModels(directory:Map<string,ListedModel>,ids?:string[]){
   return models
 }
 
+// Keep client catalogs separate from other accounts sharing a provider ID.
+export function clientListings(directory:Map<string,ListedModel>,ids:string[]){
+  const models=new Map<string,ListedModel>()
+  for(const id of ids){
+    const entry=directory.get(id)
+    models.set(id,{id,info:entry?.info,sources:new Set<Source>(entry?.sources).add('clientListing')})
+  }
+  for(const [id,model] of directory)if(!models.has(id))models.set(id,model)
+  return models
+}
+
 export function isDashScope(id:unknown):id is 'qwen-cn'|'qwen-sg'{
   return id==='qwen-cn'||id==='qwen-sg'
 }
@@ -167,6 +216,7 @@ export function workspaceId(value:unknown):value is string{
 }
 
 export function matchesProvider(entry:Entry & {name:string},query:string){
+  if(entry.monitor&&matchesClient(entry.monitor,query))return true
   // Recognize Chinese product names for the desktop connections.
   const aliases:Record<string,string[]>={
     doubao:['\u8c46\u5305'],xiaomi:['\u5c0f\u7c73'],tencent:['\u817e\u8baf','\u6df7\u5143'],
@@ -181,6 +231,11 @@ export function matchesProvider(entry:Entry & {name:string},query:string){
   if(entry.monitor?.id==='bailian'&&['aliyun','\u767e\u70bc'].some(alias=>alias.includes(query)))return true
   if(isDashScope(entry.monitor?.id)&&['qwen','dashscope','bailian','aliyun','\u901a\u4e49\u5343\u95ee','\u767e\u70bc'].some(alias=>alias.includes(query)))return true
   return [entry.provider,entry.name,entry.onlineName].some(value=>value?.toLowerCase().includes(query))
+}
+
+export function matchesClient(monitor:Monitor,query:string){
+  const id=monitor.id==='antigravity-credits'?'antigravity':monitor.id
+  return [monitor.name,monitor.id,...desktopApps[id]??[]].some(name=>name.toLowerCase().includes(query))
 }
 
 export function connectionState(monitor:Monitor|undefined, saved:boolean, meter:any){

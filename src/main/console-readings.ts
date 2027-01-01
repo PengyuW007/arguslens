@@ -70,9 +70,9 @@ export async function consoleReading(id:SessionClient,request:typeof fetch,curre
     cache:'no-store',signal:AbortSignal.timeout(10000)
   }))
   if(!current())throw new AccountError('invalidKey')
-  if(result?.success===false||result?.isLogin===false||result?.needLogin===true||
+  if((id==='qoder'||id==='qoder-cn')&&result?.success===false||result?.isLogin===false||result?.needLogin===true||
      result?.is_guest===true||result?.data?.is_guest===true)throw new AccountError('invalidKey')
   if((id==='qoder'||id==='qoder-cn')&&![undefined,0,200,'0','200'].includes(result?.code))
     throw new AccountError('invalidReading')
-  return meter(id,result)
+  try{return meter(id,result)}catch{throw new AccountError('invalidReading')}
 }

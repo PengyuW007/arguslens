@@ -5,7 +5,8 @@
 import {currentReading,desktopOnly,monitors,keyChange,type SessionClient,type Monitor} from '../shared/connections.ts'
 import {randomUUID} from 'node:crypto'
 import fs from 'node:fs'
-import {join,isAbsolute,delimiter} from 'node:path'
+import {join} from 'node:path'
+import {executable,localCodex,localPath,macCodex,type Command} from './codex-launcher.ts'
 import {homedir} from 'node:os'
 import {once} from 'node:events'
 import {execFile,spawn,type ChildProcess} from 'node:child_process'
@@ -19,13 +20,6 @@ import {harnessBalance,type HarnessCache,type HarnessClient} from './harness.ts'
 import {cachedMeter} from './data.ts'
 import type {userFiles} from './storage.ts'
 
-function executable(path:string){
- try{
-   fs.accessSync(path,fs.constants.X_OK)
-   return fs.statSync(path).isFile()
- }catch{return false}
-}
-
 // Resolve only the current user's registered Codex Store package.
 let retryStoreAt=0,storeError:CodexError|undefined
 async function windowsInstallLocation(env:NodeJS.ProcessEnv,manual=false){
@@ -35,7 +29,7 @@ async function windowsInstallLocation(env:NodeJS.ProcessEnv,manual=false){
    return
  }
  const root=env.SystemRoot
- if(!root||!isAbsolute(root))return
+ if(!root||!localPath(root))return
  const shell=join(root,'System32/WindowsPowerShell/v1.0/powershell.exe')
  const script="[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-AppxPackage -Name OpenAI.Codex -ErrorAction Stop | Where-Object PackageFamilyName -eq 'OpenAI.Codex_2p2nqsd0c76g0' | Select-Object -First 1 -ExpandProperty InstallLocation"
  const location=await new Promise<string>((resolve,reject)=>{
@@ -55,7 +49,7 @@ let desktopPath:string|undefined
 async function windowsDesktop(env:NodeJS.ProcessEnv,lookup:typeof windowsInstallLocation){
  if(desktopPath&&executable(desktopPath))return desktopPath
  const location=await lookup(env)
- if(location&&isAbsolute(location)){
+ if(location&&localPath(location)){
    const exe=join(location,'app/resources/codex.exe')
    if(executable(exe)){desktopPath=exe;return exe}
  }
@@ -66,60 +60,19 @@ async function desktopCommand(home:string,env:NodeJS.ProcessEnv,platform:NodeJS.
    const exe=await windowsDesktop(env,lookup)
    if(exe)return {exe,env,bundled:true}
  }
- if(platform==='darwin'){
-   // The Codex desktop app moved into ChatGPT.app. Releases have shipped
-   // both the legacy flat executable and newer bundled CLI layouts.
-   for(const dir of ['/Applications',join(home,'Applications')])for(const app of ['ChatGPT.app','Codex.app']){
-     const resources=join(dir,app,'Contents/Resources')
-     for(const relative of ['codex-cli/bin/codex','codex-cli/CodexCLI.app/Contents/MacOS/codex','codex']){
-       const exe=join(resources,relative)
-       if(executable(exe))return {exe,env,bundled:true}
-     }
-   }
- }
+ if(platform==='darwin')return macCodex(home,env)
 }
 
 export async function codexCommand(home:string,env:NodeJS.ProcessEnv,platform=process.platform,lookup=windowsInstallLocation):Promise<Command>{
+ const local=localCodex(home,env,platform)
+ if(local)return local
  if(platform==='win32'){
-   const vendor=join(env.APPDATA||home,'npm/node_modules/@openai/codex/node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe')
-   if(isAbsolute(vendor)&&executable(vendor))return {exe:vendor,env}
-   const bins=[...(env.PATH||env.Path||'').split(';'),join(home,'.local/bin')]
-   if(env.LOCALAPPDATA)bins.push(join(env.LOCALAPPDATA,'Microsoft/WinGet/Links'))
-   for(const bin of bins.filter(isAbsolute)){
-     const exe=join(bin,'codex.exe')
-     if(executable(exe))return {exe,env}
-   }
    const bundle=await desktopCommand(home,env,platform,lookup)
    if(bundle)return bundle
-   throw new CodexError('codexMissing')
  }
- const bins=['/opt/homebrew/bin','/usr/local/bin',join(home,'.local/bin'),...(env.PATH||'').split(delimiter)]
- for(const bin of bins.filter(isAbsolute)){
-   const exe=join(bin,'codex')
-   if(!executable(exe))continue
-   if(executable(join(bin,'node')))return {exe,env:{...env,PATH:bin+delimiter+(env.PATH||'/usr/bin:/bin')}}
-   return {exe,env}
- }
- const candidates=env.NVM_BIN?[env.NVM_BIN]:[]
- for(const root of new Set([env.NVM_DIR,join(home,'.nvm')])) {
-   if(!root||!isAbsolute(root))continue
-   const versions=join(root,'versions/node')
-   let names:string[]
-   try{names=fs.readdirSync(versions)}catch{continue}
-   const sorted=names.filter(n=>/^v\d+\.\d+\.\d+$/.test(n)).sort((a,b)=>b.localeCompare(a,'en',{numeric:true}))
-   candidates.push(...sorted.map(name=>join(versions,name,'bin')))
- }
- for(const bin of candidates.filter(isAbsolute)){
-   const exe=join(bin,'codex')
-   // npm launchers use /usr/bin/env node, even when invoked by absolute path.
-   if(executable(exe)&&executable(join(bin,'node')))return {exe,env:{...env,PATH:bin+delimiter+(env.PATH||'/usr/bin:/bin')}}
- }
- const bundle=await desktopCommand(home,env,platform,lookup)
- if(bundle)return bundle
  throw new CodexError('codexMissing')
 }
 
-type Command={exe:string,env:NodeJS.ProcessEnv,bundled?:boolean}
 class CodexError extends Error{
  readonly code:'codexMissing'|'codexSignedOut'|'invalidReading'|'noQuotaSupport'|'codexUnavailable'
  readonly step?:string
@@ -161,10 +114,27 @@ export async function startCodex<T extends ChildProcess>(home:string,env:NodeJS.
 }
 
 export async function codex(home=homedir(),environment=process.env,current=()=>true,manual=true){
+ return readCodex(home,environment,current,manual,'account/rateLimits/read')
+}
+
+// A catalog lookup is independent of the meter and never starts a thread.
+export async function codexModels(home:string,environment:NodeJS.ProcessEnv,current:()=>boolean){
+ const response=await readCodex(home,environment,current,false,'model/list') as {data?:unknown[]}
+ if(!current()||!Array.isArray(response.data)||response.data.length>100)return []
+ const ids=new Set<string>()
+ for(const entry of response.data){
+   const model=entry as {id?:unknown,hidden?:boolean}
+   if(model?.hidden===true||typeof model?.id!=='string')continue
+   if(/^(?:gpt-|codex-|o[1-9])[a-z0-9.-]{0,64}$/.test(model.id))ids.add(model.id)
+ }
+ return [...ids]
+}
+
+async function readCodex(home:string,environment:NodeJS.ProcessEnv,current:()=>boolean,manual:boolean,method:'account/rateLimits/read'|'model/list'){
  const {proc,command}=await startCodex(home,environment,current,({exe,env})=>
    spawn(exe,['app-server'],{windowsHide:true,stdio:['pipe','pipe','ignore'],cwd:home,env}),manual)
  return new Promise((resolve,reject)=>{
-   const steps=['initialize','account/read','account/rateLimits/read']
+   const steps=['initialize','account/read',method]
    let identity:string|undefined
    let id=1,done=false
    const timer=setTimeout(()=>fail('codexUnavailable',steps[id-1],true),12000)
@@ -199,7 +169,7 @@ export async function codex(home=homedir(),environment=process.env,current=()=>t
        if(account?.type==='apiKey'||account?.type==='amazonBedrock')return fail('noQuotaSupport',account.type)
        if(account?.type!=='chatgpt')return fail('invalidReading')
        identity=masked(account.email)
-       send({id:++id,method:'account/rateLimits/read'})
+       send(method==='model/list'?{id:++id,method,params:{includeHidden:false,limit:100}}:{id:++id,method})
      }else{
        finish()
        resolve({...v.result,identity})
@@ -234,7 +204,8 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
  let harness:(Awaited<ReturnType<typeof harnessBalance>>&{at:number})|undefined
  let harnessCache:HarnessCache={}
  let codexAccount:(ReturnType<typeof codexDetails>&{at:number})|undefined
- const connected=new Set<string>()
+ const connected=new Map<string,number>()
+ let stopped=false
  const clients=new Map<ClientID,{id:ClientID,at:number,identity?:string,rows?:unknown[]}>()
  const {path,put,get}=files
  const saved=(id:string)=>fs.existsSync(path(id+'.key'))
@@ -277,34 +248,44 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
  }
  async function update(monitor:Monitor,timer:boolean){
    const prefs=readPreferences()
-   if(prefs.excluded?.['monitor:'+monitor.id])return
+   if(stopped||prefs.excluded?.['monitor:'+monitor.id])return
    const version=prefs.versions?.[monitor.id]
-   const current=()=>readPreferences().versions?.[monitor.id]===version
+   const current=()=>!stopped&&readPreferences().versions?.[monitor.id]===version
    const guarded:typeof fetch=(url,options)=>{
      if(!current())return Promise.reject(Error('Monitoring changed'))
      return request(url,options)
    }
-   function remember<T extends {rows?:unknown[],error?:string,notice?:string}>(reading:T|undefined){
-     if(reading?.rows?.length)connected.add(monitor.id)
-     else if(!reading||reading.error==='clientSignedOut'||reading.error==='harnessSignedOut')connected.delete(monitor.id)
-     return reading&&!reading.rows?.length&&connected.has(monitor.id)?{...reading,previouslyConnected:true}:reading
+   function remember<T extends {rows?:unknown[],error?:string,notice?:string,at?:number}>(reading:T|undefined){
+     if(reading?.rows?.length)connected.set(monitor.id,reading.at??Date.now())
+     else if(!reading||['clientSignedOut','harnessSignedOut','cursorExpired'].includes(reading.error??'')||
+       monitor.id==='cursor'&&!('cursorEnabled' in reading))connected.delete(monitor.id)
+     const previousAt=connected.get(monitor.id)
+     return reading&&!reading.rows?.length&&previousAt?{...reading,previouslyConnected:true,previousAt}:reading
    }
    if(monitor.auth==='client'){
      if(!commands.clients)return
      if('optIn' in monitor&&prefs.enabled?.[monitor.id]!==true)return
      let remote,result
      try{
+       let paths=commands.clients
+       if(monitor.id==='kimi-code'&&!paths.env.KIMI_CODE_BASE_URL){
+         const region=get('kimi-region.json')?.region
+         if(region==='global'||region==='mainland-cn'){
+           const base=region==='global'?'https://api.kimi.ai/coding/v1':'https://api.kimi.com/coding/v1'
+           paths={...paths,env:{...paths.env,KIMI_CODE_BASE_URL:base}}
+         }
+       }
        remote=monitor.id==='cursor'?await commands.cursor?.(current):undefined
        if(!current())return
        result='sessionOnly' in monitor?await commands.sessions?.[monitor.id]?.read(current):
          'optIn' in monitor?await (commands.optional??optionalUsage)(monitor.id,commands.clients,guarded,current):
-         remote??await clientUsage(monitor.id,commands.clients,guarded)
+         remote??await clientUsage(monitor.id,paths,guarded)
      }catch{
        result={left:null,error:'clientUnavailable'}
      }
      if(!current())return
-     const reading=remember(result)
-     if(reading)clients.set(monitor.id,{id:monitor.id,at:Date.now(),...reading,
+     const reading=remember(result&&{at:Date.now(),...result})
+     if(reading)clients.set(monitor.id,{id:monitor.id,...reading,
        ...(monitor.id==='cursor'?{cursorEnabled:!!remote}:{})})
      else clients.delete(monitor.id)
      return
@@ -344,9 +325,15 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
        info={left:null,error:error.code,codexStep:error.step,codexSource:error.source,codexTimeout:error.timedOut}
      }else info={left:null,error:monitor.auth==='cli'?'codexUnavailable':error instanceof AccountError?error.code:'checkKey'}
    }
-   if(current()&&monitor.auth==='cli'&&info.error&&!['codexMissing','codexSignedOut','noQuotaSupport'].includes(info.error)){
+   if(current()&&info.error&&!['codexMissing','codexSignedOut','noQuotaSupport','invalidKey'].includes(info.error)){
      const previous=get(n+'.meter')
-     if(previous&&previous.version===version&&(previous.rows?.length||previous.previouslyConnected))info.previouslyConnected=true
+     if(previous?.version===version){
+       const previousAt=previous?.rows?.length?previous.at:previous?.previousAt
+       if(Number.isSafeInteger(previousAt)&&previousAt>0&&previousAt<=Date.now()){
+         info.previousAt=previousAt
+         if(monitor.auth==='cli')info.previouslyConnected=true
+       }
+     }
    }
    if(current()){
      const at=Date.now()
@@ -355,28 +342,64 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    }
  }
  let pending:Promise<void>|undefined
- function sync(mode:'startup'|'timer'|'routing'|'manual'='startup',id?:Monitor['id']){
+ let polling:'full'|'focus'|undefined
+ let lastPoll=-Infinity
+ function run(targets:Monitor[],timer:boolean,poll?:'full'|'focus'){
+   polling=poll
+   if(poll)lastPoll=Date.now()
+   return pending=Promise.allSettled(targets.map(m=>update(m,timer))).then(results=>{
+     if(results.some(r=>r.status==='rejected'))throw Error('Could not store a reading')
+   }).finally(()=>{pending=undefined;polling=undefined})
+ }
+ function sync(mode:'startup'|'timer'|'routing'|'manual'='startup',id?:Monitor['id']):Promise<void>{
+   if(stopped)return Promise.resolve()
+   // A partial check or replacement key must not consume a scheduled full poll.
+   if(pending&&!id&&(mode==='timer'||mode==='startup')&&polling!=='full')return pending.catch(()=>{}).then(()=>sync(mode))
+   if(pending)return pending
    const targets=monitors.filter(m=>{
      if(id)return m.id===id
      if(mode==='routing')return m.id==='go'||m.id==='codex'
      return mode!=='timer'||m.metric!=='connectionOnly'
    })
-   return pending??=Promise.allSettled(targets.map(m=>update(m,mode==='timer'))).then(results=>{
-     if(results.some(r=>r.status==='rejected'))throw Error('Could not store a reading')
-   }).finally(()=>pending=undefined)
+   return run(targets,mode==='timer',!id&&mode!=='routing'?'full':undefined)
+ }
+ // The user may have installed a client or signed in outside ArgusLens.
+ // Leave service failures and established accounts to the minute poll.
+ const setupErrors=new Set(['codexMissing','codexSignedOut','codexLogin','harnessSignedOut','clientSignedOut',
+   'cliMissing','cliVersion','tccliProfile','clientNoAllowance','museNoAllowance'])
+ async function resumeClients(){
+   while(pending){
+     if(polling)return pending
+     await pending.catch(()=>{})
+   }
+   const elapsed=Date.now()-lastPoll
+   if(stopped||elapsed>=0&&elapsed<3000)return
+   const {excluded,enabled,versions}=readPreferences()
+   const targets=monitors.filter(m=>{
+     if(m.auth==='key'||'sessionOnly' in m||m.id==='cursor'||m.id==='antigravity-credits')return false
+     if(excluded?.['monitor:'+m.id]||'optIn' in m&&enabled?.[m.id]!==true)return false
+     const reading=m.auth==='client'?clients.get(m.id):m.auth==='desktop'?harness:get('codex.meter')
+     if(m.auth==='cli'&&reading?.version!==versions?.codex)return true
+     if(reading?.error)return setupErrors.has(reading.error)
+     if(reading?.notice)return reading.notice==='statusLineWaiting'
+     return !reading?.rows?.length||m.id==='claude-code'&&Date.now()-reading.at>=60000
+   })
+   if(targets.length)await run(targets,true,'focus')
  }
  async function refresh(id?:unknown){
    const target=monitors.find(m=>m.id===id)
    if(id!==undefined&&(!target||blocked(target.id)))return 'failed'
    while(pending)await pending
+   if(stopped||target&&blocked(target.id))return 'failed'
    await sync('manual',target?.id)
-   if(target?.id==='harness'){
-     if(!harness)return 'harnessUnavailable'
-     if('error' in harness)return harness.error
-   }
-   if(target&&(desktopOnly(target.id)||target.id==='cursor')){
+   if(target){
      const result=status().meters.find(m=>m.id===target.id)
-     if(!currentReading(result))return result?.error??result?.notice??'failed'
+     if(result?.error||result?.notice)return result.error??result.notice
+     if(!result?.rows?.length){
+       if(target.id==='harness')return 'harnessUnavailable'
+       if(target.id==='copilot'||target.id==='claude-code')return 'cliMissing'
+       return target.auth==='key'?'noKey':'noReadings'
+     }
    }
    return 'synced'
  }
@@ -385,13 +408,13 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    if(!change)return 'failed'
    while(pending)await pending
    const n=change.id
-   if(blocked(n))return 'failed'
+   if(stopped||blocked(n))return 'failed'
    if(change.key&&!safeStorage.isEncryptionAvailable())return 'encryptionError'
    const credential=change.workspace?JSON.stringify({workspace:change.workspace,key:change.key}):change.key
    if(desktopOnly(n)&&change.key){
      // Verify a reading before replacing a working credential.
      const version=readPreferences().versions?.[n]
-     const current=()=>!blocked(n)&&readPreferences().versions?.[n]===version
+     const current=()=>!stopped&&!blocked(n)&&readPreferences().versions?.[n]===version
      const key=change.key
      let result='failed'
      pending=(async()=>{
@@ -403,7 +426,7 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
          put(n+'.meter',{at:Date.now(),...info,version})
          result='saved'
        }catch(error){if(error instanceof AccountError)result=error.code}
-     })().finally(()=>pending=undefined)
+     })().finally(()=>{pending=undefined})
      await pending
      return result
    }
@@ -440,18 +463,18 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
   const now=Date.now()
   const visibleMeters=meters.filter(m=>active(m.id)).map(m=>{
     if((desktopOnly(m.id)||m.id==='cursor')&&m.rows?.length&&!currentReading(m,now))
-      return {id:m.id,at:m.at,cursorEnabled:m.cursorEnabled,sharedGrok:m.sharedGrok,left:null,notice:'noReadings'}
+      return {id:m.id,at:m.at,cursorEnabled:m.cursorEnabled,sharedGrok:m.sharedGrok,left:null,notice:'clientStale'}
     return m
   })
   // Keep a single weekly X pool on desktop. The CLI does not identify its account,
   // so this is a source preference, never an account match or a sum.
   const preferCLI=visibleMeters.some(m=>m.id==='grok'&&m.rows?.[0]?.period==='weekly')
-  const metersForDisplay=visibleMeters.map(m=>m.sharedGrok&&preferCLI?
-    {id:m.id,at:m.at,identity:m.identity,cursorEnabled:true,sharedGrok:true,notice:'cursorUnavailable',left:null}:m)
+  const metersForDisplay=visibleMeters.map(m=>m.sharedGrok&&preferCLI&&currentReading(m,now)?
+    {id:m.id,at:m.at,identity:m.identity,cursorEnabled:true,sharedGrok:true,notice:'sharedPool',left:null}:m)
   for(const m of monitors)if('sessionOnly' in m)enabled[m.id]=clients.has(m.id)
   return {enabledClients:enabled,savedKeys,meters:metersForDisplay,excluded}
  }
- return {monitoring,blocked,sync,syncRouting:()=>sync('routing'),save,status,refresh}
+ return {monitoring,blocked,sync,resumeClients,stop:()=>{stopped=true},syncRouting:()=>sync('routing'),save,status,refresh}
 }
 
 // Take the snapshot after this round settles. Cursor can take two 10-second

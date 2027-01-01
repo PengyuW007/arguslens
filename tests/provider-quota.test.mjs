@@ -106,7 +106,7 @@ test('accept only bounded usage commands, mask identity and keep pools separate'
     if(version){
       let calls=0
       const old=await optionalUsage(id,paths,assert.fail,()=>true,async()=>{calls++;return {stdout:'1.0.0'}})
-      assert.equal(old.error,id==='grok'?'clientSignedOut':'clientUnavailable')
+      assert.equal(old.error,id==='grok'?'clientSignedOut':'cliVersion')
       assert.equal(calls,1)
     }
   }
@@ -114,6 +114,16 @@ test('accept only bounded usage commands, mask identity and keep pools separate'
   assert.ok(matchesProvider(entries.find(e=>e.monitor?.id==='grok'),'supergrok'))
   // The Chinese product name should locate Ark in either locale.
   assert.ok(matchesProvider(entries.find(e=>e.monitor?.id==='ark-coding-plan'),'\u706b\u5c71\u65b9\u821f'))
+})
+test('a Grok limit with an unnamed period retains its reset without assuming a weekly pool',()=>{
+  const data={...grok,period:null,usedPercent:0,partialFailure:null}
+  const reading=meter('grok',data)
+  assert.equal(reading.left,100)
+  assert.equal(reading.rows[0].period,'subscription')
+  assert.equal(reading.rows[0].reset,reset)
+  for(const bad of [{period:undefined},{period:'unknown'},{usedPercent:null},{resetsAt:null},{partialFailure:true}]){
+    assert.throws(()=>meter('grok',{...data,...bad}))
+  }
 })
 test('reject empty, expired, duplicate and wrong-scope usage and separate model group alerts',()=>{
   for(const bad of [{usedPercent:null},{usedPercent:-1},{status:'error'},{resetsAt:'2020-01-01T00:00:00Z'},{partialFailure:true}]){

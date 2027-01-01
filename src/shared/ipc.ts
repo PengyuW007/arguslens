@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import type {Command,DesktopState} from './desktop'
-import type {Catalog,Discovery} from './connections'
+import type {Catalog,CatalogClient,Discovery} from './connections'
 import type {Language,Message} from './i18n'
 import type {Interval,RangeDays} from './usage'
 
@@ -23,9 +23,9 @@ export function routingCandidates(report?:RoutingCheck,free=false){
  return report.models.filter(m=>m.source&&!m.blocked&&(!m.free||free===true))
 }
 
-export const channels=['routingCheck','monitoring','previewGrants','desktop','language','dashboard','discover','catalog','intelligence','openBulletin','sync','save','enable','restore','accountLogin','cancelLogin','cursorConnect','cursorDisconnect','savedKey'] as const
+export const channels=['routingCheck','monitoring','previewGrants','desktop','language','dashboard','discover','clientModels','catalog','intelligence','openBulletin','sync','save','enable','restore','accountLogin','cancelLogin','cursorConnect','cursorDisconnect','savedKey'] as const
 export type Channel=typeof channels[number]
-export type Action=Exclude<Channel,'routingCheck'|'previewGrants'|'desktop'|'language'|'dashboard'|'discover'|'catalog'|'intelligence'|'openBulletin'|'savedKey'>
+export type Action=Exclude<Channel,'routingCheck'|'previewGrants'|'desktop'|'language'|'dashboard'|'discover'|'clientModels'|'catalog'|'intelligence'|'openBulletin'|'savedKey'>
 export type SavedKeyResult={key:string}|'copied'|'failed'
 
 export type Lens={
@@ -37,6 +37,7 @@ export type Lens={
  language:(next?:Language)=>Promise<Language|'failed'>
  catalog:(refresh?:boolean)=>Promise<(Catalog & {failed:boolean})|'failed'>
  routingCheck:()=>Promise<RoutingCheck|'failed'>
- discover:()=>Promise<Discovery|'failed'>
+ discover:(mode?:'installations')=>Promise<Discovery|'failed'>
+ clientModels:(id:CatalogClient)=>Promise<string[]|'failed'>
  dashboard:(view:boolean|Interval|{interval:Interval|RangeDays|'today',zone:string}|{interval:'tasks'|number,zone:string,from:string,to:string})=>Promise<any>
 } & Record<Action,(value?:unknown)=>Promise<Message>>

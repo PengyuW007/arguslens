@@ -4,13 +4,14 @@
 
 import {platformPreview} from './openai-window.ts'
 import {isBillingPage} from '../shared/openai-billing.ts'
-import {desktopOnly,codexSetupUrl} from '../shared/connections.ts'
+import {canListClient,desktopOnly,codexSetupUrl,clientGuides,monitors} from '../shared/connections.ts'
 import {desktopKeys} from './desktop-auth.ts'
 import {rollups,bulletins,failedReadings} from './monitor.ts'
 import {desktop,desktopConfig} from './desktop.ts'
 import {project} from '../shared/desktop.ts'
 import {createHmac,randomUUID} from 'node:crypto'
 import {authorizeRouter,loginClient} from './account-login.ts'
+import {setupClient} from './client-setup.ts'
 import {consoleAccount} from './bailian-window.ts'
 import {cursorAccount} from './cursor.ts'
 import {createCatalog} from './catalog.ts'
@@ -29,11 +30,13 @@ import {historyWindow,validZone} from '../shared/calendar.ts'
 import {intervals,ranges} from '../shared/usage.ts'
 import {languageOf,translate,type Language,type Message} from '../shared/i18n.ts'
 import {read,userFiles} from './storage.ts'
-import {codex,createQuotas,startQuotaPolling} from './quotas.ts'
-import {launcher} from './client-usage.ts'
+import {clientInstallations,clientModelIds} from './optional-clients.ts'
+import {codex,codexModels,createQuotas,startQuotaPolling} from './quotas.ts'
+import {copilotModels,launcher} from './client-usage.ts'
 import {createRouting} from './routing.ts'
 
 const home=homedir(),env=process.env
+const clientPaths={home,env,appData:app.getPath('appData'),systemBins:['/opt/homebrew/bin','/usr/local/bin']}
 const database=join(env.XDG_DATA_HOME||join(home,'.local/share'),'opencode/opencode.db')
 const history=localHistory(env.CODEX_HOME||join(home,'.codex'),env.DSH_HOME||join(home,'.dsh'),
  env.QWEN_RUNTIME_DIR||env.QWEN_HOME||join(home,'.qwen'),
@@ -46,16 +49,17 @@ const sessions={
  stepfun:consoleAccount('stepfun'),qoder:consoleAccount('qoder'),'qoder-cn':consoleAccount('qoder-cn')
 }
 let language=languageOf(get('language.json')?.language)
-const {monitoring,blocked,sync,syncRouting,save,status,refresh}=createQuotas(files,safeStorage,fetch,{
+const {monitoring,blocked,sync,stop,syncRouting,save,status,refresh,resumeClients}=createQuotas(files,safeStorage,fetch,{
  codex,sessions,cursor:cursor.read,harnessRoot:env.DSH_HOME||join(home,'.dsh'),
- harnessClient:()=>({version:app.getVersion(),language}),clients:{home,env,appData:app.getPath('appData')}
+ harnessClient:()=>({version:app.getVersion(),language}),clients:clientPaths
 })
 const configDir=join(env.XDG_CONFIG_HOME||join(home,'.config'),'opencode')
 const routing=createRouting(files,database,configDir,join(__dirname,'opencode'),{
  exe:process.execPath,args:app.isPackaged?[]:[app.getAppPath()]
-},()=>!!launcher('opencode',{home,env,appData:app.getPath('appData')}))
+},()=>!!launcher('opencode',clientPaths))
 
 const t=(key:Message)=>translate(language,key)
+let setupProgress:{stage:Message,percent?:number}|undefined
 function updateMenu(){
  const item=(role:Message & NonNullable<Electron.MenuItemConstructorOptions['role']>)=>({role,label:t(role)})
  const mac=process.platform==='darwin'
@@ -101,7 +105,7 @@ async function dashboard(view:unknown,catalog:ReturnType<typeof createCatalog>){
  const data=snapshot(database,tasks??(view===true),local.sessions,catalog.read().providers)
  let events=[]
  try{events=read(path('decisions.jsonl')).trim().split('\n').slice(-200).map(x=>JSON.parse(x))}catch{}
- return {...data,historyErrors:local.errors,events,catalog:catalog.status(),...status(),installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}
+ return {...data,historyErrors:local.errors,events,catalog:catalog.status(),...status(),setupProgress,installed:fs.existsSync(path('installed.txt')),free:get('routing.json').allowFree}
 }
 app.whenReady().then(async()=>{
  if(process.argv.includes('--refresh-quotas')){try{await syncRouting()}finally{app.quit()}return}
@@ -172,6 +176,10 @@ app.whenReady().then(async()=>{
  app.once('will-quit',keys.clearCopy)
  let login:AbortController|undefined
  w.once('closed',()=>login?.abort())
+ w.once('blur',()=>w.on('focus',()=>{
+   if(!login)void resumeClients().catch(()=>{})
+ }))
+ const lists=new Map<string,{revision:number,at:number,read:Promise<string[]>}>()
  const preview=platformPreview()
  const handlers:Record<Channel,(arg:any)=>unknown>={
    monitoring:async input=>{
@@ -205,7 +213,7 @@ app.whenReady().then(async()=>{
      return result
    },
    openBulletin:async value=>{
-     const url=isBillingPage(value)||value==='https://cursor.com/dashboard?tab=usage'||value===codexSetupUrl
+     const url=isBillingPage(value)||value==='https://cursor.com/dashboard?tab=usage'||value===codexSetupUrl||Object.values(clientGuides).includes(value)
        ?value:news.link(value)
      if(!url)return false
      await shell.openExternal(url)
@@ -213,17 +221,77 @@ app.whenReady().then(async()=>{
    },
    language:setLanguage,dashboard:all=>dashboard(all,catalog),
    routingCheck:routing.check,
-   discover:async()=>discover(database,configDir,get('listed-models.json'),await history()),
+   discover:async mode=>({...mode==='installations'?{history:[],plugin:[],configuration:[],warnings:[]}:
+     discover(database,configDir,get('listed-models.json'),await history()),
+     installations:clientInstallations(clientPaths)}),
+   clientModels:async id=>{
+     if(!w.isFocused()||login||!['codex','copilot','grok','meta-muse'].includes(id))return []
+     const started=revision
+     function eligible(){
+       if(w.isDestroyed()||started!==revision||blocked(id))return
+       const {meters,enabledClients}=status()
+       const meter=meters.find(m=>m.id===id)
+       if(canListClient(id,meter,enabledClients[id]===true))return meter
+     }
+     const meter=eligible()
+     if(!meter)return []
+     const {at}=meter
+     const current=()=>eligible()?.at===at
+     let list=lists.get(id)
+     if(!list||list.revision!==revision||list.at!==at){
+       const read=id==='codex'?codexModels(home,env,current):id==='copilot'?copilotModels(clientPaths,current):
+         clientModelIds(id,clientPaths,current)
+       list={revision,at,read:read.catch(()=>[])}
+       lists.set(id,list)
+     }
+     const models=await list.read
+     return current()?models:[]
+   },
    catalog:async force=>{
      if(force===true)await catalog.refresh(true)
      return {...catalog.read(),failed:catalog.status().failed}
    },
    cancelLogin:()=>{login?.abort();return 'cancelled'},
    accountLogin:async id=>{
-     if(!w.isFocused()||login||!['openrouter','codex','claude-code'].includes(id)||blocked(id))return 'failed'
+     if(!w.isFocused()||login)return 'failed'
+     const setup=typeof id==='object'&&id!==null
+     if(!setup&&(!['openrouter','codex','claude-code'].includes(id)||blocked(id)))return 'failed'
      const controller=login=new AbortController()
-     const timeout=setTimeout(()=>controller.abort('timeout'),180000)
+     const timeout=setTimeout(()=>controller.abort('timeout'),setup?780000:180000)
+     let activated:string|undefined
+     let previousRegion:{region?:string}|undefined
      try{
+       if(setup){
+         const outcome=await setupClient(id,clientPaths,controller.signal,{
+           current:key=>!w.isDestroyed()&&!blocked(key),
+           progress:(stage,percent)=>{setupProgress={stage,percent}},
+           notice:(code,page)=>{
+             if(w.isDestroyed()||controller.signal.aborted)return
+             void dialog.showMessageBox(w,{
+               type:'info',signal:controller.signal,message:t('verifyDevice').replace('{code}',code),
+               detail:t('verifyOnly'),buttons:page?[t('openLogin'),t('close')]:[t('close')],cancelId:page?1:0
+             }).then(({response})=>{
+               if(page&&response===0&&!controller.signal.aborted)return shell.openExternal(page)
+             }).catch(()=>{})
+           },
+           check:async (key,region)=>{
+             if(key==='kimi-code'&&region&&!previousRegion){
+               previousRegion=get('kimi-region.json')??{}
+               put('kimi-region.json',{region})
+             }
+             const monitor=monitors.find(m=>m.id===key)!
+             if('optIn' in monitor&&!status().enabledClients[key]){
+               if(monitoring({uid:'monitor:'+key,state:'connect'})!=='monitorUpdated')return 'failed'
+               activated=key
+               revision++
+               news.invalidate()
+             }
+             return refresh(key)
+           }
+         })
+         if(controller.signal.aborted)return controller.signal.reason==='timeout'?'loginFailed':'cancelled'
+         return outcome
+       }
        if(id==='openrouter'){
          if(!safeStorage.isEncryptionAvailable())return 'encryptionError'
          if(status().savedKeys.openrouter)return 'failed'
@@ -232,13 +300,24 @@ app.whenReady().then(async()=>{
          if(status().savedKeys.openrouter)return 'failed'
          return await save({id,key})
        }
-       await loginClient(id,{home,env,appData:app.getPath('appData')},controller.signal)
+       await loginClient(id,clientPaths,controller.signal)
        return await refresh(id)
      }catch{
        return controller.signal.aborted&&controller.signal.reason!=='timeout'?'cancelled':'loginFailed'
      }finally{
        clearTimeout(timeout)
-       login=undefined
+       try{
+         if(previousRegion&&controller.signal.aborted)put('kimi-region.json',previousRegion)
+         if(activated&&controller.signal.aborted){
+           monitoring({uid:'monitor:'+activated,state:'disconnect'})
+           revision++
+           news.invalidate()
+         }
+       }finally{
+         setupProgress=undefined
+         controller.abort()
+         login=undefined
+       }
      }
    },
    cursorConnect:()=>blocked('cursor')?'failed':cursor.connect(w,()=>refresh('cursor')),
@@ -252,6 +331,10 @@ app.whenReady().then(async()=>{
  for(const [k,f] of Object.entries(handlers))ipcMain.handle(k,async(e,a)=>{if(e.senderFrame!==w.webContents.mainFrame)return;try{return await f(a)}catch{return 'failed'}})
  await w.loadFile(join(__dirname,'renderer','index.html'))
  const stopPolling=startQuotaPolling(sync,()=>void cloud.tick())
- w.once('closed',stopPolling)
+ w.once('closed',()=>{
+   stopPolling()
+   stop()
+   for(const account of Object.values(sessions))void account.disconnect()
+ })
 })
 app.on('window-all-closed',()=>app.quit())

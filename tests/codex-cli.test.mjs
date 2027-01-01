@@ -10,12 +10,18 @@ import fs,{mkdtempSync,mkdirSync,rmSync,symlinkSync,writeFileSync} from 'node:fs
 import {join,sep,delimiter} from 'node:path'
 import {tmpdir} from 'node:os'
 import {cliFixture} from './cli-fixture.mjs'
-import {codex,codexCommand,createQuotas} from '../src/main/quotas.ts'
+import {localCodex} from '../src/main/codex-launcher.ts'
+import {codex,codexCommand,codexModels,createQuotas} from '../src/main/quotas.ts'
 import {project} from '../src/shared/desktop.ts'
 
 const server=`require('node:readline').createInterface({input:process.stdin}).on('line',line=>{
  const {id,method,params}=JSON.parse(line)
  if(method==='account/read'&&params?.refreshToken!==false)process.exit(1)
+ if(method==='model/list'&&process.env.MODE==='models'&&id===3&&params?.includeHidden===false&&params.limit===100){
+   return console.log(JSON.stringify({id,result:{data:[
+     {id:'gpt-5.5'},{id:'gpt-5.5'},{id:'gpt-5.1',hidden:true},{id:'private'},{id:'gpt-5.4-mini'}
+   ]}}))
+ }
  if(!['initialize','initialized','account/read','account/rateLimits/read'].includes(method))process.exit(1)
  if(!id)return
  const mode=process.env.MODE
@@ -69,6 +75,7 @@ ${server}`,{mode:0o755})
  }
  const older=install('v24.9.0'),latest=install('v24.15.0')
  const selected=await resolveNvm(env)
+ assert.deepEqual(localCodex(home,env,'linux'),selected)
  assert.equal(selected.exe,join(latest,'codex'))
  assert.equal(selected.env.PATH.split(delimiter)[0],latest)
  assert.equal((await resolveNvm({...env,NVM_BIN:older})).exe,join(older,'codex'))
@@ -78,6 +85,9 @@ ${server}`,{mode:0o755})
  assert.equal((await check()).error,'codexUnavailable')
  env.MODE='ok'
  assert.equal((await check()).left,80)
+ const launch=process.platform==='win32'?selected.env:env
+ assert.deepEqual(await codexModels(home,{...launch,MODE:'models'},()=>true),['gpt-5.5','gpt-5.4-mini'])
+ await assert.rejects(codexModels(home,{...launch,MODE:'out'},()=>true),{code:'codexSignedOut'})
  assert.equal(env.PATH,join(home,'empty'))
 })
 
@@ -232,6 +242,7 @@ test('Desktop Codex is a fallback for empty launch paths on Windows and macOS',a
  await assert.rejects(codexCommand(home,env,'darwin'),missing)
  await assert.rejects(codexCommand(home,env,'win32',async()=>home),missing)
  const bundled=install('app/resources/codex.exe')
+ assert.equal(localCodex(home,env,'win32'),undefined)
  assert.equal((await codexCommand(home,env,'win32',async()=>home)).exe,bundled)
  const standalone=install('bin/codex.exe')
  assert.equal((await codexCommand(home,{Path:join(home,'bin')},'win32',async()=>assert.fail())).exe,standalone)
@@ -242,6 +253,7 @@ test('Desktop Codex is a fallback for empty launch paths on Windows and macOS',a
  const nested=install('Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex')
  assert.equal((await codexCommand(home,env,'darwin')).exe,macBundled)
  fs.rmSync(macBundled)
+ assert.deepEqual(localCodex(home,env,'darwin'),{exe:nested,env,bundled:true})
  assert.equal((await codexCommand(home,env,'darwin')).exe,nested)
  fs.rmSync(nested)
  const legacyChatGPT=install('Applications/ChatGPT.app/Contents/Resources/codex')
@@ -254,3 +266,91 @@ test('Desktop Codex is a fallback for empty launch paths on Windows and macOS',a
  assert.ok(command.env.PATH.startsWith(join(home,'.local/bin')))
  assert.equal(env.PATH,'')
 })
+
+test('Mac discovery rejects desktop GUI aliases but accepts the nested Codex CLI', {skip:process.platform==='win32'},async t=>{
+ const home=mkdtempSync(join(tmpdir(),'argus-codex-gui-'))
+ t.after(()=>rmSync(home,{recursive:true,force:true}))
+ const access=fs.accessSync
+ t.mock.method(fs,'accessSync',(file,mode)=>{
+   if(!file.startsWith(home+sep))throw Error('Outside fixture')
+   access(file,mode)
+ })
+ const gui=join(home,'Applications/Codex.app/Contents/MacOS')
+ const cli=join(home,'Applications/Codex.app/Contents/Resources/codex-cli')
+ const bin=join(home,'.local/bin')
+ const env={PATH:gui}
+ for(const dir of [gui,bin,join(cli,'bin')])mkdirSync(dir,{recursive:true})
+ writeFileSync(join(gui,'codex'),'GUI',{mode:0o755})
+ symlinkSync(join(gui,'codex'),join(bin,'codex'))
+ symlinkSync(join(gui,'codex'),join(cli,'bin/codex'))
+ assert.equal(localCodex(home,env,'darwin'),undefined)
+ await assert.rejects(codexCommand(home,env,'darwin'),{code:'codexMissing'})
+ const native=join(cli,'CodexCLI.app/Contents/MacOS')
+ mkdirSync(native,{recursive:true})
+ writeFileSync(join(native,'codex'),'CLI',{mode:0o755})
+ const command=localCodex(home,env,'darwin')
+ assert.equal(command.exe,join(native,'codex'))
+ assert.equal(command.bundled,true)
+ assert.deepEqual(await codexCommand(home,env,'darwin'),command)
+})
+
+test('Windows Codex ignores remote and relative paths and accepts quoted local paths',async t=>{
+ const home=mkdtempSync(join(tmpdir(),'argus-codex-path-'))
+ t.after(()=>rmSync(home,{recursive:true,force:true}))
+ const bin=join(home,'Local Tools')
+ mkdirSync(bin)
+ const env={Path:';relative;.;"//server/share";"'+bin+'"',LOCALAPPDATA:'//server/shared'}
+ const access=fs.accessSync,checked=[]
+ t.mock.method(fs,'accessSync',(file,mode)=>{
+   checked.push(file)
+   if(!file.startsWith(home+sep))throw Error('Outside fixture')
+   access(file,mode)
+ })
+ writeFileSync(join(bin,'codex.cmd'),'shim')
+ assert.equal(localCodex(home,env,'win32'),undefined)
+ await assert.rejects(codexCommand(home,env,'win32',async()=>'//server/store'),{code:'codexMissing'})
+ const exe=join(bin,'codex.exe')
+ writeFileSync(exe,'native',{mode:0o755})
+ const command=localCodex(home,env,'win32')
+ assert.equal(command.exe,exe)
+ assert.deepEqual(await codexCommand(home,env,'win32',assert.fail),command)
+ // The Store resolver may recheck a cached executable from a removed fixture.
+ assert.ok(checked.every(file=>file.startsWith(tmpdir()+sep)))
+})
+
+for(const arch of ['x64','arm64']){
+ test('Windows Codex validates the '+arch+' npm package before using its native executable',async t=>{
+   t.mock.property(process,'arch',arch)
+   const home=mkdtempSync(join(tmpdir(),'argus-codex-npm-'))
+   t.after(()=>rmSync(home,{recursive:true,force:true}))
+   const env={APPDATA:home,PATH:''}
+   const owner='@openai/codex',name=owner+'-win32-'+arch
+   const base=join(home,'npm/node_modules',owner)
+   const child=join(base,'node_modules',name)
+   const target=(arch==='x64'?'x86_64':'aarch64')+'-pc-windows-msvc'
+   const dir=join(child,'vendor',target,'bin')
+   mkdirSync(dir,{recursive:true})
+   const exe=join(dir,'codex.exe')
+   writeFileSync(exe,'native',{mode:0o755})
+   const version='1.2.3',platformVersion=version+'-win32-'+arch
+   const parent={name:owner,version,optionalDependencies:{[name]:'npm:'+owner+'@'+platformVersion}}
+   const pkg={name:owner,version:platformVersion,os:['win32'],cpu:[arch]}
+   writeFileSync(join(base,'package.json'),JSON.stringify(parent))
+   const find=()=>localCodex(home,env,'win32')
+   assert.equal(find(),undefined)
+   for(const invalid of [{name:'unknown'},{version:'1.2.2'},{os:['linux']},{cpu:['arm']}]){
+     writeFileSync(join(child,'package.json'),JSON.stringify({...pkg,...invalid}))
+     assert.equal(find(),undefined)
+   }
+   writeFileSync(join(child,'package.json'),JSON.stringify(pkg))
+   assert.equal(find().exe,exe)
+   assert.deepEqual(await codexCommand(home,env,'win32',assert.fail),find())
+   if(process.platform!=='win32'){
+     rmSync(exe)
+     const outside=join(home,'other.exe')
+     writeFileSync(outside,'untrusted',{mode:0o755})
+     symlinkSync(outside,exe)
+     assert.equal(find(),undefined)
+   }
+ })
+}

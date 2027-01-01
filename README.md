@@ -31,8 +31,9 @@ Choose **Use locally only**, open **Task scheduling** and select a session. View
 
 ### Check your quota
 
-Go to **Subscription & quota → Manage accounts → AI provider connections**. Select a provider or choose **Add connection**.
+Open **Subscription & quota**. Select a client under **Found on this device** to finish setup. After signing in, switch back to ArgusLens to recheck pending local connections. For other providers, open **Manage accounts → AI provider connections** and choose **Add connection**.
 
+- **Grok Build, Muse Code and other supported tools** — Select **Install and connect** or **Connect and check**. Approve the official sign-in in your browser if prompted. See [guided client setup](docs/providers.md#guided-client-setup) for platforms and limits. Muse Code can list models even when Meta returns no subscription allowance. Copilot can report automatic selection without naming a specific model.
 - **Codex** — Sign in to Codex with your ChatGPT account, then choose **Check signed-in client**.
 - **API key** — Check the [required permissions](docs/providers.md#provider-keys-and-readings), enter the key and choose **Save and sync**. Never use an administrator key.
 

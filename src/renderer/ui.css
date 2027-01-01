@@ -240,6 +240,11 @@ main:has(.task-page){height:100vh;min-height:610px;display:flex;flex-direction:c
 .page-title{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 2px 2px}
 .page-title small{margin-top:3px}
 .quota-page .page-title{padding:2px 0 4px}
+.local-clients{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 0 0;font-size:12px}
+.local-clients>b{font-weight:500;color:var(--muted);margin-right:4px}
+.local-clients button{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:30px;background:var(--panel);border:1px solid var(--border);padding:5px 9px;font-size:12px}
+.local-clients button:hover{background:var(--hover)}
+.local-clients button span{color:var(--accent)}
 .quota-actions{display:flex;align-items:center;gap:8px}
 .quota-actions button,.view-tools button,.card-toggle{display:flex;align-items:center;gap:7px;background:transparent;min-height:36px;border-radius:7px}
 .quota-actions button:hover,.view-tools button:hover{background:var(--hover);border-color:transparent}
@@ -382,6 +387,18 @@ dialog.connections[open]{display:flex;flex-direction:column;width:min(820px,94vw
 .provider-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .provider-title small{margin-top:3px}
 .connection-detail{margin-top:14px;padding:14px 8px;overflow-wrap:anywhere}
+.client-readings{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:8px;margin:12px 0}
+.client-readings>div{border:1px solid var(--border);border-radius:8px;padding:10px 12px}
+.client-readings strong{font-size:19px;font-variant-numeric:tabular-nums}
+.client-setup summary{cursor:pointer;color:var(--accent)}
+.connection-detail>button+small{margin-top:8px}
+.connection-result{margin-top:8px}
+.connection-result small:empty,.connection-detail>small:empty{display:none}
+.connection-result p{margin:4px 0;font-weight:600}
+.client-onboarding{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin:12px 0}
+.client-onboarding p{margin:0 0 8px;overflow-wrap:anywhere}
+.client-onboarding select{margin:0 10px 4px 0}
+.connection-detail>p{margin:8px 0}
 .monitor-control{display:flex;align-items:center;gap:16px;margin:12px 0;padding:12px;background:var(--panel2);border-radius:8px}
 .monitor-control small{flex:1;line-height:1.5}
 .monitor-control button{flex:none}

@@ -6,7 +6,7 @@ import {durationValue,percentage} from '../../shared/count'
 import {Count,Money,Percent} from '../../shared/NumberDetail'
 import {OpenAICredits} from '../../shared/OpenAICredits'
 import {Collapsible,CollapsibleContent,CollapsibleTrigger} from '../collapsible'
-import {isDashScope,monitors} from '../../shared/connections'
+import {isDashScope,matchesClient,monitors,type Installations} from '../../shared/connections'
 import {RoutingPanel} from './RoutingPanel'
 import type {useRoutingCheck} from './SettingsPage'
 import {QuotaActions,AccountTools,TrendIcon} from './QuotaToolbar'
@@ -34,6 +34,18 @@ declare namespace Intl {
 
 const accounts=new Map<string,typeof monitors[number]>(monitors.map(m=>[m.id,m]))
 
+const walletLabels:Record<string,Message>={
+  'Cash':'walletCash',
+  'Grants':'walletGrants',
+  'Available credit':'availableCredit',
+  'Frozen funds':'frozenFunds',
+  'Credit limit':'creditLimit',
+  'Outstanding invoices':'invoicesDue',
+  'Pending charges':'pendingCharges',
+  'Included':'includedCredit',
+  'Granted':'grantedCredit',
+  'Purchased':'purchasedCredit',
+}
 const previewLimit=3
 
 function CardDetails({name,items,ui}:{name:string,items:React.ReactNode[],ui:Display}){
@@ -77,14 +89,41 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
  const {root,hint}=useUsageNumbers<HTMLDivElement>(ui,settings??layout)
  useEffect(()=>{if(settings)dialog.current?.showModal()},[settings])
  function period(row:any){
-   if(row.period==='subscription'&&row.group)return row.group
+   if(row.period==='subscription'&&row.group)return row.group==='Session'?t('sessionWindow'):row.group
    const label=row.period==='hours'?durationValue(row.hours)+' '+t(row.hours===1?'hour':'hours'):
      row.period?t(row.period):row.title||''
    return row.group?row.group+' · '+label:label
  }
  const meters=news.meters.filter(m=>accounts.has(m.id))
  const search=query.trim().toLowerCase()
- const visible=meters.filter(m=>accounts.get(m.id)!.name.toLowerCase().includes(search)||m.id.toLowerCase().includes(search))
+ const visible=meters.filter(m=>matchesClient(accounts.get(m.id)!,search))
+ const [installed,setInstalled]=useState<Installations>({})
+ const [allClients,expandClients]=useState(false)
+ useEffect(()=>{
+   if(settings||!api.discover)return
+   let active=true
+   const scan=()=>api.discover('installations').then(result=>{
+     if(active&&result!=='failed')setInstalled(result.installations??{})
+   }).catch(()=>{})
+   void scan()
+   window.addEventListener('focus',scan)
+   return ()=>{active=false;window.removeEventListener('focus',scan)}
+ },[settings,api])
+ // Installation hints never join the balances, totals, alerts or routing pool.
+ const pending=monitors.flatMap(m=>{
+   const found=installed[m.id]
+   if(!(found?.app||found?.cli)||d.excluded?.['monitor:'+m.id]||!matchesClient(m,search)||
+      meters.some(reading=>reading.id===m.id))return []
+   const reading=d.meters.find((r:any)=>r.id===m.id)
+   if(reading?.notice==='sharedPool')return []
+   const error=reading?.error
+   const label:Message=found.cli===false?'needsCli':
+     error==='museNoAllowance'||error==='clientNoAllowance'?'noPlanReading':
+     ['clientSignedOut','codexSignedOut','harnessSignedOut','cursorExpired'].includes(error)?'signInNeeded':
+     error&&error!=='cliMissing'&&error!=='codexMissing'?'needsAttention':reading?'pendingCheck':'connect'
+   return [{id:m.id,name:m.name,label,app:!!found.app,checked:!!reading}]
+ }).sort((a,b)=>Number(b.app)-Number(a.app)||Number(b.checked)-Number(a.checked))
+ const limit=allClients||search?pending.length:3
  const emptyMessage=meters.length?t('noProviderMatches'):<>
    {t('noReadings')} <button onClick={()=>showSettings('accounts')}>{ui.providerConnections}</button>
    {Object.keys(d.excluded||{}).some(uid=>uid.startsWith('monitor:'))&&' › '+t('excludedMonitors')}
@@ -201,7 +240,7 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
    const {name,metric,provider}=accounts.get(m.id)!
    const balance=metric==='balance',budget=metric==='keyLimit',connection=metric==='connectionOnly'
    const dashScope=isDashScope(m.id)
-   const metricLabel=dashScope?'Model rate limits':t(metric)
+   const metricLabel=dashScope?t('modelRateLimits'):t(metric)
    const deepseek=m.id==='deepseek'||m.id==='harness'
    const paid=t(deepseek?'paid':'cash'),bonus=t(deepseek?'bonus':'voucher')
    const rows=m.error?[]:m.rows||[]
@@ -232,7 +271,7 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
    else if(connection){
      const ids:string[]=limiting.models
      summary=compactCount(ids.length)+(limiting.partial?'+':'')
-     const title=(dashScope?'Reported limits':t('listedModels'))+(limiting.partial?' · '+(dashScope?'Partial results':t('partialList')):'')
+     const title=(dashScope?t('reportedLimits'):t('listedModels'))+(limiting.partial?' · '+(dashScope?t('partialResults'):t('partialList')):'')
      details.push([title,ids.slice(0,3).join(' · ')+(ids.length>3?' …':'')||'—'])
    }else if(budget){
      if(limiting.value===0||limiting.effective===0)level='quotaEmpty'
@@ -245,24 +284,24 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
      if(limiting.spent!=null)details.push([t('spent'),<Money value={limiting.spent}/>])
      if(!m.left)level='noBalance'
    }else if(balance&&(limiting.unit||limiting.parts)){
-     const value=limiting.unit?<>{number(limiting.value)} {limiting.unit}</>:<Money currency={limiting.currency} value={limiting.value} summary={layout!=='cards'}/>
+     const value=limiting.unit?<>{number(limiting.value)} {t(limiting.unit==='points'?'pointUnit':'creditUnit')}</>:<Money currency={limiting.currency} value={limiting.value} summary={layout!=='cards'}/>
      summary=value
-     if(layout!=='cards'||!Object.keys(limiting.parts??{}).length)details.push([limiting.unit?'Available':'Balance',value])
+     if(layout!=='cards'||!Object.keys(limiting.parts??{}).length)details.push([limiting.unit?t('availableAmount'):t('walletBalance'),value])
      for(const [key,amount] of Object.entries<number>(limiting.parts??{})){
-       details.push([key,<Money currency={limiting.currency} value={amount}/>])
+       details.push([walletLabels[key]?t(walletLabels[key]):key,<Money currency={limiting.currency} value={amount}/>])
      }
      if(m.id==='venice'){
-       details.push(['DIEM',number(m.diem)],['Bundled credits',number(m.bundled)],['Key can use inference',m.accessPermitted?'Yes':'No'])
+       details.push(['DIEM',number(m.diem)],[t('bundledCredits'),number(m.bundled)],[t('inferenceKey'),t(m.accessPermitted?'supported':'unsupported')])
      }
      if(!m.left)level=m.id==='venice'&&(m.diem>0||m.bundled>0)?'lowBalance':'noBalance'
    }else if(m.id==='trae-cn'&&m.left===null){
-     summary='0 credits'
-     details.push(['Credits used',number(m.creditsUsed)])
+     summary='0 '+t('creditUnit')
+     details.push([t('creditsUsed'),number(m.creditsUsed)])
      level='quotaEmpty'
    }else if(m.id==='ollama-cloud'&&m.left===null){
      level='quotaEmpty'
      summary=<Money value={m.includedUSD}/>
-     details.push(['Included allowance',<Money value={m.allowanceUSD}/>])
+     details.push([t('includedAllowance'),<Money value={m.allowanceUSD}/>])
    }else if(balance)level=m.left?null:'noBalance'
    else if(m.left!=null)level=quotaLevel(m.left)
    const funds=budget&&!m.creditError?[{currency:'USD',value:m.account?.balance}]:balance||metric==='teamBalance'?rows:[]
@@ -277,25 +316,25 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
    const plan=m.cursorPlan
    const cursorDetails:[string,React.ReactNode][]=[]
    if(m.planName)cursorDetails.push([t('cursorTier'),m.planName])
-   if(m.id==='codex'&&m.codexCredits!=null)cursorDetails.push(['Codex credits',<Count value={m.codexCredits}/>])
+   if(m.id==='codex'&&m.codexCredits!=null)cursorDetails.push([t('codexCredits'),<Count value={m.codexCredits}/>])
    if(m.id==='harness'&&m.profileUnavailable){
-     cursorDetails.push(['Account profile',m.profileBlock==='blocked'?'Blocked (CloudFront 403)':
-       m.profileBlock==='challenge'?'Verification required':'Unavailable'])
-     if(m.previousContact)cursorDetails.push(['Last known contact',m.previousContact.value+' · '+time(m.previousContact.at)])
+     cursorDetails.push([t('accountProfile'),m.profileBlock==='blocked'?t('blockedProfile'):
+       m.profileBlock==='challenge'?t('verifyProfile'):t('missingProfile')])
+     if(m.previousContact)cursorDetails.push([t('contactPrevious'),m.previousContact.value+' · '+time(m.previousContact.at)])
    }
-   if(m.billingMode)cursorDetails.push(['Billing mode',m.billingMode])
-   if(m.requests!=null)cursorDetails.push(['Requests used',number(m.requests)+' / '+number(m.requestLimit)])
-   if(m.refill!=null)cursorDetails.push(['Next replenishment',stamp(m.refill)])
-   if(m.cycle!=null&&m.cycles!=null)cursorDetails.push(['Current cycle',number(m.cycle)+' / '+number(m.cycles)])
-   if(m.expires!=null)cursorDetails.push([m.id.startsWith('huggingface')?'Next credit expiry':'Package expires',stamp(m.expires)])
-   if(m.includedUSD!=null&&m.left!==null)cursorDetails.push(['Included balance',<><Money value={m.includedUSD}/> / <Money value={m.allowanceUSD}/></>])
+   if(m.billingMode)cursorDetails.push([t('billingMode'),m.billingMode])
+   if(m.requests!=null)cursorDetails.push([t('requestsUsed'),number(m.requests)+' / '+number(m.requestLimit)])
+   if(m.refill!=null)cursorDetails.push([t('replenishment'),stamp(m.refill)])
+   if(m.cycle!=null&&m.cycles!=null)cursorDetails.push([t('currentCycle'),number(m.cycle)+' / '+number(m.cycles)])
+   if(m.expires!=null)cursorDetails.push([m.id.startsWith('huggingface')?t('creditExpiry'):t('packageExpiry'),stamp(m.expires)])
+   if(m.includedUSD!=null&&m.left!==null)cursorDetails.push([t('includedBalance'),<><Money value={m.includedUSD}/> / <Money value={m.allowanceUSD}/></>])
    if(m.creditsLeft!=null&&m.creditsTotal>0){
-     const label=m.id==='workbuddy'||m.expires?'Package credits left':m.id==='mimo-plan'?'Period credits left':
-       m.id==='synthetic'?'Weekly credits left':m.id==='trae-cn'?'Credits left':'Base credits left'
+     const label=m.id==='workbuddy'||m.expires?t('packageRemaining'):m.id==='mimo-plan'?t('periodRemaining'):
+       m.id==='synthetic'?t('weeklyRemaining'):m.id==='trae-cn'?t('creditsRemaining'):t('baseRemaining')
      cursorDetails.push([label,number(m.creditsLeft)+' / '+number(m.creditsTotal)])
-     if(m.creditsUsed>m.creditsTotal)cursorDetails.push(['Credits used',number(m.creditsUsed)])
+     if(m.creditsUsed>m.creditsTotal)cursorDetails.push([t('creditsUsed'),number(m.creditsUsed)])
    }
-   if(m.extraUSD!=null)cursorDetails.push(['Extra usage balance',<Money value={m.extraUSD}/>])
+   if(m.extraUSD!=null)cursorDetails.push([t('extraUsageBalance'),<Money value={m.extraUSD}/>])
    if(plan){
      if(plan.tier)cursorDetails.push([t('cursorTier'),plan.tier])
      for(const [key,label] of [['used','cursorUsed'],['limit','cursorLimit'],['extra','cursorExtra']] as const){
@@ -304,7 +343,7 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
    }
    const credits=m.id==='openai-api'&&<OpenAICredits display={ui} open={api.openBulletin} preview={api.previewGrants}/>
    const service=dashScope?<button className="model-limits" onClick={()=>{openMonitor(m.id);showSettings('accounts')}}>
-     {m.error?ui.providerConnections:'View model limits'} ↗
+     {m.error?ui.providerConnections:t('viewModelLimits')} ↗
    </button>:m.id==='cursor'?<div className="cursor-actions">
      {(!m.cursorEnabled||m.error)&&<button className="cursor-usage" disabled={busy} onClick={()=>act('cursorConnect')}>{t('cursorConnect')}</button>}
      <button className="cursor-usage" onClick={()=>api.openBulletin('https://cursor.com/dashboard?tab=usage')}>{t('cursorUsage')} ↗</button></div>:report?.stage&&<button className="service-report" data-stage={report.stage} title={t('incidentNote')} onClick={()=>api.openBulletin(report.url)}>
@@ -353,7 +392,7 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
      }
      return <article key={name} className="quota-card">
        {cardHeader}
-       {service}<small>{metricLabel}{m.identity&&!m.notice&&' · '+m.identity}{connection&&limiting?.partial&&' · '+(dashScope?'Partial results':t('partialList'))}</small>
+       {service}<small>{metricLabel}{m.identity&&!m.notice&&' · '+m.identity}{connection&&limiting?.partial&&' · '+(dashScope?t('partialResults'):t('partialList'))}</small>
        {total!==null&&<div className="card-total" title={modelCount}>{total}{modelCount&&<small>{t('modelCount').replace('{count}','').trim()}</small>}</div>}
        {open&&projection}
        {open&&cursorDetails.map(([label,value])=><div className="card-period" key={label}><span>{label}</span><b>{value}</b></div>)}
@@ -406,7 +445,17 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
      <Forecasts {...{ui,stamp,events,now,choose,period}}/>
      <AccountTools {...{ui,query,setQuery,layout,switchLayout}} count={visible.length} total={meters.length}
        canExpand={names.length>0} allOpen={names.every(expanded)} toggle={open=>toggle(names,open)}/>
-     {layout==='cards'?<div className="quota-cards">
+     {!!pending.length&&<div className="local-clients">
+       <b>{t('installedClients')}</b>
+       {pending.slice(0,limit).map(({id,name,label})=>
+         <button key={id} aria-haspopup="dialog" onClick={()=>{openMonitor(id);showSettings('accounts')}}>
+           {name} <span>{t(label)} ›</span>
+         </button>)}
+       {!search&&pending.length>3&&<button aria-expanded={allClients} onClick={()=>expandClients(!allClients)}>
+         {allClients?t('collapseAll'):'+'+number(pending.length-limit)}
+       </button>}
+     </div>}
+     {!visible.length&&pending.length?null:layout==='cards'?<div className="quota-cards">
        {visible.length?visible.map(meterGroup):<div className="empty">{emptyMessage}</div>}
      </div>:<article className="quota-list">
        <div className="account-header">
