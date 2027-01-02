@@ -242,7 +242,11 @@ main:has(.task-page){height:100vh;min-height:610px;display:flex;flex-direction:c
 .quota-page .page-title{padding:2px 0 4px}
 .local-clients{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 0 0;font-size:12px}
 .local-clients>b{font-weight:500;color:var(--muted);margin-right:4px}
-.local-clients button{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:30px;background:var(--panel);border:1px solid var(--border);padding:5px 9px;font-size:12px}
+.local-client,.local-clients>button{display:flex;align-items:center;background:var(--panel);border:1px solid var(--border);border-radius:5px}
+.local-client{max-width:100%;flex-wrap:wrap;overflow:hidden}
+.local-client small{padding:0 8px;color:var(--secondary);font-weight:500}
+.local-clients button{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:30px;padding:5px 9px;font-size:12px}
+.local-client button{background:transparent;border:0;border-left:1px solid var(--border);border-radius:0}
 .local-clients button:hover{background:var(--hover)}
 .local-clients button span{color:var(--accent)}
 .quota-actions{display:flex;align-items:center;gap:8px}

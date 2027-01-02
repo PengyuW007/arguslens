@@ -19,7 +19,7 @@ import {Forecasts,ForecastTime,forecastClock} from './QuotaForecasts'
 import {countdown} from '../../shared/announcements'
 import type {News} from './Intelligence'
 import {quotaStatus,type Message} from '../../shared/i18n'
-import {expandedQuota,quotaLevel} from '../quota-view'
+import {expandedQuota,pendingClients,quotaLevel} from '../quota-view'
 import type {useQuotaPreferences} from '../hooks/useQuotaPreferences'
 import type {Action,Lens} from '../../shared/ipc'
 import type {Display} from '../display'
@@ -109,20 +109,7 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
    window.addEventListener('focus',scan)
    return ()=>{active=false;window.removeEventListener('focus',scan)}
  },[settings,api])
- // Installation hints never join the balances, totals, alerts or routing pool.
- const pending=monitors.flatMap(m=>{
-   const found=installed[m.id]
-   if(!(found?.app||found?.cli)||d.excluded?.['monitor:'+m.id]||!matchesClient(m,search)||
-      meters.some(reading=>reading.id===m.id))return []
-   const reading=d.meters.find((r:any)=>r.id===m.id)
-   if(reading?.notice==='sharedPool')return []
-   const error=reading?.error
-   const label:Message=found.cli===false?'needsCli':
-     error==='museNoAllowance'||error==='clientNoAllowance'?'noPlanReading':
-     ['clientSignedOut','codexSignedOut','harnessSignedOut','cursorExpired'].includes(error)?'signInNeeded':
-     error&&error!=='cliMissing'&&error!=='codexMissing'?'needsAttention':reading?'pendingCheck':'connect'
-   return [{id:m.id,name:m.name,label,app:!!found.app,checked:!!reading}]
- }).sort((a,b)=>Number(b.app)-Number(a.app)||Number(b.checked)-Number(a.checked))
+ const pending=pendingClients(installed,d,meters,search)
  const limit=allClients||search?pending.length:3
  const emptyMessage=meters.length?t('noProviderMatches'):<>
    {t('noReadings')} <button onClick={()=>showSettings('accounts')}>{ui.providerConnections}</button>
@@ -446,11 +433,17 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
      <AccountTools {...{ui,query,setQuery,layout,switchLayout}} count={visible.length} total={meters.length}
        canExpand={names.length>0} allOpen={names.every(expanded)} toggle={open=>toggle(names,open)}/>
      {!!pending.length&&<div className="local-clients">
-       <b>{t('installedClients')}</b>
-       {pending.slice(0,limit).map(({id,name,label})=>
-         <button key={id} aria-haspopup="dialog" onClick={()=>{openMonitor(id);showSettings('accounts')}}>
-           {name} <span>{t(label)} ›</span>
-         </button>)}
+       <b>{t('installedClients')} · {t('pendingCheck')}</b>
+       {pending.slice(0,limit).map(({key,app,cli,tool,options})=>{
+         const evidence=[app&&t('appHint'),cli&&t('cliFound')].filter(Boolean).join(' · ')
+         return <div key={key} className="local-client" role="group" aria-label={evidence}>
+           <small title={evidence}>{[app&&'App',cli&&'CLI'].filter(Boolean).join(' + ')}{cli&&tool&&' · '+tool}</small>
+           {options.map(({id,name,label})=>
+             <button key={id} aria-haspopup="dialog" onClick={()=>{openMonitor(id);showSettings('accounts')}}>
+               {name} <span>{t(label)} ›</span>
+             </button>)}
+         </div>
+       })}
        {!search&&pending.length>3&&<button aria-expanded={allClients} onClick={()=>expandClients(!allClients)}>
          {allClients?t('collapseAll'):'+'+number(pending.length-limit)}
        </button>}

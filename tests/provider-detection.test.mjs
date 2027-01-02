@@ -13,7 +13,7 @@ import {adapters,meter} from '../src/main/adapters.ts'
 import {createQuotas} from '../src/main/quotas.ts'
 import {userFiles} from '../src/main/storage.ts'
 import {canListClient,clientListings,directory,matchesProvider,monitors} from '../src/shared/connections.ts'
-import {accountState,connectionMethod} from '../src/renderer/quota-view.ts'
+import {accountState,connectionMethod,pendingClients} from '../src/renderer/quota-view.ts'
 import {translate} from '../src/shared/i18n.ts'
 
 function fixture(t){
@@ -51,6 +51,36 @@ test('report GUI installation independently and refuse to use the GUI as a CLI',
   delete paths.env.MUSE_INSTALL_DIR
   paths.systemBins=[dirname(binary)]
   assert.equal(launcher('muse',paths,'darwin').file,binary)
+})
+
+test('group shared launchers without merging account states, search results or exclusions',t=>{
+  const {paths,file}=fixture(t)
+  for(const tool of ['agy','tccli'])file('.local/bin/'+tool+(process.platform==='win32'?'.exe':''))
+  const detected=clientInstallations(paths)
+  const installed=Object.fromEntries(['antigravity','antigravity-credits','tokenhub','tokenhub-hunyuan'].map(id=>[id,detected[id]]))
+  const dashboard={meters:[{id:'tokenhub',error:'tccliProfile'}],excluded:{}}
+  const pending=(search='',displayed=[])=>pendingClients(installed,dashboard,displayed,search)
+  assert.deepEqual(pending().map(g=>[g.tool,g.cli,g.options.map(m=>[m.id,m.label])]),[
+    ['tccli',true,[['tokenhub','needsAttention'],['tokenhub-hunyuan','connect']]],
+    ['agy',true,[['antigravity','connect'],['antigravity-credits','connect']]]
+  ])
+  assert.deepEqual(pending('hunyuan').flatMap(g=>g.options.map(m=>m.id)),['tokenhub-hunyuan'])
+  dashboard.excluded['monitor:tokenhub']='monitorIgnored'
+  dashboard.excluded['monitor:antigravity-credits']='monitorPaused'
+  assert.deepEqual(pending('',[{id:'antigravity'}]).flatMap(g=>g.options.map(m=>m.id)),['tokenhub-hunyuan'])
+})
+
+test('keep only unresolved local evidence in the pending client list',()=>{
+  const installed={cursor:{app:true},grok:{app:true,cli:true},codex:{cli:true},
+    'meta-muse':{app:true,cli:true},kiro:{release:'3.14.0'},copilot:{cli:false}}
+  const dashboard={meters:[{id:'cursor',notice:'sharedPool'},{id:'meta-muse',error:'museNoAllowance'},
+    {id:'kimi-code',error:'clientSignedOut'}]}
+  const displayed=[{id:'grok'},{id:'codex'}]
+  const groups=pendingClients(installed,dashboard,displayed,'')
+  assert.deepEqual(groups.map(g=>[g.app,g.cli,g.options[0].id,g.options[0].label]),[[true,true,'meta-muse','noPlanReading']])
+  assert.deepEqual(pendingClients({},dashboard,displayed,''),[])
+  assert.deepEqual(pendingClients(installed,dashboard,displayed,'grok'),[])
+  assert.equal(pendingClients(installed,dashboard,[],'chatgpt')[0].options[0].id,'codex')
 })
 
 test('resolve Windows installer layouts without launching shims or trusting marker paths',t=>{

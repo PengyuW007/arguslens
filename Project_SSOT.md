@@ -12,6 +12,10 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2027-01-02 - Clarify pending local clients on the desktop quota page
+
+- Label desktop app matches and CLI discovery separately from connection status. Count each shared Antigravity or Tencent launcher once in the preview and keep independent actions for its monitors. Preserve search, exclusions, active readings and manual connections. Cover these cases with synthetic detection and bilingual layout tests. Rebuild and restart the desktop app. No account changes are required.
+
 ### 2027-01-01 - Verify desktop provider tests across platforms
 
 - Keep macOS temporary path prefixes out of credential assertions and allow only the known Windows system tar executable through the fixture. Run provider setup regressions on both platform builds.
