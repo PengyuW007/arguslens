@@ -111,9 +111,18 @@ test('install once, check before login and recheck only after successful authori
   assert.equal(await run(),'synced')
   assert.deepEqual(actions,['install','check','login','check','check'])
   steps.login=assert.fail
-  for(const result of ['museNoAllowance','serviceUnavailable','cliVersion','permissionDenied']){
+  for(const result of ['serviceUnavailable','cliVersion','permissionDenied']){
     steps.check=async()=>result
     assert.equal(await run(),result)
+  }
+})
+
+test('keep the current Muse login after an empty or unreadable response',async t=>{
+  const {paths,steps,signal,install}=fixture(t)
+  install('muse','')
+  for(const result of ['museNoAllowance','museApiKey','museNoUsage','invalidReading']){
+    steps.check=async()=>result
+    assert.equal(await setupClient({id:'meta-muse',install:false},paths,signal,steps),result)
   }
 })
 

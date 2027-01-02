@@ -33,6 +33,7 @@ ArgusLens 帮你查看 AI 编程工具的词元（Token）用量、预估费用�
 
 打开 **订阅与额度**，点击 **本机已发现** 下的客户端完成连接。在客户端登录后切回 ArgusLens，应用会自动复查待连接的本机账号。其他服务商可在 **账户管理 → AI 服务商连接** 中点击 **添加连接**。
 
+- **Meta Muse App** — 点击 **连接并同步**，在独立窗口登录 [muse.ai](https://muse.ai/)。ArgusLens 会记住此网页登录状态，单独显示每周额度，与 Muse Code 分开。暂停监控或断开连接会清除此登录状态。详见[桌面额度](docs/providers.md#optional-desktop-quotas)。
 - **Grok Build、Muse Code 等支持自动安装的工具** — 点击 **安装并连接** 或 **连接并检查**，按提示在官方页面授权，应用会自动复查。参阅[支持范围与限制](docs/providers.md#guided-client-setup)。即使 Meta 未返回订阅额度，Muse Code 仍可能列出模型。Copilot 可能只返回自动选择模式，不指定具体型号。
 - **Codex** — 用 ChatGPT 账号登录本机的 Codex，再点击 **检查已登录的客户端**。
 - **API 密钥** — 确认[所需权限](docs/providers.md#provider-keys-and-readings)，输入密钥后点击 **保存并同步**。请勿使用管理员密钥。

@@ -21,7 +21,7 @@ const statuses={
   monitorIgnored:['quiet','M3 3l18 18M9 5q8-2 13 7l-3 4M5 8l-3 4q5 9 14 6'],
   providerDirectory:['quiet','M4 5h6l2 2h8v12H4Z'],
   signInNeeded:['waiting','M10 16l4-4-4-4M3 12h11M14 4h6v16h-6'],
-  noPlanReading:['quiet',unknown],
+  noPlanReading:['quiet',unknown],noReadings:['quiet',unknown],apiKey:['quiet',unknown],
   modelUnverified:['quiet',unknown],unknownFeature:['quiet',unknown],
   unsupported:['quiet','M6 6l12 12M18 6 6 18']
 } as const

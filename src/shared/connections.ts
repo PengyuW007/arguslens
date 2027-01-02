@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 export const codexSetupUrl='https://developers.openai.com/codex/cli'
+export const museSubscriptionsUrl='https://dev.meta.ai/docs/muse-code/subscriptions'
 
 // Only open fixed vendor documentation from account setup.
 export const clientGuides:Partial<Record<Monitor['id'],string>>={
@@ -22,6 +23,7 @@ export const monitors = [
   {id:'kimi-code',provider:'kimi-for-coding',name:'Kimi Code',auth:'client',metric:'subscription',help:'kimiCodeHelp'},
   {id:'cursor',provider:'cursor',name:'Cursor',auth:'client',metric:'subscription',help:'cursorHelp'},
   {id:'grok',provider:'xai',name:'Grok Build (shared)',auth:'client',metric:'subscription',optIn:true},
+  {id:'muse-app',provider:'muse.ai',name:'Meta Muse App',auth:'client',metric:'subscription',sessionOnly:true,rememberSession:true},
   {id:'meta-muse',provider:'meta-muse',name:'Meta Muse Code',auth:'client',metric:'subscription',optIn:true},
   {id:'trae-cn',provider:'trae',name:'TRAE China',auth:'client',metric:'subscription',sessionOnly:true},
   {id:'antigravity',provider:'google-antigravity',name:'Google Antigravity',auth:'client',metric:'subscription',optIn:true},
@@ -81,7 +83,7 @@ export type SessionClient=Extract<Monitor,{sessionOnly:true}>['id']
 // launcher, account, region or source of credentials.
 export const desktopApps:Partial<Record<Monitor['id'],string[]>>={
   codex:['ChatGPT','Codex'],'claude-code':['Claude','Claude Desktop'],
-  grok:['Grok Build','Grok','Grok Bot'],'meta-muse':['Muse','Muse Code'],
+  grok:['Grok Build','Grok','Grok Bot'],'muse-app':['Muse','Muse App'],'meta-muse':['Muse Code'],
   antigravity:['Antigravity','Antigravity IDE'],cursor:['Cursor'],harness:['DeepSeek Harness'],
   kiro:['Kiro','Kiro CLI'],windsurf:['Devin','Windsurf'],'kimi-code':['Kimi','Kimi Code'],
   'trae-cn':['TRAE CN','TRAE China'],qoder:['Qoder'],'qoder-cn':['Qoder CN'],
@@ -108,7 +110,7 @@ export type CatalogClient='codex'|'copilot'|'grok'|'meta-muse'
 export function canListClient(id:unknown,meter:any,enabled:boolean,now=Date.now()):id is CatalogClient{
   if(id!=='codex'&&id!=='copilot'&&(!(id==='grok'||id==='meta-muse')||!enabled))return false
   if(meter?.id!==id||!Number.isSafeInteger(meter.at)||meter.at>now||now-meter.at>=60000)return false
-  if(id==='meta-muse'&&meter.error==='museNoAllowance')return true
+  if(id==='meta-muse'&&meter.error==='museNoAllowance')return !meter.usageFailed
   // Codex reports Unix seconds. Copilot uses null for unlimited entitlements.
   if(id==='copilot'||id==='codex'){
     if(meter.error||meter.notice||!Array.isArray(meter.rows)||!meter.rows.length)return false
@@ -235,6 +237,7 @@ export function matchesProvider(entry:Entry & {name:string},query:string){
 
 export function matchesClient(monitor:Monitor,query:string){
   const id=monitor.id==='antigravity-credits'?'antigravity':monitor.id
+  if(id==='muse-app'&&monitor.provider.includes(query))return true
   return [monitor.name,monitor.id,...desktopApps[id]??[]].some(name=>name.toLowerCase().includes(query))
 }
 

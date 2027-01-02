@@ -35,7 +35,7 @@ export const sources:Record<Monitor['id'],Source[]>={
  'mimo-plan':[],'mimo':[],'tokenhub':[],'tokenhub-hunyuan':[],'poe':[],
  'huggingface':[],'huggingface-org':[],'synthetic':[],'novita':[],'fal':[],'antigravity-credits':[],
  'ollama-cloud':[],'venice':[],'aihubmix':[],'qoder':[],'qoder-cn':[],'stepfun':[],'workbuddy':[],doubao:[],
- 'meta-muse':[],'trae-cn':[],bailian:[],grok:[],xai:[],antigravity:[],'ark-coding-plan':[],kiro:[],windsurf:[],
+ 'meta-muse':[],'muse-app':[],'trae-cn':[],bailian:[],grok:[],xai:[],antigravity:[],'ark-coding-plan':[],kiro:[],windsurf:[],
  cursor:[status('status.cursor.com'),publisher('Cursor')],
  harness:[status('status.deepseek.com'),...social('DeepSeek_AI')],
  deepseek:[status('status.deepseek.com'),...social('DeepSeek_AI')],

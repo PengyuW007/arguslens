@@ -20,7 +20,7 @@ test('distinguish local clients, CLI profiles, web sessions and credentials acro
   const groups={
     'Local sign-in':['grok','meta-muse','antigravity','antigravity-credits','ark-coding-plan','kiro','windsurf','aihubmix'],
     'CLI profile':['tokenhub','tokenhub-hunyuan'],
-    'Web sign-in':['cursor','bailian','trae-cn','doubao','workbuddy','stepfun','qoder','qoder-cn'],
+    'Web sign-in':['muse-app','cursor','bailian','trae-cn','doubao','workbuddy','stepfun','qoder','qoder-cn'],
     'Billing token':['huggingface','huggingface-org'],
     'Team key':['xai'],
     'API key':['mimo','mimo-plan','poe','venice','fal','ollama-cloud','synthetic','novita']

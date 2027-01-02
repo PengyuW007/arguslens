@@ -8,7 +8,7 @@ export type Language = 'zh' | 'en'
 export function languageOf(value:unknown):Language { return value==='en'?'en':'zh' }
 
 // Keep both translations together, including messages returned as codes by the main process.
-export const messages = {
+const baseMessages = {
   loginFailed:['登录失败或超时，请重试。','Sign-in failed or timed out. Please try again.'],
   museKeychain:['Muse 未能保存登录。请检查 macOS 登录钥匙串是否已解锁，再连接。','Muse could not save your sign-in. Check that your macOS login keychain is unlocked, then reconnect.'],
   loginWaiting:['请在三分钟内完成浏览器登录，然后返回这里查看连接状态。','Finish in your browser within three minutes, then check the account status here.'],
@@ -75,7 +75,7 @@ export const messages = {
   cliLaunch:["无法启动命令行工具。请检查执行权限和运行环境。","Could not start the CLI. Check executable permissions and runtime dependencies."],
   clientTimeout:["客户端响应超时，请稍后重试。","Client timed out. Retry in a moment."],
   clientNoAllowance:["客户端未返回额度。请确认该账号的套餐支持查询。","No allowance reported. Check whether your plan provides usage readings."],
-  museNoAllowance:["Muse Code 未返回订阅额度。请确认当前 Meta 账号是否包含 Muse Code 订阅。聊天应用和按量计费的 API 另计。","Muse Code reported no subscription allowance. Check whether this Meta account has a Muse Code subscription. Chat and pay-as-you-go API usage are separate."],
+  museNoAllowance:["Muse Code 未返回订阅额度。请确认当前 Meta 账号是否包含 Muse Code 订阅。聊天应用和按量计费的 API 另计。","Muse Code returned no allowance. Your remaining quota and plan status are unknown. Check Muse Code under Subscriptions in Meta Accounts Center. Chat and pay-as-you-go API usage are separate."],
   clientResponded:["客户端已响应","Client responded"],
   clientStale:["读数已过期。请在客户端更新用量后重试。","Reading expired. Refresh usage in the client and retry."],
   serviceUnavailable:["服务商暂时不可用，请稍后重试。","Provider temporarily unavailable. Try again later."],
@@ -748,6 +748,24 @@ export const messages = {
   zoomIn:['放大','Zoom in'], zoomOut:['缩小','Zoom out'], togglefullscreen:['切换全屏','Toggle full screen'],
   window:['窗口','Window'], minimize:['最小化','Minimize'], close:['关闭','Close']
 } as const satisfies Record<string,readonly [string,string]>
+
+const museSessionHelp=baseMessages.cursorHelp[0].replace('Cursor','muse.ai')
+  .replace(baseMessages.cursorDisconnect[0],baseMessages.pauseSource[0]+' / '+baseMessages.cursorDisconnect[0])
+
+export const messages = {
+  ...baseMessages,
+  setupMuseApp:[museSessionHelp,
+    'Sign in to muse.ai in the separate window to check the personal agent’s weekly allowance. ArgusLens remembers this local web session until you pause or disconnect. Muse Code has its own subscription.'],
+  musePauseScope:[museSessionHelp.slice(museSessionHelp.indexOf(baseMessages.pauseSource[0])),
+    'Pausing or disconnecting clears this local muse.ai session. Sign in again to resume checks.'],
+  museWeeklyTokens:[baseMessages.weekly[0]+' · '+baseMessages.remaining[0]+' Token','Weekly tokens left'],
+  museExtraTokens:[baseMessages.extraUsageBalance[0]+' · Token','Additional tokens left'],
+  billingPeriodEnd:[baseMessages.currentCycle[0]+' · '+baseMessages.endDate[0],'Billing period ends'],
+  museApiKey:[baseMessages.billingMode[0]+' · '+baseMessages.apiKey[0]+' · '+baseMessages.noPlanReading[0],
+    'Muse Code is using an API key. A stored API key takes priority over browser sign-in. Check the billing mode in the CLI.'],
+  museNoUsage:[baseMessages.noReadings[0]+baseMessages.retryProvider[0],
+    'Muse Code received no usage data. Try again later. Your plan status is unknown.']
+} as const
 
 export type Message = keyof typeof messages
 export function translate(lang:Language,key:Message):string {

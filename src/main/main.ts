@@ -4,7 +4,7 @@
 
 import {platformPreview} from './openai-window.ts'
 import {isBillingPage} from '../shared/openai-billing.ts'
-import {canListClient,desktopOnly,codexSetupUrl,clientGuides,monitors} from '../shared/connections.ts'
+import {canListClient,desktopOnly,codexSetupUrl,museSubscriptionsUrl,clientGuides,monitors} from '../shared/connections.ts'
 import {desktopKeys} from './desktop-auth.ts'
 import {rollups,bulletins,failedReadings} from './monitor.ts'
 import {desktop,desktopConfig} from './desktop.ts'
@@ -45,6 +45,7 @@ const files=userFiles(app.getPath('userData'))
 const {path,put,get}=files
 const cursor=cursorAccount(files)
 const sessions={
+ 'muse-app':consoleAccount('muse-app'),
  'trae-cn':consoleAccount('trae-cn'),doubao:consoleAccount('doubao'),bailian:consoleAccount('bailian'),workbuddy:consoleAccount('workbuddy'),
  stepfun:consoleAccount('stepfun'),qoder:consoleAccount('qoder'),'qoder-cn':consoleAccount('qoder-cn')
 }
@@ -213,7 +214,8 @@ app.whenReady().then(async()=>{
      return result
    },
    openBulletin:async value=>{
-     const url=isBillingPage(value)||value==='https://cursor.com/dashboard?tab=usage'||value===codexSetupUrl||Object.values(clientGuides).includes(value)
+     const url=isBillingPage(value)||value==='https://cursor.com/dashboard?tab=usage'||value===codexSetupUrl||
+       value===museSubscriptionsUrl||Object.values(clientGuides).includes(value)
        ?value:news.link(value)
      if(!url)return false
      await shell.openExternal(url)
@@ -334,7 +336,7 @@ app.whenReady().then(async()=>{
  w.once('closed',()=>{
    stopPolling()
    stop()
-   for(const account of Object.values(sessions))void account.disconnect()
+   for(const account of Object.values(sessions))account.close()
  })
 })
 app.on('window-all-closed',()=>app.quit())

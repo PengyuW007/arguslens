@@ -5,29 +5,39 @@
 import {BrowserWindow,session} from 'electron'
 import {randomUUID} from 'node:crypto'
 import {allowedPage,dashboardReady,sessionReading,pages} from './console-readings.ts'
-import type {SessionClient} from '../shared/connections.ts'
+import {monitors,type SessionClient} from '../shared/connections.ts'
 import {clientFailure} from './client-usage.ts'
 import {AccountError} from './adapters.ts'
 
 export function consoleAccount(id:SessionClient){
   const dashboard=pages[id]
+  const remember=monitors.some(m=>m.id===id&&'rememberSession' in m)
+  const partition=()=>session.fromPartition(remember?'persist:arguslens-'+id:id+'-'+randomUUID(),{cache:false})
+  let muse={}
   async function query(ses:Electron.Session,current:()=>boolean){
     return sessionReading(id,ses.fetch.bind(ses),current,async(url,name)=>{
       const cookies=await ses.cookies.get({url,name})
       if(cookies.length>1)throw new AccountError('invalidKey')
       return cookies[0]?.value
-    })
+    },muse)
   }
   let active:Electron.Session|undefined
   let login:BrowserWindow|undefined
   let initial:(Awaited<ReturnType<typeof query>>&{at:number})|undefined
   async function disconnect(){
     login?.destroy()
-    const previous=active
+    const previous=active??(remember?partition():undefined)
     active=initial=undefined
+    muse={}
     await previous?.clearStorageData()
   }
+  function close(){
+    if(!remember||login)void disconnect()
+  }
   async function read(current:()=>boolean){
+    // The quota manager checks saved consent before restoring a persistent session.
+    if(!current()||login)return
+    if(!active&&remember)active=partition()
     const ses=active
     if(!ses||!current())return
     if(initial){
@@ -43,10 +53,11 @@ export function consoleAccount(id:SessionClient){
   }
   async function connect(parent:BrowserWindow){
     if(login||active)return 'failed'
-    const ses=session.fromPartition(id+'-'+randomUUID(),{cache:false})
+    const ses=partition()
     ses.setPermissionCheckHandler(()=>false)
     ses.setPermissionRequestHandler((_wc,_permission,respond)=>respond(false))
-    ses.on('will-download',event=>event.preventDefault())
+    const denyDownload=(event:Electron.Event)=>event.preventDefault()
+    ses.on('will-download',denyDownload)
     const win=new BrowserWindow({parent,modal:true,width:960,height:760,autoHideMenuBar:true,
       webPreferences:{session:ses,sandbox:true,contextIsolation:true,nodeIntegration:false,devTools:false,webviewTag:false}})
     login=win
@@ -68,6 +79,8 @@ export function consoleAccount(id:SessionClient){
       try{
         const result=await query(ses,current)
         if(!current())return
+        if(remember)await ses.cookies.flushStore()
+        if(!current())return
         initial={...result,at:Date.now()}
         active=ses
         win.destroy()
@@ -75,7 +88,7 @@ export function consoleAccount(id:SessionClient){
         if(current()&&!(error instanceof AccountError&&error.code==='invalidKey')){
           failure=clientFailure(error).error
           // A signed-out dashboard may return HTML or a redirect while login is still in progress.
-          if(error instanceof AccountError&&error.code==='tooManyChecks')win.destroy()
+          if(remember||error instanceof AccountError&&error.code==='tooManyChecks')win.destroy()
         }
       }finally{checking=false}
     }
@@ -86,10 +99,12 @@ export function consoleAccount(id:SessionClient){
     await closed
     clearInterval(timer)
     clearTimeout(timeout)
+    ses.removeListener('will-download',denyDownload)
     login=undefined
     if(active===ses)return 'connected'
+    muse={}
     await ses.clearStorageData()
     return failure??'cancelled'
   }
-  return {read,connect,disconnect}
+  return {read,connect,disconnect,close}
 }

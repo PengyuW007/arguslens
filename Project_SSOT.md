@@ -12,6 +12,12 @@ This file is the authoritative record of what changed in ArgusLens and when. See
 
 ## Change history
 
+### 2027-01-02 - Separate Muse App and Muse Code quota checks
+
+- Detect the Muse desktop app independently of the Code CLI. Choose **Connect and sync** for Meta Muse App and sign in to muse.ai in the isolated window. Show weekly quota and optional plan, reset, token and billing details in the desktop list, cards and account panel. Reuse this web session across restarts until it expires or the user pauses or disconnects. Cover consent, action discovery, response validation and both window sizes with synthetic data.
+
+- Distinguish an empty allowance, API key billing and missing usage data in the desktop quota preview and connection details. Keep the recheck action and link to Meta’s subscription guide. Reject conflicting responses and prevent failed checks from enabling model listings. Cover these cases with synthetic CLI and bilingual window tests. Rebuild and restart ArgusLens to see the new diagnostics.
+
 ### 2027-01-02 - Clarify pending local clients on the desktop quota page
 
 - Label desktop app matches and CLI discovery separately from connection status. Count each shared Antigravity or Tencent launcher once in the preview and keep independent actions for its monitors. Preserve search, exclusions, active readings and manual connections. Cover these cases with synthetic detection and bilingual layout tests. Rebuild and restart the desktop app. No account changes are required.

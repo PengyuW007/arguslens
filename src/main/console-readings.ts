@@ -7,8 +7,10 @@ import {allowedBailianPage,bailianReading,dashboard,type SessionField} from './b
 import {AccountError,meter} from './adapters.ts'
 import {readAccountResponse} from './account-query.ts'
 import {traeReading} from './trae-reading.ts'
+import {museHome,museReading,type MuseCache} from './muse-app.ts'
 
 export const pages={
+  'muse-app':museHome,
   bailian:dashboard,
   'trae-cn':'https://www.trae.cn/',
   doubao:'https://www.doubao.com/chat/',
@@ -22,7 +24,9 @@ export function allowedPage(id:SessionClient,value:string){
   if(id==='bailian')return allowedBailianPage(value)
   try{
     const url=new URL(value)
-    return !url.username&&!url.password&&url.protocol==='https:'&&url.origin===new URL(pages[id]).origin
+    if(url.username||url.password||url.protocol!=='https:')return false
+    if(id==='muse-app'&&['https://auth.muse.ai','https://auth.meta.com','https://www.meta.com','https://accountscenter.meta.com'].includes(url.origin))return true
+    return url.origin===new URL(pages[id]).origin
   }catch{return false}
 }
 
@@ -35,20 +39,21 @@ export function dashboardReady(id:SessionClient,value:string){
 
 // Check that the private session still has the same grant when the result arrives.
 // The Chromium cookie jar handles authentication. Never build a Cookie header.
-export async function sessionReading(id:SessionClient,request:typeof fetch,current:()=>boolean,field:SessionField){
+export async function sessionReading(id:SessionClient,request:typeof fetch,current:()=>boolean,field:SessionField,muse?:MuseCache){
   if(!current())throw new AccountError('invalidKey')
   if(id==='bailian')return bailianReading(request,current,field)
   const name=id==='doubao'?'sessionid':id==='stepfun'?'Oasis-Token':undefined
   const grant=name?await field(pages[id],name):undefined
   if(name&&!grant)throw new AccountError('invalidKey')
   const webID=id==='stepfun'?await field(pages[id],'Oasis-Webid'):undefined
-  const reading=await consoleReading(id,request,current,webID)
+  const reading=await consoleReading(id,request,current,webID,muse)
   if(name&&grant!==await field(pages[id],name)||!current())throw new AccountError('invalidKey')
   return reading
 }
 
-export async function consoleReading(id:SessionClient,request:typeof fetch,current:()=>boolean,webID?:string){
+export async function consoleReading(id:SessionClient,request:typeof fetch,current:()=>boolean,webID?:string,muse?:MuseCache){
   if(!current())throw new AccountError('invalidKey')
+  if(id==='muse-app')return museReading(request,current,muse)
   if(id==='bailian')return bailianReading(request,current)
   if(id==='trae-cn')return traeReading(request,current)
   const url=new URL(pages[id])

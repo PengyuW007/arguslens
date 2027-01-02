@@ -53,11 +53,13 @@ writeFileSync(preload,`
    {id:'minimax-coding-plan',left:null,rows:[{period:'hours',hours:5,value:null}]}
  ]
  const plans=location.search.includes('plans')
- const optional=['meta-muse','trae-cn','tokenhub','tokenhub-hunyuan','antigravity-credits','aihubmix','qoder','qoder-cn','stepfun',
+ const optional=['muse-app','meta-muse','trae-cn','tokenhub','tokenhub-hunyuan','antigravity-credits','aihubmix','qoder','qoder-cn','stepfun',
    'workbuddy','doubao','bailian','grok','antigravity','ark-coding-plan','kiro','windsurf']
  const enabledClients=Object.fromEntries(optional.map(id=>[id,true]))
  const planRows=[{period:'subscription',value:25}]
  const readings=[
+   {id:'muse-app',left:62,planName:'Power',weeklyTokens:'310M',additionalTokens:'12.5M',billingPeriodEnd:Date.now()+1209600000,
+     rows:[{period:'weekly',value:62,reset:Date.now()+345600000}]},
    {id:'meta-muse',left:0,rows:[{group:'Session',period:'subscription',value:0},{period:'weekly',value:78}]},
    {id:'trae-cn',left:null,creditsTotal:0,creditsLeft:0,creditsUsed:2,rows:[{period:'subscription',value:null}]},
    {id:'mimo-plan',left:25,rows:planRows,creditsLeft:25,creditsTotal:100},
@@ -767,12 +769,12 @@ async function test(win){
    await until("document.querySelector('.quota-switch')")
    for(const layout of ['first','last']){
      await press('.quota-switch button:'+layout+'-child')
-     await until("document.querySelectorAll('.quota-summary,.quota-card').length===28")
+     await until("document.querySelectorAll('.quota-summary,.quota-card').length===29")
      await run("document.querySelector('.expand-all')?.click()")
      await until("document.body.innerText.includes('Base credits left')")
      const content=await run("document.body.textContent")
      for(const field of ['Team ...123456','USD 0','Extra usage balance','Premium','Claude and GPT models','Volcengine Ark Coding Plan'])assert.ok(content.includes(field),content)
-     for(const value of ['Meta Muse Code','Session','TRAE China','Credits used','0 points','0 credits','Bundled credits','Package expires',
+     for(const value of ['Meta Muse App','310M','12.5M','Billing period ends','Meta Muse Code','Session','TRAE China','Credits used','0 points','0 credits','Bundled credits','Package expires',
        'Next credit expiry','USD <0.01','Frozen funds',width===940?'Included allowance':'Included balance'])assert.ok(content.includes(value),value)
      assert.ok(!content.includes(translate('en','unlimitedWindow')))
      await fits('body,.quota-line,.quota-card,.card-period')
@@ -785,7 +787,7 @@ async function test(win){
    const methods=await run("document.querySelector('.connection-scroll').textContent")
    for(const label of ['Local sign-in','CLI profile','Team key','API key','Web sign-in','Billing token'])assert.ok(methods.includes(label),label)
    await capture('billing-methods-'+width)
-   for(const [term,count] of [['local sign-in',13],['web sign-in',8],['cli profile',2],['billing token',2],['team key',1],['api key',26],['',null]]){
+   for(const [term,count] of [['local sign-in',13],['web sign-in',9],['cli profile',2],['billing token',2],['team key',1],['api key',26],['',null]]){
      await run(`(()=>{
        const input=document.querySelector('.connection-tools input')
        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(term)})
@@ -793,7 +795,7 @@ async function test(win){
      })()`)
      await until("document.querySelectorAll('.provider-row').length"+(count?'==='+count:'>28'))
    }
-   for(const name of ['Meta Muse Code','TRAE China','Doubao Membership','Xiaomi MiMo Token Plan','Xiaomi MiMo API','Tencent TokenHub Personal','Tencent TokenHub Hunyuan','Poe','Hugging Face','Hugging Face Organization','Synthetic','Novita AI','fal.ai',
+   for(const name of ['Meta Muse App','Meta Muse Code','TRAE China','Doubao Membership','Xiaomi MiMo Token Plan','Xiaomi MiMo API','Tencent TokenHub Personal','Tencent TokenHub Hunyuan','Poe','Hugging Face','Hugging Face Organization','Synthetic','Novita AI','fal.ai',
      'Antigravity Model Credits','Ollama Cloud','Venice AI','AIHubMix','Qoder Global','Qoder China','StepFun Step Plan (CN)','WorkBuddy / CodeBuddy',
      'xAI API prepaid','Google Antigravity','Volcengine Ark Coding Plan','Bailian Coding Plan','Grok Build','Kiro','Windsurf']){
      await run("[...document.querySelectorAll('.provider-row')].find(e=>e.textContent.includes('"+name+"')).click()")
