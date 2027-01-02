@@ -38,7 +38,7 @@ Downloads can be several hundred megabytes. ArgusLens verifies the pinned releas
 
 ## Diagnose a missing reading
 
-In **Subscription & quota**, **Found on this device · Pending** shows local clients awaiting setup or a reading. A client already shown in the quota list or cards does not repeat here. **App** means a matching desktop application name, **CLI** means an executable command-line tool and **App + CLI** means both were found. Hover over the label for details. These labels do not confirm a login or subscription.
+In **Subscription & quota**, **Found on this device** shows local clients awaiting setup or a reading. Check the status beside each client. A client already shown in the quota list or cards does not repeat here. **App** means a matching desktop application name, **CLI** means an executable command-line tool and **App + CLI** means both were found. Hover over the label for details. These labels do not confirm a login or subscription.
 
 Each group counts as one client when you expand the list. The Antigravity CLI (`agy`) supports model quotas and model credits. The Tencent CLI (`tccli`) supports TokenHub Personal and Hunyuan. Select a monitor within the group to open its own connection settings. Connecting or hiding one leaves the other available.
 
@@ -48,7 +48,15 @@ A desktop app, a command-line tool (CLI), a signed-in account and a readable all
 
 After a recent account response, opening Codex, GitHub Copilot, Grok Build or Muse Code can show recognized models from the selected client first. Look for **Listed by client**. This list can vary by version, policy and client configuration. Muse can return a catalog without a subscription allowance. The catalog does not confirm inference access. If Copilot only returns `auto`, the panel indicates automatic selection separately from named models. Connection details show available subscription windows for Codex, Copilot, Claude Code and Kimi Code, including unlimited Copilot entitlements. A missing or empty list does not invalidate a quota reading.
 
-If Meta approves the device but Muse cannot save the sign-in, check that your macOS login keychain is available and unlocked before selecting **Connect and check** again. If Muse reports `no_allowance`, check the subscription on the [Meta account](https://dev.meta.ai/docs/muse-code/auth). Reinstalling the CLI will not create a subscription allowance.
+Select **Meta Muse Code** to see the latest check. **Client responded** means the CLI answered without a usable quota. The response alone cannot establish whether you have a subscription or how much remains.
+
+- **No subscription reading** (`no_allowance`) means Muse returned an empty allowance. Check **Subscriptions → Muse Code** in Meta Accounts Center for the account used by the CLI. Muse chat and separately billed API usage do not provide this reading.
+- **API key** (`api_key`) means the CLI reported key-based access. ArgusLens removes inherited API keys for the check. A key stored by the CLI can still take [priority over browser sign-in](https://dev.meta.ai/docs/muse-code/auth). Check the CLI billing mode.
+- **No readings available** means the CLI reported no usage data. Retry later. An expired reading, an unexpected response and a sign-in failure have separate messages.
+
+On a compatible CLI, [Meta recommends `muse usage`](https://dev.meta.ai/docs/muse-code/subscriptions) to check the five-hour and weekly windows without a model turn. Select **Check signed-in client** to refresh ArgusLens. If the CLI shows percentages but ArgusLens still has no reading, report the CLI version and the message shown in ArgusLens. Keep account details and raw output private.
+
+If Meta approves the device but Muse cannot save the sign-in, check that your macOS login keychain is available and unlocked before selecting **Connect and check** again.
 
 | What you see | What to check |
 | --- | --- |
@@ -103,6 +111,7 @@ ArgusLens checks these connections once a minute. Choose **Disconnect** to stop 
 | Account | Setup and scope |
 | --- | --- |
 | Grok Build (shared) | Install the [Grok Build TUI](https://docs.grok.com/build/agents-window/help/getting-started/install) separately from the Agents Window or Grok Bot. Run `grok login` to sign in. Version 2 reports its weekly or monthly pool. If the CLI leaves the period unnamed, the reading shows the remaining percentage and reset under Subscription. Version 1 uses an unambiguous first-party login in `~/.grok/auth.json` to query SuperGrok billing. An explicit extra balance appears separately. Chat, Bot and Build shares are never added together. |
+| Meta Muse App | Choose **Connect and sync** and sign in to [muse.ai](https://muse.ai/) in the separate window. The desktop app name helps ArgusLens find this connection. Your first check needs a web sign-in even if you use the native app. The [personal agent subscription](https://www.meta.com/help/subscriptions/1021145227643680/) has its own weekly reading. Plan, reset time, remaining tokens, extra balance and billing period end appear when available. |
 | Meta Muse Code | Run `muse login` in the separate [Muse Code CLI](https://dev.meta.ai/docs/muse-code) 1.4.20 or later with [subscription access](https://dev.meta.ai/help/subscriptions/what-is-a-muse-code-subscription). ArgusLens reads the session and weekly allowances that `muse usage --json` supplies. A response of `no_allowance` means no subscription reading is available for this account. It does not mean 0% remaining. The chat app and API spend are outside this check. |
 | Cursor | Choose **Sign in to Cursor** to authorize a persistent dashboard session. A confirmed unified X subscription shows one shared weekly pool in place of legacy monthly figures. When both clients supply weekly readings, Grok Build takes priority even if the logins differ. Pause Grok Build to see the Cursor login's pool. |
 | Google Antigravity | Install [Antigravity CLI](https://antigravity.google/docs/getting-started/?app=antigravity&tab=cli) 1.5.22 or later and run `agy login` with Google. The app shows the percentage remaining per model group and period. Gemini Apps and AI credit balances are separate. |
@@ -118,6 +127,8 @@ ArgusLens checks these connections once a minute. Choose **Disconnect** to stop 
 | WorkBuddy / CodeBuddy | Use the WorkBuddy China sign-in for the shared credit packages. The total covers packages in the dashboard summary. Individual rewards and reset dates can differ. |
 | Doubao Membership | Sign in to Doubao China to check personal quota windows. This excludes enterprise seats, campaign gifts and Volcengine Ark. |
 | TRAE China | Sign in on the China website to check remaining credits, total capacity and any overage. The summary does not establish individual package reset times or international plan usage. |
+
+Muse App checks the subscription settings on the website without sending a chat message. This web interface can change. A failed check leaves the allowance unknown. The separate window can grant wider account access. ArgusLens keeps that web session locally across restarts and never imports the native app or browser login. Pause or disconnect to clear the local web session. If it expires, disconnect and choose **Connect and sync** again. Muse Code continues to use its own CLI login.
 
 Bailian, Qoder, StepFun, WorkBuddy, Doubao and TRAE China use separate temporary sign-in windows. Choose **Connect and sync** and complete sign-in there. These sessions can carry broader access. The app checks for a reading every five seconds during sign-in for up to five minutes. Close the window to cancel. Pausing, disconnecting or quitting clears the session. If login expires, disconnect and reconnect. Some external login flows may be unavailable in the private window.
 
@@ -188,7 +199,7 @@ Open account connection settings and select a source. **Detected only** and **Ca
 
 The choice survives rescans and restarts on this device. It covers the source even when you switch accounts in a client. Codex and OpenAI API have separate controls. Pausing stops quota checks, related alerts and publication of that reading. Other devices keep their own readings. Previously uploaded data can remain visible until this device successfully syncs again. Usage history and any enabled history sharing continue.
 
-Pausing keeps keys and sign-ins. Resume first to remove a saved key or disconnect the Cursor dashboard session. Neither monitoring control signs you out of a third-party client or edits OpenCode settings. Paused Go or Codex quota cannot verify a routing choice. Routing can stop if no eligible alternative remains.
+Pausing keeps saved keys and external client sign-ins. It clears the Muse App web session and temporary console sessions. Resume first to remove a saved key or disconnect the Cursor dashboard session. Neither monitoring control signs you out of a third-party client or edits OpenCode settings. Paused Go or Codex quota cannot verify a routing choice. Routing can stop if no eligible alternative remains.
 
 ArgusLens checks the local Codex CLI and configured usage monitors at startup and once a minute. Connection-only monitors run at startup and on demand. These checks never run inference or send prompts or project files.
 

@@ -154,6 +154,28 @@ function aiHubMix(data:any){
   return wallet(units/500000)
 }
 
+function museApp(data:any){
+  const sub=data.subscription,usage=sub?.usage
+  const used=usage?.percentUsed,reset=usage?.resetsAt
+  if(data.success!==true||data.error||sub?.error||!Number.isFinite(used)||used<0||used>100||
+    reset!=null&&(!Number.isSafeInteger(reset)||reset<1e9||reset>=1e10))throw Error()
+  const row=window('weekly',100-used,reset)
+  const tier=sub.tier?.name??sub.usageRowLabel
+  const planName=typeof tier==='string'&&/^(?:Muse )?(?:Free|Power|Maximum)(?: plan)?$/i.test(tier)?tier:undefined
+  // These are rounded display labels. Never derive token totals from percentages or prices.
+  function tokens(raw:unknown){
+    if(typeof raw!=='string'||raw.length>100)return
+    return /(?:^|\()(\d{1,12}(?:\.\d{1,4})?[KMB]?) tokens left\)?$/i.exec(raw)?.[1]
+  }
+  const topup=Number.isSafeInteger(sub.topupTotal)&&sub.topupTotal>0&&Number.isSafeInteger(sub.topupBalance)&&
+    sub.topupBalance>=0&&sub.topupBalance<=sub.topupTotal
+  const additionalTokens=topup?tokens(sub.topupRowValueLabel):undefined
+  const end=sub.agreement?.currentPeriodEndTime
+  return {rows:[row],left:row.value,planName,weeklyTokens:tokens(sub.usageRowValueLabel),additionalTokens,
+    extraUSD:topup&&!additionalTokens?sub.topupBalance/1e6:undefined,
+    billingPeriodEnd:Number.isSafeInteger(end)&&end<1e10&&end*1000>Date.now()?end*1000:undefined}
+}
+
 function museCode(data:any){
   const info=data.allowance
   const now=Date.now()
@@ -265,6 +287,7 @@ function hubCredits(data:any){
 }
 
 export const billingAdapters={
+  'muse-app':{client:'muse-app',parse:museApp},
   'meta-muse':{client:'meta-muse',parse:museCode},
   'trae-cn':{client:'trae-cn',parse:traeChina},
   doubao:{client:'doubao',parse:doubao},

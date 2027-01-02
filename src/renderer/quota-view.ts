@@ -24,10 +24,19 @@ export function localAccount(m:Monitor|undefined,meter:any){
  return m.auth==='client'||m.auth==='desktop'
 }
 
+// A completed check can explain why no subscription window is available.
+function museStatus(error?:string){
+ if(error==='museNoAllowance')return 'noPlanReading'
+ if(error==='museApiKey')return 'apiKey'
+ if(error==='museNoUsage')return 'noReadings'
+}
+
 // Desktop filters distinguish a supported client awaiting data from an unsupported provider.
 export function accountState(monitor:Monitor|undefined,saved:boolean,meter:any,local:boolean){
  if(!monitor&&!local)return 'providerDirectory'
- if(['codexMissing','cliMissing','cliVersion','clientNoAllowance','museNoAllowance','clientStale','tccliProfile','kimiRegion'].includes(meter?.error))return 'pendingCheck'
+ const muse=monitor?.id==='meta-muse'&&museStatus(meter?.error)
+ if(muse)return muse
+ if(['codexMissing','cliMissing','cliVersion','clientNoAllowance','clientStale','tccliProfile','kimiRegion'].includes(meter?.error))return 'pendingCheck'
  if(monitor&&meter?.rows?.length&&(desktopOnly(monitor.id)||monitor.id==='cursor')&&!meter.error&&!currentReading(meter))return 'pendingCheck'
  if(monitor?.auth==='client'||monitor?.auth==='desktop'){
    if(!meter)return local?'pendingCheck':'providerDirectory'
@@ -62,11 +71,12 @@ export function pendingClients(installed:Installations,dashboard:{
    const reading=dashboard.meters.find(r=>r.id===m.id)
    if(reading?.notice==='sharedPool')return []
    const error=reading?.error
-   const label:Message=found.cli===false?'needsCli':
-     error==='museNoAllowance'||error==='clientNoAllowance'?'noPlanReading':
+   const muse=m.id==='meta-muse'&&found.cli&&museStatus(error)
+   const label:Message=found.cli===false?'needsCli':muse?muse:
+     error==='clientNoAllowance'?'noPlanReading':
      ['clientSignedOut','codexSignedOut','harnessSignedOut','cursorExpired'].includes(error??'')?'signInNeeded':
      error&&error!=='cliMissing'&&error!=='codexMissing'?'needsAttention':reading?'pendingCheck':'connect'
-   return [{id:m.id,name:m.name,label,checked:!!reading}]
+   return [{id:m.id,name:m.name,label,responded:!!muse,checked:!!reading}]
  })
  return Array.from(Map.groupBy(pending,m=>sharedTools[m.id]??m.id),([key,options])=>{
    const id=options[0].id

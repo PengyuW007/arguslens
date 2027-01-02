@@ -303,6 +303,11 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
    const plan=m.cursorPlan
    const cursorDetails:[string,React.ReactNode][]=[]
    if(m.planName)cursorDetails.push([t('cursorTier'),m.planName])
+   if(m.id==='muse-app'){
+     if(m.weeklyTokens)cursorDetails.push([t('museWeeklyTokens'),m.weeklyTokens])
+     if(m.additionalTokens)cursorDetails.push([t('museExtraTokens'),m.additionalTokens])
+     if(m.billingPeriodEnd)cursorDetails.push([t('billingPeriodEnd'),stamp(m.billingPeriodEnd)])
+   }
    if(m.id==='codex'&&m.codexCredits!=null)cursorDetails.push([t('codexCredits'),<Count value={m.codexCredits}/>])
    if(m.id==='harness'&&m.profileUnavailable){
      cursorDetails.push([t('accountProfile'),m.profileBlock==='blocked'?t('blockedProfile'):
@@ -433,14 +438,14 @@ export function Quota({query,setQuery,folded,setFolded,analyze,news,navigate,api
      <AccountTools {...{ui,query,setQuery,layout,switchLayout}} count={visible.length} total={meters.length}
        canExpand={names.length>0} allOpen={names.every(expanded)} toggle={open=>toggle(names,open)}/>
      {!!pending.length&&<div className="local-clients">
-       <b>{t('installedClients')} · {t('pendingCheck')}</b>
+       <b>{t('installedClients')}</b>
        {pending.slice(0,limit).map(({key,app,cli,tool,options})=>{
          const evidence=[app&&t('appHint'),cli&&t('cliFound')].filter(Boolean).join(' · ')
          return <div key={key} className="local-client" role="group" aria-label={evidence}>
            <small title={evidence}>{[app&&'App',cli&&'CLI'].filter(Boolean).join(' + ')}{cli&&tool&&' · '+tool}</small>
-           {options.map(({id,name,label})=>
+           {options.map(({id,name,label,responded})=>
              <button key={id} aria-haspopup="dialog" onClick={()=>{openMonitor(id);showSettings('accounts')}}>
-               {name} <span>{t(label)} ›</span>
+               {name} <span>{responded&&t('clientResponded')+' · '}{t(label)} ›</span>
              </button>)}
          </div>
        })}

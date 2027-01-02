@@ -223,7 +223,7 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    const {enabled={},excluded={},versions={}}=readPreferences()
    if(state==='connect'||state==='disconnect'){
      if(!monitor||excluded[uid])return 'failed'
-     if('optIn' in monitor){
+     if('optIn' in monitor||'rememberSession' in monitor){
        if(state==='connect')enabled[monitor.id]=true
        else delete enabled[monitor.id]
      }else if(!('sessionOnly' in monitor))return 'failed'
@@ -232,6 +232,7 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    else return 'failed'
    if(monitor){
      const id=monitor.id
+     if('rememberSession' in monitor&&state!=='connect')delete enabled[id]
      connected.delete(id)
      if(id==='codex')codexAccount=undefined
      // Invalidate the routing cache before changing visibility, including on resume.
@@ -264,7 +265,7 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
    }
    if(monitor.auth==='client'){
      if(!commands.clients)return
-     if('optIn' in monitor&&prefs.enabled?.[monitor.id]!==true)return
+     if(('optIn' in monitor||'rememberSession' in monitor)&&prefs.enabled?.[monitor.id]!==true)return
      let remote,result
      try{
        let paths=commands.clients
@@ -366,7 +367,7 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
  // The user may have installed a client or signed in outside ArgusLens.
  // Leave service failures and established accounts to the minute poll.
  const setupErrors=new Set(['codexMissing','codexSignedOut','codexLogin','harnessSignedOut','clientSignedOut',
-   'cliMissing','cliVersion','tccliProfile','clientNoAllowance','museNoAllowance'])
+   'cliMissing','cliVersion','tccliProfile','clientNoAllowance','museNoAllowance','museApiKey'])
  async function resumeClients(){
    while(pending){
      if(polling)return pending
@@ -471,7 +472,7 @@ export function createQuotas(files:ReturnType<typeof userFiles>,safeStorage:KeyS
   const preferCLI=visibleMeters.some(m=>m.id==='grok'&&m.rows?.[0]?.period==='weekly')
   const metersForDisplay=visibleMeters.map(m=>m.sharedGrok&&preferCLI&&currentReading(m,now)?
     {id:m.id,at:m.at,identity:m.identity,cursorEnabled:true,sharedGrok:true,notice:'sharedPool',left:null}:m)
-  for(const m of monitors)if('sessionOnly' in m)enabled[m.id]=clients.has(m.id)
+  for(const m of monitors)if('sessionOnly' in m&&!('rememberSession' in m))enabled[m.id]=clients.has(m.id)
   return {enabledClients:enabled,savedKeys,meters:metersForDisplay,excluded}
  }
  return {monitoring,blocked,sync,resumeClients,stop:()=>{stopped=true},syncRouting:()=>sync('routing'),save,status,refresh}

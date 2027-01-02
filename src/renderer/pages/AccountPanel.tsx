@@ -11,7 +11,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {ModelList,StatusBadge} from './ModelList'
 import {SavedKey} from './SavedKey'
 import {accountState,connectionMethod,localAccount} from '../quota-view'
-import {canListClient,clientListings,codexSetupUrl,clientGuides,isDashScope,accountModels,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
+import {canListClient,clientListings,codexSetupUrl,museSubscriptionsUrl,clientGuides,isDashScope,accountModels,directory,matchesModel,matchesProvider,type Catalog,type Discovery} from '../../shared/connections'
 import type {ViewerClock} from '../../shared/useSystemTime'
 import {displayValue,type Language,type Message} from '../../shared/i18n'
 
@@ -36,6 +36,7 @@ const instructions:Record<string,Message>={
   'doubao':'setupDoubao',
   'workbuddy':'setupWorkbuddy',
   'bailian':'setupBailian',
+  'muse-app':'setupMuseApp',
   'meta-muse':'setupMetaMuse',
   'trae-cn':'setupTraeCn',
   'grok':'setupGrok',
@@ -130,9 +131,8 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
     const state=hidden??(optional&&!dashboard.enabledClients?.[monitor.id]?'canConnect':
       install?.cli===false&&(installed||meter)?'pendingCheck':accountState(monitor,saved,meter,installed||entry.sources.size>0))
     const badge=hidden||install?.cli===false?state:
-      ['codexSignedOut','clientSignedOut','harnessSignedOut','cursorExpired'].includes(meter?.error)?'signInNeeded':
-      meter?.error==='museNoAllowance'?'noPlanReading':state
-    const category=state==='pendingCheck'||state==='checkFailed'?'needsAttention':state
+      ['codexSignedOut','clientSignedOut','harnessSignedOut','cursorExpired'].includes(meter?.error)?'signInNeeded':state
+    const category=['pendingCheck','checkFailed','noPlanReading','noReadings','apiKey'].includes(state)?'needsAttention':state
     const models=accountModels(entry.models,meter?.rows?.[0]?.models)
     const method=connectionMethod(monitor,lang)
     const detected=installed||entry.sources.size>0||install?.cli!==false&&localAccount(monitor,meter)
@@ -174,7 +174,7 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
     const xai=monitor?.id==='xai'
     const pause=item.hidden?item.hidden==='monitorPaused':enabled||saved||meter?.cursorEnabled||state==='connected'
     const controls=(monitor||sources.size>0||item.hidden)&&<div className="monitor-control">
-      <small>{t(pause?'monitorScope':'ignoreScope')}</small>
+      <small>{t(!pause?'ignoreScope':id==='muse-app'?'musePauseScope':'monitorScope')}</small>
       <button disabled={busy||remove} onClick={()=>act('monitoring',{
         uid:item.uid,state:item.hidden?'restore':pause?'monitorPaused':'monitorIgnored'
       })}>{t(item.hidden?(pause?'resumeSource':'restoreSource'):(pause?'pauseSource':'ignoreSource'))}</button>
@@ -188,7 +188,7 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
     const step=codex&&['Get-AppxPackage','launch','initialize','account/read','account/rateLimits/read','apiKey','amazonBedrock'].includes(meter?.codexStep)?meter.codexStep:null
     const source=codex&&['Desktop','CLI'].includes(meter?.codexSource)?'Codex '+meter.codexSource:null
     const install=item.install
-    const noAllowance=install?.cli!==false&&meter?.error==='museNoAllowance'
+    const noAllowance=state==='noPlanReading'||state==='apiKey'||state==='noReadings'
     const guide=monitor&&clientGuides[monitor.id]
     const cliFound=install?.cli===true
     const lastMissing=meter?.error==='cliMissing'||meter?.error==='codexMissing'
@@ -211,8 +211,8 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
     const automatic=id==='copilot'&&listed?.includes('auto')
     const clientIds=automatic?listed?.filter(name=>name!=='auto'):listed
     const setup=optional&&<>
-      {!noAllowance&&<p>{t(cliFound&&monitor.id==='grok'?'grokReady':cliFound&&monitor.id==='meta-muse'?'museReady':instructions[monitor.id])}</p>}
-      {'sessionOnly' in monitor&&monitor.id!=='bailian'&&<p>{t('privateScope')}</p>}
+      {(id!=='meta-muse'||missing||!meter||item.badge==='signInNeeded')&&<p>{t(cliFound&&monitor.id==='grok'?'grokReady':cliFound&&monitor.id==='meta-muse'?'museReady':instructions[monitor.id])}</p>}
+      {'sessionOnly' in monitor&&!('rememberSession' in monitor)&&monitor.id!=='bailian'&&<p>{t('privateScope')}</p>}
       {guide&&(missing||meter?.error==='cliVersion')&&<button onClick={()=>api.openBulletin(guide)}>{t('installGuide')} ↗</button>}
       <small>{t('pollScope')}</small>
     </>
@@ -240,6 +240,10 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
               {step&&<small> · {[source,step==='apiKey'?t('apiKey'):step,meter.codexTimeout&&displayValue(lang,'timeout')].filter(Boolean).join(' · ')}</small>}
             </p>}
           {!missing&&meter?.notice&&<p>{t(meter.notice)}</p>}
+          {noAllowance&&<div>
+            <code>muse usage --json{state==='noPlanReading'?' · no_allowance':state==='apiKey'?' · api_key':''}</code>
+            {' '}<button onClick={()=>api.openBulletin(museSubscriptionsUrl)}>Muse Code · {t('subscription')} ↗</button>
+          </div>}
         </div>}
         {item.hidden?<>{controls}{feedback}</>:<>
         {!monitor&&feedback}
@@ -269,6 +273,7 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
           <p>{t(router?'routerConsent':'clientConsent')}</p>
         </>}
         {state==='connected'&&(optional||codex||id==='copilot'||id==='claude-code'||id==='kimi-code')&&!!meter?.rows?.length&&<div className="client-readings">
+            {id==='muse-app'&&meter.planName&&<div><small>{t('cursorTier')}</small><strong>{meter.planName}</strong></div>}
             {meter.rows.map((row:any,index:number)=>{
               const title=row.group==='Session'?t('sessionWindow'):row.group
               const period=row.period==='hours'?number(row.hours)+' '+t('hours'):
@@ -284,6 +289,12 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
                 {!!reset&&<small>{t('reset')} · {time(reset)}</small>}
               </div>
             })}
+            {id==='muse-app'&&<>
+              {meter.weeklyTokens&&<div><small>{t('museWeeklyTokens')}</small><strong>{meter.weeklyTokens}</strong></div>}
+              {meter.additionalTokens&&<div><small>{t('museExtraTokens')}</small><strong>{meter.additionalTokens}</strong></div>}
+              {meter.extraUSD!=null&&<div><small>{t('extraUsageBalance')}</small><strong>USD {formatMoney(meter.extraUSD,'USD')}</strong></div>}
+              {meter.billingPeriodEnd&&<div><small>{t('billingPeriodEnd')}</small><strong>{time(meter.billingPeriodEnd)}</strong></div>}
+            </>}
           </div>}
         {automatic&&<p className="copilot-auto">{t('copilotAuto')}</p>}
         {optional&&(state==='connected'||noAllowance||guided)?
@@ -358,9 +369,9 @@ export function AccountPanel({lang,api,dashboard,busy,msg,act,t,time,clock,numbe
         {!monitor&&<p>{t('noMonitor')}</p>}
         </>}
         <small>{[...Array.from(sources,t),...(item.online?['Models.dev']:[])].join(' · ')}</small>
-        {listable&&!clientIds&&!models.size?<p>{t('loadingClientModels')}</p>:
+        {id!=='muse-app'&&(listable&&!clientIds&&!models.size?<p>{t('loadingClientModels')}</p>:
           <ModelList models={clientIds?.length?clientListings(models,clientIds):models} access={meter?.rows?.[0]?.models?meter.rows[0]:undefined}
-            initial={matchesProvider(item,query)?'':search} t={t} number={number}/>}
+            initial={matchesProvider(item,query)?'':search} t={t} number={number}/>)}
       </div>
       {!item.hidden&&monitor&&<div className="form-actions">
         {remove?<>

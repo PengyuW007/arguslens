@@ -37,7 +37,8 @@ writeFileSync(preload,`
  if(local){
    delete installations.harness
    delete installations.copilot
-   installations['meta-muse'].cli=true
+   installations['meta-muse']={cli:true}
+   installations['muse-app']={app:true}
    for(const id of ['claude-code','antigravity-credits','tokenhub-hunyuan','ark-coding-plan','aihubmix'])installations[id]={cli:true}
    meters.splice(2,meters.length,
      {id:'grok',at:Date.now(),rows:[{period:'subscription',value:87}]},
@@ -84,6 +85,12 @@ writeFileSync(preload,`
      }
      if(meter.error==='clientSignedOut'){
        meter.error='museNoAllowance'
+       meter.at=Date.now()
+       return meter.error
+     }
+     if(meter.error==='museNoAllowance'||meter.error==='museApiKey'){
+       meter.error=meter.error==='museNoAllowance'?'museApiKey':'museNoUsage'
+       meter.at=Date.now()
        return meter.error
      }
      delete meter.error
@@ -111,6 +118,12 @@ writeFileSync(preload,`
    },
    clientModels:async id=>id==='meta-muse'?['muse-ember-1.0','muse-spark-1.3']:id==='grok'?['grok-1']:id==='copilot'?['auto']:[],
    monitoring:async({uid,state})=>{
+     if(local&&uid==='monitor:muse-app'&&state==='connect'){
+       enabledClients['muse-app']=true
+       meters.push({id:'muse-app',left:64,at:Date.now(),rows:[{period:'weekly',value:64,reset:Date.now()+604800000}],
+         weeklyTokens:'320M',additionalTokens:'1.25B',planName:'Power',billingPeriodEnd:Date.now()+1209600000})
+       return 'monitorUpdated'
+     }
      if(fail){fail=false;return 'failed'}
      if(state==='restore')delete excluded[uid]
      else excluded[uid]=state
@@ -212,13 +225,41 @@ async function test(win){
    await wait('nav button:nth-child(2)')
    await click('nav button:nth-child(2)')
    await wait('.local-clients button[aria-expanded]')
-   assert.equal(await run("document.querySelector('.local-clients button[aria-expanded]').textContent"),'+6')
+   assert.equal(await run("document.querySelector('.local-clients button[aria-expanded]').textContent"),'+7')
    await click('.local-clients button[aria-expanded]')
    await capture('local-clients')
    assert.deepEqual(await run("[...document.querySelectorAll('.local-client small')].map(e=>e.innerText)"),
-     ['App','App + CLI','CLI','CLI','CLI · agy','CLI','CLI','CLI · tccli','CLI'])
-   assert.equal(await run("document.querySelectorAll('.local-client button').length"),11)
+     ['App','App','CLI','CLI','CLI','CLI · agy','CLI','CLI','CLI · tccli','CLI'])
+   assert.equal(await run("document.querySelectorAll('.local-client button').length"),12)
    assert.doesNotMatch(await run("document.querySelector('.local-clients').innerText"),/Grok|Codex/)
+   assert.equal(await run("document.querySelector('.local-clients>b').innerText"),translate(lang,'installedClients'))
+   const appButton="[...document.querySelectorAll('.local-client button')].find(e=>e.innerText.includes('Meta Muse App'))"
+   await run(appButton+'.click()')
+   await wait('.connection-detail')
+   const appText=()=>run("document.querySelector('.connection-detail').innerText")
+   assert.ok((await appText()).includes(translate(lang,'setupMuseApp')))
+   assert.ok(!(await appText()).includes(translate(lang,'privateScope')))
+   assert.ok(!(await appText()).includes(translate(lang,'cliFound')))
+   await capture('muse-app-setup')
+   await click('.form-actions .primary')
+   await wait('.client-readings strong')
+   for(const label of ['Power','64%','320M','1.25B',translate(lang,'billingPeriodEnd')])assert.ok((await appText()).includes(label))
+   assert.equal(await run("document.querySelectorAll('.setup-client,.account-login').length"),0)
+   assert.ok((await appText()).includes(translate(lang,'musePauseScope')))
+   assert.ok(!(await appText()).includes(translate(lang,'monitorScope')))
+   await capture('muse-app-detail')
+   await run("document.querySelector('dialog').close()")
+   await wait('.quota-page:not(:has(dialog))')
+   await capture('muse-app-connected')
+   assert.equal(await run('!!'+appButton),false)
+   const museButton="[...document.querySelectorAll('.local-client button')].find(e=>e.innerText.includes('Meta Muse Code'))"
+   assert.equal(await run(museButton+".querySelector('span').innerText"),translate(lang,'clientResponded')+' · '+translate(lang,'noPlanReading')+' ›')
+   await run(museButton+'.click()')
+   await wait('.connection-tools [data-state=noPlanReading]')
+   await click('.connection-result button')
+   assert.equal(await run('document.documentElement.dataset.guide'),'https://dev.meta.ai/docs/muse-code/subscriptions')
+   await run("document.querySelector('dialog').close()")
+   await wait('.quota-page:not(:has(dialog))')
    for(const [name,guide] of [['Antigravity Model Credits','setupAntigravityCredits'],['Tencent TokenHub Hunyuan','setupTokenhubHunyuan']]){
      await run(`[...document.querySelectorAll('.local-client button')].find(e=>e.innerText.includes('${name}')).click()`)
      await wait('.connection-detail')
@@ -284,12 +325,22 @@ async function test(win){
    await click('.form-actions .primary')
    await wait('.connection-tools [data-state=noPlanReading]')
    assert.ok((await detail()).includes(translate(lang,'museNoAllowance')))
+   assert.ok((await detail()).includes('muse usage --json · no_allowance'))
    assert.ok(!(await detail()).includes(translate(lang,'museReady')))
    assert.ok(!(await detail()).includes(translate(lang,'loginUnknown')))
    assert.equal(await run("document.querySelectorAll('.client-readings strong').length"),0)
    await both('no-allowance')
    assert.equal(await run("document.querySelectorAll('[data-state=modelUnverified]').length"),2)
    assert.ok((await detail()).includes(translate(lang,'clientListing')))
+   for(const [error,badge] of [['museApiKey','apiKey'],['museNoUsage','noReadings']]){
+     await click('.form-actions .primary')
+     await wait('.connection-tools [data-state='+badge+']')
+     assert.ok((await detail()).includes(translate(lang,error)))
+     assert.ok((await detail()).includes(translate(lang,'clientResponded')))
+     for(const key of ['loginVerified','readingReady','clientListing','museReady'])assert.ok(!(await detail()).includes(translate(lang,key)))
+     assert.equal(await run("document.querySelectorAll('.client-readings,.setup-client').length"),0)
+     await both(error)
+   }
    await click('.form-actions .primary')
    await wait('.connection-tools [data-state=connected]')
    assert.ok((await detail()).includes(translate(lang,'readingReady')))

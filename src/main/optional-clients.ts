@@ -207,10 +207,20 @@ export async function clientModelIds(id:'grok'|'meta-muse',paths:ClientPaths,cur
   }catch{return []}
 }
 
-function cliIssue(data:any){
-  const code=data?.reason??data?.error?.code??data?.Response?.Error?.Code??data?.status
+function cliIssue(id:keyof typeof commands,data:any){
+  const muse=id==='meta-muse'
+  const code=muse?data?.error?.code??data?.reason??data?.status:
+    data?.reason??data?.error?.code??data?.Response?.Error?.Code??data?.status
   if(['not_logged_in','signed_out','unauthenticated','UNAUTHENTICATED','not_authenticated','AuthFailure.TokenFailure'].includes(code)||
      data?.viewer?.auth_method==='none')return 'clientSignedOut'
+  // Muse can omit the allowance field when no usage arrived. Only an explicit
+  // null allowance can establish the more specific subscription or key result.
+  if(muse&&['no_allowance','api_key','no_usage','server_sent_no_usage'].includes(code)){
+    if(data.schemaVersion!==1||data.reason!==code||data.allowance!=null||data.error!=null||data.success===false)return 'invalidReading'
+    if(code==='no_usage'||code==='server_sent_no_usage')return 'museNoUsage'
+    if(data.allowance!==null)return 'invalidReading'
+    return code==='api_key'?'museApiKey':'museNoAllowance'
+  }
   if(['no_usage','server_sent_no_usage','no_allowance'].includes(code))return 'clientNoAllowance'
   if(['PERMISSION_DENIED','UnauthorizedOperation'].includes(code))return 'permissionDenied'
   if(['RESOURCE_EXHAUSTED','RequestLimitExceeded'].includes(code))return 'tooManyChecks'
@@ -223,7 +233,7 @@ async function cli(id:keyof typeof commands,paths:ClientPaths,run:typeof execute
   if(!launch)return {left:null,error:'cliMissing'}
   const {file,env}=launch
   const options={cwd:paths.home,env,windowsHide:true,timeout:15000,maxBuffer:256*1024}
-  let data
+  let data,checkingUsage=false
   try{
     if(cmd.file==='agy'||id==='grok'||id==='meta-muse'){
       // Older agent CLIs may interpret an unknown command as a prompt.
@@ -240,6 +250,7 @@ async function cli(id:keyof typeof commands,paths:ClientPaths,run:typeof execute
         if(!hasCommand(stdout,'usage'))return {left:null,error:'cliVersion'}
       }
     }
+    checkingUsage=true
     const {stdout}=await run(file,cmd.args,options)
     if(!current())return signedOut
     data=JSON.parse(stdout.trim())
@@ -248,24 +259,26 @@ async function cli(id:keyof typeof commands,paths:ClientPaths,run:typeof execute
     if(failure.killed||failure.code==='ETIMEDOUT')return {left:null,error:'clientTimeout'}
     if(['ENOENT','EACCES','EPERM','ENOEXEC'].includes(failure.code??''))return {left:null,error:'cliLaunch'}
     if(error instanceof SyntaxError)return {left:null,error:'invalidReading'}
+    if(id==='meta-muse'&&!checkingUsage)return clientFailure(error)
     // Never expose tool output, which can contain credentials or identifiers.
     const stderr=failure.stderr??''
-    if(/\b(?:not logged in|not signed in|login required|authentication required|session expired)\b/i.test(stderr))return signedOut
+    const diagnostic=id==='meta-muse'?[failure.stdout,stderr].filter(s=>s&&!s.trimStart().startsWith('{')).join('\n'):stderr
+    if(/\b(?:not logged in|not signed in|login required|authentication required|session expired)\b/i.test(diagnostic))return signedOut
     if(cmd.file==='agy'&&/please sign in to view account usage/i.test(stderr))return signedOut
     if(cmd.file==='tccli'&&/^secretId is invalid\s*$/im.test(stderr))return {left:null,error:'tccliProfile'}
-    if(/(?:unknown command|unrecognized subcommand) ['"]?usage/i.test(failure.stderr??''))return {left:null,error:'cliVersion'}
+    if(/(?:unknown command|unrecognized subcommand) ['"]?usage/i.test(diagnostic))return {left:null,error:'cliVersion'}
     for(const output of [failure.stdout,stderr])try{
       const payload=JSON.parse(output??'')
       if(id==='ark-coding-plan'&&payload?.ok===false&&/^not configured, run .*arkcli auth login/i.test(payload.error?.message))return signedOut
       if(id==='aihubmix'&&payload?.error?.code==='unauthorized')return signedOut
-      const issue=cliIssue(payload)
+      const issue=cliIssue(id,payload)
+      // A nonzero exit can explain the missing reading, but cannot authorize a catalog probe.
+      if(issue==='museNoAllowance')return {left:null,error:issue,usageFailed:true}
       if(issue)return {left:null,error:issue}
     }catch{}
     return clientFailure(error)
   }
-  if(id==='meta-muse'&&data?.schemaVersion===1&&data.allowance===null&&data.reason==='no_allowance'&&!data.error)
-    return {left:null,error:'museNoAllowance'}
-  const issue=cliIssue(data)
+  const issue=cliIssue(id,data)
   if(issue)return {left:null,error:issue}
   if(id==='meta-muse'&&data?.schemaVersion===1&&Number.isSafeInteger(data.allowance?.asOfMs)&&
     Date.now()-data.allowance.asOfMs>=60000)return {left:null,error:'clientStale'}

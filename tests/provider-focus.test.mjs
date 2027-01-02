@@ -107,6 +107,24 @@ records:
   assert.equal(calls.length,4)
 })
 
+test('recheck Muse key mode on focus and wait for a manual or scheduled poll after missing usage',async t=>{
+  const {clients,files,advance}=fixture(t)
+  const id='meta-muse'
+  const responses=[{left:null,error:'museApiKey'},{left:null,error:'museNoUsage'},ok]
+  const q=createQuotas(files,{},assert.fail,{clients,codex,optional:async()=>responses.shift()})
+  monitor(q,id)
+  await q.sync('startup')
+  assert.equal(read(q,id).error,'museApiKey')
+  advance()
+  await q.resumeClients()
+  assert.equal(read(q,id).error,'museNoUsage')
+  advance()
+  await q.resumeClients()
+  assert.equal(responses.length,1)
+  assert.equal(await q.refresh(id),'synced')
+  assert.equal(read(q,id).left,37)
+})
+
 test('focus leaves valid results and service failures alone and cannot consume a scheduled poll',async t=>{
   const {clients,files,advance}=fixture(t)
   const pending=Promise.withResolvers()

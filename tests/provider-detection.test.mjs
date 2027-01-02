@@ -36,7 +36,9 @@ test('report GUI installation independently and refuse to use the GUI as a CLI',
   assert.deepEqual(clientInstallations(paths,'darwin').grok,{app:true,cli:false,release:'2.0.31'})
   const desktop=file('Applications/Muse.app/Contents/MacOS/muse')
   paths.env.PATH=dirname(desktop)
-  assert.deepEqual(clientInstallations(paths,'darwin')['meta-muse'],{app:true,cli:false,release:'1.5.5-R11585.1'})
+  assert.equal(clientInstallations(paths,'darwin')['muse-app'].app,true)
+  assert.equal(clientInstallations(paths,'darwin')['muse-app'].cli,undefined)
+  assert.deepEqual(clientInstallations(paths,'darwin')['meta-muse'],{app:undefined,cli:false,release:'1.5.5-R11585.1'})
   if(process.platform!=='win32'){
     mkdirSync(join(paths.home,'.local/bin'),{recursive:true})
     symlinkSync(desktop,join(paths.home,'.local/bin/muse'))
@@ -46,7 +48,7 @@ test('report GUI installation independently and refuse to use the GUI as a CLI',
   assert.equal(launcher('muse',paths,'darwin')?.file,undefined)
   const binary=file('Custom Tools/muse')
   assert.equal(launcher('muse',paths,'darwin').file,binary)
-  assert.deepEqual(clientInstallations(paths,'darwin')['meta-muse'],{app:true,cli:true,release:'1.5.5-R11585.1'})
+  assert.deepEqual(clientInstallations(paths,'darwin')['meta-muse'],{app:undefined,cli:true,release:'1.5.5-R11585.1'})
   assert.doesNotMatch(JSON.stringify(clientInstallations(paths,'darwin')),/Custom Tools|Applications/)
   delete paths.env.MUSE_INSTALL_DIR
   paths.systemBins=[dirname(binary)]
@@ -83,6 +85,21 @@ test('keep only unresolved local evidence in the pending client list',()=>{
   assert.equal(pendingClients(installed,dashboard,[],'chatgpt')[0].options[0].id,'codex')
 })
 
+test('show completed Muse checks separately from setup and sign-in',()=>{
+  const id='meta-muse'
+  const monitor=monitors.find(m=>m.id===id)
+  for(const [error,label] of [['museNoAllowance','noPlanReading'],['museApiKey','apiKey'],['museNoUsage','noReadings']]){
+    const meter={id,error,left:null,at:Date.now()}
+    assert.equal(accountState(monitor,false,meter,true),label)
+    const preview=cli=>pendingClients({[id]:{app:true,cli}},{meters:[meter]},[],'muse')[0].options[0]
+    assert.equal(preview(true).label,label)
+    assert.equal(preview(true).responded,true)
+    assert.equal(preview(false).label,'needsCli')
+    assert.equal(preview(false).responded,false)
+    assert.equal(canListClient(id,meter,true),error==='museNoAllowance')
+  }
+})
+
 test('resolve Windows installer layouts without launching shims or trusting marker paths',t=>{
   const {paths,file}=fixture(t)
   const marker='Programs/muse/.muse-version'
@@ -115,7 +132,7 @@ test('find desktop applications without implying a CLI, a region, or an authoriz
   const {paths,file}=fixture(t)
   const entries=directory({history:[],configuration:[],plugin:[],warnings:[]},{})
   // Include the localized Doubao bundle and common desktop search terms.
-  const names={codex:'ChatGPT',grok:'Grok Bot','meta-muse':'Muse','claude-code':'Claude Desktop',
+  const names={codex:'ChatGPT',grok:'Grok Bot','meta-muse':'Muse Code','muse-app':'Muse','claude-code':'Claude Desktop',
     'trae-cn':'TRAE CN',workbuddy:'CodeBuddy',qoder:'Qoder',doubao:'\u8c46\u5305',cursor:'Cursor'}
   for(const [id,name] of Object.entries(names)){
     file('Applications/'+name+'.app/Contents/Info.plist')
@@ -243,7 +260,10 @@ test('check Muse command support and distinguish account, service and schema err
       checks.push(args[0])
       if(env.META_API_KEY||env.MUSE_LOGIN!=='0'||env.MUSE_NO_AUTO_UPDATE!=='1')throw Error()
       if(args[0]==='--version')return {stdout:'',stderr:version}
-      if(args[0]==='--help')return {stdout:help}
+      if(args[0]==='--help'){
+        if(help instanceof Error)throw help
+        return {stdout:help}
+      }
       if(result instanceof Error)throw result
       return {stdout:'\uFEFF'+JSON.stringify({...result,hint:'private'})}
     })
@@ -252,19 +272,41 @@ test('check Muse command support and distinguish account, service and schema err
   }
   assert.equal((await read()).error,'cliVersion')
   assert.deepEqual(checks,['--version','--help'])
+  help=Object.assign(Error('private'),{stdout:JSON.stringify({schemaVersion:1,allowance:null,reason:'no_allowance'})})
+  assert.equal((await read()).error,'clientUnavailable')
   help='Commands:\r\n  login  Sign in\r\n  usage   Get quota\r\n'
   for(const [value,error] of [
     [{schemaVersion:1,allowance:null,reason:'not_logged_in'},'clientSignedOut'],
     [{schemaVersion:1,allowance:null,reason:'no_allowance',hint:null},'museNoAllowance'],
-    [{schemaVersion:1,reason:'server_sent_no_usage'},'clientNoAllowance'],
+    [{schemaVersion:1,reason:'server_sent_no_usage'},'museNoUsage'],
+    [{schemaVersion:1,allowance:null,reason:'no_usage'},'museNoUsage'],
+    [{schemaVersion:1,allowance:null,reason:'api_key'},'museApiKey'],
+    [{schemaVersion:1,allowance:null,reason:'no_allowance',error:{code:'UNAUTHENTICATED'}},'clientSignedOut'],
+    [{schemaVersion:1,allowance:null,reason:'no_allowance',error:{code:'UNAVAILABLE'}},'clientUnavailable'],
+    [{schemaVersion:1,allowance:null,reason:'no_allowance',error:'private'},'invalidReading'],
+    [{schemaVersion:1,allowance:null,reason:'no_allowance',success:false},'invalidReading'],
+    [{schemaVersion:1,reason:'no_allowance'},'invalidReading'],
+    [{schemaVersion:1,allowance:null,reason:'private'},'invalidReading'],
+    [{schemaVersion:1,allowance:{asOfMs:Date.now(),weekly:{usedPercent:20}},reason:'no_allowance'},'invalidReading'],
+    [{schemaVersion:2,allowance:null,reason:'no_allowance'},'invalidReading'],
     [{schemaVersion:2,allowance:{}},'invalidReading'],
     [Object.assign(Error('private'),{killed:true}),'clientTimeout'],
     [Object.assign(Error('private'),{stderr:'muse usage: not logged in private'}),'clientSignedOut'],
+    [Object.assign(Error('private'),{stdout:'muse usage: not logged in private'}),'clientSignedOut'],
     [Object.assign(Error('private'),{code:'EACCES'}),'cliLaunch']
   ]){
     result=value
-    assert.equal((await read()).error,error)
+    assert.deepEqual(await read(),{left:null,error})
   }
+  for(const stream of ['stdout','stderr']){
+    result=Object.assign(Error('private'),{[stream]:JSON.stringify({schemaVersion:1,allowance:null,reason:'no_allowance',hint:'private login required'})})
+    const response=await read()
+    assert.deepEqual(response,{left:null,error:'museNoAllowance',usageFailed:true})
+    assert.equal(canListClient(name,{id:name,at:Date.now(),...response},true),false)
+  }
+  version='Muse Code 1.5.5 (1.5.5-R11585.1)'
+  result={schemaVersion:1,reason:null,allowance:{asOfMs:Date.now(),window:{usedPercent:12.5},weekly:{usedPercent:41}}}
+  assert.deepEqual((await read()).rows.map(r=>r.value),[87.5,59])
   result={schemaVersion:1,allowance:{asOfMs:Date.now(),weekly:{usedPercent:100}}}
   assert.equal((await read()).left,0)
   for(const bad of ['1.4.20-R8619','1.4.20-R8619.0','unrelated tool 1.5.2','1.4.19','1.5.0\n1.4.0']){
