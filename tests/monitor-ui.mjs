@@ -13,6 +13,7 @@ const preload=join(directory,'mock.cjs')
 writeFileSync(preload,`
  const {contextBridge}=require('electron')
  const diagnostics=location.search.includes('diagnostics')
+ const local=location.search.includes('localClients')
  const excluded={}
  const savedKeys={}
  const meters=[{id:'codex',at:Date.now(),rows:[{period:'hours',hours:5,value:45}]},{id:'cursor',notice:'cachedAccount'}]
@@ -32,6 +33,16 @@ writeFileSync(preload,`
      if(id!=='kimi-code')enabledClients[id]=true
      meters.push({id,at:Date.now(),error})
    }
+ }
+ if(local){
+   delete installations.harness
+   delete installations.copilot
+   installations['meta-muse'].cli=true
+   for(const id of ['claude-code','antigravity-credits','tokenhub-hunyuan','ark-coding-plan','aihubmix'])installations[id]={cli:true}
+   meters.splice(2,meters.length,
+     {id:'grok',at:Date.now(),rows:[{period:'subscription',value:87}]},
+     {id:'meta-muse',error:'museNoAllowance'},
+     {id:'claude-code',error:'clientSignedOut'},{id:'kimi-code',error:'clientSignedOut'})
  }
  let fail=true,cancel
  contextBridge.exposeInMainWorld('lens',{
@@ -86,7 +97,7 @@ writeFileSync(preload,`
      example:{id:'example',name:'Example model',limit:{context:128000,output:8192},cost:{},modalities:{},reasoning:true,tool_call:false}
    }}},failed:false}),
    discover:async()=>{
-     installations.grok.cli=document.documentElement.dataset.grok==='installed'
+     installations.grok.cli=local||document.documentElement.dataset.grok==='installed'
      if(document.documentElement.dataset.wizard){
        installations['meta-muse'].release='1.5.5-R11585.1'
        const muse=meters.find(m=>m.id==='meta-muse')
@@ -121,7 +132,7 @@ async function test(win){
    win.setContentSize(width,height)
    const capture=async name=>{
      await delay(220)
-     assert.deepEqual(await run(`[...document.querySelectorAll('dialog,.provider-row,.monitor-control,.connection-detail,.connection-filters,.model-summary,.source-status,.model-features')]
+     assert.deepEqual(await run(`[...document.querySelectorAll('.local-clients,.local-client,.local-client button,dialog,.provider-row,.monitor-control,.connection-detail,.connection-filters,.model-summary,.source-status,.model-features')]
        .filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className)`),[])
      if(process.env.ARGUS_UI_CAPTURE)writeFileSync(join(process.env.ARGUS_UI_CAPTURE,width+'-'+lang+'-'+name+'.png'),(await win.webContents.capturePage()).toPNG())
    }
@@ -197,6 +208,24 @@ async function test(win){
    assert.ok(await run(`document.querySelector('.model-rates').innerText.includes('${translate(lang,'rateTokens')} / 6 s')`))
    await run("document.querySelector('dialog').close()")
    await click('.quota-switch button:first-child')
+   await win.loadFile('../out/renderer/index.html',{query:{lang,diagnostics:'1',localClients:'1'}})
+   await wait('nav button:nth-child(2)')
+   await click('nav button:nth-child(2)')
+   await wait('.local-clients button[aria-expanded]')
+   assert.equal(await run("document.querySelector('.local-clients button[aria-expanded]').textContent"),'+6')
+   await click('.local-clients button[aria-expanded]')
+   await capture('local-clients')
+   assert.deepEqual(await run("[...document.querySelectorAll('.local-client small')].map(e=>e.innerText)"),
+     ['App','App + CLI','CLI','CLI','CLI · agy','CLI','CLI','CLI · tccli','CLI'])
+   assert.equal(await run("document.querySelectorAll('.local-client button').length"),11)
+   assert.doesNotMatch(await run("document.querySelector('.local-clients').innerText"),/Grok|Codex/)
+   for(const [name,guide] of [['Antigravity Model Credits','setupAntigravityCredits'],['Tencent TokenHub Hunyuan','setupTokenhubHunyuan']]){
+     await run(`[...document.querySelectorAll('.local-client button')].find(e=>e.innerText.includes('${name}')).click()`)
+     await wait('.connection-detail')
+     assert.ok((await run("document.querySelector('.connection-detail').textContent")).includes(translate(lang,guide)))
+     await run("document.querySelector('dialog').close()")
+     await wait('.quota-page:not(:has(dialog))')
+   }
    await win.loadFile('../out/renderer/index.html',{query:{lang,diagnostics:'1'}})
    await wait('nav button:nth-child(2)')
    await click('nav button:nth-child(2)')

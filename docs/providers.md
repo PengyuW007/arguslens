@@ -38,7 +38,11 @@ Downloads can be several hundred megabytes. ArgusLens verifies the pinned releas
 
 ## Diagnose a missing reading
 
-Look under **Found on this device** in **Subscription & quota** for installed clients that still need setup. Select a name to open the account directly. Search by the desktop name, such as ChatGPT or Grok Bot. Optional monitors require **Connect and sync** once. Return to ArgusLens after signing in externally. The app rescans known paths and retries pending local account checks. Paused and ignored monitors stay hidden. Web sessions, API keys and Antigravity Model Credits keep their own connection steps.
+In **Subscription & quota**, **Found on this device · Pending** shows local clients awaiting setup or a reading. A client already shown in the quota list or cards does not repeat here. **App** means a matching desktop application name, **CLI** means an executable command-line tool and **App + CLI** means both were found. Hover over the label for details. These labels do not confirm a login or subscription.
+
+Each group counts as one client when you expand the list. The Antigravity CLI (`agy`) supports model quotas and model credits. The Tencent CLI (`tccli`) supports TokenHub Personal and Hunyuan. Select a monitor within the group to open its own connection settings. Connecting or hiding one leaves the other available.
+
+Search by the desktop name, such as ChatGPT or Grok Bot. Optional monitors require **Connect and sync** once. Return to ArgusLens after signing in externally. The app rescans known paths and retries pending local account checks. Paused and ignored monitors stay hidden. Web sessions, API keys and Antigravity Model Credits keep their own connection steps.
 
 A desktop app, a command-line tool (CLI), a signed-in account and a readable allowance are separate checks. A matching Mac or Windows application name is only a hint. A CLI found on disk may still be incompatible or signed out. **Rescan** checks installation paths without launching tools. Use the account action to retry a failed query. Connected optional clients show their current windows or balance above **Connection instructions**.
 

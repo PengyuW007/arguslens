@@ -2,8 +2,8 @@
 // https://github.com/PengyuW007/arguslens
 // SPDX-License-Identifier: MPL-2.0
 
-import {translate,type Language} from '../shared/i18n.ts'
-import {currentReading,desktopOnly,connectionState,type Monitor} from '../shared/connections.ts'
+import {translate,type Language,type Message} from '../shared/i18n.ts'
+import {currentReading,desktopOnly,connectionState,matchesClient,monitors,type Installations,type Monitor} from '../shared/connections.ts'
 
 export function connectionMethod(m?:Monitor,lang:Language='en'){
  if(!m)return ''
@@ -44,6 +44,35 @@ export function showReading(meter:any,saved:boolean){
  if(saved||meter.previouslyConnected)return true
  if(meter.error)return meter.id==='codex'&&meter.codexStep==='account/rateLimits/read'
  return !!meter.rows?.length
+}
+
+// Only these pairs share a launcher. A common provider alone does not imply a shared client.
+const sharedTools:Partial<Record<Monitor['id'],string>>={
+ antigravity:'agy','antigravity-credits':'agy',tokenhub:'tccli','tokenhub-hunyuan':'tccli'
+}
+
+// Filter individual monitors before grouping so a hidden or connected option never hides its sibling.
+export function pendingClients(installed:Installations,dashboard:{
+ meters:{id:string,error?:string,notice?:string}[],excluded?:Record<string,string>
+},displayed:{id:string}[],search:string){
+ const pending=monitors.flatMap(m=>{
+   const found=installed[m.id]
+   if(!(found?.app||found?.cli)||dashboard.excluded?.['monitor:'+m.id]||!matchesClient(m,search)||
+      displayed.some(reading=>reading.id===m.id))return []
+   const reading=dashboard.meters.find(r=>r.id===m.id)
+   if(reading?.notice==='sharedPool')return []
+   const error=reading?.error
+   const label:Message=found.cli===false?'needsCli':
+     error==='museNoAllowance'||error==='clientNoAllowance'?'noPlanReading':
+     ['clientSignedOut','codexSignedOut','harnessSignedOut','cursorExpired'].includes(error??'')?'signInNeeded':
+     error&&error!=='cliMissing'&&error!=='codexMissing'?'needsAttention':reading?'pendingCheck':'connect'
+   return [{id:m.id,name:m.name,label,checked:!!reading}]
+ })
+ return Array.from(Map.groupBy(pending,m=>sharedTools[m.id]??m.id),([key,options])=>{
+   const id=options[0].id
+   return {key,options,tool:sharedTools[id],app:!!installed[id].app,cli:!!installed[id].cli,
+     checked:options.some(option=>option.checked)}
+ }).sort((a,b)=>Number(b.app)-Number(a.app)||Number(b.checked)-Number(a.checked))
 }
 
 export type Layout='cards'|'list'
